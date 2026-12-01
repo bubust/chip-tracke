@@ -25,7 +25,7 @@ from pydantic import BaseModel
 from warrant.router import router as warrant_router, init_warrant, start_warrant_scheduler, stop_warrant_scheduler
 from regime.router import router as regime_router
 from regime.db import init_db as regime_init_db
-from regime.fetcher import fetch_all as regime_fetch_all, fetch_twse_margin, fetch_twse_foreign_spot, fetch_twse_market_breadth, fetch_taifex_foreign_futures, fetch_mi5mins
+from regime.fetcher import fetch_all as regime_fetch_all, fetch_twse_margin, fetch_twse_foreign_spot, fetch_twse_market_breadth, fetch_taifex_foreign_futures, fetch_mi5mins, fill_mi5mins
 from regime.factor import calculate_factors as regime_calc_factors, backfill_factors as regime_backfill_factors
 from sector.router import router as sector_router
 from sector.db import init_db as sector_init_db
@@ -726,9 +726,8 @@ async def lifespan(app: FastAPI):
                 if not has_futures:
                     _lg.info("[regime_backfill] FOREIGN_FUTURES_NET 缺失，重新抓取期貨資料")
                     fetch_taifex_foreign_futures()
-                if not has_oh:
-                    _lg.info("[regime_backfill] OVERHEATING_INDEX 缺失，重新抓取 MI5MINS")
-                    fetch_mi5mins()
+                # B140：過熱／恐慌刪掉週末標錯的、補缺的日子、重抓跟前一天一模一樣的（近 60 天）
+                _lg.info(f"[regime_backfill] 過熱／恐慌：{fill_mi5mins(days=60)}")
                 # 融資餘額 < 20 天（Leverage 算不出來）、上櫃指數 < 20 天（舊版 Yahoo 代號錯）→ 回補
                 with _rdb() as _c3:
                     _n_margin = _c3.execute("SELECT COUNT(*) FROM market_daily WHERE series='MARGIN_BALANCE'").fetchone()[0]
@@ -1023,6 +1022,10 @@ async def lifespan(app: FastAPI):
         for _wk, _wh, _wm in (("premarket", 8, 20), ("close", 13, 45), ("intraday_close", 13, 50), ("chips", 16, 30), ("margin", 21, 40)):
             _pos_watch.add_job(lambda _k=_wk: _wave_job(_k), "cron", day_of_week="mon-fri", hour=_wh, minute=_wm,
                                id=f"wave_{_wk}", replace_existing=True, max_instances=1, coalesce=True)
+        # B140：過熱／恐慌收盤後固定抓（以前只在全系統更新時抓，常常漏掉、箭頭比錯天）
+        for _oh_h, _oh_m in ((13, 45), (14, 30)):
+            _pos_watch.add_job(lambda: fill_mi5mins(days=7), "cron", day_of_week="mon-fri", hour=_oh_h, minute=_oh_m,
+                               id=f"mi5mins_{_oh_h}{_oh_m:02d}", replace_existing=True, max_instances=1, coalesce=True)
         # B75：台指期夜盤 05:00 收 → 05:10 存夜盤分 K（週二～六）；B83：05:40 再存一次（10/28 05:10 鉅亨回 0 根，夜盤整段沒存到）
         for _nid, _nm in (("wave_night_close", 10), ("wave_night_close2", 40)):
             _pos_watch.add_job(lambda: _wave_job("night_close"), "cron", day_of_week="tue-sat", hour=5, minute=_nm,
@@ -2934,7 +2937,7 @@ def _refresh_steps():
         fetch_twse_foreign_spot()
         fetch_twse_market_breadth(lookback=90)
         fetch_taifex_foreign_futures()
-        fetch_mi5mins()
+        fill_mi5mins(days=7)
         regime_calc_factors()
         regime_backfill_factors(days=90)
 
