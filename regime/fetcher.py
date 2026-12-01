@@ -556,71 +556,99 @@ def fetch_twse_margin(days: int = 5):
     log.warning("[fetcher] MARGIN_BALANCE: 所有端點均失敗")
 
 
-def fetch_mi5mins():
+MI5_URL = "https://www.twse.com.tw/exchangeReport/MI_5MINS"
+
+
+def parse_mi5mins(data: dict):
+    """MI_5MINS JSON → (YYYY-MM-DD, 過熱, 恐慌) 或 None。
+    欄位：時間, 累積委託買進筆數, 累積委託買進數量, 累積委託賣出筆數, 累積委託賣出數量, 累積成交筆數, 累積成交數量, 累積成交金額
+    （2026-12 實測）；每列是累積值，取最後一列。日期用回傳的 date（B140：以前用伺服器的今天，週末、開盤前抓到前一天的資料會標錯日期）"""
+    if not isinstance(data, dict) or data.get("stat") != "OK":
+        return None
+    rows, fields, d = data.get("data") or [], data.get("fields") or [], str(data.get("date") or "")
+    if not rows or len(d) != 8 or not d.isdigit():
+        return None
+    if len(fields) >= 7 and ("委託買進數量" not in fields[2] or "委託賣出數量" not in fields[4] or "成交數量" not in fields[6]):
+        log.warning(f"[fetcher] MI_5MINS 欄位變了：{fields}")
+        return None
+    last = rows[-1]
+    if len(last) < 7:
+        return None
+    try:
+        buy, sell, vol = (int(str(last[i]).replace(",", "").strip() or "0") for i in (2, 4, 6))
+    except ValueError:
+        return None
+    if buy == 0 or sell == 0:
+        return None
+    return f"{d[:4]}-{d[4:6]}-{d[6:]}", round(vol / buy, 4), round(vol / sell, 4)
+
+
+def fetch_mi5mins(day: date = None, get=None):
     """
-    TWSE MI_5MINS — 盤中5分鐘資料，取累計值計算：
+    TWSE MI_5MINS 收盤後的累積值：
     - 過熱指數 OVERHEATING_INDEX = 成交股數 / 委買股數 (threshold: 0.5)
     - 恐慌指數 PANIC_INDEX       = 成交股數 / 委賣股數 (threshold: 0.75)
-    回傳 (overheating_ratio, panic_ratio) 或 (None, None)
+    day＝要抓哪天（None＝證交所最新一天）；存在資料本身的日期底下。回傳 (overheating_ratio, panic_ratio) 或 (None, None)
     """
-    url = "https://www.twse.com.tw/exchangeReport/MI_5MINS"
     params = {"response": "json"}
+    if day:
+        params["date"] = day.strftime("%Y%m%d")
     try:
-        with httpx.Client(timeout=15, headers={
-            "User-Agent": _UA,
-            "Referer": "https://www.twse.com.tw/",
-        }, verify=False) as c:
-            r = c.get(url, params=params)
-            data = r.json()
-
-        if data.get("stat") != "OK":
-            log.info(f"[fetcher] MI_5MINS stat={data.get('stat')} (市場休市或尚未開盤)")
+        if get:
+            data = get(params)
+        else:
+            with httpx.Client(timeout=15, headers={"User-Agent": _UA, "Referer": "https://www.twse.com.tw/"}, verify=False) as c:
+                data = c.get(MI5_URL, params=params).json()
+        p = parse_mi5mins(data)
+        if not p:
+            log.info(f"[fetcher] MI_5MINS {params.get('date', '最新')}：沒有資料（{data.get('stat') if isinstance(data, dict) else '格式不對'}）")
             return None, None
-
-        rows = data.get("data", [])
-        if not rows:
-            log.info("[fetcher] MI_5MINS: 無資料列")
-            return None, None
-
-        fields = data.get("fields", [])
-        log.debug(f"[fetcher] MI_5MINS fields: {fields}")
-
-        # MI_5MINS 每列已是累積值，直接取最後一列
-        # 欄位順序: 時間, 累積委託買進筆數, 累積委託買進數量, 累積委託賣出筆數, 累積委託賣出數量, 累積成交筆數, 累積成交數量, 累積成交金額
-        last = rows[-1]
-        if len(last) < 7:
-            log.info("[fetcher] MI_5MINS: 最後列欄位不足")
-            return None, None
-
-        try:
-            buy_order  = int(str(last[2]).replace(",", "").strip() or "0")   # 累積委託買進數量
-            sell_order = int(str(last[4]).replace(",", "").strip() or "0")   # 累積委託賣出數量
-            trade_vol  = int(str(last[6]).replace(",", "").strip() or "0")   # 累積成交數量
-        except Exception as e:
-            log.warning(f"[fetcher] MI_5MINS: 解析最後列失敗: {e}")
-            return None, None
-
-        if buy_order == 0 or sell_order == 0:
-            log.info("[fetcher] MI_5MINS: 委買/委賣為 0，跳過")
-            return None, None
-
-        overheating = round(trade_vol / buy_order, 4)
-        panic = round(trade_vol / sell_order, 4)
-
-        log.info(f"[fetcher] MI_5MINS: 成交={trade_vol:,} 委買={buy_order:,} 委賣={sell_order:,}"
-                 f" → 過熱={overheating:.4f} 恐慌={panic:.4f}")
-
-        # 寫入 DB
-        dt = date.today().strftime("%Y-%m-%d")
+        dt, overheating, panic = p
+        if not day and dt == date.today().strftime("%Y-%m-%d") and datetime.now().strftime("%H:%M") < "13:31":
+            return None, None                          # 盤中只有累積到現在的，收盤後才存
+        log.info(f"[fetcher] MI_5MINS {dt}：過熱={overheating:.4f} 恐慌={panic:.4f}")
         with db() as conn:
             upsert_series(conn, dt, "OVERHEATING_INDEX", overheating, "TWSE_MI5MINS")
             upsert_series(conn, dt, "PANIC_INDEX", panic, "TWSE_MI5MINS")
-
         return overheating, panic
-
     except Exception as e:
         log.warning(f"[fetcher] MI_5MINS 失敗: {e}")
         return None, None
+
+
+def fill_mi5mins(days: int = 14, today: date = None, get=None, pause: float = 2.0) -> dict:
+    """B140 補過熱／恐慌：刪掉週末的（以前標錯日期的），近 days 天的平日裡 沒有的、或跟前一天一模一樣的（以前開盤前抓到前一天的）
+    用日期重抓（假日證交所回沒資料，跳過）。今天 13:31 前不抓今天。回傳 {deleted, fetched, tried}"""
+    import time as _t
+    today = today or date.today()
+    with db() as conn:
+        deleted = conn.execute("DELETE FROM market_daily WHERE series IN ('OVERHEATING_INDEX','PANIC_INDEX') "
+                               "AND strftime('%w', date) IN ('0','6')").rowcount
+        start = today - timedelta(days=days)
+        vals = {}
+        for d, ser, v in conn.execute("SELECT date, series, value FROM market_daily WHERE series IN ('OVERHEATING_INDEX','PANIC_INDEX') "
+                                      "AND date>=? AND value IS NOT NULL ORDER BY date", ((start - timedelta(days=10)).isoformat(),)):
+            vals.setdefault(d, {})[ser] = v
+    ds = sorted(vals)
+    dup = {ds[i] for i in range(1, len(ds)) if any(vals[ds[i]].get(k) is not None and vals[ds[i]].get(k) == vals[ds[i - 1]].get(k)
+                                                     for k in ("OVERHEATING_INDEX", "PANIC_INDEX"))}
+    todo = []
+    for i in range(days, -1, -1):
+        d = today - timedelta(days=i)
+        if d.weekday() >= 5 or (d == today and datetime.now().strftime("%H:%M") < "13:31" and get is None):
+            continue
+        iso = d.isoformat()
+        if iso not in vals or len(vals[iso]) < 2 or iso in dup:
+            todo.append(d)
+    fetched = 0
+    for d in todo:
+        if fetch_mi5mins(d, get=get)[0] is not None:
+            fetched += 1
+        if pause:
+            _t.sleep(pause)
+    if deleted or todo:
+        log.info(f"[fetcher] 過熱／恐慌補資料：刪週末 {deleted} 筆、試 {len(todo)} 天、補到 {fetched} 天")
+    return {"deleted": deleted, "fetched": fetched, "tried": len(todo)}
 
 
 def fetch_twse_foreign_spot():

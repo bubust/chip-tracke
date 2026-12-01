@@ -10,7 +10,7 @@ from .db import db, init_db
 from .fetcher import (
     fetch_all, fetch_twse_margin, fetch_twse_foreign_spot,
     fetch_breadth_ad, fetch_twse_market_breadth, fetch_taifex_foreign_futures,
-    fetch_mi5mins, fetch_twse_margin_history, fetch_mis_index_today,
+    fetch_mi5mins, fill_mi5mins, fetch_twse_margin_history, fetch_mis_index_today,
 )
 from .factor import calculate_factors, backfill_factors
 
@@ -138,7 +138,7 @@ def regime_refresh():
             fetch_twse_foreign_spot()
             fetch_twse_market_breadth(lookback=90)  # 廣度：直接用 TWSE 上漲家數占比（外部資料）
             fetch_taifex_foreign_futures()
-            fetch_mi5mins()                         # Sprint 4: 過熱/恐慌指數
+            fill_mi5mins(days=7)                    # 過熱/恐慌指數（B140：照資料日期存、補缺的）
             calculate_factors()
             # Sprint 4: 更新完後補算歷史因子
             backfill_factors(days=120)
