@@ -1054,13 +1054,13 @@ def _full_from(waves: dict, sm: dict, big: list) -> Optional[float]:
 ENG_TF = {                                                            # B132 每個週期挑那個級數的引擎線（看 note）
     "1wk": ("週線轉折", "母級", "三段", "重疊線（第 1 段終點）", "等幅", "第 3 小段"),
     "1d": ("日線轉折", "重疊線（第 1 段終點）", "最後一段", "三段", "反向段 ", "等幅", "日線 ", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "第 3 小段"),
-    "60m": ("60 分", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "小段"),
+    "60m": ("60 分", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "小段", "大的高點"),
     "30m": ("15 分轉折", "60 分 5T", "60 分 12T", "60 分 0.236", "起推底座", "出箱門", "結構底線"),
     "15m": ("15 分轉折", "60 分 5T", "60 分 12T", "60 分 0.236", "起推底座", "出箱門", "結構底線"),
 }
 
 
-ENG_ROLE = ("重疊線", "三段", "箱", "出箱門", "結構底線", "起推底座", "母級 0", "第 (1) 段終點", "第 3 小段", "第 1 小段終點")
+ENG_ROLE = ("重疊線", "三段", "箱", "出箱門", "結構底線", "起推底座", "母級 0", "第 (1) 段終點", "第 3 小段", "第 1 小段終點", "小段起點", "大的高點")
 
 
 def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
@@ -1078,7 +1078,9 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         nxt = next((d for d in dates if d >= base), None)
         return idx.get(nxt, len(dates) - 1)
     d60 = [di(b["time"]) for b in b60]
-    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=4)
+    b30_ = [b for b in ch.get("i30") or [] if not b.get("partial")]
+    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=5,
+                    b30=b30_ or None)
     lv = out["levels"]
     st, alt = out["st"], out.get("alt")
     by_tf = {}
@@ -1106,8 +1108,9 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
                 st_ = SC.struct_of(*arr(src), float(price), kind)[0] if len(src) >= 30 else None
                 lv_ = None
             nm = {"1wk": "週線", "1d": "日線", "60m": "60 分", "30m": "30 分", "15m": "15 分"}[tf]
-            plans[tf] = SC.plan(st_, float(price), lv_, nm)
-            texts[tf] = f"{nm}：" + SC.describe(st_, float(price), lv_)
+            bm_ = out.get("bms") if tf in ("1d", "60m") else None       # B142 大中小（30 分轉折）給日線、60 分
+            plans[tf] = SC.plan(st_, float(price), lv_, nm, bms=bm_)
+            texts[tf] = f"{nm}：" + SC.describe(st_, float(price), lv_, bms=bm_)
         except Exception as e:     # noqa: BLE001
             log.info(f"[wave] 引擎劇本 {tf}：{e}")
     txt = SC.describe(st, float(price), lv)
@@ -1116,6 +1119,32 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
     return {"text": txt, "by_tf": by_tf, "n": len(lv), "plans": plans, "texts": texts,
             "st": None if not st else {k: st[k]["p"] for k in ("T", "L1", "H2", "X")} | {"d": st["d"], "rb": st["rb"]},
             "note": "引擎只看轉折自己算（R0～R9）。列的是它算出的結構線（重疊線、牆、箱體、底座、母級）＋現價上下各 3 條最近的；挑哪幾條最重要還不會（B132 △）；判方向回測跟亂猜差不多 △"}
+
+
+def _box_legs(waves: dict, pv: list, box: dict, ext: float) -> dict:
+    """B142 她 12/2（舊版）：突破箱頂以後，箱底 35,933 起的 60 分五段「大、中、小」＋15 分換題線。
+    大中小用 30 分轉折（引擎 R11 同一個純函式 big_mid_small）；她的「小」從 15 分最後一個回檔低點算（40,965），15 分窗口看得到才換。
+    換題線＝15 分第一次站上箱頂的高點之後、第一個回測低點（她 40,860）；15 分窗口看不到突破那一段就不給。pv＝15 分轉折（含暫定）"""
+    from . import scenario as SC
+    out = {}
+    w30 = waves.get("intra30") or {}
+    p30 = [{"p": float(q["p"]), "t": q["t"]} for q in w30.get("pivots") or []]
+    if w30.get("tentative"):
+        p30.append({"p": float(w30["tentative"]["p"]), "t": w30["tentative"]["t"]})
+    bm = SC.big_mid_small(p30, box["lo"], box["hi"], box["c3"], 1, ref_len=box["top"] - ext)
+    if bm:
+        p = list(bm["pts"])
+        kt = max((k for k, q in enumerate(pv) if q["t"] == "H" and abs(q["p"] - p[5]) <= 0.0005 * p[5]), default=None)
+        l15 = [pv[k]["p"] for k in range(kt) if pv[k]["t"] == "L"] if kt else []
+        if l15 and p[1] < l15[-1] < p[3]:
+            p[4] = l15[-1]
+        lg = [p[1] - p[0], p[3] - p[2], p[5] - p[4]]
+        out["bms"] = {"pts": p, "legs": [round(x, 2) for x in lg], "shrink": lg[0] > lg[1] > lg[2], "merged": round(p[5] - p[2], 2)}
+    top = box["top"]
+    kh = next((k for k, q in enumerate(pv) if q["t"] == "H" and q["p"] > top), None)
+    if kh is not None and any(q["p"] < top for q in pv[:kh]):
+        out["swap"] = next((q["p"] for q in pv[kh + 1:] if q["t"] == "L"), None)
+    return out
 
 
 def _frame_for(t: dict, waves: dict, sm: dict, price: float, snap: Optional[dict] = None) -> Optional[dict]:
@@ -1181,6 +1210,8 @@ def _frame_for(t: dict, waves: dict, sm: dict, price: float, snap: Optional[dict
                            "pierce": min(lb_) if lb_ and min(lb_) < fl_ else None,   # 之後刺破底線最低到哪（11/27 夜盤 38,801）
                            "c3": min(l60) if l60 else None,           # 60 分第 2 小段低點（38,465）
                            "brk": max(p60[k]["p"] for k in range(jb, len(p60)) if p60[k]["t"] == "H") if jb is not None else None}
+                    if jb is not None and box["c3"] is not None:
+                        box.update(_box_legs(waves, pv, box, ext_))
             break
     ls = [j for j, q in enumerate(pv) if q["t"] == "L"]
     j0 = min(ls, key=lambda j: pv[j]["p"]) if ls else 0                # 從最低點之後算
