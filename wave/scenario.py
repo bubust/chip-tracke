@@ -108,15 +108,46 @@ def third_leg(piv: list, a_p: float, sgn: int) -> Optional[dict]:
     return {"b1": b1["p"], "c1": c1["p"], "targets": [(k_, round(c1["p"] + sgn * k_ * L1_, 2)) for k_ in (1.0, 1.618)]}
 
 
+def big_mid_small(fine: list, a_p: float, b1: float, c1: float, sgn: int, ref_len: Optional[float] = None) -> Optional[dict]:
+    """B142 R11「大、中、小」（她 12/2；純函式，照艾略特的定義）：
+    大＝第 1 浪 a_p→b1、第 2 浪到 c1（R10 用 60 分算好的）；c1 之後到最新的極值，用較細的轉折 fine（30 分，含暫定）找
+    第 4 浪＝衝到最新極值前的最後一個回檔低點、第 3 浪頂＝第 4 浪前面的最高點 → 中＝c1→第 3 浪頂、小＝第 4 浪→最新極值。
+    一段比一段短＝縮水（推動第 3 浪該擴張，縮水要防它是 a-b-c 的 c 收尾）；ref_len＝上一級第 1 段長度（7,181），整段比它短也記下來。
+    回 {pts, legs, shrink, shorter, total, ref, top, last_lo（小的起點＝第 4 浪低點）, first_hi（大的高點）}；不夠回 None"""
+    y_ = lambda p: sgn * p                                            # noqa: E731
+    want = "H" if sgn > 0 else "L"
+    kc = max((k for k, q in enumerate(fine) if q["t"] != want and abs(q["p"] - c1) <= 0.0005 * abs(c1)), default=None)
+    if kc is None:
+        return None
+    seq = fine[kc:]
+    kt = max((k for k, q in enumerate(seq) if q["t"] == want), key=lambda k: (y_(seq[k]["p"]), -k), default=None)
+    if kt is None or kt < 3:
+        return None
+    lows = [k for k in range(1, kt) if seq[k]["t"] != want]
+    if not lows or y_(seq[lows[-1]]["p"]) <= y_(b1):                  # 第 4 浪＝最後衝到極值前的那個回檔；碰到第 1 浪＝不是五段
+        return None
+    k4 = lows[-1]
+    k3 = max((k for k in range(1, k4) if seq[k]["t"] == want), key=lambda k: y_(seq[k]["p"]), default=None)
+    if k3 is None:
+        return None
+    p = [a_p, b1, c1, seq[k3]["p"], seq[k4]["p"], seq[kt]["p"]]
+    legs = [abs(p[1] - p[0]), abs(p[3] - p[2]), abs(p[5] - p[4])]
+    total = abs(p[5] - p[0])
+    return {"pts": p, "legs": [round(x, 2) for x in legs], "shrink": legs[0] > legs[1] > legs[2], "total": round(total, 2),
+            "shorter": bool(ref_len) and total < ref_len, "ref": ref_len, "top": p[5], "last_lo": p[4], "first_hi": p[1], "d": sgn}
+
+
 def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Optional[list] = None,
-           big: Optional[tuple] = None, b15: Optional[list] = None, v: int = 4) -> dict:
+           big: Optional[tuple] = None, b15: Optional[list] = None, v: int = 5, b30: Optional[list] = None) -> dict:
     """R0～R8 的價位。d_h／d_l／d_c＝日 K（最後一根可以是進行中的）；b60＝60 分 K [{time, high, low, close, volume}]（舊→新，只放收完的）；
     dates60＝每根 60 分 K 屬於哪一天日 K 的 index（跟 d_* 對齊，用來把日線轉折對到 60 分 K）；big＝(h, l, c) 算母級的長日 K（沒給就用 d_*）。
     b15＝15 分 K（v≥2 才用）；v＝1：B131 原版（R0～R8）；v＝2：B132 加 R9 換組、R0 週線／母級／15 分轉折；
     v＝3：B136 箱體的結構底線固定在出箱門之後第一個墊高的低點，之後刺得更深另外記「刺破最低」（跟舊版 B135 同步）；
-    v＝4：B139 R10 第 3 段量度（往下一級的 60 分小段）、箱頂＝第一個有深回的高點（被突破後箱體還在）。
-    回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構}"""
+    v＝4：B139 R10 第 3 段量度（往下一級的 60 分小段）、箱頂＝第一個有深回的高點（被突破後箱體還在）；
+    v＝5：B142 R11 大中小（b30＝30 分 K：這一段併成五段，看推升是不是一段比一段短）。
+    回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構, bms: 大中小}"""
     out = []
+    bms = []
 
     def add(p, rule, note):
         if p is not None and np.isfinite(p) and p > 0:
@@ -261,6 +292,21 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                     r10(st["X"]["p"], -st["d"], "")
                 if alt:
                     r10(alt["H2"]["p"], alt["d"], "換組")
+            if v >= 5 and b30 and len(b30) >= 30:                     # B142 R11 大中小（30 分轉折）
+                h3, l3, c3_ = (np.array([b[k] for b in b30], dtype=float) for k in ("high", "low", "close"))
+                p3 = E.zigzag(h3, l3, I.theta(h3, l3, c3_, E.deg_cfg("intra30")))
+                cf3, tn3 = E.state_at(p3, h3, l3, len(c3_) - 1)
+                s30 = cf3 + ([tn3] if tn3 else [])
+                cand = ([(alt["H2"]["p"], alt["d"], "換組", abs(alt["L1"]["p"] - alt["T"]["p"]))] if alt else []) + \
+                       ([(st["X"]["p"], -st["d"], "", None)] if st else [])
+                for a_, sg_, tag, ref in cand:
+                    tl = third_leg(s6, a_, sg_)
+                    bm = big_mid_small(s30, a_, tl["b1"], tl["c1"], sg_, ref) if tl else None
+                    if bm:
+                        add(bm["last_lo"], "R11", tag + "小段起點（" + ("跌破" if sg_ > 0 else "突破") + "＝大中小收斂）")
+                        add(bm["first_hi"], "R11", tag + "大的高點（收破＝重疊）")
+                        bms.append({**bm, "tag": tag})
+                        break
             if len(j_h2) and len(j_x):                               # R8 套牢區：H2→X 這段的 60 分成交分布
                 k0 = int(j_h2[0]) + int(np.argmax(h6[int(j_h2[0]):]) if st["d"] < 0 else np.argmin(l6[int(j_h2[0]):]))
                 k1 = int(j_x[0]) + int(np.argmin(l6[int(j_x[0]):]) if st["d"] < 0 else np.argmax(h6[int(j_x[0]):]))
@@ -268,7 +314,7 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                 for z in VO.trapped(seg, price)[:2]:
                     add(z["lo"], "R8", "套牢區下緣")
                     add(z["hi"], "R8", "套牢區上緣")
-    return {"levels": out, "st": st, "alt": alt, "m": m}
+    return {"levels": out, "st": st, "alt": alt, "m": m, "bms": bms}
 
 
 # ── B132 挑重點線（PLAN-B132 §2，寫死）────────────────────────────────────────
@@ -309,7 +355,21 @@ def rank(lv: list, price: float, k: int = 8, band: float = 0.12) -> list:
     return cs[:k]
 
 
-def describe(st: Optional[dict], price: float, lv: Optional[list] = None) -> str:
+def bms_text(bm: Optional[dict], price: float) -> str:
+    """B142 大中小一句話"""
+    if not bm:
+        return ""
+    f = lambda x: f"{x:,.0f}"                                         # noqa: E731
+    lg = "／".join(f(x) for x in bm["legs"])
+    brk, back = ("突破", "跌破") if bm.get("d", 1) > 0 else ("跌破", "突破")
+    if not bm["shrink"]:
+        return f"大中小 {lg} 沒有縮水"
+    t = (f"大中小 {lg} 一段比一段短" + (f"、整段 {f(bm['total'])} 比上一級第 1 段 {f(bm['ref'])} 短" if bm["shorter"] else "")
+         + f"——要防 a-b-c 的 c 收尾：{brk} {f(bm['top'])}＝打破縮水（第 3 浪擴延）；{back} {f(bm['last_lo'])}、收破 {f(bm['first_hi'])}＝收斂成立")
+    return t
+
+
+def describe(st: Optional[dict], price: float, lv: Optional[list] = None, bms: Optional[list] = None) -> str:
     """引擎的白話判斷（給網站「引擎（新）」那一行）"""
     if not st:
         return "轉折不夠，還分不出結構"
@@ -349,7 +409,8 @@ def describe(st: Optional[dict], price: float, lv: Optional[list] = None) -> str
                     extra += f"（刺破底線到 {f(r7['刺破最低'])} 又站回）"
         elif r6:
             extra = f"；起推底座 {f(r6[-1])}"
-    return head + f"；現在 {f(price)}，" + pos + extra
+    bt = bms_text((bms or [None])[0], price) if bms else ""
+    return head + f"；現在 {f(price)}，" + pos + extra + (f"；{bt}" if bt else "")
 
 
 # ── B134 引擎自己列劇本（不看她的貼文；只標價位現在站在哪一邊，不預測哪個會贏 △）──────────────
@@ -383,7 +444,7 @@ def _sc(title, tag, now, confirm=None, fail=None, target=None, notes=()):
     return {"title": title, "tag": tag, "now": bool(now), "confirm": confirm, "fail": fail, "target": target, "notes": [n for n in notes if n]}
 
 
-def plan(st: Optional[dict], price: float, lv: Optional[list] = None, name: str = "日線") -> Optional[dict]:
+def plan(st: Optional[dict], price: float, lv: Optional[list] = None, name: str = "日線", bms: Optional[list] = None) -> Optional[dict]:
     """依引擎判的狀態列 2～3 種發展：每種的確認線、失效線、目標都從結構算（重疊線、第二道牆、前高、等幅、箱體、起推底座）。
     now＝現價站在哪一種那邊（不是預測）。回 {state, scen:[{title, tag, now, confirm:[p, 說明], fail, target, notes}], common, fork}"""
     if not st:
@@ -436,6 +497,11 @@ def plan(st: Optional[dict], price: float, lv: Optional[list] = None, name: str 
         sc = [_sc("延續（五段）", f"反向段壓在重疊線 {f(L1)} 下，再{cd} {f(X)}", True, [X, "前一個極值"], [L1, "重疊線"], [eq, eq_n],
                   ["反向段只是第 4 段"]),
               _sc("三段走完", f"帶量實體{cu}重疊線 {f(L1)}（打破 1、4 重疊）", False, [L1, "重疊線"], [X, "前一個極值"], [W[0.382], "第二道牆 0.382"])]
+        bm = (bms or [None])[0]
+        if bm and bm["shrink"]:                                       # B142 大中小縮水
+            bw, kw = ("突破", "跌破") if bm.get("d", 1) > 0 else ("跌破", "突破")
+            sc[0]["notes"].append(f"{bw} {f(bm['top'])}＝打破大中小縮水（第 3 浪擴延）")
+            sc[1]["notes"].append(f"大中小 {'／'.join(f(x) for x in bm['legs'])} 縮水：{kw} {f(bm['last_lo'])}、收破 {f(bm['first_hi'])}＝c 浪收尾")
         return {"state": "S1 還沒碰重疊線", "scen": sc, "common": common, "fork": f"真正分歧｜重疊線 {f(L1)}"}
     if y(price) < y(W[0.382]):
         sc = [_sc("反向續攻", f"往第二道牆 {f(W[0.382])}～{f(W[0.618])}", True, [W[0.382], "第二道牆 0.382"], [L1, "重疊線"], [W[0.5], "第二道牆 0.5"]),
@@ -446,6 +512,11 @@ def plan(st: Optional[dict], price: float, lv: Optional[list] = None, name: str 
                   [W[0.618], "第二道牆 0.618"], [L1, "重疊線"], ["走完再回原方向"]),
               _sc("連過兩道（轉勢）", f"{cu} {f(W[0.618])}、再{cu}前{px} {f(H2)}", False, [W[0.618], "第二道牆 0.618"], [W[0.382], "第二道牆 0.382"], [H2, f"前{px}"],
                   [f"第 3 段量度 {f(r10[0])}" if r10 else "", f"已突破箱頂 {f(r7['箱頂'])}，回測要守" if broke else ""])]
+        bm = (bms or [None])[0]
+        if bm and bm["shrink"]:                                       # B142 大中小縮水 → 遇壓那一種多一句
+            bw, kw = ("突破", "跌破") if bm.get("d", 1) > 0 else ("跌破", "突破")
+            sc[0]["notes"].append(f"大中小 {'／'.join(f(x) for x in bm['legs'])} 縮水：{kw} {f(bm['last_lo'])}、收破 {f(bm['first_hi'])}＝c 浪收尾成立")
+            sc[1]["notes"].append(f"{bw} {f(bm['top'])}＝打破縮水")
         return {"state": "S3 第二道牆裡", "scen": sc, "common": common, "fork": f"真正分歧｜{f(W[0.382])}～{f(W[0.618])} 過不過"}
     sc = [_sc("轉勢", f"守住 {f(W[0.618])}、{cu}前{px} {f(H2)}", True, [H2, f"前{px}"], [W[0.5], "第二道牆 0.5"], [T, "起點"]),
           _sc("假突破", f"跌回第二道牆 {f(W[0.618])} 裡" if u > 0 else f"站回第二道牆 {f(W[0.618])} 裡", False, [W[0.618], "第二道牆 0.618（" + ("跌回" if u > 0 else "站回") + "）"],

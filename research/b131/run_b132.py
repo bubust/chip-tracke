@@ -1,5 +1,6 @@
 """B132 考卷（PLAN-B132.md，2026-11-27 寫死）：引擎 v2（加換組、週線／母級／15 分轉折）＋挑重點線
-python research/b131/run_b132.py [引擎版本，預設 2]（要先有 data/tx_d.csv、data/tx_5m.csv）"""
+python research/b131/run_b132.py [引擎版本，預設 2]（要先有 data/tx_d.csv、data/tx_5m.csv）
+v5（B142）起多給 30 分 K（同一份 5 分 K 合成），R11 大中小用"""
 import json
 import os
 import sys
@@ -15,14 +16,20 @@ rng = np.random.default_rng(132)
 R.rng = np.random.default_rng(1321)
 
 
-V = int(sys.argv[1]) if len(sys.argv) > 1 else 2                     # 引擎版本：2＝B132、3＝B136
+V = int(sys.argv[1]) if len(sys.argv) > 1 else 2                     # 引擎版本：2＝B132、3＝B136、4＝B139、5＝B142
+SITE = "site" in sys.argv[2:]                                         # B142 補：分 K 轉折門檻用網站的（wave/stats.json），預設是引擎內建的
 
 
 def main():
+    if SITE:
+        from wave import intraday as I
+        I.set_params(json.load(open(os.path.join(HERE, "..", "..", "wave", "stats.json"), encoding="utf-8")))
     d, b60 = R.load()
     import pandas as pd
     r5 = pd.read_csv(os.path.join(HERE, "data", "tx_5m.csv"))
-    b15 = R.FD.agg_bars([tuple(x) for x in r5[["ts", "o", "h", "l", "c", "v"]].itertuples(index=False)], "TX", 15)
+    rows5 = [tuple(x) for x in r5[["ts", "o", "h", "l", "c", "v"]].itertuples(index=False)]
+    b15 = R.FD.agg_bars(rows5, "TX", 15)
+    b30 = R.FD.agg_bars(rows5, "TX", 30)
     tdays = list(d.date)
     key = json.load(open(os.path.join(HERE, "key.json"), encoding="utf-8"))["posts"]
     rows = []
@@ -32,7 +39,8 @@ def main():
         if bars is None:
             continue
         q15 = [b for b in b15 if b["time"] + 900 <= cut.timestamp()]
-        out = R.SC.levels(h, l, c, price, bars, d60, b15=q15, v=V)
+        q30 = [b for b in b30 if b["time"] + 1800 <= cut.timestamp()]
+        out = R.SC.levels(h, l, c, price, bars, d60, b15=q15, v=V, b30=q30)
         lv = out["levels"]
         K = [tuple(z) for z in p["levels"]]
         allp = np.array(sorted({x["p"] for x in lv}))
@@ -63,7 +71,7 @@ def main():
             ("recall", "same_dist", "prec_top", "prec_rand8", "prec_near8", "recall_top", "recall_near", "n_eng")}
     res = {"n": len(rows), "mean": mean, "tests": tests, "posts": rows}
     os.makedirs(os.path.join(HERE, "results"), exist_ok=True)
-    json.dump(res, open(os.path.join(HERE, "results", "b132.json" if V == 2 else f"b132_v{V}.json"), "w"), ensure_ascii=False, indent=1, default=float)
+    json.dump(res, open(os.path.join(HERE, "results", ("b132.json" if V == 2 else f"b132_v{V}.json").replace(".json", "_site.json" if SITE else ".json")), "w"), ensure_ascii=False, indent=1, default=float)
     print(json.dumps({k: v for k, v in res.items() if k != "posts"}, ensure_ascii=False, indent=1, default=float))
     for r in rows:
         print(f"{r['label']:10s} 全部 {r['recall']*100:5.1f}%（同距離 {r['same_dist']*100:5.1f}%）｜重點線 8 條中 {sum(t['hit'] for t in r['top'])} 條是她的"
