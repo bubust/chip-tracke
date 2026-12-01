@@ -830,6 +830,7 @@ details.guide[open]>summary::before{content:'▾ ';}
                 <th>自營自行 (張)</th>
                 <th>法人合計 (張)</th>
                 <th>融資增減 (張)</th>
+                <th title="借券賣出餘額增減：增加＝法人借股票來放空（偏空，綠色）、減少＝還券回補。只給參考，沒有算進訊號">借券增減 (張)</th>
                 <th>背離</th>
                 <th>連續買</th>
                 <th>7日累計</th>
@@ -4647,6 +4648,9 @@ function divergenceTag(whale, retail) {
   return '<span style="color:var(--muted);font-size:.78rem">—</span>';
 }
 
+// B141 借券增減：增加＝借股票放空（偏空 → 綠 neg）、減少＝回補（紅 pos）、沒資料灰
+function sblCls(v) { return v == null || v === 0 ? 'muted' : v > 0 ? 'neg' : 'pos'; }
+
 function renderDetail(sid, data) {
   if (!data || !data.length) {
     document.getElementById('detail-metrics').innerHTML =
@@ -4692,6 +4696,11 @@ function renderDetail(sid, data) {
       <div class="lbl">融資增減（今日）</div>
       <div class="val ${rl >= 0 ? 'pos' : 'neg'}">${fmtNum(rl)} 張</div>
     </div>
+    <div class="metric" title="借券賣出餘額增減：增加＝法人借股票來放空（偏空，綠色）、減少＝還券回補。只給參考，沒有算進訊號">
+      <div class="lbl">借券增減（${latest.sbl_lots == null ? '今日' : latest.date}）</div>
+      <div class="val ${sblCls(latest.sbl_lots)}">${latest.sbl_lots == null ? '—' : fmtNum(latest.sbl_lots) + ' 張'}</div>
+      ${latest.sbl_bal_lots == null ? '' : `<div class="muted" style="font-size:.75rem">餘額 ${fmtNum(latest.sbl_bal_lots)} 張</div>`}
+    </div>
     <div class="metric">
       <div class="lbl">7日外資累計</div>
       <div class="val ${c7f >= 0 ? 'pos' : 'neg'}">${fmtNum(c7f)} 張</div>
@@ -4726,6 +4735,7 @@ function renderDetail(sid, data) {
       <td class="${d  >= 0 ? 'pos' : 'neg'}">${fmtNum(d)}</td>
       <td class="${w  >= 0 ? 'pos' : 'neg'}">${fmtNum(w)}</td>
       <td class="${re >= 0 ? 'pos' : 'neg'}">${fmtNum(re)}</td>
+      <td class="${sblCls(r.sbl_lots)}" title="${r.sbl_bal_lots == null ? '' : '借券賣出餘額 ' + fmtNum(r.sbl_bal_lots) + ' 張'}">${r.sbl_lots == null ? '—' : fmtNum(r.sbl_lots)}</td>
       <td>${divergenceTag(w, re)}</td>
       <td class="muted">${cb > 0 ? cb + 'd' : '—'}</td>
       <td class="${c7 >= 0 ? 'pos' : 'neg'}">${fmtNum(c7)}</td>

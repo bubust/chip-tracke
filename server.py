@@ -3767,7 +3767,21 @@ async def api_stock(stock_id: str, days: int = 30):
         records = load_stock_history(stock_id)
     if not records:
         raise HTTPException(status_code=404, detail=f"{stock_id} 尚無資料")
-    return {"stock_id": stock_id, "data": records[-days:]}
+    return {"stock_id": stock_id, "data": attach_sbl(stock_id, records[-days:])}
+
+
+def attach_sbl(stock_id: str, records: list) -> list:
+    """B141：每天附上借券賣出餘額增減／餘額（張，來自大盤解析存的逐檔借券、近 90 個交易日）。只給看，不算進訊號"""
+    try:
+        from wave import data as _wd
+        m = _wd.sbl_by_stock(stock_id)
+    except Exception:     # noqa: BLE001
+        m = {}
+    out = []
+    for r in records:
+        x = m.get(str(r.get("date", "")).replace("-", "")[:8])
+        out.append({**r, "sbl_lots": round(x["chg"] / 1000) if x else None, "sbl_bal_lots": round(x["bal"] / 1000) if x else None})
+    return out
 
 @app.post("/api/stock/{stock_id}/refresh")
 async def api_refresh_stock(stock_id: str, days: int = 30):

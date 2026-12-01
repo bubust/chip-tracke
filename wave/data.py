@@ -572,6 +572,16 @@ def load_sbl(n: int = 61) -> dict:
         return {}
 
 
+def sbl_by_stock(sid: str) -> dict:
+    """B141 個股頁用：{YYYYMMDD: {"chg": 借券賣出餘額增減（股）, "bal": 餘額（股）}}（近 90 個交易日，沒有就空）"""
+    try:
+        with db() as c:
+            return {r[0].replace("-", ""): {"chg": (r[2] or 0) - (r[1] or 0), "bal": r[2] or 0}
+                    for r in c.execute("SELECT date, prev, bal FROM sbl_stock WHERE sid=?", (str(sid),))}
+    except Exception:     # noqa: BLE001
+        return {}
+
+
 def load_credit_keep(n: int = 120) -> list:
     try:
         with db() as c:
