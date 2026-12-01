@@ -143,3 +143,15 @@ def test_b136_engine_floor_fixed_and_pierce():
     p = SC.plan(st, 38500.0, lv)
     assert [x["title"] for x in p["scen"]] == ["出箱", "箱內輪動", "底線斷裂", "跌破箱底"] and p["scen"][2]["now"]
     assert SC.plan(st, 39365.0, lv)["scen"][1]["now"]
+
+
+def test_b139_third_leg():
+    """B139 R10 第 3 段量度（往下一級）：她 11/30 的 42,220＝38,465＋(39,688−35,933)、43,114＝35,933＋(40,900−33,719)"""
+    p60 = [{"p": p, "t": tt, "i": k} for k, (p, tt) in enumerate(((44824, "H"), (33719, "L"), (40900, "H"), (36500, "L"), (38489, "H"),
+                                                                   (35933, "L"), (39688, "H"), (38465, "L"), (41489, "H")))]
+    a = SC.third_leg(p60, 35933.0, 1)
+    assert a["b1"] == 39688 and a["c1"] == 38465 and a["targets"][0] == (1.0, 42220.0)
+    b = SC.third_leg(p60, 33719.0, 1)
+    assert b["b1"] == 40900 and b["c1"] == 35933 and b["targets"][0] == (1.0, 43114.0)
+    assert SC.third_leg(p60, 39688.0, -1) is None                    # 39,688 之後沒有往下的第 1 小段（反向轉折越過起點）
+    assert SC.third_leg(p60[:7], 35933.0, 1) is None                 # 還沒有第 2 小段

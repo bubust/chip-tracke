@@ -86,12 +86,35 @@ def _ma(c, n: int) -> Optional[float]:
     return float(np.mean(c[-n:])) if len(c) >= n else None
 
 
+def third_leg(piv: list, a_p: float, sgn: int) -> Optional[dict]:
+    """B139 R10 第 3 段量度（純函式）：piv＝下一級轉折 [{p, t, i}]（舊→新）；a_p＝這一段的起點價、sgn＝這一段的方向（+1 往上）。
+    第 1 小段終點 b1＝起點之後第一個同方向轉折；第 2 小段終點 c1＝b1 之後最深、沒越過起點的反向轉折；
+    第 3 小段量度＝c1 ± 1、1.618 倍 |b1−起點|（艾略特第 3 浪常見倍數）。條件不合回 None"""
+    y_ = lambda p: sgn * p                                            # noqa: E731
+    ka = max((k for k, q in enumerate(piv) if abs(q["p"] - a_p) <= 0.0005 * a_p), default=None)
+    if ka is None:
+        return None
+    after = piv[ka + 1:]
+    want = "H" if sgn > 0 else "L"
+    kb = next((k for k, q in enumerate(after) if q["t"] == want), None)
+    if kb is None:
+        return None
+    b1 = after[kb]
+    cs = [q for q in after[kb + 1:] if q["t"] != want]
+    if not cs or any(y_(q["p"]) <= y_(a_p) for q in cs):
+        return None
+    c1 = min(cs, key=lambda q: y_(q["p"]))
+    L1_ = abs(b1["p"] - a_p)
+    return {"b1": b1["p"], "c1": c1["p"], "targets": [(k_, round(c1["p"] + sgn * k_ * L1_, 2)) for k_ in (1.0, 1.618)]}
+
+
 def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Optional[list] = None,
-           big: Optional[tuple] = None, b15: Optional[list] = None, v: int = 3) -> dict:
+           big: Optional[tuple] = None, b15: Optional[list] = None, v: int = 4) -> dict:
     """R0～R8 的價位。d_h／d_l／d_c＝日 K（最後一根可以是進行中的）；b60＝60 分 K [{time, high, low, close, volume}]（舊→新，只放收完的）；
     dates60＝每根 60 分 K 屬於哪一天日 K 的 index（跟 d_* 對齊，用來把日線轉折對到 60 分 K）；big＝(h, l, c) 算母級的長日 K（沒給就用 d_*）。
     b15＝15 分 K（v≥2 才用）；v＝1：B131 原版（R0～R8）；v＝2：B132 加 R9 換組、R0 週線／母級／15 分轉折；
-    v＝3：B136 箱體的結構底線固定在出箱門之後第一個墊高的低點，之後刺得更深另外記「刺破最低」（跟舊版 B135 同步）。
+    v＝3：B136 箱體的結構底線固定在出箱門之後第一個墊高的低點，之後刺得更深另外記「刺破最低」（跟舊版 B135 同步）；
+    v＝4：B139 R10 第 3 段量度（往下一級的 60 分小段）、箱頂＝第一個有深回的高點（被突破後箱體還在）。
     回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構}"""
     out = []
 
@@ -198,18 +221,28 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                     base = [q for q in seq if q["i"] < top["i"] and q["t"] != top["t"] and y(top["p"]) - y(q["p"]) >= 0.5 * abs(top["p"] - Xp)]
                     if base:
                         add(base[-1]["p"], "R6", "起推底座")
-                    lows = [q for q in seq if q["i"] > top["i"] and q["t"] != top["t"]]
+                    bk = None                                         # 箱頂被突破的那個轉折（v4）
+                    if v >= 4:                                        # B139：箱頂＝起點之後第一個有深回的高點；後面再創高＝突破，箱體照樣列
+                        for t0 in tops:
+                            nxt = next((q for q in seq if q["i"] > t0["i"] and q["t"] == t0["t"] and y(q["p"]) > y(t0["p"])), None)
+                            span = [q for q in seq if q["i"] > t0["i"] and (nxt is None or q["i"] < nxt["i"]) and q["t"] != t0["t"]]
+                            if span:
+                                lo0 = min(span, key=lambda q: y(q["p"]))
+                                if y(t0["p"]) - y(lo0["p"]) >= 0.382 * abs(t0["p"] - Xp) and y(lo0["p"]) > y(Xp):
+                                    top, bk = t0, nxt
+                                    break
+                    lows = [q for q in seq if q["i"] > top["i"] and q["t"] != top["t"] and (bk is None or q["i"] < bk["i"])]
                     if lows:
                         lo = min(lows, key=lambda q: y(q["p"]))
                         if y(top["p"]) - y(lo["p"]) >= 0.382 * abs(top["p"] - Xp) and y(lo["p"]) > y(Xp):
-                            his = [q for q in seq if q["i"] > lo["i"] and q["t"] == top["t"]]
+                            his = [q for q in seq if q["i"] > lo["i"] and q["t"] == top["t"] and (bk is None or q["i"] < bk["i"])]
                             if his:
                                 hi = max(his, key=lambda q: y(q["p"]))
                                 if y(hi["p"]) < y(top["p"]) and y(hi["p"]) - y(lo["p"]) >= 0.5 * abs(top["p"] - lo["p"]):
                                     add(top["p"], "R7", "箱頂")
                                     add(lo["p"], "R7", "箱底")
                                     add(hi["p"], "R7", "出箱門")
-                                    fl = [q for q in seq if q["i"] > hi["i"] and q["t"] != top["t"]]
+                                    fl = [q for q in seq if q["i"] > hi["i"] and q["t"] != top["t"] and (bk is None or q["i"] < bk["i"])]
                                     if fl and v >= 3:                 # B136：底線＝出箱門之後第一個墊高的低點（固定）；之後刺得更深另外記
                                         add(fl[0]["p"], "R7", "結構底線")
                                         deep = min(fl, key=lambda q: y(q["p"]))
@@ -217,6 +250,17 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                                             add(deep["p"], "R7", "刺破最低")
                                     elif fl:
                                         add(min(fl, key=lambda q: y(q["p"]))["p"], "R7", "結構底線")
+            if v >= 4:                                                # B139 R10 第 3 段量度（往下一級）：這一段裡 60 分的第 1、2 小段 → 第 3 小段 1、1.618 倍
+                def r10(a_p, sgn, tag):
+                    tl = third_leg(s6, a_p, sgn)
+                    if tl:
+                        add(tl["b1"], "R10", tag + "第 1 小段終點（第 4 小段不能碰）")
+                        for k_, v_ in tl["targets"]:
+                            add(v_, "R10", tag + f"第 3 小段 {k_:g} 倍")
+                if st:
+                    r10(st["X"]["p"], -st["d"], "")
+                if alt:
+                    r10(alt["H2"]["p"], alt["d"], "換組")
             if len(j_h2) and len(j_x):                               # R8 套牢區：H2→X 這段的 60 分成交分布
                 k0 = int(j_h2[0]) + int(np.argmax(h6[int(j_h2[0]):]) if st["d"] < 0 else np.argmin(l6[int(j_h2[0]):]))
                 k1 = int(j_x[0]) + int(np.argmin(l6[int(j_x[0]):]) if st["d"] < 0 else np.argmax(h6[int(j_x[0]):]))
@@ -358,7 +402,10 @@ def plan(st: Optional[dict], price: float, lv: Optional[list] = None, name: str 
     common = f"共同事實｜{name} {f(T)}→{f(L1)}→{f(H2)}→{f(X)}" + (f"，之後反向走到 {f(rb)}" if abs(rb - X) > 0 else "")
     r7 = {x["note"]: x["p"] for x in lv or [] if x["rule"] == "R7"}
     r6 = [x["p"] for x in lv or [] if x["rule"] == "R6"]
-    if r7.get("箱底") and r7.get("出箱門") and r7.get("箱頂"):         # 箱體（只有日線有）
+    r10 = sorted({x["p"] for x in lv or [] if x["rule"] == "R10" and "1 倍" in x["note"] and (x["p"] - price) * (-d) > 0},
+                 key=lambda p: abs(p - price))                       # B139 往反向段方向、還沒到的第 3 段量度
+    broke = r7.get("箱頂") and r7.get("箱底") and (price - r7["箱頂"]) * (1 if r7["箱頂"] > r7["箱底"] else -1) > 0
+    if r7.get("箱底") and r7.get("出箱門") and r7.get("箱頂") and not broke:   # 箱體（只有日線有；突破箱頂以後回到 S 狀態）
         lo, hi, top, fl = r7["箱底"], r7["出箱門"], r7["箱頂"], r7.get("結構底線")
         b = lambda p: (p - lo) * (1 if top > lo else -1)               # noqa: E731  箱子往上推為正
         inner = fl if fl is not None else lo
@@ -397,7 +444,8 @@ def plan(st: Optional[dict], price: float, lv: Optional[list] = None, name: str 
     if y(price) < y(W[0.618]):
         sc = [_sc("遇壓折返（大 B 波）" if u > 0 else "遇撐反彈（大 B 波）", f"在第二道牆 {f(W[0.382])}～{f(W[0.618])} 量縮" + ("折返" if u > 0 else "止跌"), False, [W[0.382], "第二道牆 0.382（" + ("跌回" if u > 0 else "站回") + "）"],
                   [W[0.618], "第二道牆 0.618"], [L1, "重疊線"], ["走完再回原方向"]),
-              _sc("連過兩道（轉勢）", f"{cu} {f(W[0.618])}、再{cu}前{px} {f(H2)}", False, [W[0.618], "第二道牆 0.618"], [W[0.382], "第二道牆 0.382"], [H2, f"前{px}"])]
+              _sc("連過兩道（轉勢）", f"{cu} {f(W[0.618])}、再{cu}前{px} {f(H2)}", False, [W[0.618], "第二道牆 0.618"], [W[0.382], "第二道牆 0.382"], [H2, f"前{px}"],
+                  [f"第 3 段量度 {f(r10[0])}" if r10 else "", f"已突破箱頂 {f(r7['箱頂'])}，回測要守" if broke else ""])]
         return {"state": "S3 第二道牆裡", "scen": sc, "common": common, "fork": f"真正分歧｜{f(W[0.382])}～{f(W[0.618])} 過不過"}
     sc = [_sc("轉勢", f"守住 {f(W[0.618])}、{cu}前{px} {f(H2)}", True, [H2, f"前{px}"], [W[0.5], "第二道牆 0.5"], [T, "起點"]),
           _sc("假突破", f"跌回第二道牆 {f(W[0.618])} 裡" if u > 0 else f"站回第二道牆 {f(W[0.618])} 裡", False, [W[0.618], "第二道牆 0.618（" + ("跌回" if u > 0 else "站回") + "）"],

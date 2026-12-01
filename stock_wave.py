@@ -1098,22 +1098,31 @@ def big_frame(t: dict, price: float, full: Optional[float] = None, lows: Optiona
         # → 「5-1-3 起推」還是「35,933～40,900 大箱體震盪築底」；60 分三道門：出箱 39,688、結構底線 39,003、升級 40,900
         wk382 = T - 0.382 * (T - full) if full else None
         bx = {**box, "wk382": round(wk382, 2) if wk382 else None,
-              "state": "up" if price >= rb else "gate" if price >= box["hi"] else "fall" if (box.get("floor") is not None and price < box["floor"])
+              "state": "up" if price >= box["top"] else "gate" if price >= box["hi"] else "fall" if (box.get("floor") is not None and price < box["floor"])
               else "pierce" if box.get("pierce") else "in"}
+        c3 = box.get("c3")                                            # B139 她 11/30：60 分細微波第 3 段、日線 5-1-3
+        bx["t60"] = round(c3 + (box["hi"] - box["lo"]), 2) if c3 is not None and c3 > box["lo"] else None   # 60 分第 3 小段＝第 1 小段等幅
+        bx["t513"] = round(box["lo"] + (box["top"] - ext), 2)         # 日線 5-1-3＝5-1-1 等幅
         ki = next(i for i, x in enumerate(lines) if x.startswith("現在 "))
         b_ = bx
-        lines.insert(ki + 1, f"箱體（她 11/26）：{f(ext)}→{f(rb)} 先按 5-1-1 追蹤，{f(rb)}→{f(b_['lo'])} 刺穿 0.618 後收腳（低點從 {f(ext)} 墊高）＝5-1-2；"
-                             f"接下來分辨「直接走 5-1-3 主推」還是「留在 {f(b_['lo'])}～{f(rb)} 大箱體震盪築底」——"
-                             f"站穩 {f(w382)}、突破 {f(rb)} 停留接受、回測不退回 {f(rb)} 下＝5-1-3，往 {f(w5)}、{f(w618)}；"
-                             f"{f(w382)}～{f(rb)} 推進減速、來回重疊、突破留不住＝大箱體。"
+        lines.insert(ki + 1, f"箱體（她 11/26）：{f(ext)}→{f(b_['top'])} 先按 5-1-1 追蹤，{f(b_['top'])}→{f(b_['lo'])} 刺穿 0.618 後收腳（低點從 {f(ext)} 墊高）＝5-1-2；"
+                             f"接下來分辨「直接走 5-1-3 主推」還是「留在 {f(b_['lo'])}～{f(b_['top'])} 大箱體震盪築底」——"
+                             f"站穩 {f(w382)}、突破 {f(b_['top'])} 停留接受、回測不退回 {f(b_['top'])} 下＝5-1-3，往 {f(w5)}、{f(w618)}；"
+                             f"{f(w382)}～{f(b_['top'])} 推進減速、來回重疊、突破留不住＝大箱體。"
                              + (f"週線 0.382 {f(b_['wk382'])} 與 {f(L1)} 是拉回不可再失守的結構" if b_["wk382"] else ""))
         s_ = bx["state"]
-        stt = (f"站上 {f(rb)}：要停留接受、回測不退回才算 5-1-3" if s_ == "up" else
-               f"過了出箱驗證門 {f(b_['hi'])}，往 {f(w382)}→{f(rb)}" if s_ == "gate" else
+        if s_ == "up":
+            lines.insert(ki + 2, f"推升（她 11/30）：站上箱頂 {f(b_['top'])}＝日線 5-1-3 推升、60 分細微波第 3 段"
+                                 + (f"（{f(b_['lo'])}→{f(b_['hi'])}→{f(c3)}→）" if c3 else "") + "；"
+                                 + (f"60 分第 3 段等幅 {f(bx['t60'])}（主波段滿足 {f(w5)}～{f(bx['t60'])}）、" if bx["t60"] else "")
+                                 + f"日線 5-1-3 等幅 {f(bx['t513'])}～{f(w618)} → {f(H2)}；是 5-1-3 還是週 K 大 B 波，要看 {f(w5)}～{f(w618)} 與 {f(H2)} 的反應，偏多看待。"
+                                 f"回測守箱頂 {f(b_['top'])}（舊壓力變支撐）；跌破 60 分第 1 小段高點 {f(b_['hi'])}＝第 4 段碰第 1 段，這段推升不成立")
+        stt = (f"站上箱頂 {f(b_['top'])}（最高 {f(rb)}）＝日線 5-1-3 推升、60 分細微波第 3 段在走；看 {f(w5)}～{f(w618)} 與 {f(H2)} 的反應決定是 5-1-3 還是週 K 大 B 波，偏多看待" if s_ == "up" else
+               f"過了出箱驗證門 {f(b_['hi'])}，往 {f(w382)}→{f(b_['top'])}" if s_ == "gate" else
                f"在 {f(b_['floor'] or b_['lo'])}～{f(b_['hi'])} 的小箱體裡輪動" if s_ == "in" else
                f"刺破結構底線 {f(b_['floor'])}（最低 {f(b_['pierce'])}）又站回，還在小箱體——60 分實體收破、反抽站不回才算斜率斷裂" if s_ == "pierce" else
                f"跌破結構底線 {f(b_['floor'])}，急攻斜率斷裂、退回大箱體")
-        st = f"{f(rb)}→{f(b_['lo'])} 收腳（5-1-2）；{stt}"
+        st = f"{f(b_['top'])}→{f(b_['lo'])} 收腳（5-1-2）；{stt}"
         lines[ki] = f"現在 {f(price)}：{st}"
     return {"T": T, "L1": L1, "H2": H2, "ext": ext, "rb": rb, "w2": [(r, round(v, 2)) for r, v in w2], "clock": clock, "supply": supply or [], "pull": pull, "box": bx,
             "band": [round(v, 2) for v in band] if band else None, "ext_band": [round(v, 2) for v in ext_band] if ext_band else None,
@@ -1348,7 +1357,8 @@ def frame_tfs(fr: dict, price: float, piv: dict, ma5: dict) -> dict:
                            "when": ([f"🧱 現價在套牢區 {f(sup[0]['lo'])}～{f(sup[0]['hi'])} 裡（平均成本 {f(sup[0]['vwap'])}），開高容易湧出解套賣壓"] if sup else [])},
                    "tiles": {"up": tile(ups[0][0], ups[0][1], "過不去＝短線先休息") if ups else None,
                              "down": tile(below[0][0], below[0][1], "跌破先鎖利") if below else None,
-                             "stop": tile(L1, "第一道牆", "收在下面＝反彈失敗")}}
+                             "stop": (tile(fr["box"]["top"], "舊箱頂", "跌回下面＝假突破") if (fr.get("box") or {}).get("state") == "up"
+                                      else tile(L1, "第一道牆", "收在下面＝反彈失敗"))}}
     # B127：每個週期一句位置＋怎麼進出場＋詳細解說（給三段版面）
     pull = fr.get("pull")
     lines = fr["lines"]
@@ -1419,37 +1429,65 @@ def frame_tfs(fr: dict, price: float, piv: dict, ma5: dict) -> dict:
                            {"k": "short", "tag": "失敗", "t": o6["map"]["versions"][1]["notes"][0]}]
         bx = fr.get("box")
         if bx and not pull:                                           # B130 她 11/26 補充 60 分：三道邊界
-            lo, hi, fl = bx["lo"], bx["hi"], bx.get("floor")
+            lo, hi, fl, tp_ = bx["lo"], bx["hi"], bx.get("floor"), bx["top"]
             o6["map"]["title"] = f"{f(lo)} 起急攻｜60 分三道邊界"
-            o6["map"]["sub"] = f"出箱驗證門 {f(hi)}；結構底線 {f(fl) if fl else '—'}；波段升級門 {f(rb)}"
-            o6["map"]["lines"] = ([{"p": rb, "label": f"升級門 {f(rb)}", "kind": "up2"}, {"p": hi, "label": f"出箱門 {f(hi)}", "kind": "up"}]
+            o6["map"]["sub"] = f"出箱驗證門 {f(hi)}；結構底線 {f(fl) if fl else '—'}；波段升級門 {f(tp_)}"
+            o6["map"]["lines"] = ([{"p": tp_, "label": f"升級門 {f(tp_)}", "kind": "up2"}, {"p": hi, "label": f"出箱門 {f(hi)}", "kind": "up"}]
                                   + ([{"p": fl, "label": f"結構底線 {f(fl)}", "kind": "down"}] if fl else []))
             o6["map"]["versions"] = [
                 {"title": "出箱", "tag": "橫台成為中繼底座", "now": price >= hi,
-                 "pts": [{"p": fl or lo, "label": ""}, {"p": hi, "label": ""}, {"p": hi + 0.3 * (rb - hi), "label": "突破"}, {"p": hi + 0.1 * (rb - hi), "label": "回測"},
-                         {"p": rb, "label": f(rb)}],
-                 "notes": [f"帶量突破 {f(hi)} 並在箱外停留", f"回測守住，往 {f(w382)}→{f(rb)}"]},
+                 "pts": [{"p": fl or lo, "label": ""}, {"p": hi, "label": ""}, {"p": hi + 0.3 * (tp_ - hi), "label": "突破"}, {"p": hi + 0.1 * (tp_ - hi), "label": "回測"},
+                         {"p": tp_, "label": f(tp_)}],
+                 "notes": [f"帶量突破 {f(hi)} 並在箱外停留", f"回測守住，往 {f(w382)}→{f(tp_)}"]},
                 {"title": "箱內輪動", "tag": "刺過留不住", "now": price < hi and (fl is None or price >= fl),
                  "pts": [{"p": fl or lo, "label": ""}, {"p": hi, "label": ""}, {"p": (hi + (fl or lo)) / 2, "label": ""}, {"p": hi, "label": ""},
                          {"p": (hi + (fl or lo)) / 2, "label": "箱內"}],
                  "notes": [f"刺過 {f(hi)} 留不住又滑回箱內", "等出箱或跌破底線再說"]},
                 {"title": "斜率斷裂", "tag": "日線退回大箱體", "now": fl is not None and price < fl,
                  "pts": [{"p": hi, "label": ""}, {"p": fl or lo, "label": ""}, {"p": (fl or lo) - 0.2 * (hi - lo), "label": "破底線"}, {"p": lo, "label": f(lo)}],
-                 "notes": [f"60 分實體收破 {f(fl) if fl else '底線'}、反抽站不回", f"日線退回 {f(lo)}～{f(rb)} 大箱體"]}]
+                 "notes": [f"60 分實體收破 {f(fl) if fl else '底線'}、反抽站不回", f"日線退回 {f(lo)}～{f(tp_)} 大箱體"]}]
             o6["map"]["common"] = f"共同事實｜{f(lo)} 起急攻到 {f(hi)}"
             o6["map"]["fork"] = f"真正分歧｜出箱（{f(hi)}）還是斷裂（{f(fl) if fl else '底線'}）"
-            o6["tiles"] = {"up": tile(hi, "出箱驗證門", "帶量突破、回測守住＝出箱") if hi > price else tile(rb, "波段升級門", "站穩不重疊＝5-1-3"),
+            o6["tiles"] = {"up": tile(hi, "出箱驗證門", "帶量突破、回測守住＝出箱") if hi > price else tile(tp_, "波段升級門", "站穩不重疊＝5-1-3"),
                            "down": tile(fl, "結構底線", "60 分實體收破＝斜率斷裂") if fl and fl < price else tile(lo, "5-1-2 低點", "跌破＝看法作廢"),
-                           "stop": tile(rb, "波段升級門", "站穩、回測不重疊＝5-1-3")}
+                           "stop": tile(tp_, "波段升級門", "站穩、回測不重疊＝5-1-3")}
             pc = bx.get("pierce")
             o6["where"] = (f"60 分：{f(lo)} 起急攻到 {f(hi)}，現在 {f(price)}"
                            + ((f"——刺破結構底線 {f(fl)}（最低 {f(pc)}）又站回，還在小箱體" if pc else "——在小箱體裡") if price < hi and (fl is None or price >= fl)
                               else f"——跌破結構底線 {f(fl)}" if fl is not None and price < fl else ""))
             if pc:
                 o6["map"]["versions"][1]["notes"].append(f"刺破 {f(fl)} 到 {f(pc)} 又站回")
-            o6["plays"] = [{"k": "long", "tag": "出箱才追", "t": f"帶量突破 {f(hi)}、箱外停留、回測守住才順勢做多，目標 {f(w382)}→{f(rb)}"},
+            o6["plays"] = [{"k": "long", "tag": "出箱才追", "t": f"帶量突破 {f(hi)}、箱外停留、回測守住才順勢做多，目標 {f(w382)}→{f(tp_)}"},
                            {"k": "short", "tag": "底線", "t": f"60 分實體收破 {f(fl) if fl else '箱底'} 且反抽站不回＝急攻斜率斷裂，先下車"}]
-        o6["detail"] = pick("壓回", "箱體")                           # 套牢區已經在圖下面那行（不重複）
+        if bx and not pull and bx.get("state") == "up":                # B139 她 11/30：60 分細微波第 3 段（站上箱頂以後）
+            lo, hi, tp_, c3, t60 = bx["lo"], bx["hi"], bx["top"], bx.get("c3"), bx.get("t60")
+            o6["map"]["title"] = f"{f(lo)} 起｜60 分細微波第 3 段"
+            o6["map"]["sub"] = (f"第 1 小段 {f(lo)}→{f(hi)}、第 2 小段 →{f(c3)}，現在第 3 小段" if c3 else f"第 1 小段 {f(lo)}→{f(hi)}，現在往上推")
+            o6["map"]["path"] = [{"p": lo, "label": "起點"}, {"p": hi, "label": "1"}] + ([{"p": c3, "label": "2"}] if c3 else []) + \
+                                ([{"p": bx["brk"], "label": "3?"}] if bx.get("brk") and abs(bx["brk"] - price) > 0.001 * price else []) + [{"p": price, "label": "現在", "now": True}]
+            o6["map"]["lines"] = ([{"p": t60, "label": f"第 3 段等幅 {f(t60)}", "kind": "up2"}] if t60 else []) + \
+                                 [{"p": w5, "label": f"第二道牆 0.5 {f(w5)}", "kind": "up"}, {"p": tp_, "label": f"舊箱頂 {f(tp_)}", "kind": "down"},
+                                  {"p": hi, "label": f"60 分第 1 小段高點 {f(hi)}", "kind": "down2"}]
+            o6["map"]["versions"] = [
+                {"title": "第 3 段推升", "tag": f"回測守 {f(tp_)}、往 {f(w5)}" + (f"～{f(t60)}" if t60 else ""), "now": price >= tp_,
+                 "pts": [{"p": lo, "label": ""}, {"p": hi, "label": ""}, {"p": c3 or (lo + hi) / 2, "label": ""}, {"p": t60 or w5, "label": "3"}],
+                 "notes": [f"回測不退回舊箱頂 {f(tp_)}（舊壓力變支撐）", f"60 分主波段滿足 {f(w5)}" + (f"～{f(t60)}" if t60 else "")]},
+                {"title": "回到箱內", "tag": f"跌回 {f(tp_)} 下站不回", "now": hi <= price < tp_,
+                 "pts": [{"p": hi, "label": ""}, {"p": tp_ + 0.03 * (tp_ - lo), "label": ""}, {"p": (tp_ + hi) / 2, "label": "回箱"}],
+                 "notes": ["突破留不住＝假突破", f"箱內 {f(hi)}～{f(tp_)} 再整理"]},
+                {"title": "第 4 段碰第 1 段", "tag": f"跌破 {f(hi)}", "now": price < hi,
+                 "pts": [{"p": tp_, "label": ""}, {"p": hi - 0.05 * (hi - lo), "label": "4 碰 1"}],
+                 "notes": [f"跌破 60 分第 1 小段高點 {f(hi)}", "這段推升不成立，反彈可能結束"]}]
+            o6["map"]["common"] = f"共同事實｜{f(lo)} 起：{f(hi)}（1）→" + (f"{f(c3)}（2）→" if c3 else "") + f"站上 {f(tp_)}"
+            o6["map"]["fork"] = f"真正分歧｜回測 {f(tp_)} 守不守、第 4 段會不會碰 {f(hi)}"
+            o6["tiles"] = {"up": tile(t60, "60 分第 3 段等幅", "主波段滿足區") if t60 and t60 > price else tile(w5, "第二道牆 0.5", "下一個目標"),
+                           "down": tile(tp_, "舊箱頂", "回測要守（舊壓力變支撐）") if tp_ < price else tile(hi, "第 1 小段高點", "跌破＝4 碰 1"),
+                           "stop": tile(hi, "60 分第 1 小段高點", "跌破＝第 4 段碰第 1 段")}
+            o6["where"] = f"60 分：細微波第 3 段在走——{f(lo)}→{f(hi)}" + (f"→{f(c3)}" if c3 else "") + f"→站上 {f(tp_)}，現在 {f(price)}"
+            o6["plays"] = [{"k": "long", "tag": "續抱", "t": f"回測守住舊箱頂 {f(tp_)} 續抱；目標 {f(w5)}" + (f"～{f(t60)}（60 分主波段滿足）" if t60 else "")},
+                           {"k": "wait", "tag": "鎖利", "t": f"跌回 {f(tp_)} 下站不回先下車"},
+                           {"k": "short", "tag": "改判", "t": f"跌破 {f(hi)}＝第 4 段碰第 1 段，這段推升不成立"}]
+        o6["detail"] = pick("壓回", "箱體", "推升")                         # 套牢區已經在圖下面那行（不重複）
     for tf in ("30m", "15m"):
         if tf not in out:
             continue
@@ -1517,38 +1555,69 @@ def frame_views(card: dict, fr: dict, price: float) -> dict:
                                + [{"p": w382, "label": f"第二道牆 {f(w382)}", "kind": "up"}, {"p": L1, "label": f"頸線 {f(L1)}", "kind": "down"},
                                   {"p": base, "label": f"起推底座 {f(base)}", "kind": "down2"}]]}
     bx = fr.get("box")
-    if bx and not pull:                                               # B130 她 11/26：5-1-3 起推 vs 大箱體震盪築底
+    if bx and not pull and bx.get("state") != "up":                    # B130 她 11/26：5-1-3 起推 vs 大箱體震盪築底
         w5, w618 = fr["w2"][1][1], fr["w2"][2][1]
-        lo, hi, fl, wk = bx["lo"], bx["hi"], bx.get("floor"), bx.get("wk382")
+        lo, hi, fl, wk, tp_ = bx["lo"], bx["hi"], bx.get("floor"), bx.get("wk382"), bx["top"]
         guard = sorted([v for v in (wk, L1) if v], reverse=True)
         gtxt = "～".join(f(v) for v in sorted(guard)) if guard else f(lo)
-        v1["where"] = (f"日線：{f(ext)}→{f(rb)}（5-1-1 暫定）→{f(lo)}（5-1-2 收腳：低點墊高、收回 {f(L1)}），現在 {f(price)}——"
-                       f"接下來是「5-1-3 起推」還是「{f(lo)}～{f(rb)} 大箱體震盪築底」")
+        v1["where"] = (f"日線：{f(ext)}→{f(tp_)}（5-1-1 暫定）→{f(lo)}（5-1-2 收腳：低點墊高、收回 {f(L1)}），現在 {f(price)}——"
+                       f"接下來是「5-1-3 起推」還是「{f(lo)}～{f(tp_)} 大箱體震盪築底」")
         v1["plays"] = [
             {"k": "long", "tag": "拉回做多", "t": f"拉回守住 {gtxt}（週線 0.382＋結構邊界，不可再失守）出現收腳才接；停損放 {f(lo)} 下面"},
-            {"k": "wait", "tag": "升級門", "t": f"站穩 {f(w382)}、突破 {f(rb)} 停留接受、回測不退回 {f(rb)} 下＝5-1-3，波段往 {f(w5)}、{f(w618)}"},
-            {"k": "short", "tag": "箱頂不追", "t": f"{f(w382)}～{f(rb)} 推進減速、來回重疊、突破留不住＝大箱體，箱頂不追"}]
-        v1["tiles"] = {"up": tile(rb, "波段升級門", "站穩、回測不破＝5-1-3") if rb > price else tile(w5, "第二道牆 0.5", "下一個目標"),
+            {"k": "wait", "tag": "升級門", "t": f"站穩 {f(w382)}、突破 {f(tp_)} 停留接受、回測不退回 {f(tp_)} 下＝5-1-3，波段往 {f(w5)}、{f(w618)}"},
+            {"k": "short", "tag": "箱頂不追", "t": f"{f(w382)}～{f(tp_)} 推進減速、來回重疊、突破留不住＝大箱體，箱頂不追"}]
+        v1["tiles"] = {"up": tile(tp_, "波段升級門", "站穩、回測不破＝5-1-3") if tp_ > price else tile(w5, "第二道牆 0.5", "下一個目標"),
                        "down": tile(guard[0], "結構邊界", "拉回不可再失守") if guard and guard[0] < price else tile(lo, "5-1-2 低點", "跌破＝看法作廢"),
                        "stop": tile(lo, "5-1-2 低點", "跌破＝箱體也守不住")}
         v1["scen"] = [
-            {"title": "① 5-1-3 起推", "tag": "35,933 的爆量長下影已把 5-1-2 洗完".replace("35,933", f(lo)), "now": price >= rb,
-             "pts": [{"p": lo, "label": ""}, {"p": rb, "label": "突破"}, {"p": rb - 0.1 * (rb - lo), "label": "回測"}, {"p": w618, "label": "5-1-3"}],
-             "notes": [f"站穩 {f(w382)}、突破 {f(rb)} 停留接受", f"回測不退回 {f(rb)} 下（推進乾淨、60 分不重疊）", f"波段往 {f(w5)}→{f(w618)}"]},
-            {"title": "② 大箱體震盪築底", "tag": f"{f(lo)}～{f(rb)} 來回換手", "now": price < rb,
-             "pts": [{"p": lo, "label": ""}, {"p": rb - 0.05 * (rb - lo), "label": ""}, {"p": lo + 0.3 * (rb - lo), "label": ""}, {"p": rb - 0.1 * (rb - lo), "label": ""},
-                     {"p": lo + 0.4 * (rb - lo), "label": "箱內"}],
-             "notes": [f"萬點下跌的套牢賣壓還要時間消化", f"{f(w382)}～{f(rb)} 減速、重疊、突破留不住", "退回原交換區來回"]}]
+            {"title": "① 5-1-3 起推", "tag": "35,933 的爆量長下影已把 5-1-2 洗完".replace("35,933", f(lo)), "now": price >= tp_,
+             "pts": [{"p": lo, "label": ""}, {"p": tp_, "label": "突破"}, {"p": tp_ - 0.1 * (tp_ - lo), "label": "回測"}, {"p": w618, "label": "5-1-3"}],
+             "notes": [f"站穩 {f(w382)}、突破 {f(tp_)} 停留接受", f"回測不退回 {f(tp_)} 下（推進乾淨、60 分不重疊）", f"波段往 {f(w5)}→{f(w618)}"]},
+            {"title": "② 大箱體震盪築底", "tag": f"{f(lo)}～{f(tp_)} 來回換手", "now": price < tp_,
+             "pts": [{"p": lo, "label": ""}, {"p": tp_ - 0.05 * (tp_ - lo), "label": ""}, {"p": lo + 0.3 * (tp_ - lo), "label": ""}, {"p": tp_ - 0.1 * (tp_ - lo), "label": ""},
+                     {"p": lo + 0.4 * (tp_ - lo), "label": "箱內"}],
+             "notes": [f"萬點下跌的套牢賣壓還要時間消化", f"{f(w382)}～{f(tp_)} 減速、重疊、突破留不住", "退回原交換區來回"]}]
         v1["common"] = f"共同事實｜{f(ext)} 起第一段日線回升，{f(lo)} 收腳、低點墊高"
-        v1["fork"] = f"真正分歧｜{f(rb)} 能不能站穩（5-1-3）還是在 {f(w382)}～{f(rb)} 鈍化（箱體）"
-        v1["flip"] = f"改判：突破 {f(rb)} 停留、回測不破＝5-1-3；跌破 {gtxt}＝結構失守；跌破 {f(lo)}＝連箱體都守不住"
-        v1["map"] = {**mp, "title": f"{f(ext)} 起｜5-1-3 起推，還是大箱體震盪？", "sub": f"箱體 {f(lo)}～{f(rb)}；升級門 {f(rb)}；結構邊界 {gtxt}",
-                     "path": [x for x in mp.get("path") or [] if not x.get("now") and x["p"] != rb and x.get("label") != "反彈高"]
-                             + [{"p": rb, "label": "5-1-1？"}, {"p": lo, "label": "5-1-2？"}] + ([{"p": hi, "label": ""}] if abs(hi - price) > 0.002 * price else [])
+        v1["fork"] = f"真正分歧｜{f(tp_)} 能不能站穩（5-1-3）還是在 {f(w382)}～{f(tp_)} 鈍化（箱體）"
+        v1["flip"] = f"改判：突破 {f(tp_)} 停留、回測不破＝5-1-3；跌破 {gtxt}＝結構失守；跌破 {f(lo)}＝連箱體都守不住"
+        v1["map"] = {**mp, "title": f"{f(ext)} 起｜5-1-3 起推，還是大箱體震盪？", "sub": f"箱體 {f(lo)}～{f(tp_)}；升級門 {f(tp_)}；結構邊界 {gtxt}",
+                     "path": [x for x in mp.get("path") or [] if not x.get("now") and x["p"] != tp_ and x.get("label") != "反彈高"]
+                             + [{"p": tp_, "label": "5-1-1？"}, {"p": lo, "label": "5-1-2？"}] + ([{"p": hi, "label": ""}] if abs(hi - price) > 0.002 * price else [])
                              + [{"p": price, "label": "現在", "now": True}],
-                     "lines": [{"p": w5, "label": f"0.5 {f(w5)}", "kind": "up2"}, {"p": rb, "label": f"升級門 {f(rb)}", "kind": "up"}]
+                     "lines": [{"p": w5, "label": f"0.5 {f(w5)}", "kind": "up2"}, {"p": tp_, "label": f"升級門 {f(tp_)}", "kind": "up"}]
                               + ([{"p": guard[0], "label": f"結構邊界 {f(guard[0])}", "kind": "down"}] if guard else [])
                               + [{"p": lo, "label": f"箱底 {f(lo)}", "kind": "down2"}]}
+    if bx and not pull and bx.get("state") == "up":                    # B139 她 11/30：站上箱頂＝日線 5-1-3 推升 vs 週 K 大 B 波
+        w5, w618 = fr["w2"][1][1], fr["w2"][2][1]
+        lo, hi, tp_, c3, t60, t513 = bx["lo"], bx["hi"], bx["top"], bx.get("c3"), bx.get("t60"), bx.get("t513")
+        tg = sorted(v for v in (w5, t60, t513, w618, H2) if v and v > price)
+        v1["where"] = (f"日線：{f(ext)}→{f(tp_)}（5-1-1）→{f(lo)}（5-1-2）→ 站上 {f(tp_)} 走 5-1-3，60 分細微波第 3 段在走；"
+                       f"現在 {f(price)}——是 5-1-3 還是週 K 大 B 波，要看 {f(w5)}～{f(w618)} 與 {f(H2)} 的反應，偏多看待")
+        v1["plays"] = [
+            {"k": "long", "tag": "續抱", "t": f"回測守住舊箱頂 {f(tp_)}（舊壓力變支撐）續抱；目標 " + "→".join(f(v) for v in tg[:4])},
+            {"k": "wait", "tag": "看反應", "t": f"{f(w5)}～{f(w618)}、{f(H2)}：延伸、保留突破成果＝5-1-3；在壓力帶量縮、三折鈍化＝週 K 大 B 波"},
+            {"k": "short", "tag": "改判", "t": f"跌回 {f(tp_)} 下站不回＝假突破回箱；跌破 {f(hi)}（60 分第 1 小段高點）＝第 4 段碰第 1 段"}]
+        v1["tiles"] = {"up": tile(tg[0], "60 分主波段滿足" if tg[0] in (w5, t60) else "目標", "到了看反應") if tg else None,
+                       "down": tile(tp_, "舊箱頂", "回測要守"), "stop": tile(hi, "60 分第 1 小段高點", "跌破＝4 碰 1")}
+        v1["scen"] = [
+            {"title": "① 日線 5-1-3 推升", "tag": f"過 {f(w5)}～{f(w618)}、往 {f(H2)}", "now": price >= tp_,
+             "pts": [{"p": ext, "label": ""}, {"p": tp_, "label": ""}, {"p": lo, "label": ""}, {"p": price, "label": ""}, {"p": max(t513, w618), "label": "5-1-3"}],
+             "notes": [f"回測不退回 {f(tp_)}", (f"60 分第 3 段等幅 {f(t60)}、" if t60 else "") + f"日線 5-1-3 等幅 {f(t513)}"]},
+            {"title": "② 週 K 大 B 波", "tag": f"在 {f(w5)}～{f(w618)}／{f(H2)} 遇壓折返", "now": False,
+             "pts": [{"p": ext, "label": ""}, {"p": tp_, "label": ""}, {"p": lo, "label": ""}, {"p": w5, "label": "遇壓"}, {"p": lo - 0.1 * (tp_ - lo), "label": "C"}],
+             "notes": ["壓力帶量縮、三折鈍化", "彈完再殺大 C"]},
+            {"title": "③ 假突破", "tag": f"跌回 {f(tp_)} 下站不回", "now": price < tp_,
+             "pts": [{"p": lo, "label": ""}, {"p": tp_ + 0.03 * (tp_ - lo), "label": ""}, {"p": (tp_ + lo) / 2, "label": "回箱"}],
+             "notes": [f"回到 {f(lo)}～{f(tp_)} 箱內", f"跌破 {f(hi)}＝4 碰 1"]}]
+        v1["common"] = f"共同事實｜{f(ext)} 起第一段日線回升，{f(lo)} 收腳後站上 {f(tp_)}"
+        v1["fork"] = f"真正分歧｜{f(w5)}～{f(w618)} 與 {f(H2)} 的反應：延伸（5-1-3）還是鈍化（大 B 波）"
+        v1["flip"] = f"改判：跌回 {f(tp_)} 下站不回＝假突破；跌破 {f(hi)}＝第 4 段碰第 1 段；站穩 {f(w618)}、攻回 {f(H2)}＝5-1-3 確認"
+        v1["map"] = {**mp, "title": f"{f(ext)} 起｜站上 {f(tp_)}：日線 5-1-3，還是週 K 大 B？",
+                     "sub": f"60 分細微波第 3 段：{f(lo)}→{f(hi)}" + (f"→{f(c3)}" if c3 else "") + f"→現在；目標 " + "、".join(f(v) for v in tg[:3]),
+                     "path": [x for x in mp.get("path") or [] if not x.get("now") and abs(x["p"] - price) > 1]
+                             + [{"p": price, "label": "現在", "now": True}],
+                     "lines": [{"p": w618, "label": f"第二道牆 0.618 {f(w618)}", "kind": "up2"}, {"p": w5, "label": f"第二道牆 0.5 {f(w5)}", "kind": "up"},
+                               {"p": tp_, "label": f"舊箱頂 {f(tp_)}", "kind": "down"}, {"p": hi, "label": f"60 分第 1 小段高點 {f(hi)}", "kind": "down2"}]}
     views = {"1d": v1}
     for tf, tv in (card.get("tfs") or {}).items():
         m = tv["map"]

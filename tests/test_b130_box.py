@@ -91,3 +91,24 @@ def test_b135_floor_fixed_and_pierce():
     assert fr["box"]["state"] == "pierce" and "刺破結構底線 39,003（最低 38,801）又站回" in fr["status"]
     fr2 = W.big_frame(t, 38900.0, 17015.0, lows=[31740.0, 39442.0], leg=(35933.0, 39688.0), box=box)
     assert fr2["box"]["state"] == "fall" and "跌破結構底線 39,003" in fr2["status"]
+
+
+def test_b139_breakout_up():
+    """她 11/30：站上箱頂 40,900＝日線 5-1-3 推升、60 分細微波第 3 段（35,933→39,688→38,465→）；
+    目標 60 分等幅 42,220（38,465＋3,755）、日線 5-1-3 等幅 43,114（35,933＋7,181）；回測守 40,900、改判 39,688"""
+    t = W.structure(W.merge_pause(X.DAILY), X.H60 + [{"p": 41489, "t": "H"}], 41137.0, 39860.0, 39000.0, X.LB, full=17015.0)
+    box = {"top": 40900.0, "lo": 35933.0, "hi": 39688.0, "floor": 38465.0, "pierce": None, "c3": 38465.0, "brk": 41489.0}
+    fr = W.big_frame(t, 41137.0, 17015.0, lows=[31740.0, 39442.0], leg=(38465.0, 41489.0), box=box)
+    b = fr["box"]
+    assert b["state"] == "up" and b["t60"] == 42220 and b["t513"] == 43114
+    assert "站上箱頂 40,900" in fr["status"] and "5-1-3" in fr["status"] and any(x.startswith("推升（她 11/30）") for x in fr["lines"])
+    c = W.plan_card({**t, "frame": fr}, 41137.0)
+    p60 = [{"p": p, "t": tt} for p, tt in ((44824, "H"), (33719, "L"), (40900, "H"), (35933, "L"), (39688, "H"), (38465, "L"), (41489, "H"))]
+    c["tfs"] = W.frame_tfs(fr, 41137.0, {"60m": p60, "15m": p60[-3:]}, {"15m": 41114.0})
+    v = W.frame_views(c, fr, 41137.0)
+    d = v["1d"]
+    assert [s_["title"] for s_ in d["scen"]] == ["① 日線 5-1-3 推升", "② 週 K 大 B 波", "③ 假突破"] and d["scen"][0]["now"]
+    assert (d["tiles"]["up"]["price"], d["tiles"]["down"]["price"], d["tiles"]["stop"]["price"]) == (41992, 40900, 39688)
+    g = v["60m"]
+    assert g["scen"][0]["title"] == "第 3 段推升" and g["scen"][0]["now"] and g["tiles"]["up"]["price"] == 42220
+    assert v["15m"]["tiles"]["stop"]["price"] == 40900
