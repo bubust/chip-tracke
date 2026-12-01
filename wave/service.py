@@ -1052,15 +1052,15 @@ def _full_from(waves: dict, sm: dict, big: list) -> Optional[float]:
 
 
 ENG_TF = {                                                            # B132 每個週期挑那個級數的引擎線（看 note）
-    "1wk": ("週線轉折", "母級", "三段", "重疊線（第 1 段終點）", "等幅"),
-    "1d": ("日線轉折", "重疊線（第 1 段終點）", "最後一段", "三段", "反向段 ", "等幅", "日線 ", "起推底座", "箱", "出箱門", "結構底線", "套牢區"),
-    "60m": ("60 分", "起推底座", "箱", "出箱門", "結構底線", "套牢區"),
+    "1wk": ("週線轉折", "母級", "三段", "重疊線（第 1 段終點）", "等幅", "第 3 小段"),
+    "1d": ("日線轉折", "重疊線（第 1 段終點）", "最後一段", "三段", "反向段 ", "等幅", "日線 ", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "第 3 小段"),
+    "60m": ("60 分", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "小段"),
     "30m": ("15 分轉折", "60 分 5T", "60 分 12T", "60 分 0.236", "起推底座", "出箱門", "結構底線"),
     "15m": ("15 分轉折", "60 分 5T", "60 分 12T", "60 分 0.236", "起推底座", "出箱門", "結構底線"),
 }
 
 
-ENG_ROLE = ("重疊線", "三段", "箱", "出箱門", "結構底線", "起推底座", "母級 0", "第 (1) 段終點")
+ENG_ROLE = ("重疊線", "三段", "箱", "出箱門", "結構底線", "起推底座", "母級 0", "第 (1) 段終點", "第 3 小段", "第 1 小段終點")
 
 
 def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
@@ -1078,7 +1078,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         nxt = next((d for d in dates if d >= base), None)
         return idx.get(nxt, len(dates) - 1)
     d60 = [di(b["time"]) for b in b60]
-    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=3)
+    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=4)
     lv = out["levels"]
     st, alt = out["st"], out.get("alt")
     by_tf = {}
@@ -1149,28 +1149,45 @@ def _frame_for(t: dict, waves: dict, sm: dict, price: float, snap: Optional[dict
     ls60 = [j for j, q in enumerate(p60) if q["t"] == "L"]
     je = min(ls60, key=lambda j: p60[j]["p"]) if ls60 else 0          # 只看最低點（33,719）之後
     hs_ = [j for j, q in enumerate(p60) if q["t"] == "H" and j > je]
-    if hs_:                                                           # B130 她 11/26：40,900 之後 35,933 收腳、再拉到 39,688 → 最新這一腳＋箱體
-        jt = max(hs_, key=lambda j: (p60[j]["p"], -j))
-        la = [j for j in range(jt + 1, len(p60)) if p60[j]["t"] == "L"]
-        if la:
-            jl = min(la, key=lambda j: p60[j]["p"])
-            ha = [j for j in range(jl + 1, len(p60)) if p60[j]["t"] == "H"]
+    if hs_:                                                           # B130 她 11/26：40,900 之後 35,933 收腳、再拉到 39,688 → 箱體
+        ext_ = float(t["big"]["ext"])
+        rbd = float(t.get("rebound") or 0)
+        for jt in hs_:                                                # B139：箱頂＝33,719 之後第一個有深回的高點；之後再創高＝突破（她 11/30 站上 40,900），箱體照樣在
+            tp = p60[jt]["p"]
+            jb = next((k for k in range(jt + 1, len(p60)) if p60[k]["t"] == "H" and p60[k]["p"] > tp), None)
+            end = jb if jb is not None else len(p60)
+            la = [k for k in range(jt + 1, end) if p60[k]["t"] == "L"]
+            if not la:
+                continue
+            jl = min(la, key=lambda k: p60[k]["p"])
+            lo_ = p60[jl]["p"]
+            if not (tp - lo_ >= 0.382 * (tp - ext_) and lo_ > ext_):
+                continue
+            ha = [k for k in range(jl + 1, end) if p60[k]["t"] == "H"]
             if ha:
-                jh2 = max(ha, key=lambda j: (p60[j]["p"], -j))
-                hi2_ = p60[jh2]["p"]                                 # 結構底線＝15 分轉折裡，39,688 之後第一個墊高的低點（她 39,003；固定不跟著往下移）
-                k15 = max((k for k, q in enumerate(pv) if q["t"] == "H" and abs(q["p"] - hi2_) <= 0.0005 * hi2_), default=None)
+                jh2 = max(ha, key=lambda k: (p60[k]["p"], -k))
+                hi2 = p60[jh2]["p"]
+                # 結構底線＝15 分轉折裡，出箱門之後第一個墊高的低點（她 39,003；固定不跟著往下移）；15 分窗口看不到就用 60 分
+                k15 = max((k for k, q in enumerate(pv) if q["t"] == "H" and abs(q["p"] - hi2) <= 0.0005 * hi2), default=None)
                 lb_ = [q["p"] for q in pv[k15 + 1:] if q["t"] == "L"] if k15 is not None else []
-                tp, lo_, hi2 = p60[jt]["p"], p60[jl]["p"], p60[jh2]["p"]
-                ext_ = float(t["big"]["ext"])
-                if (hi2 < tp and hi2 - lo_ >= 0.5 * (tp - lo_) and tp - lo_ >= 0.382 * (tp - ext_) and price > lo_ and lo_ > ext_
-                        and abs(tp - float(t.get("rebound") or 0)) <= 0.002 * tp):
+                l60 = [p60[k]["p"] for k in range(jh2 + 1, end) if p60[k]["t"] == "L"]
+                if jb is not None:                                    # 突破以後，15 分的低點只算到突破以前（60 分的就夠）
+                    lb_ = []
+                if not lb_:
+                    lb_ = l60
+                if hi2 < tp and hi2 - lo_ >= 0.5 * (tp - lo_) and price > lo_ and tp <= rbd * 1.002:
                     fl_ = lb_[0] if lb_ else None
                     box = {"top": tp, "lo": lo_, "hi": hi2, "floor": fl_,
-                           "pierce": min(lb_) if lb_ and min(lb_) < fl_ else None}   # 之後刺破底線最低到哪（11/27 夜盤 38,801）
+                           "pierce": min(lb_) if lb_ and min(lb_) < fl_ else None,   # 之後刺破底線最低到哪（11/27 夜盤 38,801）
+                           "c3": min(l60) if l60 else None,           # 60 分第 2 小段低點（38,465）
+                           "brk": max(p60[k]["p"] for k in range(jb, len(p60)) if p60[k]["t"] == "H") if jb is not None else None}
+            break
     ls = [j for j, q in enumerate(pv) if q["t"] == "L"]
     j0 = min(ls, key=lambda j: pv[j]["p"]) if ls else 0                # 從最低點之後算
     hs = [j for j, q in enumerate(pv) if q["t"] == "H" and j > j0]
-    if box:
+    if box and box.get("brk") and box.get("c3"):                       # B139 突破箱頂以後：短線鎖利看 38,465→最新高點這一段
+        leg = (box["c3"], max(box["brk"], float(price)))
+    elif box:
         leg = (box["lo"], box["hi"])
     elif hs:
         jh = max(hs, key=lambda j: (pv[j]["p"], -j))
