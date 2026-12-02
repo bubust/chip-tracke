@@ -489,10 +489,85 @@
       ${lines.some(x => x[2]) ? '<button type="button" class="wv-more-btn">更多（風險、AI）▾</button>' : ''}`;
     const V = hc && hc.views ? (hc.views[st.tf] || hc.views['1d']) : null;
     if (V) $('wv-sum').innerHTML = threeParts(V, T, hc, lines, sysBox) + intraNote;   // B127 用戶：版面太複雜 → 三段
+    const hiLite = (pv, on) => $('wv-sum').querySelectorAll(`[data-p="${pv}"]`).forEach(e => e.classList.toggle('hi', on));
+    $('wv-sum').querySelectorAll('.cmp-tbl tr[data-p], .ck-svg .lv-g').forEach(x => {
+      x.addEventListener('mouseenter', () => hiLite(x.dataset.p, true));
+      x.addEventListener('mouseleave', () => hiLite(x.dataset.p, false));
+      x.addEventListener('click', () => { const on = !x.classList.contains('hi'); $('wv-sum').querySelectorAll('.hi').forEach(e => e.classList.remove('hi')); if (on) hiLite(x.dataset.p, true); });
+    });
     $('wv-sum').querySelectorAll('[data-goto-tab]').forEach(x => x.onclick = () => setTab(x.dataset.gotoTab));
     $('wv-sum').querySelectorAll('.wv-tile').forEach(x => x.onclick = () => x.classList.toggle('open'));   // 手機：點開看完整說明
     const mb = $('wv-sum').querySelector('.wv-more-btn');
     if (mb) mb.onclick = () => { const on = $('wv-sum').classList.toggle('more'); mb.textContent = on ? '收起 ▴' : '更多（風險、AI）▾'; };
+  }
+
+  // B143 用戶 12/02「想要看到 K 線圖，比較好對照位置」：① 的價位梯旁邊畫這個週期的 K 線，價位梯每一列畫成一條橫線
+  // （上方紅、下方綠、改判橘；其他：舊＝橘虛線、新＝紫虛線、新舊都有＝青虛線）；離 K 線太遠的價位釘在上下邊緣標箭頭
+  const CK_N = { '15m': 100, '30m': 90, '60m': 80, '1d': 80, '1wk': 60 };
+  const CK_TAG = { '上方': () => C.up, '下方': () => C.down, '改判': () => '#f59e0b' };
+  function ckColor(r) {
+    if (r.tag && CK_TAG[r.tag]) return CK_TAG[r.tag]();
+    return r.o.length && r.n.length ? '#2dd4bf' : r.o.length ? '#f59e0b' : '#a78bfa';
+  }
+  function candleSvg(src, rows, price, slim) {
+    const bars = (src || []).filter(b => num(b.high) != null && num(b.low) != null).slice(-(CK_N[st.tf] || 80));
+    if (bars.length < 5) return '';
+    const W = slim ? 360 : 640, H = slim ? 340 : 400, L = 4, R = slim ? 100 : 128, TOP = 10, BOT = 22;
+    const pw = W - L - R, ph = H - TOP - BOT;
+    // 價位軸以價位梯為主（日 K 80 天跨太大、價位會擠成一條）：價位梯的價位＋現價＋最近 5 根；
+    // 離現價特別遠的（超過 3/4 位距離的 1.8 倍）釘在上下邊緣標箭頭；超出範圍的 K 棒裁掉
+    const ds = rows.map(r => Math.abs(r.p - price)).sort((a, b) => a - b);
+    const far = ds.length >= 4 ? ds[Math.floor(ds.length * 0.75)] * 1.8 : Infinity;
+    const core = rows.filter(r => Math.abs(r.p - price) <= far).map(r => r.p);
+    const last5 = bars.slice(-5);
+    let lo = Math.min(price, ...last5.map(b => +b.low), ...core);
+    let hi = Math.max(price, ...last5.map(b => +b.high), ...core);
+    const pad = (hi - lo) * 0.08 || 1;
+    lo -= pad; hi += pad;
+    const Y = v => TOP + (hi - v) / (hi - lo) * ph;
+    const bw = pw / bars.length, cw = Math.max(1, bw * 0.62);
+    const xr = L + pw;
+    const cid = `ckc${st.tf}`;
+    let g = `<defs><clipPath id="${cid}"><rect x="${L}" y="${TOP}" width="${pw}" height="${ph}"/></clipPath></defs>`
+      + `<rect x="${L}" y="${TOP}" width="${pw}" height="${ph}" fill="rgba(148,163,184,.035)" rx="4"/><g clip-path="url(#${cid})">`;
+    bars.forEach((b, i) => {
+      const x = L + i * bw + bw / 2, up = +b.close >= +b.open, col = up ? C.up : C.down;
+      const yo = Y(+b.open), yc = Y(+b.close), top = Math.min(yo, yc), h = Math.max(1, Math.abs(yo - yc));
+      g += `<g opacity="${b.partial ? .5 : 1}"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(+b.high).toFixed(1)}" y2="${Y(+b.low).toFixed(1)}" stroke="${col}" stroke-width="1"/>`
+        + `<rect x="${(x - cw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${cw.toFixed(1)}" height="${h.toFixed(1)}" fill="${up ? 'transparent' : col}" stroke="${col}" stroke-width="1"/></g>`;
+    });
+    g += '</g>';
+    // 時間刻度：4 個
+    const tlab = t => typeof t === 'number' ? fmtTpe(t, { month: 'numeric', day: 'numeric' }) + ' ' + hm(t) : `${+String(t).slice(5, 7)}/${+String(t).slice(8, 10)}`;
+    for (let k = 0; k < 4; k++) {
+      const i = Math.round((bars.length - 1) * (k + 0.5) / 4);
+      g += `<text x="${(L + i * bw + bw / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" class="ck-t">${esc(tlab(bars[i].time))}</text>`;
+    }
+    // 價位線＋右邊標籤（擠在一起的往下推開、用斜線連回去）
+    const labs = [];
+    rows.forEach(r => {
+      const col = ckColor(r), inside = r.p >= lo && r.p <= hi;
+      const y = inside ? Y(r.p) : r.p > hi ? TOP + 2 : TOP + ph - 2;
+      // B143 用戶「不要過度混亂」：只有上方／下方／改判畫整條；其他只在右邊畫一小段，滑過表格那列才出現整條
+      if (inside && r.tag) g += `<line class="lv-l" data-p="${r.p}" x1="${L}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.6" opacity=".95"/>`;
+      if (inside && !r.tag) g += `<line class="lv-l ghost" data-p="${r.p}" x1="${L}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.4" stroke-dasharray="5 4"/>`
+        + `<line class="lv-l" data-p="${r.p}" x1="${(xr - pw * 0.1).toFixed(1)}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.4" opacity=".85"/>`;
+      labs.push({ y, p: r.p, col, key: !!r.tag, txt: `${inside ? '' : r.p > hi ? '↑ ' : '↓ '}${fmt(r.p, 0)}${r.tag ? ' ' + r.tag : ''}` });
+    });
+    labs.push({ y: Y(price), p: 'now', col: C.accent, txt: `現在 ${fmt(price, 0)}`, now: true, key: true });
+    g += `<line x1="${L}" x2="${xr}" y1="${Y(price).toFixed(1)}" y2="${Y(price).toFixed(1)}" stroke="${C.accent}" stroke-width="1.2" stroke-dasharray="2 3"/>`;
+    labs.sort((a, b) => a.y - b.y);
+    const GAP = 17, minY = TOP + 7, maxY = TOP + ph - 7;
+    labs.forEach((a, i) => { a.ly = Math.max(a.y, minY, i ? labs[i - 1].ly + GAP : minY); });
+    for (let i = labs.length - 1; i >= 0; i--) { const lim = i === labs.length - 1 ? maxY : labs[i + 1].ly - GAP; if (labs[i].ly > lim) labs[i].ly = lim; }
+    labs.forEach(a => {
+      const lx = xr + 10;
+      const lead = Math.abs(a.ly - a.y) > 1 ? `<polyline points="${xr},${a.y.toFixed(1)} ${xr + 6},${a.ly.toFixed(1)} ${lx},${a.ly.toFixed(1)}" fill="none" stroke="${a.col}" stroke-width="1" opacity=".5"/>` : '';
+      g += `<g class="lv-g${a.key ? '' : ' minor'}" data-p="${a.p}">${lead}`
+        + (a.key ? `<rect x="${lx}" y="${(a.ly - 8).toFixed(1)}" width="${R - 12}" height="16" rx="4" style="fill:${a.now ? a.col : 'var(--card, #0f172a)'}" stroke="${a.col}" stroke-width="1"/>` : '')
+        + `<text x="${lx + (a.key ? 5 : 2)}" y="${(a.ly + 4).toFixed(1)}" class="ck-l${a.key ? '' : ' m'}" fill="${a.now ? '#fff' : a.col}">${esc(a.txt)}</text></g>`;
+    });
+    return `<svg class="ck-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(TF[st.tf].name)} K 線和價位梯的價位">${g}</svg>`;
   }
 
   // B127 用戶 11/25「版面太複雜，請優化」：① 現在位置、怎麼進出場 ② 可能劇本 ③ 圖跟詳細解說——三段都跟著週期換
@@ -547,9 +622,9 @@
       const tg = r.tag ? `<span class="tg ${TAGC[r.tag]}">${r.tag}</span>` : '';
       const oTxt = r.o.length ? esc(r.o.join('、')) + (r.act ? `<small>${esc(r.act)}</small>` : '') : '';
       const nTxt = r.n.length ? esc(r.n.join('、')) : '';
-      if (slim) return pre + `<tr class="${r.o.length && r.n.length ? 'both' : ''}"><td class="p">${fmt(r.p, 0)}${tg}<div class="dd">${dist(r.p)}</div></td>
+      if (slim) return pre + `<tr data-p="${r.p}" class="${r.o.length && r.n.length ? 'both' : ''}"><td class="p">${fmt(r.p, 0)}${tg}<div class="dd">${dist(r.p)}</div></td>
         <td class="on">${oTxt ? `<div class="o"><i>舊</i>${oTxt}</div>` : ''}${nTxt ? `<div class="n"><i>新</i>${nTxt}</div>` : ''}</td></tr>`;
-      return pre + `<tr class="${r.o.length && r.n.length ? 'both' : ''}"><td class="p">${fmt(r.p, 0)}${tg}</td>
+      return pre + `<tr data-p="${r.p}" class="${r.o.length && r.n.length ? 'both' : ''}"><td class="p">${fmt(r.p, 0)}${tg}</td>
         <td class="d">${dist(r.p)}</td>
         <td class="o">${oTxt || '<span class="wv-dim">—</span>'}</td>
         <td class="n">${nTxt || '<span class="wv-dim">—</span>'}</td></tr>`;
@@ -558,6 +633,10 @@
     const cmp = `<table class="cmp-tbl${slim ? ' slim' : ''}">${slim ? '<tr><th>價位</th><th>舊（照她寫的）／新（引擎自己算）</th></tr>'
       : '<tr><th>價位</th><th>距離</th><th>舊（照她寫的）</th><th>新（引擎自己算）</th></tr>'}${cmpRows}</table>
       ${G ? '<div class="cmp-foot">綠底＝新舊都有這條；新＝引擎只看轉折自己算，判方向回測跟亂猜差不多 △</div>' : ''}`;
+    const ck = candleSvg((S.chart || {})[T.chart], keep, price, window.innerWidth < 720);
+    const kName = /K$/.test(T.name) ? T.name : T.name + ' K';
+    const ckBox = ck ? `<div class="ck-box"><div class="ck-h">${esc(kName)} 線＋價位梯<span class="wv-dim">　${window.innerWidth < 720 ? '點表格' : '滑過表格'}會標出那條線</span></div>${ck}
+      <div class="ck-leg"><span style="--c:${C.up}">上方</span><span style="--c:${C.down}">下方</span><span style="--c:#f59e0b">改判</span><span class="s">右邊短線＝其他價位（橘舊、紫新、青都有）</span></div></div>` : '';
     const gp = G && G.plans ? G.plans[st.tf] : null;                  // B134 引擎自己列的劇本（這個週期的轉折）
     const lineTxt = (x, nm) => x ? `<div class="hv-scl"><span>${nm}</span><b>${fmt(x[0], 0)}</b> ${esc(x[1] || '')}</div>` : '';
     const engPlan = !gp ? '' : `<div class="hv-sub-h eng">🤖 引擎（新）：${esc(gp.state || '')}<span class="wv-dim">　只看轉折自己列；「現在」＝價位站在哪一邊，不是預測 △</span></div>
@@ -579,7 +658,8 @@
     return `
       <section class="hv"><div class="hv-h"><b>①</b> 現在位置・怎麼進出場 <span class="hv-tf">${esc(T.name)}</span></div>
         <div class="hv-who"><span class="hv-old">舊</span>${esc(V.where || '')}</div>
-        ${G ? `<div class="hv-who eng"><span class="hv-new">新</span>${esc(gtxt)}</div>` : ''}${cmp}
+        ${G ? `<div class="hv-who eng"><span class="hv-new">新</span>${esc(gtxt)}</div>` : ''}
+        <div class="hv-grid${ck ? '' : ' one'}">${ckBox}<div class="hv-cmp">${cmp}</div></div>
         <ul class="wv-plays">${(V.plays || []).map(x => `<li><span class="wv-pt ${esc(x.k)}">${esc(x.tag)}</span>${esc(x.t)}</li>`).join('')}</ul>
         ${sig}${V.flip ? `<div class="wv-sub hv-flip">${esc(V.flip)}</div>` : ''}</section>
       <section class="hv"><div class="hv-h"><b>②</b> 可能劇本 <span class="hv-tf">${esc(T.name)}</span></div>
