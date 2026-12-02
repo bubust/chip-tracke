@@ -190,6 +190,10 @@
   .ck-box { background: rgba(148,163,184,.04); border: 1px solid var(--border); border-radius: 12px; padding: 8px 8px 4px; }
   .ck-h { font-size: .86rem; font-weight: 700; margin: 0 4px 4px; line-height: 1.5; }
   .ck-svg { width: 100%; height: auto; display: block; }
+  .ck-lwc.live { height: 400px; }
+  @media (max-width: 720px) { .ck-lwc.live { height: 340px; } }
+  .ck-off { font-size: .8rem; color: var(--muted); margin: 4px 6px 0; }
+  .ck-off:empty { display: none; }
   .ck-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .76rem; color: var(--muted); margin: 2px 6px 2px; }
   .ck-leg span::before { content: ""; display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--c); vertical-align: middle; margin-right: 4px; }
   .ck-leg span.s::before { display: none; }
@@ -1274,6 +1278,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261202b143"></script>
+<script src="/regime/static/wave.js?v=20261202b144"></script>
 </body>
 </html>
