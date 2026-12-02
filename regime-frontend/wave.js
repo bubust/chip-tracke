@@ -489,12 +489,13 @@
       ${lines.some(x => x[2]) ? '<button type="button" class="wv-more-btn">更多（風險、AI）▾</button>' : ''}`;
     const V = hc && hc.views ? (hc.views[st.tf] || hc.views['1d']) : null;
     if (V) $('wv-sum').innerHTML = threeParts(V, T, hc, lines, sysBox) + intraNote;   // B127 用戶：版面太複雜 → 三段
-    const hiLite = (pv, on) => $('wv-sum').querySelectorAll(`[data-p="${pv}"]`).forEach(e => e.classList.toggle('hi', on));
+    const hiLite = (pv, on) => { $('wv-sum').querySelectorAll(`[data-p="${pv}"]`).forEach(e => e.classList.toggle('hi', on)); ckHi(pv, on); };
     $('wv-sum').querySelectorAll('.cmp-tbl tr[data-p], .ck-svg .lv-g').forEach(x => {
       x.addEventListener('mouseenter', () => hiLite(x.dataset.p, true));
       x.addEventListener('mouseleave', () => hiLite(x.dataset.p, false));
-      x.addEventListener('click', () => { const on = !x.classList.contains('hi'); $('wv-sum').querySelectorAll('.hi').forEach(e => e.classList.remove('hi')); if (on) hiLite(x.dataset.p, true); });
+      x.addEventListener('click', () => { const on = !x.classList.contains('hi'); $('wv-sum').querySelectorAll('.hi[data-p]').forEach(e => hiLite(e.dataset.p, false)); if (on) hiLite(x.dataset.p, true); });
     });
+    if (V) drawCk();                                                   // B144 可縮放、移動的 K 線（載不到 CDN 就留 SVG）
     $('wv-sum').querySelectorAll('[data-goto-tab]').forEach(x => x.onclick = () => setTab(x.dataset.gotoTab));
     $('wv-sum').querySelectorAll('.wv-tile').forEach(x => x.onclick = () => x.classList.toggle('open'));   // 手機：點開看完整說明
     const mb = $('wv-sum').querySelector('.wv-more-btn');
@@ -570,6 +571,75 @@
     return `<svg class="ck-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(TF[st.tf].name)} K 線和價位梯的價位">${g}</svg>`;
   }
 
+  // B144 用戶 12/02「線圖要可以縮小放大、移動；應該要置中，下面空白很多」：① 的 K 線改用 lightweight-charts
+  // （滾輪／兩指縮放、拖曳移動、雙擊回到預設）。價位軸跟著畫面上的 K 棒自動縮放＋現價；上方／下方／改判離得不遠（不超過 K 棒範圍的一半）才拉進來，
+  // 太遠的寫在圖下「圖外」。只有上方／下方／改判畫整條線，其他價位只在右邊價格軸標價，滑過表格那一列才出現整條。
+  // CDN 載不到 → 留著 B143 的 SVG 靜態圖
+  let ckPending = null, ckChart = null, ckLines = new Map();
+  const ckView = {};                                                  // 每個商品＋週期記住縮放／移動到哪（快照更新重畫時還原）
+  async function drawCk() {
+    const P = ckPending, el = $('ck-lwc');
+    if (!P || !el || !(await loadLWC()) || ckPending !== P || !el.isConnected) return;
+    const LW = window.LightweightCharts;
+    if (ckChart) { try { ckChart.remove(); } catch (e) { /* 已移除 */ } }
+    ckLines = new Map();
+    const intra = typeof (P.src[0] || {}).time === 'number';
+    el.innerHTML = '';
+    el.classList.add('live');
+    const ch = LW.createChart(el, {
+      autoSize: true,
+      layout: { background: { type: 'solid', color: 'transparent' }, textColor: C.muted, fontSize: 12 },
+      grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } },
+      rightPriceScale: { borderColor: 'rgba(148,163,184,.2)', scaleMargins: { top: 0.08, bottom: 0.08 } },
+      timeScale: { borderColor: 'rgba(148,163,184,.2)', rightOffset: 3, timeVisible: intra, secondsVisible: false,
+                   tickMarkFormatter: intra ? ((t, type) => type <= 2 ? fmtTpe(t, { month: 'numeric', day: 'numeric' }) : hm(t)) : undefined },
+      crosshair: { mode: 0 },
+      handleScroll: { vertTouchDrag: false },                         // 手機：上下滑＝捲頁面，左右拖＝移動，兩指＝縮放
+      localization: { priceFormatter: v => Math.round(v).toLocaleString('zh-TW'), ...(intra ? { timeFormatter: t => mdhm(t) } : {}) },
+    });
+    ckChart = ch;
+    const keyRows = P.rows.filter(r => r.tag);
+    const cs = ch.addCandlestickSeries({
+      upColor: C.up, downColor: C.down, wickUpColor: C.up, wickDownColor: C.down, borderVisible: false,
+      priceLineVisible: false, lastValueVisible: false,
+      autoscaleInfoProvider: orig => {
+        const r = orig();
+        if (!r || !r.priceRange) return r;
+        let lo = Math.min(r.priceRange.minValue, P.price), hi = Math.max(r.priceRange.maxValue, P.price);
+        const base = (hi - lo) || 1;
+        keyRows.forEach(k => { if (k.p < lo && lo - k.p <= base * 0.5) lo = k.p; if (k.p > hi && k.p - hi <= base * 0.5) hi = k.p; });
+        return { priceRange: { minValue: lo, maxValue: hi }, margins: r.margins };
+      },
+    });
+    cs.setData(P.src.filter(b => num(b.high) != null).map(b => ({ time: b.time, open: +b.open, high: +b.high, low: +b.low, close: +b.close,
+      ...(b.partial ? { color: +b.close >= +b.open ? 'rgba(240,72,72,.5)' : 'rgba(34,197,94,.5)', wickColor: 'rgba(148,163,184,.6)' } : {}) })));
+    P.rows.forEach(r => {
+      const col = ckColor(r);
+      const base = r.tag ? { price: r.p, color: col, lineWidth: 2, lineStyle: 0, lineVisible: true, axisLabelVisible: true, title: r.tag }
+        : { price: r.p, color: col, lineWidth: 1, lineStyle: 2, lineVisible: false, axisLabelVisible: true, title: '' };
+      ckLines.set(String(r.p), { line: cs.createPriceLine(base), base });
+    });
+    cs.createPriceLine({ price: P.price, color: C.accent, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '現在' });
+    const n = P.src.length, def = { from: Math.max(0, n - (CK_N[P.tf] || 80)), to: n + 2 };
+    const vk = `${P.sym}|${P.tf}`;
+    ch.timeScale().setVisibleLogicalRange(ckView[vk] || def);
+    ch.timeScale().subscribeVisibleLogicalRangeChange(r => { if (r && ckChart === ch) ckView[vk] = r; });
+    el.ondblclick = () => { delete ckView[vk]; ch.timeScale().setVisibleLogicalRange(def); ch.priceScale('right').applyOptions({ autoScale: true }); };
+    // 圖外的上方／下方／改判（照預設畫面算）
+    const vis = P.src.slice(-(CK_N[P.tf] || 80));
+    let lo = Math.min(P.price, ...vis.map(b => +b.low)), hi = Math.max(P.price, ...vis.map(b => +b.high));
+    const base = hi - lo || 1;
+    keyRows.forEach(k => { if (k.p < lo && lo - k.p <= base * 0.5) lo = k.p; if (k.p > hi && k.p - hi <= base * 0.5) hi = k.p; });
+    const off = keyRows.filter(k => k.p < lo || k.p > hi).sort((a, b) => b.p - a.p);
+    const oe = $('ck-off');
+    if (oe) oe.innerHTML = off.length ? '圖外：' + off.map(k => `<b style="color:${ckColor(k)}">${k.p > hi ? '↑' : '↓'} ${fmt(k.p, 0)} ${esc(k.tag)}</b>`).join('　') + '（往上／下拖價格軸或縮小可以看到）' : '';
+  }
+  function ckHi(pv, on) {
+    const x = ckLines.get(String(pv));
+    if (!x) return;
+    try { x.line.applyOptions(on ? { lineVisible: true, lineWidth: x.base.tag ? 3 : 2, lineStyle: x.base.tag ? 0 : 2 } : { lineVisible: x.base.lineVisible, lineWidth: x.base.lineWidth, lineStyle: x.base.lineStyle }); } catch (e) { /* 圖已重畫 */ }
+  }
+
   // B127 用戶 11/25「版面太複雜，請優化」：① 現在位置、怎麼進出場 ② 可能劇本 ③ 圖跟詳細解說——三段都跟著週期換
   function threeParts(V, T, hc, lines, sysBox) {
     const lab = t => { const k = String(t).indexOf('：'); return k > 0 && k <= 12 ? `<b class="lab">${esc(t.slice(0, k))}</b>：${esc(t.slice(k + 1))}` : esc(t); };
@@ -633,10 +703,12 @@
     const cmp = `<table class="cmp-tbl${slim ? ' slim' : ''}">${slim ? '<tr><th>價位</th><th>舊（照她寫的）／新（引擎自己算）</th></tr>'
       : '<tr><th>價位</th><th>距離</th><th>舊（照她寫的）</th><th>新（引擎自己算）</th></tr>'}${cmpRows}</table>
       ${G ? '<div class="cmp-foot">綠底＝新舊都有這條；新＝引擎只看轉折自己算，判方向回測跟亂猜差不多 △</div>' : ''}`;
-    const ck = candleSvg((S.chart || {})[T.chart], keep, price, window.innerWidth < 720);
+    const ckSrc = (S.chart || {})[T.chart] || [];
+    const ck = candleSvg(ckSrc, keep, price, window.innerWidth < 720);
+    ckPending = ck ? { src: ckSrc, rows: keep, price, tf: st.tf, sym: S.sym } : null;
     const kName = /K$/.test(T.name) ? T.name : T.name + ' K';
-    const ckBox = ck ? `<div class="ck-box"><div class="ck-h">${esc(kName)} 線＋價位梯<span class="wv-dim">　${window.innerWidth < 720 ? '點表格' : '滑過表格'}會標出那條線</span></div>${ck}
-      <div class="ck-leg"><span style="--c:${C.up}">上方</span><span style="--c:${C.down}">下方</span><span style="--c:#f59e0b">改判</span><span class="s">右邊短線＝其他價位（橘舊、紫新、青都有）</span></div></div>` : '';
+    const ckBox = ck ? `<div class="ck-box"><div class="ck-h">${esc(kName)} 線＋價位梯<span class="wv-dim">　${window.innerWidth < 720 ? '兩指縮放、拖曳移動，點表格' : '滾輪縮放、拖曳移動、雙擊回到預設；滑過表格'}會標出那條線</span></div><div class="ck-lwc" id="ck-lwc">${ck}</div><div class="ck-off" id="ck-off"></div>
+      <div class="ck-leg"><span style="--c:${C.up}">上方</span><span style="--c:${C.down}">下方</span><span style="--c:#f59e0b">改判</span><span class="s">其他價位只標在右邊價格軸（橘舊、紫新、青都有）</span></div></div>` : '';
     const gp = G && G.plans ? G.plans[st.tf] : null;                  // B134 引擎自己列的劇本（這個週期的轉折）
     const lineTxt = (x, nm) => x ? `<div class="hv-scl"><span>${nm}</span><b>${fmt(x[0], 0)}</b> ${esc(x[1] || '')}</div>` : '';
     const engPlan = !gp ? '' : `<div class="hv-sub-h eng">🤖 引擎（新）：${esc(gp.state || '')}<span class="wv-dim">　只看轉折自己列；「現在」＝價位站在哪一邊，不是預測 △</span></div>
