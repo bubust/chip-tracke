@@ -548,10 +548,13 @@
     rows.forEach(r => {
       const col = ckColor(r), inside = r.p >= lo && r.p <= hi;
       const y = inside ? Y(r.p) : r.p > hi ? TOP + 2 : TOP + ph - 2;
-      if (inside) g += `<line class="lv-l" data-p="${r.p}" x1="${L}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="${r.tag ? 1.6 : 1}" stroke-dasharray="${r.tag ? '' : '5 4'}" opacity="${r.tag ? .95 : .75}"/>`;
-      labs.push({ y, p: r.p, col, txt: `${inside ? '' : r.p > hi ? '↑ ' : '↓ '}${fmt(r.p, 0)}${r.tag ? ' ' + r.tag : ''}` });
+      // B143 用戶「不要過度混亂」：只有上方／下方／改判畫整條；其他只在右邊畫一小段，滑過表格那列才出現整條
+      if (inside && r.tag) g += `<line class="lv-l" data-p="${r.p}" x1="${L}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.6" opacity=".95"/>`;
+      if (inside && !r.tag) g += `<line class="lv-l ghost" data-p="${r.p}" x1="${L}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.4" stroke-dasharray="5 4"/>`
+        + `<line class="lv-l" data-p="${r.p}" x1="${(xr - pw * 0.1).toFixed(1)}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.4" opacity=".85"/>`;
+      labs.push({ y, p: r.p, col, key: !!r.tag, txt: `${inside ? '' : r.p > hi ? '↑ ' : '↓ '}${fmt(r.p, 0)}${r.tag ? ' ' + r.tag : ''}` });
     });
-    labs.push({ y: Y(price), p: 'now', col: C.accent, txt: `現在 ${fmt(price, 0)}`, now: true });
+    labs.push({ y: Y(price), p: 'now', col: C.accent, txt: `現在 ${fmt(price, 0)}`, now: true, key: true });
     g += `<line x1="${L}" x2="${xr}" y1="${Y(price).toFixed(1)}" y2="${Y(price).toFixed(1)}" stroke="${C.accent}" stroke-width="1.2" stroke-dasharray="2 3"/>`;
     labs.sort((a, b) => a.y - b.y);
     const GAP = 17, minY = TOP + 7, maxY = TOP + ph - 7;
@@ -559,9 +562,10 @@
     for (let i = labs.length - 1; i >= 0; i--) { const lim = i === labs.length - 1 ? maxY : labs[i + 1].ly - GAP; if (labs[i].ly > lim) labs[i].ly = lim; }
     labs.forEach(a => {
       const lx = xr + 10;
-      g += `<g class="lv-g" data-p="${a.p}"><polyline points="${xr},${a.y.toFixed(1)} ${xr + 6},${a.ly.toFixed(1)} ${lx},${a.ly.toFixed(1)}" fill="none" stroke="${a.col}" stroke-width="1" opacity=".7"/>`
-        + `<rect x="${lx}" y="${(a.ly - 8).toFixed(1)}" width="${R - 12}" height="16" rx="4" style="fill:${a.now ? a.col : 'var(--card, #0f172a)'}" stroke="${a.col}" stroke-width="1"/>`
-        + `<text x="${lx + 5}" y="${(a.ly + 4).toFixed(1)}" class="ck-l" fill="${a.now ? '#fff' : a.col}">${esc(a.txt)}</text></g>`;
+      const lead = Math.abs(a.ly - a.y) > 1 ? `<polyline points="${xr},${a.y.toFixed(1)} ${xr + 6},${a.ly.toFixed(1)} ${lx},${a.ly.toFixed(1)}" fill="none" stroke="${a.col}" stroke-width="1" opacity=".5"/>` : '';
+      g += `<g class="lv-g${a.key ? '' : ' minor'}" data-p="${a.p}">${lead}`
+        + (a.key ? `<rect x="${lx}" y="${(a.ly - 8).toFixed(1)}" width="${R - 12}" height="16" rx="4" style="fill:${a.now ? a.col : 'var(--card, #0f172a)'}" stroke="${a.col}" stroke-width="1"/>` : '')
+        + `<text x="${lx + (a.key ? 5 : 2)}" y="${(a.ly + 4).toFixed(1)}" class="ck-l${a.key ? '' : ' m'}" fill="${a.now ? '#fff' : a.col}">${esc(a.txt)}</text></g>`;
     });
     return `<svg class="ck-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(TF[st.tf].name)} K 線和價位梯的價位">${g}</svg>`;
   }
@@ -632,7 +636,7 @@
     const ck = candleSvg((S.chart || {})[T.chart], keep, price, window.innerWidth < 720);
     const kName = /K$/.test(T.name) ? T.name : T.name + ' K';
     const ckBox = ck ? `<div class="ck-box"><div class="ck-h">${esc(kName)} 線＋價位梯<span class="wv-dim">　${window.innerWidth < 720 ? '點表格' : '滑過表格'}會標出那條線</span></div>${ck}
-      <div class="ck-leg"><span style="--c:${C.up}">上方</span><span style="--c:${C.down}">下方</span><span style="--c:#f59e0b">改判</span><span class="d" style="--c:#f59e0b">舊</span><span class="d" style="--c:#a78bfa">新</span><span class="d" style="--c:#2dd4bf">新舊都有</span></div></div>` : '';
+      <div class="ck-leg"><span style="--c:${C.up}">上方</span><span style="--c:${C.down}">下方</span><span style="--c:#f59e0b">改判</span><span class="s">右邊短線＝其他價位（橘舊、紫新、青都有）</span></div></div>` : '';
     const gp = G && G.plans ? G.plans[st.tf] : null;                  // B134 引擎自己列的劇本（這個週期的轉折）
     const lineTxt = (x, nm) => x ? `<div class="hv-scl"><span>${nm}</span><b>${fmt(x[0], 0)}</b> ${esc(x[1] || '')}</div>` : '';
     const engPlan = !gp ? '' : `<div class="hv-sub-h eng">🤖 引擎（新）：${esc(gp.state || '')}<span class="wv-dim">　只看轉折自己列；「現在」＝價位站在哪一邊，不是預測 △</span></div>
