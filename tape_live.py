@@ -415,7 +415,7 @@ def _evaluate_all(day: str, m: int, now: datetime, send_fn=None, push: bool = Tr
         if push:
             txt = "\n".join([f"🔥 <b>盤中掛單：尾盤候選</b>　{now:%H:%M}（四個條件＋1 分 K MACD；還沒回測 △）"]
                             + _lines([x for sd, x in new if sd > 0], 1) + _lines([x for sd, x in new if sd < 0], -1)
-                            + ["外盤／內盤是 6 秒快照推的，不是逐筆；細節看網站「策略篩選 → 🔥 盤中掛單」。"])
+                            + ["外盤／內盤是 6 秒快照推的，不是逐筆；細節看網站「🔥 盤中掛單」頁。"])
             ok = (send_fn or _send)(txt)
             if ok:
                 c = _db(db_path)

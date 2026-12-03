@@ -32,25 +32,17 @@ const _tape12 = x => x.mine || (x.ratio != null && (x.ratio >= 2 / 3 || x.ratio 
 const _TAPE_MACD = { golden: '金叉', pre_golden: '準備金叉', dead: '死叉', pre_dead: '準備死叉', up: '多', down: '空' };
 const _tapeOpen = () => { const tw = new Date(Date.now() + 8 * 3600 * 1000), hm = tw.getUTCHours() * 100 + tw.getUTCMinutes(), wd = tw.getUTCDay();
   return wd >= 1 && wd <= 5 && hm >= 900 && hm <= 1340; };
-// B147：搬到「策略篩選 → 🔥 盤中掛單」格子（獨立一頁）；格子上寫摘要，展開才畫表；收盤後／隔天開盤前顯示最後一盤
+// B147：獨立一頁（上面選單「🔥 盤中掛單」，在策略篩選後面）；收盤後／隔天開盤前顯示最後一盤
 const _tapeMD = d => d ? `${String(d).slice(4, 6)}/${String(d).slice(6, 8)}` : '';
 const _tapeToday = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
 async function tapeLoad() {
   clearTimeout(_tapeTimer);
   const el = document.getElementById('tape-card');
   if (el && !document.getElementById('tape-body')) el.innerHTML = _tapeShell();
-  try { _tapeLast = await api('GET', '/api/tape/status'); _tapeDraw(); _tapeTile(); }
-  catch (e) { const b = document.getElementById('tape-body'); if (b) b.innerHTML = `<div class="muted">讀不到（${_tE(e.message || e)}）</div>`;
-    if (typeof _tileSet === 'function') _tileSet('tape', '讀不到', '等一下再點一次'); }
-  const scr = document.getElementById('tab-screen');
-  if (_tapeOpen() && scr && scr.classList.contains('active')) _tapeTimer = setTimeout(tapeLoad, document.getElementById('tape-card') ? 6000 : 60000);
-}
-function _tapeTile() {
-  const r = _tapeLast;
-  if (!r || typeof _tileSet !== 'function') return;
-  if (!r.day) { _tileSet('tape', '還沒錄過', '交易日 09:00 起每 6 秒錄'); return; }
-  const live = !r.replay && r.day === _tapeToday() && _tapeOpen(), n12 = (r.rows || []).filter(x => !x.mine && _tape12(x)).length, ns = (r.sigs || []).length;
-  _tileSet('tape', live ? `盤中 ${_tE(r.checked)}：1:2 以上 ${n12} 檔` : `最後一盤 ${_tapeMD(r.day)}：1:2 以上 ${n12} 檔`, `訊號 ${ns} 個${live ? '（每 6 秒更新）' : ''}　△ 還沒回測`, ns > 0);
+  try { _tapeLast = await api('GET', '/api/tape/status'); _tapeDraw(); }
+  catch (e) { const b = document.getElementById('tape-body'); if (b) b.innerHTML = `<div class="muted">讀不到（${_tE(e.message || e)}）</div>`; }
+  const tab = document.getElementById('tab-tape');
+  if (_tapeOpen() && tab && tab.classList.contains('active')) _tapeTimer = setTimeout(tapeLoad, 6000);   // 只有這一頁開著、盤中才每 6 秒更新
 }
 function tapeView(v) { _tapeView = v; document.querySelectorAll('.tape-v').forEach(b => b.classList.toggle('ghost', b.dataset.v !== v)); _tapeDraw(); }
 async function tapeAdd() {
