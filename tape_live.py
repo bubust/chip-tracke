@@ -3,7 +3,8 @@
 外盤量（成交價碰到前一次的賣價＝主動買）、內盤量、大單（單筆 ≥ 300 萬）、五檔委買／委賣總量 → chip_data/tape.db。
 每分鐘看四個條件（09:30～13:10）：① 內盤:外盤＝1:3（今天累計外盤 ≥ 75%）② 大單淨買 30 分鐘一路增加 ③ 最近三個 10 分鐘外盤都 > 內盤
 ④ 最近 30 分鐘高低差 ≤ 1.5%、還沒漲停 ＋ 1 分 K MACD 金叉／準備金叉 → 尾盤候選（Telegram 同一檔同一方向一天一次）；做空反過來（3:1）。
-13:31 以後記收盤價，訊號價 → 收盤的漲跌留給之後回測。外盤／內盤是 6 秒快照推的，不是逐筆，會有誤差（網站顯示分類比例）。"""
+13:31 以後記收盤價，訊號價 → 收盤的漲跌留給之後回測。
+B147 兩層：第 101～600 名每分鐘查一次（分 10 組、每 6 秒輪一組），價格壓著＋量突然放大就升到 6 秒那層（一天最多 30 檔，存 tape_promo）。外盤／內盤是 6 秒快照推的，不是逐筆，會有誤差（網站顯示分類比例）。"""
 import json
 import logging
 import os
@@ -28,8 +29,17 @@ SIG_START, SIG_END = 9 * 60 + 30, 13 * 60 + 10
 POLL_END = 13 * 60 + 25   # 13:25～13:30 收盤集合競價不抓
 CLOSE_START, CLOSE_END = 13 * 60 + 31, 13 * 60 + 45
 KEEP_DAYS = 45
+# B147 兩層（用戶：「不要查得太頻繁…放寬檔數」→ 選兩層）：前 100 檔每 6 秒；第 101～600 名每分鐘查一次（分 10 組、每 6 秒輪一組＝只多 1 次請求），
+# 只看「價格壓著＋量突然放大」，符合就升到 6 秒那層開始判四個條件
+WIDE_N = 500              # 第二層幾檔
+WIDE_GROUPS = 10          # 分幾組輪（10 組 × 6 秒＝每檔每分鐘一次）
+WIDE_VOL_X = 3.0          # 最近 10 分鐘量 ≥ 今天前面平均（每 10 分鐘）幾倍
+WIDE_MIN_LOTS = 200       # 最近 10 分鐘至少幾張
+PROMO_MAX = 30            # 一天最多升幾檔
+PROMO_START, PROMO_END = 9 * 60 + 40, 12 * 60 + 40   # 升上來至少要 30 分鐘資料才能判 ②，12:40 以後不升
 _STATE = {"day": None, "watch": [], "mkt": {}, "names": {}, "st": {}, "res": {}, "sigs": {}, "checked": None, "sec": None,
-          "error": None, "closed": False, "last_m": None, "n_items": 0}
+          "error": None, "closed": False, "last_m": None, "n_items": 0,
+          "wide": {"ids": [], "mkt": {}, "names": {}, "snap": {}, "i": 0}, "promo": {}}
 _LOCK = threading.Lock()
 _CLIENT = {"c": None, "t": 0.0}
 
@@ -164,6 +174,7 @@ CREATE TABLE IF NOT EXISTS tape_bar (day TEXT, sid TEXT, m INTEGER, o REAL, h RE
 CREATE TABLE IF NOT EXISTS tape_sig (day TEXT, sid TEXT, side INTEGER, m INTEGER, price REAL, info TEXT, pushed INTEGER DEFAULT 0, close REAL,
   PRIMARY KEY (day, sid, side));
 CREATE TABLE IF NOT EXISTS tape_extra (sid TEXT PRIMARY KEY, added TEXT);
+CREATE TABLE IF NOT EXISTS tape_promo (day TEXT, sid TEXT, m INTEGER, name TEXT, vx REAL, rng REAL, PRIMARY KEY (day, sid));
 CREATE TABLE IF NOT EXISTS tape_day (day TEXT, sid TEXT, name TEXT, close REAL, high REAL, low REAL, prev REAL, up REAL, PRIMARY KEY (day, sid));
 """)
     return c
@@ -199,7 +210,7 @@ def _prune(day: str, path: Optional[str] = None) -> None:
     cut = (datetime.strptime(day, "%Y%m%d") - timedelta(days=KEEP_DAYS)).strftime("%Y%m%d")
     c = _db(path)
     try:
-        for t in ("tape_bar", "tape_sig", "tape_day"):
+        for t in ("tape_bar", "tape_sig", "tape_day", "tape_promo"):
             c.execute(f"DELETE FROM {t} WHERE day < ?", (cut,))
         c.commit()
     finally:
@@ -209,6 +220,15 @@ def _prune(day: str, path: Optional[str] = None) -> None:
 # ── 盯哪些、抓 MIS ───────────────────────────────────────────────────────────
 def _watch_default(day: str) -> tuple:
     """前一個交易日成交金額（收盤 × 張數）前 TOP_N 名的一般股票（stocks.csv）→ (代號清單, {代號: twse/tpex}, {代號: 股名})"""
+    return _ranked(day, 0, TOP_N)
+
+
+def _watch_wide(day: str) -> tuple:
+    """B147 第二層：第 TOP_N+1～TOP_N+WIDE_N 名"""
+    return _ranked(day, TOP_N, TOP_N + WIDE_N)
+
+
+def _ranked(day: str, lo: int, hi: int) -> tuple:
     from price_cache import DB_PATH as PDB
     from yahoo_price import get_stock_list
     st = get_stock_list()
@@ -221,7 +241,7 @@ def _watch_default(day: str) -> tuple:
                          "ORDER BY amt DESC", (last,)).fetchall() if last else []
     finally:
         c.close()
-    ids = [str(r[0]) for r in rows if str(r[0]) in mkt][:TOP_N]
+    ids = [str(r[0]) for r in rows if str(r[0]) in mkt][lo:hi]
     return ids, {s: mkt[s] for s in ids}, {s: names.get(s, "") for s in ids}
 
 
@@ -328,8 +348,25 @@ def del_extra(sid: str, db_path: Optional[str] = None) -> dict:
     return {"ok": True}
 
 
-def _prepare(day: str, watch_fn=None, db_path: Optional[str] = None) -> None:
+def _prepare(day: str, watch_fn=None, db_path: Optional[str] = None, wide_fn=None) -> None:
     ids, mkt, names = (watch_fn or _watch_default)(day)
+    if wide_fn is None and watch_fn is not None:                     # 測試只給第一層：第二層空的
+        wide_fn = lambda d: ([], {}, {})                             # noqa: E731
+    try:
+        wids, wmkt, wnames = (wide_fn or _watch_wide)(day)
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[tape] 第二層清單：{e}")
+        wids, wmkt, wnames = [], {}, {}
+    promo = {}
+    c = _db(db_path)
+    try:                                                             # 機器重開：今天升上來的接回來
+        for r in c.execute("SELECT sid, m, name, vx, rng FROM tape_promo WHERE day=?", (day,)):
+            promo[r["sid"]] = {"m": r["m"], "vx": r["vx"], "rng": r["rng"]}
+            if r["sid"] not in ids and r["sid"] in wmkt:
+                ids.append(r["sid"])
+                mkt[r["sid"]], names[r["sid"]] = wmkt[r["sid"]], r["name"] or wnames.get(r["sid"], "")
+    finally:
+        c.close()
     ext = extra_list(db_path)
     for sid in ext:                                                  # 自己加的排前面
         if sid not in mkt:
@@ -341,13 +378,84 @@ def _prepare(day: str, watch_fn=None, db_path: Optional[str] = None) -> None:
     _STATE["extra"] = set(ext)
     old = _load_bars(day, db_path)                                   # 機器重開：今天錄過的接回來
     st = {s: {"prev": None, "bars": old.get(s, {}), "saved": set(old.get(s, {})), "q": None} for s in ids}
+    wids = [x for x in wids if x not in st]
     _STATE.update(day=day, watch=ids, mkt=mkt, names=names, st=st, res={}, sigs={}, checked=None, sec=None, error=None,
-                  closed=False, last_m=None, n_items=0)
+                  closed=False, last_m=None, n_items=0, promo=promo,
+                  wide={"ids": wids, "mkt": wmkt, "names": wnames, "snap": {}, "i": 0})
     try:
         _prune(day, db_path)
     except Exception as e:     # noqa: BLE001
         log.warning(f"[tape] 清舊資料：{e}")
-    log.info(f"[tape] {day} 盯 {len(ids)} 檔")
+    log.info(f"[tape] {day} 盯 {len(ids)} 檔、第二層 {len(wids)} 檔")
+
+
+def wide_check(snaps: list, m: int, price: Optional[float], up: Optional[float] = None) -> Optional[dict]:
+    """B147 第二層（每分鐘一次快照）：價格壓著＋量突然放大 → {vx, rng, vol10}；不符合回 None。
+    snaps＝[(分鐘, 成交價, 今天累計張數)]（舊→新）。壓著＝最近 30 分鐘高低差 ≤ BOX、還沒漲停；
+    量放大＝最近 10 分鐘的量 ≥ WIDE_VOL_X × 今天前面平均每 10 分鐘的量，而且 ≥ WIDE_MIN_LOTS 張"""
+    if price is None or not snaps or snaps[0][0] > m - 30 or (up and price >= up):
+        return None
+    ps = [p for t, p, v in snaps if t >= m - 30 and p is not None] + [price]
+    rng = (max(ps) - min(ps)) / price
+    if rng > BOX:
+        return None
+    base = [x for x in snaps if x[0] <= m - 10]
+    if not base:
+        return None
+    t10, v10 = base[-1][0], base[-1][2]
+    t0, v0 = snaps[0][0], snaps[0][2]
+    vol10 = snaps[-1][2] - v10
+    if t10 - t0 < 10 or vol10 < WIDE_MIN_LOTS:
+        return None
+    avg = (v10 - v0) / (t10 - t0) * 10
+    vx = vol10 / avg if avg > 0 else 99.0
+    return {"vx": round(vx, 1), "rng": round(rng, 4), "vol10": vol10} if vx >= WIDE_VOL_X else None
+
+
+def _wide_step(day: str, m: int, fetch_fn=None, db_path: Optional[str] = None) -> int:
+    """每次 tick 輪一組（約 50 檔＝1 次請求）；符合就升到第一層。回傳這次升了幾檔"""
+    W = _STATE["wide"]
+    if not W["ids"]:
+        return 0
+    g = W["i"] % WIDE_GROUPS
+    W["i"] += 1
+    codes = [x for x in W["ids"][g::WIDE_GROUPS] if x not in _STATE["st"]]
+    if not codes:
+        return 0
+    items = (fetch_fn or _fetch)(codes, W["mkt"])
+    new = 0
+    for it in items:
+        q = parse_item(it)
+        if not q or q["sid"] not in W["mkt"] or q["sid"] in _STATE["st"]:
+            continue
+        sn = W["snap"].setdefault(q["sid"], [])
+        if q["price"] is None and sn:
+            q["price"] = sn[-1][1]
+        if sn and sn[-1][0] == m:
+            sn[-1] = (m, q["price"], q["v"])
+        else:
+            sn.append((m, q["price"], q["v"]))
+        if len(sn) > 400:
+            del sn[1:len(sn) - 60]                                   # 留第一筆（算今天平均）＋最近 60 分鐘
+        if not (PROMO_START <= m <= PROMO_END) or len(_STATE["promo"]) >= PROMO_MAX:
+            continue
+        w = wide_check(sn, m, q["price"], q["up"])
+        if w:
+            sid = q["sid"]
+            name = W["names"].get(sid) or q["name"]
+            _STATE["watch"].append(sid)
+            _STATE["mkt"][sid], _STATE["names"][sid] = W["mkt"][sid], name
+            _STATE["st"][sid] = {"prev": None, "bars": {}, "saved": set(), "q": None}
+            _STATE["promo"][sid] = {"m": m, "vx": w["vx"], "rng": w["rng"]}
+            new += 1
+            c = _db(db_path)
+            try:
+                c.execute("INSERT OR IGNORE INTO tape_promo (day, sid, m, name, vx, rng) VALUES (?,?,?,?,?,?)", (day, sid, m, name, w["vx"], w["rng"]))
+                c.commit()
+            finally:
+                c.close()
+            log.info(f"[tape] 升級 {sid} {name}：量 {w['vx']} 倍、30 分高低差 {w['rng'] * 100:.1f}%")
+    return new
 
 
 def _ingest(items: list, m: int) -> None:
@@ -451,7 +559,8 @@ def _close(day: str, fetch_fn=None, db_path: Optional[str] = None) -> None:
     _STATE["closed"] = True
 
 
-def tick(now: Optional[datetime] = None, fetch_fn=None, watch_fn=None, send_fn=None, push: bool = True, db_path: Optional[str] = None) -> dict:
+def tick(now: Optional[datetime] = None, fetch_fn=None, watch_fn=None, send_fn=None, push: bool = True, db_path: Optional[str] = None,
+         wide_fn=None) -> dict:
     """排程每 6 秒呼叫：09:00～13:25 抓、每分鐘判一次；13:31～13:45 記收盤一次"""
     now = now or datetime.now(TW)
     m = now.hour * 60 + now.minute
@@ -463,7 +572,7 @@ def tick(now: Optional[datetime] = None, fetch_fn=None, watch_fn=None, send_fn=N
     try:
         day = now.strftime("%Y%m%d")
         if _STATE["day"] != day:
-            _prepare(day, watch_fn, db_path)
+            _prepare(day, watch_fn, db_path, wide_fn)
         if not _STATE["watch"]:
             return {"skip": "沒有股票可盯"}
         if m >= CLOSE_START:
@@ -476,6 +585,10 @@ def tick(now: Optional[datetime] = None, fetch_fn=None, watch_fn=None, send_fn=N
         items = (fetch_fn or _fetch)(_STATE["watch"], _STATE["mkt"])
         _ingest(items, m)
         _STATE["n_items"] = len(items)
+        try:
+            _wide_step(day, m, fetch_fn, db_path)                    # 第二層：這 6 秒輪一組
+        except Exception as e:     # noqa: BLE001
+            log.warning(f"[tape] 第二層：{e}")
         new = []
         if _STATE["last_m"] != m:
             _flush(day, m, db_path)
@@ -503,6 +616,16 @@ def _row(sid: str, name: str, mine: bool, q: dict, bs: list, e: dict) -> dict:
             "bid5": q.get("bid5"), "ask5": q.get("ask5"), "rng": e.get("rng"), "macd": e.get("macd"),
             "long": e.get("long") or no, "short": e.get("short") or no, "n_long": e.get("n_long", 0), "n_short": e.get("n_short", 0),
             "sig_long": e.get("sig_long", False), "sig_short": e.get("sig_short", False)}
+
+
+def _hm(m) -> Optional[str]:
+    return None if m is None else f"{m // 60:02d}:{m % 60:02d}"
+
+
+def _mark_promo(rows: list, promo: dict) -> None:
+    for r in rows:
+        p = promo.get(r["sid"])
+        r["promo"] = {"time": _hm(p["m"]), "vx": p["vx"], "rng": p["rng"]} if p else None
 
 
 def _finish(rows: list, sigs: list) -> tuple:
@@ -533,7 +656,7 @@ def replay_status(day: Optional[str] = None, db_path: Optional[str] = None, name
     （伺服器重開、收盤後、隔天開盤前都看得到）。四個條件用最後一根 1 分 K 判；價格用收盤價（沒記到收盤就用最後一根）。"""
     day = day or last_day(db_path)
     ext = set(extra_list(db_path))
-    out = {"day": day, "replay": True, "checked": None, "sec": None, "n_watch": 0, "n_items": 0, "cov": None, "error": None,
+    out = {"day": day, "replay": True, "checked": None, "sec": None, "n_watch": 0, "n_wide": 0, "n_promo": 0, "n_items": 0, "cov": None, "error": None,
            "closed": False, "rows": [], "sigs": [], "extra": sorted(ext), **_META}
     if not day:
         return out
@@ -542,9 +665,10 @@ def replay_status(day: Optional[str] = None, db_path: Optional[str] = None, name
     try:
         close = {r["sid"]: dict(r) for r in c.execute("SELECT * FROM tape_day WHERE day=?", (day,))}
         sigs = [dict(r) for r in c.execute("SELECT sid, side, m, price, close, info FROM tape_sig WHERE day=?", (day,))]
+        promo = {r["sid"]: dict(r) for r in c.execute("SELECT sid, m, name, vx, rng FROM tape_promo WHERE day=?", (day,))}
     finally:
         c.close()
-    names = {s: (close.get(s) or {}).get("name") or "" for s in bars}
+    names = {s: (close.get(s) or {}).get("name") or (promo.get(s) or {}).get("name") or "" for s in bars}
     if any(not v for v in names.values()):
         try:
             names.update({k: v for k, v in (names_fn or _names_all)().items() if k in names and not names[k]})
@@ -562,8 +686,10 @@ def replay_status(day: Optional[str] = None, db_path: Optional[str] = None, name
     for s_ in sigs:
         s_["name"] = names.get(s_["sid"], "")
         s_.pop("info", None)
+    _mark_promo(rows, promo)
     rows, sigs, cov = _finish(rows, sigs)
-    out.update(checked=f"{last_m // 60:02d}:{last_m % 60:02d}", n_watch=len(bars), cov=cov, closed=bool(close), rows=rows, sigs=sigs)
+    out.update(checked=f"{last_m // 60:02d}:{last_m % 60:02d}", n_watch=len(bars), cov=cov, closed=bool(close), rows=rows, sigs=sigs,
+               n_promo=len(promo))
     return out
 
 
@@ -592,8 +718,10 @@ def live_status(db_path: Optional[str] = None) -> dict:
             ext = set(extra_list(db_path))
         except Exception:     # noqa: BLE001
             pass
+    _mark_promo(rows, _STATE["promo"])
     rows, sigs, cov = _finish(rows, [dict(v) for v in _STATE["sigs"].values()])
     return {"day": _STATE["day"], "replay": False, "checked": _STATE["checked"], "sec": _STATE["sec"], "n_watch": len(_STATE["watch"]),
+            "n_wide": len(_STATE["wide"]["ids"]), "n_promo": len(_STATE["promo"]),
             "n_items": _STATE["n_items"], "cov": cov, "error": _STATE["error"], "closed": _STATE["closed"], "rows": rows, "sigs": sigs,
             "extra": sorted(ext), **_META}
 
