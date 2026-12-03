@@ -28,6 +28,8 @@ function tailOnShow() {
 // 🔥 盤中掛單（PLAN-B146，用戶 12/3 群組的「尾盤偷吃」）：四個條件＋1 分 K MACD；還沒回測 △
 // 用戶「我想要看即時的」：盤中每 6 秒更新；可以自己加股票；表格全部列（全部／我加的／接近的）
 let _tapeTimer = null, _tapeView = 'near', _tapeLast = null;
+// 用戶 12/3：「我想看 1:2 以上的再顯示」＝內盤:外盤 ≥ 1:2（外盤 ≥ 2/3，做多）或 ≥ 2:1（外盤 ≤ 1/3，做空）；自己加的一律顯示
+const _tape12 = x => x.mine || (x.ratio != null && (x.ratio >= 2 / 3 || x.ratio <= 1 / 3));
 const _TAPE_MACD = { golden: '金叉', pre_golden: '準備金叉', dead: '死叉', pre_dead: '準備死叉', up: '多', down: '空' };
 const _tapeOpen = () => { const tw = new Date(Date.now() + 8 * 3600 * 1000), hm = tw.getUTCHours() * 100 + tw.getUTCMinutes(), wd = tw.getUTCDay();
   return wd >= 1 && wd <= 5 && hm >= 900 && hm <= 1340; };
@@ -54,7 +56,7 @@ function _tapeShell() {
   return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>🔥 盤中掛單：尾盤偷吃</strong><span style="font-size:.75rem;color:#f59e0b">△ 還沒回測</span>
       <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         <input id="tape-add" placeholder="加股票代號" style="width:100px;font-size:16px;background:#21262d;color:var(--text);border:1px solid #30363d;border-radius:4px;padding:3px 6px" onkeydown="if(event.key==='Enter')tapeAdd()">
-        <button class="btn sm" onclick="tapeAdd()">＋ 盯</button>${b('near', '接近的')}${b('mine', '我加的')}${b('all', '全部')}</span></div>
+        <button class="btn sm" onclick="tapeAdd()">＋ 盯</button>${b('near', '1:2 以上')}${b('mine', '我加的')}${b('all', '全部')}</span></div>
     <div id="tape-msg" class="muted" style="font-size:.78rem"></div><div id="tape-body"></div>
     <details class="guide" style="margin-top:6px"><summary>📖 四個條件怎麼算</summary><div class="guide-body"><ul>
       <li><b>① 內盤:外盤＝1:3</b>：今天累計的外盤（成交在賣價＝主動買）佔 ≥ 75%；做空反過來 ≤ 25%（3:1）。</li>
@@ -78,7 +80,7 @@ function _tapeHtml(r) {
   const ok = b => b ? '<span style="color:#ef4444">✅</span>' : '<span class="muted">·</span>';
   const nm = x => typeof _linkStock === 'function' ? _linkStock(x.sid, x.name, [], '盤中掛單') : `${_tE(x.sid)} ${_tE(x.name)}`;
   const all = today ? r.rows || [] : [];
-  const rows = _tapeView === 'mine' ? all.filter(x => x.mine) : _tapeView === 'near' ? all.filter(x => x.mine || Math.max(x.n_long, x.n_short) >= 3) : all;
+  const rows = _tapeView === 'mine' ? all.filter(x => x.mine) : _tapeView === 'near' ? all.filter(_tape12).sort((a, b) => Math.abs((b.ratio ?? .5) - .5) - Math.abs((a.ratio ?? .5) - .5)) : all;
   const sigs = today ? r.sigs || [] : [];
   const sigT = sigs.length ? `<div class="tbl-wrap" style="margin-top:6px"><table class="lk-tbl" style="font-size:.82rem"><thead><tr><th>時間</th><th>股票</th><th>方向</th><th class="num">訊號價</th><th class="num">收盤</th><th class="num">到收盤</th></tr></thead><tbody>
     ${sigs.map(s => `<tr><td>${_tE(s.time)}</td><td>${nm(s)}</td><td>${s.side > 0 ? '🔥 偷吃（多）' : '🧊 砸盤（空）'}</td><td class="num">${_tN(s.price)}</td><td class="num">${_tN(s.close)}</td><td class="num">${s.ret == null ? '—' : _tP(s.ret * 100 * s.side)}</td></tr>`).join('')}</tbody></table></div>` : '';
@@ -90,10 +92,40 @@ function _tapeHtml(r) {
         <td class="num">${x.bid5 == null ? '—' : `${x.bid5.toLocaleString()}:${(x.ask5 || 0).toLocaleString()}`}</td><td class="num">${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}</td>
         <td>${ok(c.c1)}</td><td>${ok(c.c2)}</td><td>${ok(c.c3)}</td><td>${ok(c.c4)}</td><td>${_tE(_TAPE_MACD[x.macd] || '—')}${sg ? ' 🔥' : ''}</td>
         <td>${x.mine ? `<a style="cursor:pointer" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`
-    : `<div class="muted" style="font-size:.8rem;margin-top:6px">${_tapeView === 'mine' ? (r.extra && r.extra.length ? `你加的：${r.extra.map(_tE).join('、')}（盤中才有數字）` : '還沒加股票：上面輸入代號按「＋ 盯」') : _tapeView === 'near' ? '現在沒有中三個以上的（按「全部」看每一檔）' : '盤中才有數字'}</div>`;
+    : `<div class="muted" style="font-size:.8rem;margin-top:6px">${_tapeView === 'mine' ? (r.extra && r.extra.length ? `你加的：${r.extra.map(_tE).join('、')}（盤中才有數字）` : '還沒加股票：上面輸入代號按「＋ 盯」') : _tapeView === 'near' ? '現在沒有內:外 1:2 以上的（按「全部」看每一檔）' : '盤中才有數字'}</div>`;
   return `<div style="font-size:.84rem;margin-top:4px">${today ? `盯 <b>${r.n_watch}</b> 檔、最後抓 <b>${_tE(r.checked)}</b>${_tapeOpen() ? '（每 6 秒自動更新）' : ''}、外盤／內盤判得出來的量 ${pc(r.cov)}、今天訊號 <b>${sigs.length}</b> 個${r.closed ? '　✅ 已記收盤' : ''}` : '今天盤中還沒開始（交易日 09:00 起每 6 秒抓一次）'}${r.error ? `　<span style="color:#f59e0b">⚠ ${_tE(r.error)}</span>` : ''}</div>
     ${sigT}${tbl}`;
 }
+
+async function tailLoad(force) {
+  const st = document.getElementById('tail-status');
+  st.textContent = '更新中…';
+  try {
+    const r = await api('GET', '/api/tail/list');
+    _tailRows = r.rows || [];
+    _tailStop = r.stop_pct || 8;
+    _tailRes = r.research || {};
+    _tailLoaded = Date.now();
+    document.getElementById('tail-stop').value = _tailStop;
+    document.getElementById('tail-stop-lbl').textContent = _tailStop;
+    const days = [...new Set(_tailRows.map(x => x.entry_date))].sort().reverse();
+    const sel = document.getElementById('tail-day'), cur = sel.value;
+    sel.innerHTML = '<option value="">全部</option>' + days.map(d => `<option value="${d}">${_tD(d)}</option>`).join('');
+    if (days.includes(cur)) sel.value = cur;
+    const bf = r.backfill && r.backfill.running ? '（舊資料補算中…）' : '';
+    st.textContent = `更新 ${new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}${bf}`;
+    tailRender();
+    _tailResearch();
+    if (force) toast('已更新報價');
+  } catch (e) { st.textContent = '載入失敗：' + e.message; }
+}
+
+const _TAIL_COLS = {   // 報酬放第二欄：手機不用往右滑就看得到
+  watch: [['股票', 'stock_id'], ['報酬', 'ret_pct'], ['現價', 'price'], ['進場價', 'entry_price'], ['加入日', 'entry_date'], ['天數', 'days'],
+          ['最高漲幅', 'max_up_pct'], ['最大回檔', 'max_down_pct'], ['離停損', 'to_stop_pct'], ['MA10', 'ma10_now'], ['備註', 'note'], ['', '']],
+  stop: [['股票', 'stock_id'], ['停損報酬', 'stop_ret_pct'], ['現在報酬', 'ret_pct'], ['停損日', 'stop_date'], ['停損價', 'stop_price'],
+         ['進場價', 'entry_price'], ['加入日', 'entry_date'], ['現價', 'price'], ['最高漲幅', 'max_up_pct'], ['備註', 'note'], ['', '']],
+};
 
 function tailSortBy(zone, col) {
   const s = _tailSort[zone];
