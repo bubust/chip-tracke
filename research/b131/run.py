@@ -26,10 +26,19 @@ rng = np.random.default_rng(SEED)
 def load():
     d = pd.read_csv(os.path.join(HERE, "data", "tx_d.csv"))
     d["date"] = d.date.astype(str).str[:10]
+    b60 = FD.agg_bars(rows5(), "TX", 60)
+    return d, b60
+
+
+def rows5() -> list:
+    """5 分 K（期交所逐筆檔）＋B145 補：期交所還沒出的最近幾天，用正式站快照的 15 分 K 接在後面（data/tx_live15.csv，有才接）"""
     r5 = pd.read_csv(os.path.join(HERE, "data", "tx_5m.csv"))
     rows = [tuple(x) for x in r5[["ts", "o", "h", "l", "c", "v"]].itertuples(index=False)]
-    b60 = FD.agg_bars(rows, "TX", 60)
-    return d, b60
+    lp = os.path.join(HERE, "data", "tx_live15.csv")
+    if os.path.exists(lp):
+        r15 = pd.read_csv(lp)
+        rows += [tuple(x) for x in r15[["ts", "o", "h", "l", "c", "v"]].itertuples(index=False) if x[0] >= rows[-1][0] + 300]
+    return rows
 
 
 def trade_date_of(ts: float, tdays: list) -> str:

@@ -25,9 +25,7 @@ def main():
         from wave import intraday as I
         I.set_params(json.load(open(os.path.join(HERE, "..", "..", "wave", "stats.json"), encoding="utf-8")))
     d, b60 = R.load()
-    import pandas as pd
-    r5 = pd.read_csv(os.path.join(HERE, "data", "tx_5m.csv"))
-    rows5 = [tuple(x) for x in r5[["ts", "o", "h", "l", "c", "v"]].itertuples(index=False)]
+    rows5 = R.rows5()
     b15 = R.FD.agg_bars(rows5, "TX", 15)
     b30 = R.FD.agg_bars(rows5, "TX", 30)
     tdays = list(d.date)
