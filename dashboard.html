@@ -1199,6 +1199,15 @@ details.guide[open]>summary::before{content:'▾ ';}
 
 <!-- ═══════════════════════ 🎯 尾盤追蹤 ═══════════════════════ -->
 <!-- B147：盤中掛單獨立一頁（策略篩選後面） -->
+<style>
+  #tab-tape .tp-m { display:none; }
+  @media (max-width:700px) {   /* 手機：現價只留漲跌 %、字小一點，六欄一個畫面放得下 */
+    #tab-tape .tp-px { display:none; } #tab-tape .tp-m { display:inline; }
+    #tab-tape .lk-tbl { font-size:.74rem !important; } #tab-tape .lk-tbl th, #tab-tape .lk-tbl td { padding:5px 3px; white-space:nowrap; }
+    #tab-tape .tp-bar { width:26px !important; } #tab-tape .tp-nm { display:inline-block; max-width:3.2em; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
+    #tab-tape > .card { padding:10px 8px; }
+  }
+</style>
 <div id="tab-tape" class="tab">
   <div class="card" style="border-color:#f97316"><div class="section-title">🔥 盤中掛單：尾盤偷吃</div><div id="tape-card"></div></div>
 </div>
@@ -8874,7 +8883,7 @@ async function saveAllStratParams() {
 <script src="/treasury/static/treasury.js?v=20261024b82b"></script>
 <script src="/mna/static/mna.js?v=20261024b82b"></script>
 <script src="/cb/static/cb.js?v=20261024b82b"></script>
-<script src="/tail/static/tail.js?v=20261203b147d"></script>
+<script src="/tail/static/tail.js?v=20261203b147e"></script>
 <script src="/notes/static/notes.js?v=20261203b145"></script>
 <script src="/discuss/static/discuss.js?v=20261007a"></script>
 </body>
