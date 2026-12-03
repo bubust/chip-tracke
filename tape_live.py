@@ -163,6 +163,7 @@ CREATE TABLE IF NOT EXISTS tape_bar (day TEXT, sid TEXT, m INTEGER, o REAL, h RE
   bbuy INTEGER, bsell INTEGER, unk INTEGER, bid5 INTEGER, ask5 INTEGER, PRIMARY KEY (day, sid, m)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS tape_sig (day TEXT, sid TEXT, side INTEGER, m INTEGER, price REAL, info TEXT, pushed INTEGER DEFAULT 0, close REAL,
   PRIMARY KEY (day, sid, side));
+CREATE TABLE IF NOT EXISTS tape_extra (sid TEXT PRIMARY KEY, added TEXT);
 CREATE TABLE IF NOT EXISTS tape_day (day TEXT, sid TEXT, name TEXT, close REAL, high REAL, low REAL, prev REAL, up REAL, PRIMARY KEY (day, sid));
 """)
     return c
@@ -277,8 +278,67 @@ def _send(text: str) -> bool:
 
 
 # ── 排程 ─────────────────────────────────────────────────────────────────────
+def extra_list(db_path: Optional[str] = None) -> list:
+    c = _db(db_path)
+    try:
+        return [r[0] for r in c.execute("SELECT sid FROM tape_extra ORDER BY added")]
+    finally:
+        c.close()
+
+
+def _stock_info(sid: str) -> Optional[tuple]:
+    try:
+        from yahoo_price import get_stock_list
+        st = get_stock_list()
+        r = st[st["stock_id"].astype(str) == sid]
+        return (str(r["type"].iloc[0]), str(r["stock_name"].iloc[0])) if len(r) else None
+    except Exception:     # noqa: BLE001
+        return None
+
+
+def add_extra(sid: str, db_path: Optional[str] = None, info_fn=None) -> dict:
+    """B146 用戶「我想要看即時的」：自己加要盯的股票（一直保留，每天都盯），盤中加了馬上開始錄"""
+    sid = str(sid).strip()
+    info = (info_fn or _stock_info)(sid)
+    if not info:
+        return {"ok": False, "msg": f"找不到 {sid}（只收上市櫃一般股票）"}
+    c = _db(db_path)
+    try:
+        c.execute("INSERT OR IGNORE INTO tape_extra (sid, added) VALUES (?, ?)", (sid, datetime.now(TW).isoformat()))
+        c.commit()
+    finally:
+        c.close()
+    with _LOCK:
+        if _STATE["day"] and sid not in _STATE["st"]:
+            _STATE["watch"].append(sid)
+            _STATE["mkt"][sid], _STATE["names"][sid] = info
+            _STATE["st"][sid] = {"prev": None, "bars": {}, "saved": set(), "q": None}
+        _STATE.setdefault("extra", set()).add(sid)
+    return {"ok": True, "sid": sid, "name": info[1]}
+
+
+def del_extra(sid: str, db_path: Optional[str] = None) -> dict:
+    c = _db(db_path)
+    try:
+        c.execute("DELETE FROM tape_extra WHERE sid=?", (str(sid),))
+        c.commit()
+    finally:
+        c.close()
+    _STATE.setdefault("extra", set()).discard(str(sid))
+    return {"ok": True}
+
+
 def _prepare(day: str, watch_fn=None, db_path: Optional[str] = None) -> None:
     ids, mkt, names = (watch_fn or _watch_default)(day)
+    ext = extra_list(db_path)
+    for sid in ext:                                                  # 自己加的排前面
+        if sid not in mkt:
+            info = _stock_info(sid)
+            if info:
+                mkt[sid], names[sid] = info
+        if sid in mkt and sid not in ids:
+            ids = [sid] + ids
+    _STATE["extra"] = set(ext)
     old = _load_bars(day, db_path)                                   # 機器重開：今天錄過的接回來
     st = {s: {"prev": None, "bars": old.get(s, {}), "saved": set(old.get(s, {})), "q": None} for s in ids}
     _STATE.update(day=day, watch=ids, mkt=mkt, names=names, st=st, res={}, sigs={}, checked=None, sec=None, error=None,
@@ -434,20 +494,36 @@ def tick(now: Optional[datetime] = None, fetch_fn=None, watch_fn=None, send_fn=N
 def live_status() -> dict:
     """給網站：今天盯幾檔、最後抓的時間、分類比例、每檔四個條件（照符合數排序）、今天的訊號（13:31 以後有收盤價）"""
     rows = []
-    for sid, x in _STATE["res"].items():
-        e = x["eval"]
-        rows.append({"sid": sid, "name": x["name"], "price": x["price"], "chg": round(x["price"] / x["y"] - 1, 4) if x["price"] and x["y"] else None,
-                     "ratio": e["ratio"], "cov": e["cov"], "big_net": e["big_net"], "rng": e["rng"], "macd": e["macd"], "bid5": e["bid5"], "ask5": e["ask5"],
-                     "long": e["long"], "short": e["short"], "n_long": e["n_long"], "n_short": e["n_short"],
-                     "sig_long": e["sig_long"], "sig_short": e["sig_short"]})
-    rows.sort(key=lambda r: (-max(r["n_long"], r["n_short"]), -(r["ratio"] or 0)))
+    ext = _STATE.get("extra") or set()
+    for sid, s in list(_STATE["st"].items()):                        # 即時（每 6 秒）：價格、外盤比、大單淨買、五檔；四個條件每分鐘判一次
+        q = s.get("q") or {}
+        bs = list(s["bars"].values())
+        B, S_ = sum(b["buy"] for b in bs), sum(b["sell"] for b in bs)
+        tot = sum(b["v"] for b in bs)
+        e = (_STATE["res"].get(sid) or {}).get("eval") or {}
+        no = {"c1": False, "c2": False, "c3": False, "c4": False}
+        p, y = q.get("price"), q.get("y")
+        rows.append({"sid": sid, "name": _STATE["names"].get(sid, ""), "mine": sid in ext, "price": p,
+                     "chg": round(p / y - 1, 4) if p and y else None, "ratio": round(B / (B + S_), 3) if B + S_ else None, "buy": B, "sell": S_,
+                     "cov": round((B + S_) / tot, 3) if tot else None, "big_net": sum(b["bbuy"] - b["bsell"] for b in bs),
+                     "bid5": q.get("bid5"), "ask5": q.get("ask5"), "rng": e.get("rng"), "macd": e.get("macd"),
+                     "long": e.get("long") or no, "short": e.get("short") or no, "n_long": e.get("n_long", 0), "n_short": e.get("n_short", 0),
+                     "sig_long": e.get("sig_long", False), "sig_short": e.get("sig_short", False)})
+    rows.sort(key=lambda r: (not r["mine"], -max(r["n_long"], r["n_short"]), -(r["ratio"] or 0)))
+    rows = [r for r in rows if r["price"] is not None or r["mine"]]
     cl = sum(r["cov"] or 0 for r in rows) / len(rows) if rows else None
+    if _STATE["day"] is None:
+        try:
+            ext = set(extra_list())
+        except Exception:     # noqa: BLE001
+            pass
     sigs = sorted(_STATE["sigs"].values(), key=lambda s: s["m"])
     for s_ in sigs:
         s_["time"] = f"{s_['m'] // 60:02d}:{s_['m'] % 60:02d}"
         s_["ret"] = round(s_["close"] / s_["price"] - 1, 4) if s_.get("close") and s_.get("price") else None
     return {"day": _STATE["day"], "checked": _STATE["checked"], "sec": _STATE["sec"], "n_watch": len(_STATE["watch"]), "n_items": _STATE["n_items"],
-            "cov": None if cl is None else round(cl, 3), "error": _STATE["error"], "closed": _STATE["closed"], "rows": rows[:40], "sigs": sigs,
+            "cov": None if cl is None else round(cl, 3), "error": _STATE["error"], "closed": _STATE["closed"], "rows": rows, "sigs": sigs,
+            "extra": sorted(ext),
             "rule": {"ratio": RATIO, "big_ntd": BIG_NTD, "box": BOX, "min_cls": MIN_CLS},
             "window": "交易日 09:00～13:25 每 6 秒；09:30～13:10 每分鐘判一次；還沒回測 △"}
 

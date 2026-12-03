@@ -98,3 +98,26 @@ def test_tick_pipeline(tmp_path):
 def test_tick_outside_hours(tmp_path):
     assert T.tick(datetime(2026, 12, 5, 10, 0, tzinfo=T.TW))["skip"] == "時間外"        # 週六
     assert T.tick(datetime(2026, 12, 3, 8, 59, tzinfo=T.TW))["skip"] == "時間外"
+
+
+def test_add_own_stock_live(tmp_path):
+    """用戶「我想要看即時的」：自己加的股票盤中馬上開始錄；外盤比、大單每 6 秒更新（不用等每分鐘的判斷）"""
+    db = str(tmp_path / "tape.db")
+    T._STATE["day"] = None
+    watch = lambda d: (["9999"], {"9999": "twse"}, {"9999": "測試"})   # noqa: E731
+    info = lambda sid: ("tpex", "富喬") if sid == "1815" else None      # noqa: E731
+    assert not T.add_extra("0000", db, info)["ok"]
+    assert T.add_extra("1815", db, info)["ok"] and T.extra_list(db) == ["1815"]
+    st = {"v": 0}
+
+    def fetch(codes, mkt):
+        st["v"] += 40
+        return [_it(sid=s, z="100", v=st["v"], tv=40) for s in codes]
+    for sec in range(0, 30, 6):
+        T.tick(datetime(2026, 12, 4, 10, 0, sec, tzinfo=T.TW), fetch_fn=fetch, watch_fn=watch, send_fn=lambda t: True, db_path=db)
+    s = T.live_status()
+    r = {x["sid"]: x for x in s["rows"]}
+    assert s["rows"][0]["sid"] == "1815" and r["1815"]["mine"] and T._STATE["mkt"]["1815"] == "tpex"
+    assert r["1815"]["ratio"] == 1.0 and r["1815"]["buy"] == 160 and r["1815"]["big_net"] == 160
+    T.del_extra("1815", db)
+    assert T.extra_list(db) == []
