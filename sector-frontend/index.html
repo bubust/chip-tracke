@@ -361,8 +361,8 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 16px 18px;
-    width: min(920px, 98vw);
-    max-height: 90vh;
+    width: min(1280px, 98vw);
+    height: min(760px, 92vh);   /* B148：線圖放大（原本 920 寬、高度跟著內容） */
     display: flex;
     gap: 16px;
     overflow: hidden;
@@ -381,7 +381,7 @@
     margin-bottom: 10px; flex-shrink: 0;
   }
   .kline-modal-title { font-size: .95rem; font-weight: 600; }
-  #kline-chart { flex: 1; border-radius: 8px; overflow: hidden; background: #0d1117; min-height: 260px; }
+  #kline-chart { flex: 1; border-radius: 8px; overflow: hidden; background: #0d1117; min-height: 420px; }
   .kline-info-card {
     background: var(--surface2); border: 1px solid var(--border);
     border-radius: 8px; padding: 12px;
@@ -393,7 +393,8 @@
   .kline-info-item .ki-label { font-size: .65rem; color: var(--muted); }
   .kline-info-item .ki-val   { font-size: .88rem; font-weight: 600; margin-top: 2px; }
   @media (max-width: 600px) {
-    .kline-modal-box { flex-direction: column; max-height: 95vh; overflow-y: auto; }
+    .kline-modal-box { flex-direction: column; height: auto; max-height: 95vh; overflow-y: auto; }
+    #kline-chart { min-height: 340px; }
     .kline-right { max-width: 100%; flex-direction: row; flex-wrap: wrap; gap: 6px; overflow-y: visible; }
     .kline-info-grid { grid-template-columns: repeat(3, 1fr); }
   }
@@ -408,7 +409,7 @@
     .sector-detail-panel { max-width: 100%; min-width: 0; }
     .sdp-metrics { grid-template-columns: repeat(2, 1fr); }
     .btn { min-height: 44px; }
-    .kline-modal-box { flex-direction: column; max-height: 95vh; overflow-y: auto; }
+    .kline-modal-box { flex-direction: column; height: auto; max-height: 95vh; overflow-y: auto; }
     .kline-right { max-width: 100%; flex-direction: row; flex-wrap: wrap; gap: 6px; overflow-y: visible; }
     .kline-info-grid { grid-template-columns: repeat(2, 1fr); }
   }
@@ -542,6 +543,6 @@
 </div>
 
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-<script src="/sector/static/app.js?v=20261021b77"></script>
+<script src="/sector/static/app.js?v=20261203b148"></script>
 </body>
 </html>
