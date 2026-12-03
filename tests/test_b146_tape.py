@@ -147,3 +147,53 @@ def test_replay_last_day_after_restart(tmp_path):
     assert r["sid"] == "9999" and r["name"] == "測試" and r["price"] == 105 and r["ratio"] == live["rows"][0]["ratio"] and r["ratio"] > 0.9
     assert [x["side"] for x in s["sigs"]] == [1] and s["sigs"][0]["close"] == 105 and s["sigs"][0]["ret"] > 0 and s["sigs"][0]["name"] == "測試"
     assert T.replay_status(db_path=str(tmp_path / "empty.db"))["rows"] == []      # 還沒錄過：空的、不會壞
+
+
+def test_wide_check():
+    """B147 第二層：每分鐘一次快照，價格壓著＋量突然放大才升級"""
+    sn = [(m, 100.0, 1000 + 10 * (m - 570)) for m in range(570, 611)]           # 每分鐘 10 張
+    assert T.wide_check(sn, 610, 100.0) is None                                     # 量沒放大
+    hot = sn[:31] + [(m, 100.2, sn[30][2] + 40 * (m - 600)) for m in range(601, 611)]   # 最近 10 分鐘每分鐘 40 張＝4 倍、400 張
+    w = T.wide_check(hot, 610, 100.2, up=110.0)
+    assert w and w["vx"] == 4.0 and w["vol10"] == 400 and w["rng"] < 0.01
+    assert T.wide_check(hot, 610, 110.0, up=110.0) is None                          # 漲停了
+    assert T.wide_check([(m, 100 + 0.1 * max(0, m - 580), v) for m, p, v in hot], 610, 103.0) is None   # 30 分鐘漲 3%＝沒壓著
+    assert T.wide_check(hot[25:], 610, 100.2) is None                               # 不到 30 分鐘的資料
+    small = sn[:31] + [(m, 100.0, sn[30][2] + 15 * (m - 600)) for m in range(601, 611)]  # 1.5 倍 → 不夠
+    assert T.wide_check(small, 610, 100.0) is None
+
+
+def test_wide_promote_pipeline(tmp_path):
+    """B147 兩層：第二層每 6 秒輪一組（每檔每分鐘一次）；8888 10:00 起量放大、價格壓著 → 升到第一層開始錄；重開接回來、最後一盤標升級"""
+    db = str(tmp_path / "tape.db")
+    T._STATE["day"] = None
+    watch = lambda d: (["9999"], {"9999": "twse"}, {"9999": "測試"})            # noqa: E731
+    wide = lambda d: (["8888", "7777"], {"8888": "twse", "7777": "tpex"}, {"8888": "爆量", "7777": "安靜"})   # noqa: E731
+    vol = {"9999": 0, "8888": 0, "7777": 0}
+    asked = []
+
+    def fetch(codes, mkt):
+        asked.append(list(codes))
+        out = []
+        for s in codes:
+            vol[s] += (60 if s == "8888" and cur["m"] >= 600 else 2)
+            out.append(_it(sid=s, z="100", v=vol[s], tv=1))
+        return out
+    cur = {}
+    for m in range(540, 620):
+        for sec in range(0, 60, 6):
+            cur["m"] = m
+            T.tick(datetime(2026, 12, 7, m // 60, m % 60, sec, tzinfo=T.TW), fetch_fn=fetch, watch_fn=watch, send_fn=lambda t: True, db_path=db, wide_fn=wide)
+    assert "8888" in T._STATE["promo"] and "7777" not in T._STATE["promo"] and "8888" in T._STATE["watch"]
+    pm = T._STATE["promo"]["8888"]["m"]
+    assert 601 <= pm <= 612                                                        # 量放大幾分鐘內就升
+    s = T.live_status(db)
+    r = {x["sid"]: x for x in s["rows"]}
+    assert r["8888"]["promo"]["time"] == f"{pm // 60:02d}:{pm % 60:02d}" and r["9999"]["promo"] is None and s["n_promo"] == 1 and s["n_wide"] == 2
+    assert all(len(a) <= 2 for a in asked)                                         # 第二層每次只問一組
+    T._STATE["day"] = None                                                         # 重開：升上來的接回來
+    T._prepare("20261207", watch, db, wide)
+    assert "8888" in T._STATE["watch"] and "8888" not in T._STATE["wide"]["ids"]
+    T._STATE.update(day=None, checked=None)
+    rp = T.replay_status("20261207", db)
+    assert {x["sid"]: x for x in rp["rows"]}["8888"]["promo"]["vx"] >= 3 and rp["n_promo"] == 1
