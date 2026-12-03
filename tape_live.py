@@ -415,7 +415,7 @@ def _evaluate_all(day: str, m: int, now: datetime, send_fn=None, push: bool = Tr
         if push:
             txt = "\n".join([f"🔥 <b>盤中掛單：尾盤候選</b>　{now:%H:%M}（四個條件＋1 分 K MACD；還沒回測 △）"]
                             + _lines([x for sd, x in new if sd > 0], 1) + _lines([x for sd, x in new if sd < 0], -1)
-                            + ["外盤／內盤是 6 秒快照推的，不是逐筆；細節看網站 🎯 尾盤追蹤。"])
+                            + ["外盤／內盤是 6 秒快照推的，不是逐筆；細節看網站「策略篩選 → 🔥 盤中掛單」。"])
             ok = (send_fn or _send)(txt)
             if ok:
                 c = _db(db_path)
@@ -491,41 +491,111 @@ def tick(now: Optional[datetime] = None, fetch_fn=None, watch_fn=None, send_fn=N
         _LOCK.release()
 
 
-def live_status() -> dict:
-    """給網站：今天盯幾檔、最後抓的時間、分類比例、每檔四個條件（照符合數排序）、今天的訊號（13:31 以後有收盤價）"""
-    rows = []
-    ext = _STATE.get("extra") or set()
-    for sid, s in list(_STATE["st"].items()):                        # 即時（每 6 秒）：價格、外盤比、大單淨買、五檔；四個條件每分鐘判一次
-        q = s.get("q") or {}
-        bs = list(s["bars"].values())
-        B, S_ = sum(b["buy"] for b in bs), sum(b["sell"] for b in bs)
-        tot = sum(b["v"] for b in bs)
-        e = (_STATE["res"].get(sid) or {}).get("eval") or {}
-        no = {"c1": False, "c2": False, "c3": False, "c4": False}
-        p, y = q.get("price"), q.get("y")
-        rows.append({"sid": sid, "name": _STATE["names"].get(sid, ""), "mine": sid in ext, "price": p,
-                     "chg": round(p / y - 1, 4) if p and y else None, "ratio": round(B / (B + S_), 3) if B + S_ else None, "buy": B, "sell": S_,
-                     "cov": round((B + S_) / tot, 3) if tot else None, "big_net": sum(b["bbuy"] - b["bsell"] for b in bs),
-                     "bid5": q.get("bid5"), "ask5": q.get("ask5"), "rng": e.get("rng"), "macd": e.get("macd"),
-                     "long": e.get("long") or no, "short": e.get("short") or no, "n_long": e.get("n_long", 0), "n_short": e.get("n_short", 0),
-                     "sig_long": e.get("sig_long", False), "sig_short": e.get("sig_short", False)})
+def _row(sid: str, name: str, mine: bool, q: dict, bs: list, e: dict) -> dict:
+    """一檔的顯示資料：即時（_STATE）和最後一盤（資料庫重算）共用"""
+    B, S_ = sum(b["buy"] for b in bs), sum(b["sell"] for b in bs)
+    tot = sum(b["v"] for b in bs)
+    no = {"c1": False, "c2": False, "c3": False, "c4": False}
+    p, y = q.get("price"), q.get("y")
+    return {"sid": sid, "name": name, "mine": mine, "price": p,
+            "chg": round(p / y - 1, 4) if p and y else None, "ratio": round(B / (B + S_), 3) if B + S_ else None, "buy": B, "sell": S_,
+            "cov": round((B + S_) / tot, 3) if tot else None, "big_net": sum(b["bbuy"] - b["bsell"] for b in bs),
+            "bid5": q.get("bid5"), "ask5": q.get("ask5"), "rng": e.get("rng"), "macd": e.get("macd"),
+            "long": e.get("long") or no, "short": e.get("short") or no, "n_long": e.get("n_long", 0), "n_short": e.get("n_short", 0),
+            "sig_long": e.get("sig_long", False), "sig_short": e.get("sig_short", False)}
+
+
+def _finish(rows: list, sigs: list) -> tuple:
     rows.sort(key=lambda r: (not r["mine"], -max(r["n_long"], r["n_short"]), -(r["ratio"] or 0)))
     rows = [r for r in rows if r["price"] is not None or r["mine"]]
     cl = sum(r["cov"] or 0 for r in rows) / len(rows) if rows else None
-    if _STATE["day"] is None:
-        try:
-            ext = set(extra_list())
-        except Exception:     # noqa: BLE001
-            pass
-    sigs = sorted(_STATE["sigs"].values(), key=lambda s: s["m"])
+    sigs = sorted(sigs, key=lambda s: s["m"])
     for s_ in sigs:
         s_["time"] = f"{s_['m'] // 60:02d}:{s_['m'] % 60:02d}"
         s_["ret"] = round(s_["close"] / s_["price"] - 1, 4) if s_.get("close") and s_.get("price") else None
-    return {"day": _STATE["day"], "checked": _STATE["checked"], "sec": _STATE["sec"], "n_watch": len(_STATE["watch"]), "n_items": _STATE["n_items"],
-            "cov": None if cl is None else round(cl, 3), "error": _STATE["error"], "closed": _STATE["closed"], "rows": rows, "sigs": sigs,
-            "extra": sorted(ext),
-            "rule": {"ratio": RATIO, "big_ntd": BIG_NTD, "box": BOX, "min_cls": MIN_CLS},
-            "window": "交易日 09:00～13:25 每 6 秒；09:30～13:10 每分鐘判一次；還沒回測 △"}
+    return rows, sigs, (None if cl is None else round(cl, 3))
+
+
+_META = {"rule": {"ratio": RATIO, "big_ntd": BIG_NTD, "box": BOX, "min_cls": MIN_CLS},
+         "window": "交易日 09:00～13:25 每 6 秒；09:30～13:10 每分鐘判一次；還沒回測 △"}
+
+
+def last_day(db_path: Optional[str] = None) -> Optional[str]:
+    c = _db(db_path)
+    try:
+        return c.execute("SELECT MAX(day) FROM tape_bar").fetchone()[0]
+    finally:
+        c.close()
+
+
+def replay_status(day: Optional[str] = None, db_path: Optional[str] = None, names_fn=None) -> dict:
+    """B147 用戶「可以顯示最後一盤的資料嗎」：從 tape.db 把最後一個錄過的交易日重算成收盤那一刻的樣子
+    （伺服器重開、收盤後、隔天開盤前都看得到）。四個條件用最後一根 1 分 K 判；價格用收盤價（沒記到收盤就用最後一根）。"""
+    day = day or last_day(db_path)
+    ext = set(extra_list(db_path))
+    out = {"day": day, "replay": True, "checked": None, "sec": None, "n_watch": 0, "n_items": 0, "cov": None, "error": None,
+           "closed": False, "rows": [], "sigs": [], "extra": sorted(ext), **_META}
+    if not day:
+        return out
+    bars = _load_bars(day, db_path)
+    c = _db(db_path)
+    try:
+        close = {r["sid"]: dict(r) for r in c.execute("SELECT * FROM tape_day WHERE day=?", (day,))}
+        sigs = [dict(r) for r in c.execute("SELECT sid, side, m, price, close, info FROM tape_sig WHERE day=?", (day,))]
+    finally:
+        c.close()
+    names = {s: (close.get(s) or {}).get("name") or "" for s in bars}
+    if any(not v for v in names.values()):
+        try:
+            names.update({k: v for k, v in (names_fn or _names_all)().items() if k in names and not names[k]})
+        except Exception:     # noqa: BLE001
+            pass
+    rows, last_m = [], 0
+    for sid, bd in bars.items():
+        bs = [bd[k] for k in sorted(bd)]
+        cl = close.get(sid) or {}
+        p = cl.get("close") or next((b["c"] for b in reversed(bs) if b["c"] is not None), None)
+        q = {"price": p, "y": cl.get("prev"), "bid5": bs[-1]["bid5"], "ask5": bs[-1]["ask5"]}
+        e = evaluate(bs, p, cl.get("up"), None, bs[-1]["m"])
+        rows.append(_row(sid, names.get(sid, ""), sid in ext, q, bs, e if e.get("ok") else {}))
+        last_m = max(last_m, bs[-1]["m"])
+    for s_ in sigs:
+        s_["name"] = names.get(s_["sid"], "")
+        s_.pop("info", None)
+    rows, sigs, cov = _finish(rows, sigs)
+    out.update(checked=f"{last_m // 60:02d}:{last_m % 60:02d}", n_watch=len(bars), cov=cov, closed=bool(close), rows=rows, sigs=sigs)
+    return out
+
+
+def _names_all() -> dict:
+    from yahoo_price import get_stock_list
+    st = get_stock_list()
+    return dict(zip(st["stock_id"].astype(str), st["stock_name"]))
+
+
+def live_status(db_path: Optional[str] = None) -> dict:
+    """給網站：今天盯幾檔、最後抓的時間、分類比例、每檔四個條件（照符合數排序）、今天的訊號（13:31 以後有收盤價）。
+    B147：記憶體裡沒有（伺服器重開）或資料庫有更新的一天 → 改給最後一盤（replay_status）"""
+    try:
+        ld = last_day(db_path)
+    except Exception:     # noqa: BLE001
+        ld = None
+    if ld and (_STATE["day"] is None or ld > _STATE["day"] or not _STATE["checked"]):
+        return replay_status(ld, db_path)
+    ext = _STATE.get("extra") or set()
+    rows = []
+    for sid, s in list(_STATE["st"].items()):                        # 即時（每 6 秒）：價格、外盤比、大單淨買、五檔；四個條件每分鐘判一次
+        e = (_STATE["res"].get(sid) or {}).get("eval") or {}
+        rows.append(_row(sid, _STATE["names"].get(sid, ""), sid in ext, s.get("q") or {}, list(s["bars"].values()), e))
+    if _STATE["day"] is None:
+        try:
+            ext = set(extra_list(db_path))
+        except Exception:     # noqa: BLE001
+            pass
+    rows, sigs, cov = _finish(rows, [dict(v) for v in _STATE["sigs"].values()])
+    return {"day": _STATE["day"], "replay": False, "checked": _STATE["checked"], "sec": _STATE["sec"], "n_watch": len(_STATE["watch"]),
+            "n_items": _STATE["n_items"], "cov": cov, "error": _STATE["error"], "closed": _STATE["closed"], "rows": rows, "sigs": sigs,
+            "extra": sorted(ext), **_META}
 
 
 def bars_export(day: str, db_path: Optional[str] = None) -> dict:

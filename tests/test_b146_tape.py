@@ -82,11 +82,11 @@ def test_tick_pipeline(tmp_path):
             st["m"] = m
             now = datetime(2026, 12, 3, m // 60, m % 60, sec, tzinfo=T.TW)
             T.tick(now, fetch_fn=fetch, watch_fn=watch, send_fn=lambda t: sent.append(t) or True, db_path=db)
-    s = T.live_status()
+    s = T.live_status(db)
     assert s["n_watch"] == 1 and s["rows"] and s["rows"][0]["ratio"] > 0.9
     assert [x["side"] for x in s["sigs"]] == [1] and len(sent) == 1 and "9999 測試" in sent[0] and "△" in sent[0]
     T.tick(datetime(2026, 12, 3, 13, 31, 0, tzinfo=T.TW), fetch_fn=lambda c, m: [_it(z="105", v=st["v"])], watch_fn=watch, db_path=db)
-    s = T.live_status()
+    s = T.live_status(db)
     assert s["closed"] and s["sigs"][0]["close"] == 105 and s["sigs"][0]["ret"] > 0
     ex = T.bars_export("20261203", db)
     assert ex["days"] == ["20261203"] and len(ex["bars"]) >= 59 and ex["sigs"][0]["pushed"] == 1 and ex["close"][0]["close"] == 105
@@ -115,9 +115,35 @@ def test_add_own_stock_live(tmp_path):
         return [_it(sid=s, z="100", v=st["v"], tv=40) for s in codes]
     for sec in range(0, 30, 6):
         T.tick(datetime(2026, 12, 4, 10, 0, sec, tzinfo=T.TW), fetch_fn=fetch, watch_fn=watch, send_fn=lambda t: True, db_path=db)
-    s = T.live_status()
+    s = T.live_status(db)
     r = {x["sid"]: x for x in s["rows"]}
     assert s["rows"][0]["sid"] == "1815" and r["1815"]["mine"] and T._STATE["mkt"]["1815"] == "tpex"
     assert r["1815"]["ratio"] == 1.0 and r["1815"]["buy"] == 160 and r["1815"]["big_net"] == 160
     T.del_extra("1815", db)
     assert T.extra_list(db) == []
+
+
+def test_replay_last_day_after_restart(tmp_path):
+    """B147 用戶「可以顯示最後一盤的資料嗎」：伺服器重開（記憶體清空）後，從資料庫把最後一盤重算出來，訊號和收盤都在"""
+    db = str(tmp_path / "tape.db")
+    T._STATE["day"] = None
+    st = {"v": 0}
+    watch = lambda d: (["9999"], {"9999": "twse"}, {"9999": "測試"})   # noqa: E731
+
+    def fetch(codes, mkt):
+        st["v"] += 40
+        p = 100 - 0.02 * (st["m"] - 540) if st["m"] < 585 else 99.1 + 0.03 * (st["m"] - 585)
+        return [_it(z=f"{p:.2f}", v=st["v"], tv=40, b=f"{p - 0.1:.2f}_{p - 0.2:.2f}", a=f"{p:.2f}_{p + 0.1:.2f}")]
+    for m in range(540, 600):
+        for sec in range(0, 60, 6):
+            st["m"] = m
+            T.tick(datetime(2026, 12, 4, m // 60, m % 60, sec, tzinfo=T.TW), fetch_fn=fetch, watch_fn=watch, send_fn=lambda t: True, db_path=db)
+    T.tick(datetime(2026, 12, 4, 13, 31, tzinfo=T.TW), fetch_fn=lambda c, m: [_it(z="105", v=st["v"])], watch_fn=watch, db_path=db)
+    live = T.live_status(db)
+    T._STATE.update(day=None, checked=None, st={}, sigs={}, watch=[])  # 重開
+    s = T.live_status(db)
+    assert s["replay"] and s["day"] == "20261204" and s["closed"] and s["checked"] == "09:59"
+    r = s["rows"][0]
+    assert r["sid"] == "9999" and r["name"] == "測試" and r["price"] == 105 and r["ratio"] == live["rows"][0]["ratio"] and r["ratio"] > 0.9
+    assert [x["side"] for x in s["sigs"]] == [1] and s["sigs"][0]["close"] == 105 and s["sigs"][0]["ret"] > 0 and s["sigs"][0]["name"] == "測試"
+    assert T.replay_status(db_path=str(tmp_path / "empty.db"))["rows"] == []      # 還沒錄過：空的、不會壞
