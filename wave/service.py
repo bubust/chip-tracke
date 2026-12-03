@@ -1053,7 +1053,7 @@ def _full_from(waves: dict, sm: dict, big: list) -> Optional[float]:
 
 ENG_TF = {                                                            # B132 每個週期挑那個級數的引擎線（看 note）
     "1wk": ("週線轉折", "母級", "三段", "重疊線（第 1 段終點）", "等幅", "第 3 小段"),
-    "1d": ("日線轉折", "重疊線（第 1 段終點）", "最後一段", "三段", "反向段 ", "等幅", "日線 ", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "第 3 小段"),
+    "1d": ("日線轉折", "重疊線（第 1 段終點）", "最後一段", "三段", "反向段 ", "等幅", "日線 ", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "第 3 小段", "大一級第 4 段"),
     "60m": ("60 分", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "小段", "大的高點", "擴張平台"),
     "30m": ("15 分轉折", "60 分 5T", "60 分 12T", "60 分 0.236", "起推底座", "出箱門", "結構底線", "擴張平台"),
     "15m": ("15 分轉折", "60 分 5T", "60 分 12T", "60 分 0.236", "起推底座", "出箱門", "結構底線", "擴張平台"),
@@ -1079,7 +1079,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         return idx.get(nxt, len(dates) - 1)
     d60 = [di(b["time"]) for b in b60]
     b30_ = [b for b in ch.get("i30") or [] if not b.get("partial")]
-    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=6,
+    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=7,
                     b30=b30_ or None)
     lv = out["levels"]
     st, alt = out["st"], out.get("alt")
@@ -1113,7 +1113,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
             plans[tf] = SC.plan(st_, float(price), lv_, nm, bms=bm_)
             if tf == "60m" and fl_ and plans[tf]:
                 plans[tf]["scen"].append(SC.flat_scen(fl_[0], float(price)))
-            texts[tf] = f"{nm}：" + SC.describe(st_, float(price), lv_, bms=bm_, flats=fl_)
+            texts[tf] = f"{nm}：" + SC.describe(st_, float(price), lv_, bms=bm_, flats=fl_, grps=out.get("grps") if tf == "1d" else None)
         except Exception as e:     # noqa: BLE001
             log.info(f"[wave] 引擎劇本 {tf}：{e}")
     txt = SC.describe(st, float(price), lv)
@@ -1121,7 +1121,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         txt += f"；換組：{alt['T']['p']:,.0f}→{alt['L1']['p']:,.0f}→{alt['H2']['p']:,.0f}→{alt['X']['p']:,.0f} 也自己走出三段，另外算一份"
     return {"text": txt, "by_tf": by_tf, "n": len(lv), "plans": plans, "texts": texts,
             "st": None if not st else {k: st[k]["p"] for k in ("T", "L1", "H2", "X")} | {"d": st["d"], "rb": st["rb"]},
-            "note": "引擎只看轉折自己算（R0～R12）。列的是它算出的結構線（重疊線、牆、箱體、底座、母級）＋現價上下各 3 條最近的；挑哪幾條最重要還不會（B132 △）；判方向回測跟亂猜差不多 △"}
+            "note": "引擎只看轉折自己算（R0～R13）。列的是它算出的結構線（重疊線、牆、箱體、底座、母級）＋現價上下各 3 條最近的；挑哪幾條最重要還不會（B132 △）；判方向回測跟亂猜差不多 △"}
 
 
 def _pv15_full(snap: Optional[dict]) -> list:
@@ -1147,7 +1147,7 @@ def _box_legs(waves: dict, pv: list, box: dict, ext: float, p60: Optional[list] 
     p30 = [{"p": float(q["p"]), "t": q["t"]} for q in w30.get("pivots") or []]
     if w30.get("tentative"):
         p30.append({"p": float(w30["tentative"]["p"]), "t": w30["tentative"]["t"]})
-    fl = SC.exp_flat(p60 or [], guard=box["hi"])
+    fl = SC.exp_flat(p60 or [], guard=box["hi"], scan=True)          # B148：平台走完、後面又多了轉折也要認得
     if fl and not (fl["d"] > 0 and fl["T"] > box["top"]):
         fl = None
     if fl:
