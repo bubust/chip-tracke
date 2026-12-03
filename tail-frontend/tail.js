@@ -54,12 +54,16 @@ async function tapeAdd() {
 }
 async function tapeDel(sid) { await api('DELETE', `/api/tape/watch/${sid}`); tapeLoad(); }
 function _tapeShell() {
+  // B147 用戶「裡面太混亂了，不要放一堆」：一行狀態 → 訊號 → 一排按鈕 → 一張精簡表；說明收在最下面
   const b = (v, t) => `<button class="btn sm tape-v${_tapeView === v ? '' : ' ghost'}" data-v="${v}" onclick="tapeView('${v}')">${t}</button>`;
-  return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:.78rem;color:#f59e0b">△ 還沒回測（四個條件是群組看法，錄滿約 4 週再回測）</span>
-      <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-        <input id="tape-add" placeholder="加股票代號" style="width:100px;font-size:16px;background:#21262d;color:var(--text);border:1px solid #30363d;border-radius:4px;padding:3px 6px" onkeydown="if(event.key==='Enter')tapeAdd()">
-        <button class="btn sm" onclick="tapeAdd()">＋ 盯</button>${b('near', '1:2 以上')}${b('mine', '我加的')}${b('all', '全部')}</span></div>
+  return `<div id="tape-head" class="muted" style="font-size:.84rem"></div>
+    <div id="tape-sigs"></div>
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px">${b('near', '1:2 以上')}${b('mine', '我加的')}${b('all', '全部')}
+      <span style="margin-left:auto;display:flex;gap:6px;align-items:center">
+        <input id="tape-add" placeholder="加代號" style="width:80px;font-size:16px;background:#21262d;color:var(--text);border:1px solid #30363d;border-radius:4px;padding:3px 6px" onkeydown="if(event.key==='Enter')tapeAdd()">
+        <button class="btn sm ghost" onclick="tapeAdd()">＋ 盯</button></span></div>
     <div id="tape-msg" class="muted" style="font-size:.78rem"></div><div id="tape-body"></div>
+    <div class="muted" style="font-size:.76rem;margin-top:8px"><span style="color:#f59e0b">△ 還沒回測</span>：四個條件是群組看法，每分鐘資料都存下來，錄滿約 4 週再回測。</div>
     <details class="guide" style="margin-top:6px"><summary>📖 四個條件怎麼算</summary><div class="guide-body"><ul>
       <li><b>① 內盤:外盤＝1:3</b>：今天累計的外盤（成交在賣價＝主動買）佔 ≥ 75%；做空反過來 ≤ 25%（3:1）。</li>
       <li><b>② 大戶買賣力持續增量</b>：單筆成交 ≥ 300 萬算大單，大單淨買（外盤大單 − 內盤大單）現在 > 15 分鐘前 > 30 分鐘前。</li>
@@ -73,32 +77,35 @@ function _tapeShell() {
 function _tapeDraw() {
   const body = document.getElementById('tape-body'), r = _tapeLast;
   if (!body || !r) return;
-  body.innerHTML = _tapeHtml(r);
+  const h = _tapeHtml(r);
+  document.getElementById('tape-head').innerHTML = h.head;
+  document.getElementById('tape-sigs').innerHTML = h.sigs;
+  body.innerHTML = h.tbl;
 }
 function _tapeHtml(r) {
-  const today = !!r.day;                                             // B147：有錄過就顯示（今天或最後一盤）
+  const today = !!r.day;                                             // 有錄過就顯示（今天或最後一盤）
   const live = !r.replay && r.day === _tapeToday() && _tapeOpen();
   const pc = v => v == null ? '—' : Math.round(v * 100) + '%';
-  const ok = b => b ? '<span style="color:#ef4444">✅</span>' : '<span class="muted">·</span>';
-  const nm = x => typeof _linkStock === 'function' ? _linkStock(x.sid, x.name, [], '盤中掛單') : `${_tE(x.sid)} ${_tE(x.name)}`;
+  const nm = x => `<a style="cursor:pointer;color:var(--accent);font-weight:700" onclick="openChartExternal('${_tE(x.sid)}', '${_tE(x.name)}', [], '盤中掛單')">${_tE(x.sid)}</a> ${_tE(x.name)}`;
   const all = today ? r.rows || [] : [];
   const rows = _tapeView === 'mine' ? all.filter(x => x.mine) : _tapeView === 'near' ? all.filter(_tape12).sort((a, b) => Math.abs((b.ratio ?? .5) - .5) - Math.abs((a.ratio ?? .5) - .5)) : all;
   const sigs = today ? r.sigs || [] : [];
-  const sigT = sigs.length ? `<div class="tbl-wrap" style="margin-top:6px"><table class="lk-tbl" style="font-size:.82rem"><thead><tr><th>時間</th><th>股票</th><th>方向</th><th class="num">訊號價</th><th class="num">收盤</th><th class="num">到收盤（順方向）</th></tr></thead><tbody>
-    ${sigs.map(s => `<tr><td>${_tE(s.time)}</td><td>${nm(s)}</td><td>${s.side > 0 ? '🔥 偷吃（多）' : '🧊 砸盤（空）'}</td><td class="num">${_tN(s.price)}</td><td class="num">${_tN(s.close)}</td><td class="num">${s.ret == null ? '—' : _tP(s.ret * 100 * s.side)}</td></tr>`).join('')}</tbody></table></div>` : '';
-  const bar = x => x.ratio == null ? '—' : `<span style="display:inline-block;width:54px;height:8px;background:#22c55e;border-radius:2px;vertical-align:middle;position:relative"><span style="position:absolute;right:0;top:0;bottom:0;width:${Math.round(x.ratio * 100)}%;background:#ef4444;border-radius:2px"></span></span> ${pc(x.ratio)}`;
-  const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:520px;overflow:auto"><table class="lk-tbl" style="font-size:.8rem"><thead><tr><th>股票</th><th class="num">現價</th><th>內:外</th><th class="num">大單淨買</th><th class="num">委買:委賣</th><th class="num">30 分高低差</th><th>①</th><th>②</th><th>③</th><th>④</th><th>MACD</th><th></th></tr></thead><tbody>
-    ${rows.map(x => { const L = x.n_long >= x.n_short, c = L ? x.long : x.short, sg = x.sig_long || x.sig_short;
-      return `<tr${sg ? ' style="background:rgba(249,115,22,.12)"' : ''}><td>${nm(x)}${x.mine ? ' ⭐' : ''}</td><td class="num">${_tN(x.price)} ${x.chg == null ? '' : _tP(x.chg * 100)}</td><td>${bar(x)}</td>
+  const head = !today ? '還沒有錄過任何一盤：交易日 09:00 起每 6 秒錄，收盤後這裡會留著那一盤。'
+    : (live ? `<b style="color:#ef4444">● 盤中</b>　${_tE(r.checked)}（每 6 秒更新）` : `<b style="color:var(--text)">📼 最後一盤 ${_tapeMD(r.day)}</b>　錄到 ${_tE(r.checked)}${r.closed ? '、價格＝收盤價' : ''}`)
+      + `　·　盯 ${r.n_watch} 檔　·　訊號 <b style="color:var(--text)">${sigs.length}</b> 個${r.error ? `　<span style="color:#f59e0b">⚠ ${_tE(r.error)}</span>` : ''}`;
+  const sigT = sigs.length ? `<div class="tbl-wrap" style="margin-top:8px"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>時間</th><th>股票</th><th>方向</th><th class="num">訊號價</th><th class="num">收盤</th><th class="num">到收盤</th></tr></thead><tbody>
+    ${sigs.map(s => `<tr><td>${_tE(s.time)}</td><td>${nm(s)}</td><td>${s.side > 0 ? '🔥 多' : '🧊 空'}</td><td class="num">${_tN(s.price)}</td><td class="num">${_tN(s.close)}</td><td class="num">${s.ret == null ? '—' : _tP(s.ret * 100 * s.side)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const bar = x => x.ratio == null ? '—' : `<span style="display:inline-block;width:46px;height:7px;background:#22c55e;border-radius:2px;vertical-align:middle;position:relative"><span style="position:absolute;right:0;top:0;bottom:0;width:${Math.round(x.ratio * 100)}%;background:#ef4444;border-radius:2px"></span></span> ${pc(x.ratio)}`;
+  const dots = x => { const L = x.n_long >= x.n_short, c = L ? x.long : x.short, col = L ? '#ef4444' : '#22c55e';
+    return `<span title="${L ? '多' : '空'}：① 1:3 ${c.c1 ? '✓' : '✗'}　② 大單增 ${c.c2 ? '✓' : '✗'}　③ 持續 ${c.c3 ? '✓' : '✗'}　④ 壓著 ${c.c4 ? '✓' : '✗'}（30 分高低差 ${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}）" style="letter-spacing:1px;color:${col}">${['c1', 'c2', 'c3', 'c4'].map(k => c[k] ? '●' : '<span style="color:#30363d">●</span>').join('')}</span>`; };
+  const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:560px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th><th class="num">現價</th><th>內:外</th><th class="num">大單淨買</th><th title="①～④ 四個條件，亮幾顆＝中幾個；紅＝偏多、綠＝偏空">條件</th><th>MACD</th></tr></thead><tbody>
+    ${rows.map(x => { const sg = x.sig_long || x.sig_short;
+      return `<tr${sg ? ' style="background:rgba(249,115,22,.12)"' : ''}><td>${nm(x)}${x.mine ? ` <a style="cursor:pointer;color:var(--muted)" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td>
+        <td class="num">${_tN(x.price)} ${x.chg == null ? '' : _tP(x.chg * 100)}</td><td>${bar(x)}</td>
         <td class="num" style="color:${(x.big_net || 0) > 0 ? '#ef4444' : (x.big_net || 0) < 0 ? '#22c55e' : 'inherit'}">${x.big_net == null ? '—' : x.big_net.toLocaleString()}</td>
-        <td class="num">${x.bid5 == null ? '—' : `${x.bid5.toLocaleString()}:${(x.ask5 || 0).toLocaleString()}`}</td><td class="num">${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}</td>
-        <td>${ok(c.c1)}</td><td>${ok(c.c2)}</td><td>${ok(c.c3)}</td><td>${ok(c.c4)}</td><td>${_tE(_TAPE_MACD[x.macd] || '—')}${sg ? ' 🔥' : ''}</td>
-        <td>${x.mine ? `<a style="cursor:pointer" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td></tr>`; }).join('')}</tbody></table></div>`
-    : `<div class="muted" style="font-size:.8rem;margin-top:6px">${_tapeView === 'mine' ? (r.extra && r.extra.length ? `你加的：${r.extra.map(_tE).join('、')}（盤中才有數字）` : '還沒加股票：上面輸入代號按「＋ 盯」') : _tapeView === 'near' ? '現在沒有內:外 1:2 以上的（按「全部」看每一檔）' : '盤中才有數字'}</div>`;
-  const head = live ? `<b style="color:#ef4444">● 盤中</b> 盯 <b>${r.n_watch}</b> 檔、最後抓 <b>${_tE(r.checked)}</b>（每 6 秒自動更新）`
-    : `<b>📼 最後一盤 ${_tapeMD(r.day)}</b>${r.day === _tapeToday() ? '（今天）' : ''}：盯 <b>${r.n_watch}</b> 檔、錄到 <b>${_tE(r.checked)}</b>${r.closed ? '、✅ 已記收盤（價格＝收盤價，條件用最後一分鐘判）' : ''}`;
-  return `<div style="font-size:.84rem;margin-top:4px">${today ? `${head}、外盤／內盤判得出來的量 ${pc(r.cov)}、這一天訊號 <b>${sigs.length}</b> 個` : '還沒有錄過任何一盤：12/3 收盤後才開始錄，下一個交易日 09:00 起每 6 秒抓一次，收盤後這裡會留著那一盤'}${r.error ? `　<span style="color:#f59e0b">⚠ ${_tE(r.error)}</span>` : ''}</div>
-    ${sigT}${tbl}`;
+        <td>${dots(x)}</td><td>${_tE(_TAPE_MACD[x.macd] || '—')}${sg ? ' 🔥' : ''}</td></tr>`; }).join('')}</tbody></table></div>`
+    : `<div class="muted" style="font-size:.84rem;margin-top:8px">${_tapeView === 'mine' ? (r.extra && r.extra.length ? `你加的：${r.extra.map(_tE).join('、')}（盤中才有數字）` : '還沒加股票：右上輸入代號按「＋ 盯」') : !today ? '' : _tapeView === 'near' ? '沒有內:外 1:2 以上的（按「全部」看每一檔）' : '沒有資料'}</div>`;
+  return { head, sigs: sigT, tbl };
 }
 
 async function tailLoad(force) {
