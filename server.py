@@ -4363,6 +4363,19 @@ def api_tape_status():
     return tape_live.live_status()
 
 
+@app.post("/api/tape/watch")
+def api_tape_watch_add(body: dict):
+    """🔥 盤中掛單：自己加要盯的股票（每天都盯；盤中加了馬上開始錄）"""
+    import tape_live
+    return tape_live.add_extra(str(body.get("sid", "")))
+
+
+@app.delete("/api/tape/watch/{sid}")
+def api_tape_watch_del(sid: str):
+    import tape_live
+    return tape_live.del_extra(sid)
+
+
 @app.get("/api/tape/bars")
 def api_tape_bars(day: str = ""):
     """🔥 盤中掛單：某一天全部 1 分 K（外盤量、內盤量、大單、五檔）＋訊號＋收盤，給研究下載（留 45 天）"""
