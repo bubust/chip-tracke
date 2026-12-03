@@ -108,11 +108,62 @@ def third_leg(piv: list, a_p: float, sgn: int) -> Optional[dict]:
     return {"b1": b1["p"], "c1": c1["p"], "targets": [(k_, round(c1["p"] + sgn * k_ * L1_, 2)) for k_ in (1.0, 1.618)]}
 
 
-def big_mid_small(fine: list, a_p: float, b1: float, c1: float, sgn: int, ref_len: Optional[float] = None) -> Optional[dict]:
+def exp_flat(piv: list, guard: Optional[float] = None) -> Optional[dict]:
+    """B145 R12 擴張平台（她 12/3；純函式，只看轉折）：piv＝轉折 [{p, t}]（舊→新，含暫定）。
+    最後一點（或倒數第二點，後面已經有一段反彈）往回連續四點 T、A、B、C：B 越過 T（穿頭）、越過的幅度 ≤ T→A 的 0.382（b ≤ 1.382 倍 a，
+    艾略特擴張平台常見比例）、C 越過 A（破底）；guard＝C 不能碰的價（第 1 小段終點，碰到＝重疊、不是 (4)）。
+    回 {T, A, B, C, d（T 是高點＝+1）, r: {0.5, 0.618, 0.786: B→C 的反彈關卡}, after（C 之後已經有反彈）}；不是回 None"""
+    n = len(piv)
+    for e in (n - 1, n - 2):
+        if e < 3:
+            continue
+        T, A, B, C = piv[e - 3:e + 1]
+        if T["t"] != B["t"] or A["t"] != C["t"] or T["t"] == A["t"]:
+            continue
+        s = 1 if T["t"] == "H" else -1
+        a = s * (T["p"] - A["p"])
+        over = s * (B["p"] - T["p"])
+        if a <= 0 or not 0 < over <= 0.382 * a or s * (C["p"] - A["p"]) >= 0:
+            continue
+        if guard is not None and s * (C["p"] - guard) <= 0:
+            continue
+        bc = abs(B["p"] - C["p"])
+        return {"T": T["p"], "A": A["p"], "B": B["p"], "C": C["p"], "d": s,
+                "r": {k: round(C["p"] + s * k * bc, 2) for k in (0.5, 0.618, 0.786)}, "after": e == n - 2}
+    return None
+
+
+def flat_text(fl: Optional[dict], price: float) -> str:
+    """B145 擴張平台一句話"""
+    if not fl:
+        return ""
+    f = lambda x: f"{x:,.0f}"                                         # noqa: E731
+    s, r = fl["d"], fl["r"]
+    up, dn = ("站穩", "跌破") if s > 0 else ("跌破", "站上")
+    o1, o2 = ("穿頭", "破底") if s > 0 else ("破底", "穿頭")
+    pos = "已經" + up + " 0.5" if s * (price - r[0.5]) >= 0 else "還沒" + up + " 0.5"
+    return (f"60 分 (4) 擴張平台 {f(fl['T'])}→{f(fl['A'])}→{f(fl['B'])}（{o1}）→{f(fl['C'])}（{o2}）＝(4) 結束候選（現在 {f(price)}，{pos} {f(r[0.5])}）："
+            f"{up} {f(r[0.5])} 往 {f(r[0.618])}、{f(r[0.786])}、前{'高' if s > 0 else '低'} {f(fl['T'])}～{f(fl['B'])}；{dn} {f(fl['C'])}＝(4) 還沒走完")
+
+
+def flat_scen(fl: dict, price: float) -> dict:
+    """B145 擴張平台給 60 分劇本多一張卡（只標現價站在哪一邊 △）"""
+    f = lambda x: f"{x:,.0f}"                                         # noqa: E731
+    s, r = fl["d"], fl["r"]
+    up, dn = ("站穩", "跌破") if s > 0 else ("跌破", "站上")
+    return {"title": "(4) 擴張平台結束", "tag": f"{up} {f(r[0.5])}，往 {f(fl['T'])}～{f(fl['B'])}", "now": s * (price - r[0.5]) >= 0,
+            "confirm": [r[0.5], "擴張平台反彈 0.5"], "fail": [fl["C"], "(4) 擴張平台" + ("低點" if s > 0 else "高點")], "target": [fl["B"], "穿頭那一點"],
+            "notes": [f"{f(fl['T'])}→{f(fl['A'])}→{f(fl['B'])}（{'穿頭' if s > 0 else '破底'}）→{f(fl['C'])}（{'破底' if s > 0 else '穿頭'}）",
+                      f"{dn} {f(fl['C'])}＝(4) 還沒走完"]}
+
+
+def big_mid_small(fine: list, a_p: float, b1: float, c1: float, sgn: int, ref_len: Optional[float] = None,
+                  cap: Optional[float] = None) -> Optional[dict]:
     """B142 R11「大、中、小」（她 12/2；純函式，照艾略特的定義）：
     大＝第 1 浪 a_p→b1、第 2 浪到 c1（R10 用 60 分算好的）；c1 之後到最新的極值，用較細的轉折 fine（30 分，含暫定）找
     第 4 浪＝衝到最新極值前的最後一個回檔低點、第 3 浪頂＝第 4 浪前面的最高點 → 中＝c1→第 3 浪頂、小＝第 4 浪→最新極值。
     一段比一段短＝縮水（推動第 3 浪該擴張，縮水要防它是 a-b-c 的 c 收尾）；ref_len＝上一級第 1 段長度（7,181），整段比它短也記下來。
+    B145 cap＝擴張平台的頂 T（她 12/3：42,343）：極值只是穿頭 b 的話，第 4 浪改用 T 之前的最後一個回檔，終點還是最新極值。
     回 {pts, legs, shrink, shorter, total, ref, top, last_lo（小的起點＝第 4 浪低點）, first_hi（大的高點）}；不夠回 None"""
     y_ = lambda p: sgn * p                                            # noqa: E731
     want = "H" if sgn > 0 else "L"
@@ -123,7 +174,11 @@ def big_mid_small(fine: list, a_p: float, b1: float, c1: float, sgn: int, ref_le
     kt = max((k for k, q in enumerate(seq) if q["t"] == want), key=lambda k: (y_(seq[k]["p"]), -k), default=None)
     if kt is None or kt < 3:
         return None
-    lows = [k for k in range(1, kt) if seq[k]["t"] != want]
+    end = kt
+    if cap is not None:
+        kT = max((k for k in range(1, kt) if seq[k]["t"] == want and abs(seq[k]["p"] - cap) <= 0.0005 * abs(cap)), default=None)
+        end = kT if kT is not None else kt
+    lows = [k for k in range(1, end) if seq[k]["t"] != want]
     if not lows or y_(seq[lows[-1]]["p"]) <= y_(b1):                  # 第 4 浪＝最後衝到極值前的那個回檔；碰到第 1 浪＝不是五段
         return None
     k4 = lows[-1]
@@ -134,20 +189,23 @@ def big_mid_small(fine: list, a_p: float, b1: float, c1: float, sgn: int, ref_le
     legs = [abs(p[1] - p[0]), abs(p[3] - p[2]), abs(p[5] - p[4])]
     total = abs(p[5] - p[0])
     return {"pts": p, "legs": [round(x, 2) for x in legs], "shrink": legs[0] > legs[1] > legs[2], "total": round(total, 2),
-            "shorter": bool(ref_len) and total < ref_len, "ref": ref_len, "top": p[5], "last_lo": p[4], "first_hi": p[1], "d": sgn}
+            "shorter": bool(ref_len) and total < ref_len, "ref": ref_len, "top": p[5], "last_lo": p[4], "first_hi": p[1], "d": sgn,
+            "cap": seq[end]["p"] if end != kt else None}
 
 
 def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Optional[list] = None,
-           big: Optional[tuple] = None, b15: Optional[list] = None, v: int = 5, b30: Optional[list] = None) -> dict:
+           big: Optional[tuple] = None, b15: Optional[list] = None, v: int = 6, b30: Optional[list] = None) -> dict:
     """R0～R8 的價位。d_h／d_l／d_c＝日 K（最後一根可以是進行中的）；b60＝60 分 K [{time, high, low, close, volume}]（舊→新，只放收完的）；
     dates60＝每根 60 分 K 屬於哪一天日 K 的 index（跟 d_* 對齊，用來把日線轉折對到 60 分 K）；big＝(h, l, c) 算母級的長日 K（沒給就用 d_*）。
     b15＝15 分 K（v≥2 才用）；v＝1：B131 原版（R0～R8）；v＝2：B132 加 R9 換組、R0 週線／母級／15 分轉折；
     v＝3：B136 箱體的結構底線固定在出箱門之後第一個墊高的低點，之後刺得更深另外記「刺破最低」（跟舊版 B135 同步）；
     v＝4：B139 R10 第 3 段量度（往下一級的 60 分小段）、箱頂＝第一個有深回的高點（被突破後箱體還在）；
-    v＝5：B142 R11 大中小（b30＝30 分 K：這一段併成五段，看推升是不是一段比一段短）。
-    回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構, bms: 大中小}"""
+    v＝5：B142 R11 大中小（b30＝30 分 K：這一段併成五段，看推升是不是一段比一段短）；
+    v＝6：B145 R12 擴張平台（60 分 T→A→B 穿頭→C 破底＝(4) 結束候選；大中小遇到穿頭改用 T 之前的回檔）。
+    回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構, bms: 大中小, flats: 擴張平台}"""
     out = []
     bms = []
+    flats = []
 
     def add(p, rule, note):
         if p is not None and np.isfinite(p) and p > 0:
@@ -292,6 +350,21 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                     r10(st["X"]["p"], -st["d"], "")
                 if alt:
                     r10(alt["H2"]["p"], alt["d"], "換組")
+            fl = None
+            if v >= 6:                                                # B145 R12 擴張平台（60 分轉折）
+                fl = exp_flat(s6)
+                if fl:
+                    cs_ = ([(alt["H2"]["p"], alt["d"])] if alt else []) + ([(st["X"]["p"], -st["d"])] if st else [])
+                    tl_ = next((x for x in (third_leg(s6, a_, sg_) for a_, sg_ in cs_ if sg_ == fl["d"]) if x), None)
+                    if not tl_ or fl["d"] * (fl["C"] - tl_["b1"]) <= 0:  # 要在同方向的第 3 段結構裡（跑完才補）；碰到第 1 小段終點＝重疊，不是 (4)
+                        fl = None
+                if fl:
+                    sd_ = fl["d"]
+                    add(fl["C"], "R12", "(4) 擴張平台" + ("低點（跌破" if sd_ > 0 else "高點（突破") + "＝(4) 還沒走完）")
+                    add(fl["r"][0.5], "R12", "擴張平台反彈 0.5（" + ("站穩" if sd_ > 0 else "跌破") + "＝新一輪推升）")
+                    add(fl["r"][0.618], "R12", "擴張平台反彈 0.618")
+                    add(fl["r"][0.786], "R12", "擴張平台反彈 0.786")
+                    flats.append(fl)
             if v >= 5 and b30 and len(b30) >= 30:                     # B142 R11 大中小（30 分轉折）
                 h3, l3, c3_ = (np.array([b[k] for b in b30], dtype=float) for k in ("high", "low", "close"))
                 p3 = E.zigzag(h3, l3, I.theta(h3, l3, c3_, E.deg_cfg("intra30")))
@@ -301,7 +374,7 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                        ([(st["X"]["p"], -st["d"], "", None)] if st else [])
                 for a_, sg_, tag, ref in cand:
                     tl = third_leg(s6, a_, sg_)
-                    bm = big_mid_small(s30, a_, tl["b1"], tl["c1"], sg_, ref) if tl else None
+                    bm = big_mid_small(s30, a_, tl["b1"], tl["c1"], sg_, ref, cap=fl["T"] if fl and fl["d"] == sg_ else None) if tl else None
                     if bm:
                         add(bm["last_lo"], "R11", tag + "小段起點（" + ("跌破" if sg_ > 0 else "突破") + "＝大中小收斂）")
                         add(bm["first_hi"], "R11", tag + "大的高點（收破＝重疊）")
@@ -314,7 +387,7 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                 for z in VO.trapped(seg, price)[:2]:
                     add(z["lo"], "R8", "套牢區下緣")
                     add(z["hi"], "R8", "套牢區上緣")
-    return {"levels": out, "st": st, "alt": alt, "m": m, "bms": bms}
+    return {"levels": out, "st": st, "alt": alt, "m": m, "bms": bms, "flats": flats}
 
 
 # ── B132 挑重點線（PLAN-B132 §2，寫死）────────────────────────────────────────
@@ -364,12 +437,13 @@ def bms_text(bm: Optional[dict], price: float) -> str:
     brk, back = ("突破", "跌破") if bm.get("d", 1) > 0 else ("跌破", "突破")
     if not bm["shrink"]:
         return f"大中小 {lg} 沒有縮水"
-    t = (f"大中小 {lg} 一段比一段短" + (f"、整段 {f(bm['total'])} 比上一級第 1 段 {f(bm['ref'])} 短" if bm["shorter"] else "")
+    t = (f"大中小 {lg} 一段比一段短" + (f"（{f(bm['cap'])} 之後只是穿頭）" if bm.get("cap") else "")
+         + (f"、整段 {f(bm['total'])} 比上一級第 1 段 {f(bm['ref'])} 短" if bm["shorter"] else "")
          + f"——要防 a-b-c 的 c 收尾：{brk} {f(bm['top'])}＝打破縮水（第 3 浪擴延）；{back} {f(bm['last_lo'])}、收破 {f(bm['first_hi'])}＝收斂成立")
     return t
 
 
-def describe(st: Optional[dict], price: float, lv: Optional[list] = None, bms: Optional[list] = None) -> str:
+def describe(st: Optional[dict], price: float, lv: Optional[list] = None, bms: Optional[list] = None, flats: Optional[list] = None) -> str:
     """引擎的白話判斷（給網站「引擎（新）」那一行）"""
     if not st:
         return "轉折不夠，還分不出結構"
@@ -410,7 +484,8 @@ def describe(st: Optional[dict], price: float, lv: Optional[list] = None, bms: O
         elif r6:
             extra = f"；起推底座 {f(r6[-1])}"
     bt = bms_text((bms or [None])[0], price) if bms else ""
-    return head + f"；現在 {f(price)}，" + pos + extra + (f"；{bt}" if bt else "")
+    ft = flat_text((flats or [None])[0], price) if flats else ""
+    return head + f"；現在 {f(price)}，" + pos + extra + (f"；{bt}" if bt else "") + (f"；{ft}" if ft else "")
 
 
 # ── B134 引擎自己列劇本（不看她的貼文；只標價位現在站在哪一邊，不預測哪個會贏 △）──────────────
