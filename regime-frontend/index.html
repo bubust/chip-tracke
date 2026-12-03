@@ -183,6 +183,31 @@
   .cmp-tbl.slim td.on i { font-style: normal; font-size: .7rem; border: 1px solid currentColor; border-radius: 4px; padding: 0 3px; margin-right: 5px; opacity: .85; }
   .cmp-tbl.slim td.on small { display: block; font-size: .74rem; color: var(--muted); margin-left: 1.9em; }
   .cmp-foot { font-size: .76rem; color: var(--muted); margin: 4px 0 8px; }
+  /* B143 ① K 線＋價位梯並排（手機上下排） */
+  .hv-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 6px; }
+  .hv-grid.one { grid-template-columns: 1fr; }
+  @media (max-width: 980px) { .hv-grid { grid-template-columns: 1fr; } }
+  .ck-box { background: rgba(148,163,184,.04); border: 1px solid var(--border); border-radius: 12px; padding: 8px 8px 4px; }
+  .ck-h { font-size: .86rem; font-weight: 700; margin: 0 4px 4px; line-height: 1.5; }
+  .ck-svg { width: 100%; height: auto; display: block; }
+  .ck-lwc.live { height: 400px; }
+  @media (max-width: 720px) { .ck-lwc.live { height: 340px; } }
+  .ck-off { font-size: .8rem; color: var(--muted); margin: 4px 6px 0; }
+  .ck-off:empty { display: none; }
+  .ck-leg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .76rem; color: var(--muted); margin: 2px 6px 2px; }
+  .ck-leg span::before { content: ""; display: inline-block; width: 16px; height: 0; border-top: 2px solid var(--c); vertical-align: middle; margin-right: 4px; }
+  .ck-leg span.s::before { display: none; }
+  .ck-svg .ck-l.m { font-size: 10px; font-weight: 600; opacity: .85; }
+  .ck-svg .lv-l.ghost { opacity: 0; }
+  .ck-svg .lv-l.ghost.hi { opacity: .95; }
+  .ck-svg .lv-g.hi .ck-l.m { opacity: 1; font-weight: 800; }
+  .ck-svg .ck-t { font-size: 10px; fill: var(--muted); }
+  .ck-svg .ck-l { font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .ck-svg .lv-g { cursor: pointer; }
+  .ck-svg .lv-l.hi { stroke-width: 3; opacity: 1; stroke-dasharray: none; }
+  .ck-svg .lv-g.hi rect { stroke-width: 2.5; }
+  .cmp-tbl tr[data-p] { cursor: pointer; }
+  .cmp-tbl tr.hi td { background: rgba(91,140,255,.16) !important; }
   /* B134 引擎劇本 */
   .hv-sub-h { font-weight: 700; font-size: .9rem; margin: 2px 0 6px; }
   .hv-sub-h.eng { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border); color: #a78bfa; }
@@ -1253,6 +1278,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261127b137"></script>
+<script src="/regime/static/wave.js?v=20261202b144"></script>
 </body>
 </html>
