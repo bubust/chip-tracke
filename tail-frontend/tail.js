@@ -22,6 +22,48 @@ const _tailPassed = () => (_tailRes.rules || []).filter(r => r.pass);
 function tailOnShow() {
   if (typeof _guideRemember === 'function') _guideRemember('tail-guide');
   if (Date.now() - _tailLoaded > 60 * 1000) tailLoad();
+  tapeLoad();
+}
+
+// 🔥 盤中掛單（PLAN-B146，用戶 12/3 群組的「尾盤偷吃」）：四個條件＋1 分 K MACD；還沒回測 △
+let _tapeTimer = null;
+const _TAPE_MACD = { golden: '金叉', pre_golden: '準備金叉', dead: '死叉', pre_dead: '準備死叉', up: '多', down: '空' };
+async function tapeLoad() {
+  const el = document.getElementById('tape-card');
+  if (!el) return;
+  let r;
+  try { r = await api('GET', '/api/tape/status'); } catch (e) { el.innerHTML = `<div class="muted" style="font-size:.85rem">🔥 盤中掛單：讀不到（${_tE(e.message || e)}）</div>`; return; }
+  el.innerHTML = _tapeHtml(r);
+  clearTimeout(_tapeTimer);
+  const tw = new Date(Date.now() + 8 * 3600 * 1000), hm = tw.getUTCHours() * 100 + tw.getUTCMinutes(), wd = tw.getUTCDay();
+  if (wd >= 1 && wd <= 5 && hm >= 900 && hm <= 1340) _tapeTimer = setTimeout(() => { if (el.offsetParent !== null) tapeLoad(); }, 60 * 1000);
+}
+
+function _tapeHtml(r) {
+  const now = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+  const today = r.day === now && r.checked;
+  const pc = v => v == null ? '—' : Math.round(v * 100) + '%';
+  const ok = b => b ? '<span style="color:#ef4444">✅</span>' : '<span class="muted">·</span>';
+  const nm = x => typeof _linkStock === 'function' ? _linkStock(x.sid, x.name, [], '盤中掛單') : `${_tE(x.sid)} ${_tE(x.name)}`;
+  const rows = (today ? r.rows || [] : []).filter(x => Math.max(x.n_long, x.n_short) >= 3).slice(0, 15);
+  const sigs = today ? r.sigs || [] : [];
+  const sigT = sigs.length ? `<div class="tbl-wrap" style="margin-top:6px"><table class="lk-tbl" style="font-size:.82rem"><thead><tr><th>時間</th><th>股票</th><th>方向</th><th class="num">訊號價</th><th class="num">收盤</th><th class="num">到收盤</th></tr></thead><tbody>
+    ${sigs.map(s => `<tr><td>${_tE(s.time)}</td><td>${nm(s)}</td><td>${s.side > 0 ? '🔥 偷吃（多）' : '🧊 砸盤（空）'}</td><td class="num">${_tN(s.price)}</td><td class="num">${_tN(s.close)}</td><td class="num">${s.ret == null ? '—' : _tP(s.ret * 100 * s.side)}</td></tr>`).join('')}</tbody></table></div>` : '';
+  const near = rows.length ? `<div class="tbl-wrap" style="margin-top:6px"><table class="lk-tbl" style="font-size:.8rem"><thead><tr><th>股票</th><th class="num">現價</th><th>方向</th><th class="num">外盤</th><th class="num">大單淨買</th><th class="num">30 分高低差</th><th>① 1:3</th><th>② 大單增</th><th>③ 持續買</th><th>④ 壓著</th><th>MACD</th></tr></thead><tbody>
+    ${rows.map(x => { const L = x.n_long >= x.n_short, c = L ? x.long : x.short;
+      return `<tr><td>${nm(x)}</td><td class="num">${_tN(x.price)} ${x.chg == null ? '' : _tP(x.chg * 100)}</td><td>${L ? '多' : '空'}</td><td class="num">${pc(x.ratio)}</td><td class="num">${x.big_net == null ? '—' : x.big_net.toLocaleString()}</td><td class="num">${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}</td><td>${ok(c.c1)}</td><td>${ok(c.c2)}</td><td>${ok(c.c3)}</td><td>${ok(c.c4)}</td><td>${_tE(_TAPE_MACD[x.macd] || '—')}</td></tr>`; }).join('')}</tbody></table></div>` : '';
+  return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong>🔥 盤中掛單：尾盤偷吃</strong><span style="font-size:.75rem;color:#f59e0b">△ 還沒回測</span>
+      <button class="btn sm ghost" style="margin-left:auto" onclick="tapeLoad()">🔄</button></div>
+    <div style="font-size:.84rem;margin-top:4px">${today ? `今天盯 <b>${r.n_watch}</b> 檔（前一天成交金額前 100）、最後抓 <b>${_tE(r.checked)}</b>、外盤／內盤判得出來的量 ${pc(r.cov)}、今天訊號 <b>${sigs.length}</b> 個${r.closed ? '　✅ 已記收盤' : ''}` : '今天盤中還沒開始（交易日 09:00 起每 6 秒抓一次）'}${r.error ? `　<span style="color:#f59e0b">⚠ ${_tE(r.error)}</span>` : ''}</div>
+    ${sigT}${near ? `<div class="muted" style="font-size:.78rem;margin-top:8px">接近的（四個條件中了三個以上）</div>${near}` : ''}
+    <details class="guide" style="margin-top:6px"><summary>📖 四個條件怎麼算</summary><div class="guide-body"><ul>
+      <li><b>① 內盤:外盤＝1:3</b>：今天累計的外盤（成交在賣價＝主動買）佔 ≥ 75%；做空反過來 ≤ 25%（3:1）。</li>
+      <li><b>② 大戶買賣力持續增量</b>：單筆成交 ≥ 300 萬算大單，大單淨買（外盤大單 − 內盤大單）現在 > 15 分鐘前 > 30 分鐘前。</li>
+      <li><b>③ 買賣超持續買</b>：最近三個 10 分鐘，每一個都是外盤量 > 內盤量。</li>
+      <li><b>④ 價格壓著</b>：最近 30 分鐘最高、最低只差 1.5% 以內，還沒漲停。</li>
+      <li><b>進場</b>：四個都成立，再加 1 分 K MACD 金叉或準備金叉 → 列在「今天的訊號」、Telegram 通知（同一檔同一方向一天一次）。</li>
+      <li>資料：證交所即時報價每 6 秒一次（不是逐筆），外盤／內盤用「成交價碰到前一次的賣價或買價」推；元大 App 的「大戶買賣力」拿不到，用大單近似。每分鐘的資料都存下來，錄滿約 4 週再回測，沒通過就一直標 △。</li>
+    </ul></div></details>`;
 }
 
 async function tailLoad(force) {

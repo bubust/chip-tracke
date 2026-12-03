@@ -1011,6 +1011,19 @@ async def lifespan(app: FastAPI):
                 _lg3.getLogger(__name__).warning(f"[fbd-live] {_fe}")
         _pos_watch.add_job(_fbd_tick, "cron", day_of_week="mon-fri", hour="9-13", minute="*/5",
                            id="fbd_live_tick", replace_existing=True, max_instances=1, coalesce=True)
+        # 🔥 盤中掛單（PLAN-B146）：前一天成交金額前 100 檔，09:00～13:25 每 6 秒抓 MIS 五檔＋成交 → 1 分 K（外盤／內盤／大單），每分鐘判四個條件（△ 還沒回測）
+        def _tape_tick():
+            try:
+                import tape_live as _tl
+                _tl.tick()
+            except Exception as _te:
+                import logging as _lg4
+                _lg4.getLogger(__name__).warning(f"[tape] {_te}")
+        import logging as _lg5
+        _lg5.getLogger("apscheduler.executors.default").setLevel(_lg5.WARNING)   # 每 6 秒一次，不要每次都記
+        _lg5.getLogger("apscheduler.scheduler").setLevel(_lg5.ERROR)             # 上一次還沒跑完被跳過也不用記
+        _pos_watch.add_job(_tape_tick, "cron", day_of_week="mon-fri", hour="9-13", second="*/6",
+                           id="tape_live_tick", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=5)
         # 🌊 大盤解析（PLAN-B74 §3）：08:20 國外指數、13:45 加權收盤、16:30 籌碼＋AI 圓桌、21:40 融資
         def _wave_job(kind):
             try:
@@ -4341,6 +4354,20 @@ def api_global_brief(wave: int = 0):
         from wave.router import push_lines
         out["wave"] = chr(10).join(push_lines())
     return out
+
+
+@app.get("/api/tape/status")
+def api_tape_status():
+    """🔥 盤中掛單（PLAN-B146）：今天盯幾檔、最後抓的時間、外盤／內盤分類比例、每檔四個條件、今天的訊號（△ 還沒回測）"""
+    import tape_live
+    return tape_live.live_status()
+
+
+@app.get("/api/tape/bars")
+def api_tape_bars(day: str = ""):
+    """🔥 盤中掛單：某一天全部 1 分 K（外盤量、內盤量、大單、五檔）＋訊號＋收盤，給研究下載（留 45 天）"""
+    import tape_live
+    return tape_live.bars_export(day or datetime.now(tape_live.TW).strftime("%Y%m%d"))
 
 
 @app.get("/api/fbd-live/status")
