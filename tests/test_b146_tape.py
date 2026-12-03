@@ -1,0 +1,100 @@
+"""B146 盤中掛單「尾盤偷吃」（PLAN-B146）：MIS 快照 → 外盤／內盤、大單、1 分 K；四個條件＋1 分 K MACD；排程（合成資料，不連網）
+python -m pytest tests/test_b146_tape.py -q"""
+import os
+import sys
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import tape_live as T  # noqa: E402
+
+
+def _it(sid="9999", z="100", v=1000, tv=10, b="99.9_99.8", a="100_100.1", g="50_60", f="200_300"):
+    return {"c": sid, "n": "測試", "z": z, "v": str(v), "tv": str(tv), "b": b, "a": a, "g": g, "f": f, "u": "110", "w": "90", "y": "100", "h": "101", "l": "99"}
+
+
+def test_parse_item():
+    q = T.parse_item(_it())
+    assert (q["price"], q["v"], q["tv"], q["bid"], q["ask"], q["bid5"], q["ask5"], q["up"]) == (100, 1000, 10, 99.9, 100, 110, 500, 110)
+    assert T.parse_item(_it(z="-"))["price"] is None and T.parse_item({}) is None
+
+
+def test_classify_outside_inside_big():
+    p = T.parse_item(_it())
+    assert T.classify(p, T.parse_item(_it(z="100", v=1010)))["buy"] == 10            # 碰到前一次賣價 100＝外盤
+    c = T.classify(p, T.parse_item(_it(z="99.9", v=1010)))
+    assert c["sell"] == 10 and c["side"] == -1                                       # 碰到買價＝內盤
+    big = T.classify(p, T.parse_item(_it(z="100", v=1040, tv=30)))                  # 30 張 × 100 × 1000＝300 萬＝大單
+    assert big["buy"] == 40 and big["bbuy"] == 30
+    assert T.classify(p, T.parse_item(_it(z="100", v=1040, tv=29)))["bbuy"] == 0
+    assert T.classify(p, T.parse_item(_it(z="-", v=1010)))["unk"] == 10               # 沒有成交價＝未分類
+    assert T.classify(None, p)["buy"] == 0 and T.classify(p, p)["buy"] == 0
+
+
+def test_macd_state():
+    assert T.macd_state([100.0] * 20) is None
+    down = [100 - 0.05 * k for k in range(40)]
+    assert T.macd_state(down + [98.05 + 0.08]) == "pre_golden"                        # 還是負的、連 3 根變大
+    assert T.macd_state(down + [98.05 + 0.08 * k for k in range(1, 3)]) == "golden"  # 剛翻正
+    assert T.macd_state(down + [98.05 + 0.08 * k for k in range(1, 8)]) == "up"      # 翻正超過 3 根
+    up = [100 + 0.05 * k for k in range(40)]
+    assert T.macd_state(up + [101.95 - 0.08 * k for k in range(1, 3)]) == "dead"
+
+
+def _bars(n=40, buy=30, sell=10, bbuy=10, bsell=0, p0=100.0, step=0.0):
+    return [{"m": 570 + k, "o": p0 + step * k, "h": p0 + step * k, "l": p0 + step * k, "c": p0 + step * k, "v": buy + sell, "buy": buy, "sell": sell,
+             "bbuy": bbuy, "bsell": bsell, "unk": 0, "bid5": 100, "ask5": 300} for k in range(n)]
+
+
+def test_evaluate_conditions():
+    e = T.evaluate(_bars(), 100.0, up=110.0)
+    assert e["ratio"] == 0.75 and all(e["long"].values()) and not any(e["short"][k] for k in ("c1", "c2", "c3"))   # ④ 壓著兩邊共用
+    assert e["big_net"] == 400 and e["rng"] == 0
+    e = T.evaluate(_bars(buy=10, sell=30, bbuy=0, bsell=10), 100.0, dn=90.0)
+    assert all(e["short"].values()) and not e["long"]["c1"]
+    assert not T.evaluate(_bars(), 110.0, up=110.0)["long"]["c4"]                      # 漲停了＝不是「壓著」
+    assert not T.evaluate(_bars(step=0.1), 104.0)["long"]["c4"]                       # 30 分鐘漲 3%＝不是壓著
+    assert not T.evaluate(_bars(n=20), 100.0)["long"]["c2"]                           # 不到 30 分鐘
+    assert not T.evaluate(_bars(buy=29, sell=11), 100.0)["long"]["c1"]                # 72.5% < 75%
+    assert T.evaluate([], 100.0) == {"ok": False}
+
+
+def test_tick_pipeline(tmp_path):
+    """09:00 起每 6 秒：價格先慢慢往下再往上（都在 1.5% 內）、成交大多在賣價（外盤）、每次 40 張大單 → 出訊號、推一次；13:31 記收盤"""
+    db = str(tmp_path / "tape.db")
+    T._STATE["day"] = None
+    sent, st = [], {"v": 0}
+
+    def price_at(m):                                                   # 09:00＝540
+        k = m - 540
+        return round(100 - 0.02 * k if k < 45 else 99.1 + 0.03 * (k - 45), 2)
+
+    def fetch(codes, mkt, now=None):
+        m = st["m"]
+        st["v"] += 40
+        p = price_at(m)
+        return [_it(z=f"{p}", v=st["v"], tv=40, b=f"{p - 0.1:.2f}_{p - 0.2:.2f}", a=f"{p:.2f}_{p + 0.1:.2f}")]
+
+    def watch(day):
+        return ["9999"], {"9999": "twse"}, {"9999": "測試"}
+
+    for m in range(540, 600):
+        for sec in range(0, 60, 6):
+            st["m"] = m
+            now = datetime(2026, 12, 3, m // 60, m % 60, sec, tzinfo=T.TW)
+            T.tick(now, fetch_fn=fetch, watch_fn=watch, send_fn=lambda t: sent.append(t) or True, db_path=db)
+    s = T.live_status()
+    assert s["n_watch"] == 1 and s["rows"] and s["rows"][0]["ratio"] > 0.9
+    assert [x["side"] for x in s["sigs"]] == [1] and len(sent) == 1 and "9999 測試" in sent[0] and "△" in sent[0]
+    T.tick(datetime(2026, 12, 3, 13, 31, 0, tzinfo=T.TW), fetch_fn=lambda c, m: [_it(z="105", v=st["v"])], watch_fn=watch, db_path=db)
+    s = T.live_status()
+    assert s["closed"] and s["sigs"][0]["close"] == 105 and s["sigs"][0]["ret"] > 0
+    ex = T.bars_export("20261203", db)
+    assert ex["days"] == ["20261203"] and len(ex["bars"]) >= 59 and ex["sigs"][0]["pushed"] == 1 and ex["close"][0]["close"] == 105
+    T._STATE["day"] = None                                             # 機器重開：今天錄過的接回來
+    T._prepare("20261203", watch, db)
+    assert len(T._STATE["st"]["9999"]["bars"]) >= 59
+
+
+def test_tick_outside_hours(tmp_path):
+    assert T.tick(datetime(2026, 12, 5, 10, 0, tzinfo=T.TW))["skip"] == "時間外"        # 週六
+    assert T.tick(datetime(2026, 12, 3, 8, 59, tzinfo=T.TW))["skip"] == "時間外"

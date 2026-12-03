@@ -1,0 +1,465 @@
+"""B146 盤中掛單／成交「尾盤偷吃」（PLAN-B146；用戶 12/3 貼的 LINE 群組看法）——還沒回測，一律 △。
+盯前一個交易日成交金額前 100 名的一般股票，交易日 09:00～13:25 每 6 秒抓證交所 MIS（五檔＋最新成交），組成 1 分 K：
+外盤量（成交價碰到前一次的賣價＝主動買）、內盤量、大單（單筆 ≥ 300 萬）、五檔委買／委賣總量 → chip_data/tape.db。
+每分鐘看四個條件（09:30～13:10）：① 內盤:外盤＝1:3（今天累計外盤 ≥ 75%）② 大單淨買 30 分鐘一路增加 ③ 最近三個 10 分鐘外盤都 > 內盤
+④ 最近 30 分鐘高低差 ≤ 1.5%、還沒漲停 ＋ 1 分 K MACD 金叉／準備金叉 → 尾盤候選（Telegram 同一檔同一方向一天一次）；做空反過來（3:1）。
+13:31 以後記收盤價，訊號價 → 收盤的漲跌留給之後回測。外盤／內盤是 6 秒快照推的，不是逐筆，會有誤差（網站顯示分類比例）。"""
+import json
+import logging
+import os
+import sqlite3
+import threading
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+
+log = logging.getLogger(__name__)
+TW = timezone(timedelta(hours=8))
+DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chip_data", "tape.db")
+MIS = "https://mis.twse.com.tw"
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+TOP_N = 100               # 盯前一天成交金額前幾名
+BATCH = 50
+BIG_NTD = 3_000_000       # 大單：單筆成交金額 ≥ 300 萬
+RATIO = 0.75              # ① 1:3
+MIN_CLS = 200             # ① 分類過的量至少幾張才判
+BOX = 0.015               # ④ 30 分鐘高低差 ≤ 1.5%
+SIG_START, SIG_END = 9 * 60 + 30, 13 * 60 + 10
+POLL_END = 13 * 60 + 25   # 13:25～13:30 收盤集合競價不抓
+CLOSE_START, CLOSE_END = 13 * 60 + 31, 13 * 60 + 45
+KEEP_DAYS = 45
+_STATE = {"day": None, "watch": [], "mkt": {}, "names": {}, "st": {}, "res": {}, "sigs": {}, "checked": None, "sec": None,
+          "error": None, "closed": False, "last_m": None, "n_items": 0}
+_LOCK = threading.Lock()
+_CLIENT = {"c": None, "t": 0.0}
+
+
+# ── 純函式（測試用合成資料）────────────────────────────────────────────────
+def _f(s) -> Optional[float]:
+    try:
+        return float(s) if s not in (None, "", "-") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_item(it: dict) -> Optional[dict]:
+    """MIS 一筆 → {sid, name, price（成交價，沒有＝None）, v（累計張）, tv（最新一筆張）, bid, ask, bid5, ask5, up, dn, y}"""
+    sid = str(it.get("c") or "")
+    if not sid:
+        return None
+    lv = lambda k: [x for x in (_f(t) for t in str(it.get(k) or "").split("_")) if x is not None]   # noqa: E731
+    b, a, g, fv = lv("b"), lv("a"), lv("g"), lv("f")
+    return {"sid": sid, "name": it.get("n", ""), "price": _f(it.get("z")), "v": int(_f(it.get("v")) or 0), "tv": int(_f(it.get("tv")) or 0),
+            "bid": b[0] if b and b[0] > 0 else None, "ask": a[0] if a and a[0] > 0 else None, "bid5": int(sum(g)), "ask5": int(sum(fv)),
+            "up": _f(it.get("u")), "dn": _f(it.get("w")), "y": _f(it.get("y"))}
+
+
+def classify(prev: Optional[dict], cur: dict, big_ntd: float = BIG_NTD) -> dict:
+    """這 6 秒的量算外盤（主動買）還是內盤（主動賣）→ {buy, sell, bbuy, bsell, unk, side}（PLAN-B146 §2）"""
+    out = {"buy": 0, "sell": 0, "bbuy": 0, "bsell": 0, "unk": 0, "side": (prev or {}).get("side", 0)}
+    if not prev:
+        return out
+    dv = cur["v"] - prev["v"]
+    if dv <= 0:
+        return out
+    p, side = cur["price"], 0
+    if p is not None:
+        pa, pb = prev.get("ask"), prev.get("bid")
+        if pa and p >= pa:
+            side = 1
+        elif pb and p <= pb:
+            side = -1
+        elif pa and pb:
+            mid = (pa + pb) / 2
+            side = 1 if p > mid else -1 if p < mid else 0
+        if side == 0 and prev.get("price") is not None:
+            side = 1 if p > prev["price"] else -1 if p < prev["price"] else prev.get("side", 0)
+    if side == 0:
+        out["unk"] = dv
+        return out
+    big = min(dv, cur["tv"]) if cur["tv"] and p and cur["tv"] * p * 1000 >= big_ntd else 0
+    k = "buy" if side > 0 else "sell"
+    out[k], out["b" + k], out["side"] = dv, big, side
+    return out
+
+
+def add_bar(bars: dict, m: int, cur: dict, cls: dict) -> None:
+    """把這 6 秒加進第 m 分鐘（00:00 起算的分鐘數）的 1 分 K"""
+    b = bars.get(m)
+    if b is None:
+        b = bars[m] = {"m": m, "o": None, "h": None, "l": None, "c": None, "v": 0, "buy": 0, "sell": 0, "bbuy": 0, "bsell": 0, "unk": 0,
+                       "bid5": 0, "ask5": 0}
+    p = cur.get("price")
+    if p is not None:
+        b["o"] = p if b["o"] is None else b["o"]
+        b["h"] = p if b["h"] is None else max(b["h"], p)
+        b["l"] = p if b["l"] is None else min(b["l"], p)
+        b["c"] = p
+    for k in ("buy", "sell", "bbuy", "bsell", "unk"):
+        b[k] += cls.get(k, 0)
+    b["v"] += cls.get("buy", 0) + cls.get("sell", 0) + cls.get("unk", 0)
+    b["bid5"], b["ask5"] = cur.get("bid5", 0), cur.get("ask5", 0)
+
+
+def _ema(xs: list, n: int) -> list:
+    k, out = 2 / (n + 1), []
+    for x in xs:
+        out.append(x if not out else out[-1] + k * (x - out[-1]))
+    return out
+
+
+def macd_state(closes: list) -> Optional[str]:
+    """1 分 K MACD(12,26,9) 柱子：golden（最近 3 根內由負翻正）、pre_golden（負的、連 3 根變大）、dead、pre_dead、up、down；不夠 35 根回 None"""
+    if len(closes) < 35:
+        return None
+    dif = [a - b for a, b in zip(_ema(closes, 12), _ema(closes, 26))]
+    h = [a - b for a, b in zip(dif, _ema(dif, 9))]
+    if h[-1] > 0 and min(h[-3:]) <= 0:
+        return "golden"
+    if h[-1] < 0 and max(h[-3:]) >= 0:
+        return "dead"
+    if h[-1] <= 0 and h[-3] < h[-2] < h[-1]:
+        return "pre_golden"
+    if h[-1] >= 0 and h[-3] > h[-2] > h[-1]:
+        return "pre_dead"
+    return "up" if h[-1] > 0 else "down"
+
+
+def evaluate(bars: list, price: Optional[float], up: Optional[float] = None, dn: Optional[float] = None, now_m: Optional[int] = None) -> dict:
+    """四個條件＋MACD（PLAN-B146 §3）。bars＝1 分 K（舊→新，只放到 now_m 為止）"""
+    if not bars or price is None:
+        return {"ok": False}
+    now_m = bars[-1]["m"] if now_m is None else now_m
+    B, S = sum(x["buy"] for x in bars), sum(x["sell"] for x in bars)
+    cls, tot = B + S, sum(x["v"] for x in bars)
+    ratio = B / cls if cls else None
+    big = lambda t: sum(x["bbuy"] - x["bsell"] for x in bars if x["m"] <= t)   # noqa: E731
+    n0, n15, n30 = big(now_m), big(now_m - 15), big(now_m - 30)
+    wins = [(sum(x["buy"] for x in bars if now_m - 10 * (k + 1) < x["m"] <= now_m - 10 * k),
+             sum(x["sell"] for x in bars if now_m - 10 * (k + 1) < x["m"] <= now_m - 10 * k)) for k in range(3)]
+    span = bars[0]["m"] <= now_m - 30
+    rec = [x for x in bars if x["m"] > now_m - 30 and x["h"] is not None]
+    rng = (max(x["h"] for x in rec) - min(x["l"] for x in rec)) / price if rec else None
+    box = span and rng is not None and rng <= BOX
+    enough = ratio is not None and cls >= MIN_CLS
+    L = {"c1": enough and ratio >= RATIO, "c2": span and n0 > n15 > n30 and n0 > 0, "c3": all(b > s for b, s in wins),
+         "c4": box and (up is None or price < up)}
+    Sh = {"c1": enough and ratio <= 1 - RATIO, "c2": span and n0 < n15 < n30 and n0 < 0, "c3": all(s > b for b, s in wins),
+          "c4": box and (dn is None or price > dn)}
+    mc = macd_state([x["c"] for x in bars if x["c"] is not None])
+    return {"ok": True, "ratio": None if ratio is None else round(ratio, 3), "cls": cls, "cov": round(cls / tot, 3) if tot else None,
+            "big_net": n0, "big_15": n15, "big_30": n30, "wins": wins, "rng": None if rng is None else round(rng, 4), "macd": mc,
+            "long": L, "short": Sh, "n_long": sum(L.values()), "n_short": sum(Sh.values()),
+            "sig_long": all(L.values()) and mc in ("golden", "pre_golden"), "sig_short": all(Sh.values()) and mc in ("dead", "pre_dead"),
+            "bid5": bars[-1]["bid5"], "ask5": bars[-1]["ask5"]}
+
+
+# ── 資料庫 ───────────────────────────────────────────────────────────────────
+def _db(path: Optional[str] = None) -> sqlite3.Connection:
+    c = sqlite3.connect(path or DB_PATH, timeout=30)
+    c.row_factory = sqlite3.Row
+    c.executescript("""
+CREATE TABLE IF NOT EXISTS tape_bar (day TEXT, sid TEXT, m INTEGER, o REAL, h REAL, l REAL, c REAL, v INTEGER, buy INTEGER, sell INTEGER,
+  bbuy INTEGER, bsell INTEGER, unk INTEGER, bid5 INTEGER, ask5 INTEGER, PRIMARY KEY (day, sid, m)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS tape_sig (day TEXT, sid TEXT, side INTEGER, m INTEGER, price REAL, info TEXT, pushed INTEGER DEFAULT 0, close REAL,
+  PRIMARY KEY (day, sid, side));
+CREATE TABLE IF NOT EXISTS tape_day (day TEXT, sid TEXT, name TEXT, close REAL, high REAL, low REAL, prev REAL, up REAL, PRIMARY KEY (day, sid));
+""")
+    return c
+
+
+BAR_COLS = ("m", "o", "h", "l", "c", "v", "buy", "sell", "bbuy", "bsell", "unk", "bid5", "ask5")
+
+
+def _save_bars(day: str, rows: list, path: Optional[str] = None) -> None:
+    if not rows:
+        return
+    c = _db(path)
+    try:
+        c.executemany(f"INSERT OR REPLACE INTO tape_bar (day, sid, {', '.join(BAR_COLS)}) VALUES (?, ?, {', '.join('?' * len(BAR_COLS))})",
+                      [(day, sid) + tuple(b[k] for k in BAR_COLS) for sid, b in rows])
+        c.commit()
+    finally:
+        c.close()
+
+
+def _load_bars(day: str, path: Optional[str] = None) -> dict:
+    c = _db(path)
+    try:
+        out = {}
+        for r in c.execute("SELECT * FROM tape_bar WHERE day=? ORDER BY sid, m", (day,)):
+            out.setdefault(r["sid"], {})[r["m"]] = {k: r[k] for k in BAR_COLS}
+        return out
+    finally:
+        c.close()
+
+
+def _prune(day: str, path: Optional[str] = None) -> None:
+    cut = (datetime.strptime(day, "%Y%m%d") - timedelta(days=KEEP_DAYS)).strftime("%Y%m%d")
+    c = _db(path)
+    try:
+        for t in ("tape_bar", "tape_sig", "tape_day"):
+            c.execute(f"DELETE FROM {t} WHERE day < ?", (cut,))
+        c.commit()
+    finally:
+        c.close()
+
+
+# ── 盯哪些、抓 MIS ───────────────────────────────────────────────────────────
+def _watch_default(day: str) -> tuple:
+    """前一個交易日成交金額（收盤 × 張數）前 TOP_N 名的一般股票（stocks.csv）→ (代號清單, {代號: twse/tpex}, {代號: 股名})"""
+    from price_cache import DB_PATH as PDB
+    from yahoo_price import get_stock_list
+    st = get_stock_list()
+    mkt = dict(zip(st["stock_id"].astype(str), st["type"]))
+    names = dict(zip(st["stock_id"].astype(str), st["stock_name"]))
+    c = sqlite3.connect(str(PDB), timeout=30)
+    try:
+        last = c.execute("SELECT MAX(date) FROM price_daily WHERE date < ?", (day,)).fetchone()[0]
+        rows = c.execute("SELECT stock_id, close * volume AS amt FROM price_daily WHERE date = ? AND close > 0 AND volume > 0 "
+                         "ORDER BY amt DESC", (last,)).fetchall() if last else []
+    finally:
+        c.close()
+    ids = [str(r[0]) for r in rows if str(r[0]) in mkt][:TOP_N]
+    return ids, {s: mkt[s] for s in ids}, {s: names.get(s, "") for s in ids}
+
+
+def _client():
+    import httpx
+    c = _CLIENT["c"]
+    if c is None or time.time() - _CLIENT["t"] > 3600:
+        if c is not None:
+            try:
+                c.close()
+            except Exception:     # noqa: BLE001
+                pass
+        c = httpx.Client(timeout=8, follow_redirects=True, headers={"User-Agent": UA, "Accept-Language": "zh-TW,zh;q=0.9"})
+        try:                                                          # 先建 session cookie，成交價 z 才準（server._fetch_mis_prices 同一招）
+            c.get(f"{MIS}/stock/index.jsp", timeout=8)
+        except Exception as e:     # noqa: BLE001
+            log.info(f"[tape] index.jsp：{e}")
+        _CLIENT.update(c=c, t=time.time())
+    return c
+
+
+def _fetch(codes: list, mkt: dict) -> list:
+    """MIS 批次（每批 50），跟網站其他功能共用 warrant/mis_proxy 的速率限制"""
+    from warrant import mis_proxy as MP
+    out = []
+    for i in range(0, len(codes), BATCH):
+        ex = "|".join(f"{'otc' if mkt.get(s) == 'tpex' else 'tse'}_{s}.tw" for s in codes[i:i + BATCH])
+        with MP._lock:
+            wait = MP.MIN_INTERVAL - (time.time() - MP._last_request)
+            if wait > 0:
+                time.sleep(wait)
+            try:
+                r = _client().get(f"{MIS}/stock/api/getStockInfo.jsp",
+                                  params={"ex_ch": ex, "json": "1", "delay": "0", "_": str(int(time.time() * 1000))},
+                                  headers={"Accept": "application/json, text/javascript, */*; q=0.01", "Referer": f"{MIS}/stock/index.jsp",
+                                           "X-Requested-With": "XMLHttpRequest"})
+                out += r.json().get("msgArray", []) or []
+            except Exception as e:     # noqa: BLE001
+                log.warning(f"[tape] MIS：{e}")
+                _CLIENT["c"] = None
+            finally:
+                MP._last_request = time.time()
+    return out
+
+
+def _send(text: str) -> bool:
+    import asyncio
+    try:
+        from server import tg_send
+        return bool(asyncio.run(tg_send(text)))
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[tape] Telegram：{e}")
+        return False
+
+
+# ── 排程 ─────────────────────────────────────────────────────────────────────
+def _prepare(day: str, watch_fn=None, db_path: Optional[str] = None) -> None:
+    ids, mkt, names = (watch_fn or _watch_default)(day)
+    old = _load_bars(day, db_path)                                   # 機器重開：今天錄過的接回來
+    st = {s: {"prev": None, "bars": old.get(s, {}), "saved": set(old.get(s, {})), "q": None} for s in ids}
+    _STATE.update(day=day, watch=ids, mkt=mkt, names=names, st=st, res={}, sigs={}, checked=None, sec=None, error=None,
+                  closed=False, last_m=None, n_items=0)
+    try:
+        _prune(day, db_path)
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[tape] 清舊資料：{e}")
+    log.info(f"[tape] {day} 盯 {len(ids)} 檔")
+
+
+def _ingest(items: list, m: int) -> None:
+    for it in items:
+        cur = parse_item(it)
+        if not cur or cur["sid"] not in _STATE["st"]:
+            continue
+        s = _STATE["st"][cur["sid"]]
+        cls = classify(s["prev"], cur)
+        cur["side"] = cls["side"]
+        if s["prev"] is not None:
+            add_bar(s["bars"], m, cur, cls)
+        if cur["price"] is None and s["prev"] is not None:
+            cur["price"] = s["prev"].get("price")                    # 這一刻沒有成交價：沿用上一次（只拿來比較）
+        s["prev"], s["q"] = cur, cur
+
+
+def _flush(day: str, upto_m: int, db_path: Optional[str] = None) -> None:
+    rows = []
+    for sid, s in _STATE["st"].items():
+        for m, b in s["bars"].items():
+            if m < upto_m and m not in s["saved"]:
+                rows.append((sid, b))
+                s["saved"].add(m)
+    _save_bars(day, rows, db_path)
+
+
+def _lines(xs: list, side: int) -> list:
+    out = []
+    for x in xs:
+        e = x["eval"]
+        out.append(f"{'🔥' if side > 0 else '🧊'} <b>{x['sid']} {x['name']}</b> {x['price']:g}　外盤 {e['ratio'] * 100:.0f}%"
+                   f"、大單淨{'買' if e['big_net'] >= 0 else '賣'} {abs(e['big_net']):,} 張、30 分鐘高低差 {e['rng'] * 100:.1f}%、MACD {MACD_TXT.get(e['macd'], e['macd'])}")
+    return out
+
+
+MACD_TXT = {"golden": "金叉", "pre_golden": "準備金叉", "dead": "死叉", "pre_dead": "準備死叉", "up": "多", "down": "空", None: "—"}
+
+
+def _evaluate_all(day: str, m: int, now: datetime, send_fn=None, push: bool = True, db_path: Optional[str] = None) -> list:
+    res, new = {}, []
+    for sid, s in _STATE["st"].items():
+        q = s["q"] or {}
+        bars = [s["bars"][k] for k in sorted(s["bars"]) if k < m]
+        e = evaluate(bars, q.get("price"), q.get("up"), q.get("dn"), m - 1)
+        if not e.get("ok"):
+            continue
+        x = {"sid": sid, "name": _STATE["names"].get(sid, ""), "price": q.get("price"), "y": q.get("y"), "eval": e}
+        res[sid] = x
+        if SIG_START <= m <= SIG_END:
+            for side, key in ((1, "sig_long"), (-1, "sig_short")):
+                if e[key] and (sid, side) not in _STATE["sigs"]:
+                    _STATE["sigs"][(sid, side)] = {"sid": sid, "name": x["name"], "side": side, "m": m - 1, "price": x["price"], "close": None}
+                    new.append((side, x))
+    _STATE["res"] = res
+    if new:
+        c = _db(db_path)
+        try:
+            c.executemany("INSERT OR IGNORE INTO tape_sig (day, sid, side, m, price, info) VALUES (?,?,?,?,?,?)",
+                          [(day, x["sid"], side, m - 1, x["price"], json.dumps({k: v for k, v in x["eval"].items() if k != "wins"}, ensure_ascii=False))
+                           for side, x in new])
+            c.commit()
+        finally:
+            c.close()
+        if push:
+            txt = "\n".join([f"🔥 <b>盤中掛單：尾盤候選</b>　{now:%H:%M}（四個條件＋1 分 K MACD；還沒回測 △）"]
+                            + _lines([x for sd, x in new if sd > 0], 1) + _lines([x for sd, x in new if sd < 0], -1)
+                            + ["外盤／內盤是 6 秒快照推的，不是逐筆；細節看網站 🎯 尾盤追蹤。"])
+            ok = (send_fn or _send)(txt)
+            if ok:
+                c = _db(db_path)
+                try:
+                    c.executemany("UPDATE tape_sig SET pushed=1 WHERE day=? AND sid=? AND side=?", [(day, x["sid"], sd) for sd, x in new])
+                    c.commit()
+                finally:
+                    c.close()
+    return new
+
+
+def _close(day: str, fetch_fn=None, db_path: Optional[str] = None) -> None:
+    items = (fetch_fn or _fetch)(_STATE["watch"], _STATE["mkt"])
+    rows = []
+    for it in items:
+        q = parse_item(it)
+        if not q or q["sid"] not in _STATE["st"] or q["price"] is None:
+            continue
+        rows.append((day, q["sid"], _STATE["names"].get(q["sid"], ""), q["price"], _f(it.get("h")), _f(it.get("l")), q["y"], q["up"]))
+        for side in (1, -1):
+            sg = _STATE["sigs"].get((q["sid"], side))
+            if sg:
+                sg["close"] = q["price"]
+    if not rows:
+        return
+    c = _db(db_path)
+    try:
+        c.executemany("INSERT OR REPLACE INTO tape_day (day, sid, name, close, high, low, prev, up) VALUES (?,?,?,?,?,?,?,?)", rows)
+        c.executemany("UPDATE tape_sig SET close=? WHERE day=? AND sid=?", [(r[3], day, r[1]) for r in rows])
+        c.commit()
+    finally:
+        c.close()
+    _STATE["closed"] = True
+
+
+def tick(now: Optional[datetime] = None, fetch_fn=None, watch_fn=None, send_fn=None, push: bool = True, db_path: Optional[str] = None) -> dict:
+    """排程每 6 秒呼叫：09:00～13:25 抓、每分鐘判一次；13:31～13:45 記收盤一次"""
+    now = now or datetime.now(TW)
+    m = now.hour * 60 + now.minute
+    if now.weekday() >= 5 or not (9 * 60 <= m <= CLOSE_END):
+        return {"skip": "時間外"}
+    if not _LOCK.acquire(blocking=False):
+        return {"skip": "上一次還沒跑完"}
+    t0 = time.time()
+    try:
+        day = now.strftime("%Y%m%d")
+        if _STATE["day"] != day:
+            _prepare(day, watch_fn, db_path)
+        if not _STATE["watch"]:
+            return {"skip": "沒有股票可盯"}
+        if m >= CLOSE_START:
+            if not _STATE["closed"]:
+                _flush(day, 24 * 60, db_path)
+                _close(day, fetch_fn, db_path)
+            return {"close": _STATE["closed"]}
+        if m >= POLL_END:
+            return {"skip": "收盤集合競價"}
+        items = (fetch_fn or _fetch)(_STATE["watch"], _STATE["mkt"])
+        _ingest(items, m)
+        _STATE["n_items"] = len(items)
+        new = []
+        if _STATE["last_m"] != m:
+            _flush(day, m, db_path)
+            new = _evaluate_all(day, m, now, send_fn, push, db_path)
+            _STATE["last_m"] = m
+        _STATE.update(checked=now.strftime("%H:%M:%S"), sec=round(time.time() - t0, 1), error=None if items else "MIS 沒有回資料")
+        return {"items": len(items), "new": len(new)}
+    except Exception as e:     # noqa: BLE001
+        _STATE["error"] = f"{type(e).__name__}: {e}"
+        log.warning(f"[tape] {e}")
+        return {"error": str(e)}
+    finally:
+        _LOCK.release()
+
+
+def live_status() -> dict:
+    """給網站：今天盯幾檔、最後抓的時間、分類比例、每檔四個條件（照符合數排序）、今天的訊號（13:31 以後有收盤價）"""
+    rows = []
+    for sid, x in _STATE["res"].items():
+        e = x["eval"]
+        rows.append({"sid": sid, "name": x["name"], "price": x["price"], "chg": round(x["price"] / x["y"] - 1, 4) if x["price"] and x["y"] else None,
+                     "ratio": e["ratio"], "cov": e["cov"], "big_net": e["big_net"], "rng": e["rng"], "macd": e["macd"], "bid5": e["bid5"], "ask5": e["ask5"],
+                     "long": e["long"], "short": e["short"], "n_long": e["n_long"], "n_short": e["n_short"],
+                     "sig_long": e["sig_long"], "sig_short": e["sig_short"]})
+    rows.sort(key=lambda r: (-max(r["n_long"], r["n_short"]), -(r["ratio"] or 0)))
+    cl = sum(r["cov"] or 0 for r in rows) / len(rows) if rows else None
+    sigs = sorted(_STATE["sigs"].values(), key=lambda s: s["m"])
+    for s_ in sigs:
+        s_["time"] = f"{s_['m'] // 60:02d}:{s_['m'] % 60:02d}"
+        s_["ret"] = round(s_["close"] / s_["price"] - 1, 4) if s_.get("close") and s_.get("price") else None
+    return {"day": _STATE["day"], "checked": _STATE["checked"], "sec": _STATE["sec"], "n_watch": len(_STATE["watch"]), "n_items": _STATE["n_items"],
+            "cov": None if cl is None else round(cl, 3), "error": _STATE["error"], "closed": _STATE["closed"], "rows": rows[:40], "sigs": sigs,
+            "rule": {"ratio": RATIO, "big_ntd": BIG_NTD, "box": BOX, "min_cls": MIN_CLS},
+            "window": "交易日 09:00～13:25 每 6 秒；09:30～13:10 每分鐘判一次；還沒回測 △"}
+
+
+def bars_export(day: str, db_path: Optional[str] = None) -> dict:
+    """給研究下載：那一天全部 1 分 K＋訊號＋收盤"""
+    c = _db(db_path)
+    try:
+        bars = [dict(r) for r in c.execute("SELECT * FROM tape_bar WHERE day=? ORDER BY sid, m", (day,))]
+        sigs = [dict(r) for r in c.execute("SELECT * FROM tape_sig WHERE day=?", (day,))]
+        days = [dict(r) for r in c.execute("SELECT * FROM tape_day WHERE day=?", (day,))]
+        have = [r[0] for r in c.execute("SELECT DISTINCT day FROM tape_bar ORDER BY day")]
+    finally:
+        c.close()
+    return {"day": day, "days": have, "bars": bars, "sigs": sigs, "close": days}
