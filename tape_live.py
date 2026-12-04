@@ -59,8 +59,11 @@ def parse_item(it: dict) -> Optional[dict]:
         return None
     lv = lambda k: [x for x in (_f(t) for t in str(it.get(k) or "").split("_")) if x is not None]   # noqa: E731
     b, a, g, fv = lv("b"), lv("a"), lv("g"), lv("f")
+    bid, ask = (b[0] if b and b[0] > 0 else None), (a[0] if a and a[0] > 0 else None)
     return {"sid": sid, "name": it.get("n", ""), "price": _f(it.get("z")), "v": int(_f(it.get("v")) or 0), "tv": int(_f(it.get("tv")) or 0),
-            "bid": b[0] if b and b[0] > 0 else None, "ask": a[0] if a and a[0] > 0 else None, "bid5": int(sum(g)), "ask5": int(sum(fv)),
+            "bid": bid, "ask": ask, "bid5": int(sum(g)), "ask5": int(sum(fv)),
+            "bid1v": int(g[0]) if g else 0, "ask1v": int(fv[0]) if fv else 0,          # B149：成交價回「-」時用五檔變化推方向
+            "mid": round((bid + ask) / 2, 4) if bid and ask else (bid or ask),
             "up": _f(it.get("u")), "dn": _f(it.get("w")), "y": _f(it.get("y"))}
 
 
@@ -84,6 +87,8 @@ def classify(prev: Optional[dict], cur: dict, big_ntd: float = BIG_NTD) -> dict:
             side = 1 if p > mid else -1 if p < mid else 0
         if side == 0 and prev.get("price") is not None:
             side = 1 if p > prev["price"] else -1 if p < prev["price"] else prev.get("side", 0)
+    if side == 0 and p is None:
+        side = book_side(prev, cur)                                   # B149：證交所常常不給成交價（14% 才有）→ 用五檔怎麼變推
     if side == 0:
         out["unk"] = dv
         return out
@@ -93,13 +98,33 @@ def classify(prev: Optional[dict], cur: dict, big_ntd: float = BIG_NTD) -> dict:
     return out
 
 
+def book_side(prev: dict, cur: dict) -> int:
+    """B149 沒有成交價時，有量的這段時間五檔怎麼變 → +1 外盤（買方吃上去）／−1 內盤（賣方砸下來）／0 判不出來：
+    ① 買價跳到上一次的賣價以上＝買方往上吃；賣價掉到上一次的買價以下＝賣方往下砸
+    ② 最好賣價往上移（賣價被吃掉）＝外盤；最好買價往下移（買價被砸掉）＝內盤（兩個同時發生＝判不出來）
+    ③ 價格都沒動：最好賣價那檔少掉的張數 vs 最好買價那檔少掉的張數，少比較多的那邊被吃＝那邊的對手主動（撤單也會讓它變少，所以是近似）"""
+    pa, pb, ca, cb = prev.get("ask"), prev.get("bid"), cur.get("ask"), cur.get("bid")
+    if pa and cb and cb >= pa:
+        return 1
+    if pb and ca and ca <= pb:
+        return -1
+    up = bool(pa and ca and ca > pa)
+    dn = bool(pb and cb and cb < pb)
+    if up != dn:
+        return 1 if up else -1
+    if up or not (pa and pb and ca == pa and cb == pb):
+        return 0
+    da, db = prev.get("ask1v", 0) - cur.get("ask1v", 0), prev.get("bid1v", 0) - cur.get("bid1v", 0)
+    return 1 if da > db and da > 0 else -1 if db > da and db > 0 else 0
+
+
 def add_bar(bars: dict, m: int, cur: dict, cls: dict) -> None:
     """把這 6 秒加進第 m 分鐘（00:00 起算的分鐘數）的 1 分 K"""
     b = bars.get(m)
     if b is None:
         b = bars[m] = {"m": m, "o": None, "h": None, "l": None, "c": None, "v": 0, "buy": 0, "sell": 0, "bbuy": 0, "bsell": 0, "unk": 0,
                        "bid5": 0, "ask5": 0}
-    p = cur.get("price")
+    p = cur.get("price") if cur.get("price") is not None else cur.get("mid")   # B149：沒有成交價用買賣中間價
     if p is not None:
         b["o"] = p if b["o"] is None else b["o"]
         b["h"] = p if b["h"] is None else max(b["h"], p)
@@ -470,6 +495,8 @@ def _ingest(items: list, m: int) -> None:
             add_bar(s["bars"], m, cur, cls)
         if cur["price"] is None and s["prev"] is not None:
             cur["price"] = s["prev"].get("price")                    # 這一刻沒有成交價：沿用上一次（只拿來比較）
+        if cur["price"] is None:
+            cur["price"] = cur.get("mid")                             # B149：連上一次都沒有（常態）→ 買賣中間價，四個條件才判得了
         s["prev"], s["q"] = cur, cur
 
 

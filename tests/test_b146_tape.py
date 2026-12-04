@@ -197,3 +197,22 @@ def test_wide_promote_pipeline(tmp_path):
     T._STATE.update(day=None, checked=None)
     rp = T.replay_status("20261207", db)
     assert {x["sid"]: x for x in rp["rows"]}["8888"]["promo"]["vx"] >= 3 and rp["n_promo"] == 1
+
+
+def test_b149_book_side_without_price():
+    """B149：證交所常常不給成交價（第一天只有 14% 有）→ 用五檔怎麼變推外盤／內盤"""
+    p = T.parse_item(_it(z="-", v=1000, f="200_300", g="50_60"))
+    assert p["mid"] == 99.95 and p["ask1v"] == 200 and p["bid1v"] == 50
+    up = T.parse_item(_it(z="-", v=1010, b="100_99.9", a="100.1_100.2"))            # 買價跳到上一次賣價 100 以上
+    assert T.classify(p, up)["buy"] == 10
+    dn = T.parse_item(_it(z="-", v=1010, b="99.7_99.6", a="99.9_100"))              # 賣價掉到上一次買價 99.9 以下
+    assert T.classify(p, dn)["sell"] == 10
+    eat = T.parse_item(_it(z="-", v=1010, f="150_300", g="50_60"))                  # 價格沒動、賣價那檔少 50 張＝被買走
+    assert T.classify(p, eat)["buy"] == 10
+    hit = T.parse_item(_it(z="-", v=1010, f="200_300", g="20_60"))
+    assert T.classify(p, hit)["sell"] == 10
+    same = T.parse_item(_it(z="-", v=1010))
+    assert T.classify(p, same)["unk"] == 10
+    b = {}
+    T.add_bar(b, 600, same, T.classify(p, same))
+    assert b[600]["c"] == 99.95                                                     # 沒有成交價用買賣中間價
