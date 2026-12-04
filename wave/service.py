@@ -495,10 +495,10 @@ def _night_info(b: dict, now=None) -> Optional[dict]:
     pre_open = now.weekday() < 5 and (5, 5) < hm < (8, 45)
     if night_live or pre_open:
         try:
-            q = FD.fetch_cnyes_quote("TX")
+            q = FD.fresh_quote("TX")                     # B155：報價卡住會改用 5 分 K
             if q and q.get("ref"):
                 return {"ret": q["price"] / q["ref"] - 1, "price": q["price"], "ref": q["ref"], "live": night_live,
-                        "src": "鉅亨即時", "time": FD.tw_dt(q["ts"]).strftime("%H:%M") if q.get("ts") else ""}
+                        "src": "鉅亨即時" if q.get("src") == "鉅亨報價" else q.get("src", "鉅亨"), "time": FD.tw_dt(q["ts"]).strftime("%H:%M") if q.get("ts") else ""}
         except Exception as e:     # noqa: BLE001
             log.info(f"[wave] 夜盤即時：{e}")
     ah = _tx_after_hours(str(b["dates"][-1]), night_only=True) if b.get("dates") is not None and len(b["dates"]) else None
@@ -1830,7 +1830,7 @@ def _live_day(sym: str) -> Optional[dict]:
         return None
     ref = None
     try:                                                   # B113：報價帶的漲跌基準（＝結算價）；夜盤時順便把當天日盤的結算價存起來
-        q = FD.fetch_cnyes_quote("TX")
+        q = FD.fresh_quote("TX")
         ref = (q or {}).get("ref")
         now = D.tw_now()
         if ref and now.hour >= 15:                         # 夜盤（當天 15:00 以後）：基準＝今天日盤的結算價
@@ -1888,11 +1888,12 @@ def quote(sym: str) -> dict:
     out = {"ok": False, "sym": sym, "session": session, "label": _session_label(sym, tnow)}
     if session:
         try:
-            q = FD.fetch_cnyes_quote(sym)
+            q = FD.fresh_quote(sym)                                     # B155：鉅亨報價卡住 → 改用證交所 MIS／5 分 K
             if q and q.get("price"):
-                ts = q.get("ts") or 0
-                t = FD.tw_dt(ts) if 0 <= now - ts < 900 else tnow       # 鉅亨的成交時間合理就用它，不然用伺服器時間
-                out.update(ok=True, price=float(q["price"]), time=t.strftime("%H:%M:%S"), ts=int(t.timestamp()), ref=q.get("ref"))
+                ts = int(q.get("ts") or 0)
+                t = FD.tw_dt(min(ts, now)) if ts else tnow                 # B155：不再把舊時間換成伺服器時間（以前卡住也顯示「10 秒前」）
+                out.update(ok=True, price=float(q["price"]), time=t.strftime("%H:%M:%S"), ts=int(t.timestamp()), ref=q.get("ref"),
+                           src=q.get("src"), stale=now - t.timestamp() > FD.QUOTE_STALE)
         except Exception as e:     # noqa: BLE001
             out["error"] = str(e)[:120]
     _quote_cache[sym] = (now, out)
