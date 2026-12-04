@@ -770,6 +770,27 @@ const _QUADS = [
   { key: 'weak', name: '雙弱',     pos: '左下', col: '#3fb950', test: (a, b) => a <  0 && b <  0, hint: '5 日、20 日都跌：避開' },
 ];
 
+// B148 用戶「四個象限要說明趨勢，要怎麼看怎麼利用」
+function _quadGuide() {
+  const c = k => _QUADS.find(q => q.key === k).col;
+  const row = (k, nm, pos, trend, use) => `<tr><td style="white-space:normal;color:${c(k)};font-weight:700;vertical-align:top;padding:6px 8px">${nm}<div style="font-weight:400;color:var(--muted);font-size:.7rem">${pos}</div></td>
+    <td style="vertical-align:top;padding:6px 8px;white-space:normal">${trend}</td><td style="vertical-align:top;padding:6px 8px;white-space:normal">${use}</td></tr>`;
+  return `<details class="quad-guide" open style="margin-top:12px;border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:.8rem;line-height:1.6">
+    <summary style="cursor:pointer;font-weight:700">📖 四個象限怎麼看、怎麼用</summary>
+    <div style="margin:6px 0;color:var(--muted)">橫軸＝最近 5 天漲跌（短線力道，越右越強）；縱軸＝最近 20 天漲跌（中線趨勢，越上越強）。每個泡泡是一個產業（成份股等權平均），泡泡越大成份股越多。</div>
+    <table class="quad-tbl" style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup><col style="width:7.5em"><col style="width:42%"><col></colgroup><thead><tr style="color:var(--muted);font-size:.72rem;text-align:left">
+      <th style="padding:4px 8px">象限</th><th style="padding:4px 8px">代表的趨勢</th><th style="padding:4px 8px">怎麼利用</th></tr></thead><tbody>
+    ${row('up', '強勢加速', '右上：5 日漲、20 日也漲', '中線已經在漲、最近還在加速 → 現在的<b>主流族群</b>，資金正在裡面。', '找族群裡的強勢股（點泡泡看成份股，20 日漲幅前幾名）。越靠右上角越熱，追高要設停損；離 0 線很遠的已經漲很多。')}
+    ${row('rec', '反彈修復', '左上：20 日漲、5 日回檔', '中線還是多頭，只是最近幾天休息、拉回。', '主流股的<b>拉回買點區</b>：等它 5 日報酬重新翻正（泡泡往右移回右上）再進場比較穩；如果一路往下掉到左下，代表行情結束。')}
+    ${row('turn', '短多長弱', '右下：20 日跌、5 日反彈', '中線還在跌，但最近幾天有資金進來反彈 → 可能<b>落底轉強</b>，也可能只是跌深反彈。', '放觀察名單：如果接下來 20 日報酬也翻正（泡泡往上移進右上），才確認轉強；反彈停住又往左掉就放棄。')}
+    ${row('weak', '雙弱', '左下：5 日、20 日都跌', '短線、中線都弱，資金在流出。', '<b>先避開</b>、不要急著抄底；手上有這個族群的股票要檢查停損。等它先移到右下（短線開始反彈）再說。')}
+    </tbody></table>
+    <div style="margin-top:8px"><b>輪動的順序</b>：產業常常照「左下 雙弱 → 右下 短多長弱 → 右上 強勢加速 → 左上 反彈修復 → 左下」這樣繞圈（逆時針）。所以看<b>泡泡往哪個方向移動</b>比看它現在在哪裡更重要：剛從右下爬進右上的，通常是新的主流；在左上待太久又往下掉的，通常是主流退燒。</div>
+    <div style="margin-top:6px"><b>實際用法</b>：①先看右上有哪些族群（今天的主流）②點進去挑成份股裡量價俱揚的 ③每天看一次，注意右下有沒有新族群冒出來、往右上走（下一波可能的主流）。</div>
+    <div style="margin-top:6px;color:#f59e0b">△ 這是看圖的說明，「照象限進出」本身<b>沒有回測過</b>，只當參考；個股進場還是要看它自己的線圖和停損。</div>
+  </details>`;
+}
+
 function _shortSector(n) {
   n = String(n || '');
   if (n.length > 3 && n.endsWith('工業')) return n.slice(0, -2);          // 汽車工業 → 汽車
@@ -940,7 +961,7 @@ async function renderBubbleChart(sectors) {
     ${_QUADS.map(q => `<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${q.col};margin-right:4px"></span>${q.name}</span>`).join('')}
     <span>泡泡大小＝成份股數</span>${clippedN ? `<span>虛線＋⇢＝超出範圍貼邊（${clippedN} 個）</span>` : ''}
   </div>`;
-  if (leftEl) leftEl.innerHTML = svg + legend;
+  if (leftEl) leftEl.innerHTML = svg + legend + _quadGuide();
 }
 
 async function onBubbleClick(sectorId, name) {
@@ -1049,8 +1070,7 @@ async function openKline(stockId, name) {
 
     chartEl.innerHTML = '';
     const chart = LightweightCharts.createChart(chartEl, {
-      width: chartEl.clientWidth || 500,
-      height: chartEl.clientHeight || 300,
+      autoSize: true,                                  // B148：跟著放大後的框走（視窗改大小也跟著變）
       layout: { background: {color:'#0d1117'}, textColor:'#c9d1d9' },
       grid: { vertLines:{color:'#21262d'}, horzLines:{color:'#21262d'} },
       timeScale: { borderColor:'#30363d', timeVisible:true },
@@ -1062,7 +1082,9 @@ async function openKline(stockId, name) {
       wickUpColor:'#f85149', wickDownColor:'#3fb950',
     });
     cs.setData(bars);
-    chart.timeScale().fitContent();
+    // B148：預設看最近約 4 個月（太長 K 棒會擠成一條線），滾輪／拖曳可以看更早
+    if (bars.length > 90) chart.timeScale().setVisibleLogicalRange({ from: bars.length - 90, to: bars.length + 3 });
+    else chart.timeScale().fitContent();
     window._klineChart = chart;
 
     // ── 右側資訊面板 ──────────────────────────────────────────────
