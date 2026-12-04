@@ -50,7 +50,28 @@ def api_ask(body: dict):
     if sym not in S.SYMS:
         raise HTTPException(status_code=400, detail="sym 只能是 TWII 或 TX")
     tf = body.get("tf") if body.get("tf") in A.TF_NAME else "1d"
-    return A.ask(S.snapshot(sym=sym), str(body.get("q") or ""), tf, body.get("history") or [])
+    q = str(body.get("q") or "")
+    hist = [{"q": x["q"], "a": x["answer"]} for x in reversed(A.history_list(3, sym))]   # B160：上下文用存下來的（換裝置也接得上）
+    r = A.ask(S.snapshot(sym=sym), q, tf, hist)
+    if r.get("ok"):
+        try:
+            r["id"] = A.save(sym, tf, q.strip()[:300], r)
+        except Exception as e:     # noqa: BLE001
+            log.warning(f"[wave] 問答存檔失敗：{e}")
+    return r
+
+
+@router.get("/api/wave/ask/history")
+def api_ask_history(limit: int = 50):
+    """B160 以前問過的問題和回答（新的在前）"""
+    from . import ask as A
+    return {"rows": A.history_list(min(max(limit, 1), 200))}
+
+
+@router.delete("/api/wave/ask/{qid}")
+def api_ask_delete(qid: int):
+    from . import ask as A
+    return A.delete(qid)
 
 
 @router.get("/api/wave/quote")

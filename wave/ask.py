@@ -3,8 +3,11 @@
 規則：價位只准用資料裡有的（回答裡出現資料沒有的價位會標出來）、白話、分清楚她 vs 引擎、建議寫成「如果…就…、停損放哪」、系統判斷都 △。"""
 from __future__ import annotations
 
+import json
 import logging
+import os
 import re
+import sqlite3
 import threading
 import time
 from typing import Optional
@@ -118,6 +121,51 @@ def unknown_levels(answer: str, ctx: str, price: Optional[float]) -> list:
         if not any(abs(x - h) <= 0.001 * max(h, 1) for h in have) and x not in bad:
             bad.append(x)
     return bad
+
+
+# ── B160 用戶「我上次問的問題要幫我保留下來」：問答存在伺服器（換裝置也看得到）──────────────
+DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "chip_data", "wave_ask.db")
+
+
+def _db(path: Optional[str] = None) -> sqlite3.Connection:
+    c = sqlite3.connect(path or DB_PATH, timeout=30)
+    c.row_factory = sqlite3.Row
+    c.execute("CREATE TABLE IF NOT EXISTS ask_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, sym TEXT, tf TEXT, q TEXT, answer TEXT, "
+              "who TEXT, model TEXT, sec REAL, warn TEXT, asof TEXT)")
+    return c
+
+
+def save(sym: str, tf: str, q: str, r: dict, path: Optional[str] = None, now: Optional[str] = None) -> int:
+    from datetime import datetime, timedelta, timezone
+    ts = now or datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
+    c = _db(path)
+    try:
+        cur = c.execute("INSERT INTO ask_log (ts, sym, tf, q, answer, who, model, sec, warn, asof) VALUES (?,?,?,?,?,?,?,?,?,?)",
+                        (ts, sym, tf, q, r.get("answer"), r.get("who"), r.get("model"), r.get("sec"), json.dumps(r.get("warn") or []), r.get("asof")))
+        c.commit()
+        return int(cur.lastrowid)
+    finally:
+        c.close()
+
+
+def history_list(limit: int = 50, sym: Optional[str] = None, path: Optional[str] = None) -> list:
+    c = _db(path)
+    try:
+        sql = "SELECT * FROM ask_log" + (" WHERE sym=?" if sym else "") + " ORDER BY id DESC LIMIT ?"
+        rows = c.execute(sql, ((sym, limit) if sym else (limit,))).fetchall()
+    finally:
+        c.close()
+    return [{**dict(r), "warn": json.loads(r["warn"] or "[]")} for r in rows]
+
+
+def delete(qid: int, path: Optional[str] = None) -> dict:
+    c = _db(path)
+    try:
+        c.execute("DELETE FROM ask_log WHERE id=?", (int(qid),))
+        c.commit()
+    finally:
+        c.close()
+    return {"ok": True}
 
 
 def ask(snap: dict, q: str, tf: str = "1d", history: Optional[list] = None, providers=None, ask_fn=None) -> dict:

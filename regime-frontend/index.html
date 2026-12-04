@@ -141,7 +141,9 @@
   .wv-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .wv-ask-chips button { font-size: .78rem; padding: 4px 10px; }
   .wv-ask-a { margin-top: 10px; border-top: 1px solid #30363d; padding-top: 8px; font-size: .9rem; line-height: 1.6; }
   .wv-ask-a .q { color: #7ee787; font-weight: 700; } .wv-ask-a .a { white-space: pre-wrap; margin-top: 4px; }
-  .wv-ask-a .m { color: var(--muted, #8b949e); font-size: .75rem; margin-top: 4px; } .wv-ask-a .w { color: #f59e0b; font-size: .8rem; margin-top: 4px; }
+  .wv-ask-a .m { color: var(--muted, #8b949e); font-size: .75rem; margin-top: 4px; }
+  .wv-ask-del { float: right; background: none; border: 0; color: var(--muted, #8b949e); cursor: pointer; font-size: .85rem; }
+  .wv-ask-old { margin-top: 10px; font-size: .85rem; } .wv-ask-old summary { cursor: pointer; color: var(--muted, #8b949e); } .wv-ask-a .w { color: #f59e0b; font-size: .8rem; margin-top: 4px; }
   .wv-head { font-size: 1.35rem; font-weight: 800; line-height: 1.45; }
   .wv-head .path { font-size: 1.6rem; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
   .wv-sub { font-size: .92rem; color: var(--muted); margin-top: 4px; line-height: 1.6; }
@@ -1297,6 +1299,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261204b158"></script>
+<script src="/regime/static/wave.js?v=20261204b160"></script>
 </body>
 </html>

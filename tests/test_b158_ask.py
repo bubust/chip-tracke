@@ -48,3 +48,16 @@ def test_ask_with_fake_ai():
     assert r["ok"] and r["who"] == "好的" and r["warn"] == [] and calls == ["壞的", "好的"]
     assert not A.ask(SNAP, "  ", providers=[{"name": "x"}], ask_fn=fake)["ok"]
     assert "金鑰" in A.ask(SNAP, "q", providers=[], ask_fn=fake)["msg"]
+
+
+def test_b160_history_saved(tmp_path):
+    """B160 用戶「我上次問的問題要幫我保留下來」：問答存在伺服器、新的在前、可以刪"""
+    db = str(tmp_path / "ask.db")
+    r = {"answer": "站回 41,033 再說", "who": "Gemini", "model": "m1", "sec": 12.0, "warn": [43000.0], "asof": "2026-12-04 16:12:02"}
+    i1 = A.save("TX", "30m", "可以做多嗎", r, db, now="2026-12-04 16:12")
+    i2 = A.save("TWII", "1d", "大方向？", {**r, "warn": []}, db, now="2026-12-04 16:20")
+    h = A.history_list(10, path=db)
+    assert [x["id"] for x in h] == [i2, i1] and h[1]["q"] == "可以做多嗎" and h[1]["warn"] == [43000.0] and h[1]["ts"] == "2026-12-04 16:12"
+    assert [x["sym"] for x in A.history_list(10, "TX", db)] == ["TX"]
+    A.delete(i1, db)
+    assert [x["id"] for x in A.history_list(10, path=db)] == [i2]
