@@ -251,7 +251,7 @@ def test_fetch_even_batches(monkeypatch):
     monkeypatch.setattr(MP, "MIN_INTERVAL", 0)
     T._perf_reset()
     T._fetch([str(1000 + i) for i in range(101)], {})
-    assert calls == [34, 34, 33] and T._STATE["perf"]["n_req"] == 3
+    assert sorted(calls) == [33, 34, 34] and T._STATE["perf"]["n_req"] == 3
 
 
 def test_perf_in_status(tmp_path):
@@ -269,3 +269,50 @@ def test_perf_in_status(tmp_path):
         T.tick(datetime(2026, 12, 3, 9, 31, sec, tzinfo=T.TW), fetch_fn=fetch, watch_fn=watch, db_path=db, push=False)
     p = T.live_status(db)["perf"]
     assert p["ticks"] == 10 and p["no_px_pct"] == 0.5 and p["avg_sec"] < 6 and p["last"]["at"] == "09:31:54"
+
+
+def test_fetch_parallel_paced(monkeypatch):
+    """B154：一輪幾批同時送（不再一批等一批），但全站送出間隔照樣守住（每 MIN_INTERVAL 一個）"""
+    import threading
+    import time as _t
+    from warrant import mis_proxy as MP
+    starts, lk = [], threading.Lock()
+
+    class C:
+        def get(self, url, params=None, headers=None, timeout=None):
+            with lk:
+                starts.append(_t.time())
+            _t.sleep(0.3)                                                  # 證交所回應要 0.3 秒
+
+            class R:
+                def json(self):
+                    return {"msgArray": [{"c": "x"}]}
+            return R()
+    monkeypatch.setattr(T, "_client", lambda: C())
+    monkeypatch.setattr(MP, "MIN_INTERVAL", 0.1)
+    MP._last_request = 0.0
+    T._perf_reset()
+    t0 = _t.time()
+    out = T._fetch([str(1000 + i) for i in range(150)], {})
+    took = _t.time() - t0
+    assert len(out) == 3 and took < 0.75                                   # 一批一批要 ≥ 0.9 秒
+    gaps = [b - a for a, b in zip(sorted(starts), sorted(starts)[1:])]
+    assert min(gaps) >= 0.09 and MP._prio[0] == 0
+
+
+def test_pace_priority(monkeypatch):
+    """B154：盤中掛單等名額時，權證掃描（沒有 prio）先讓"""
+    import threading
+    import time as _t
+    from warrant import mis_proxy as MP
+    monkeypatch.setattr(MP, "MIN_INTERVAL", 0.2)
+    MP._last_request = _t.time()
+    order = []
+    hi = threading.Thread(target=lambda: (MP.pace(prio=True), order.append("tape")))
+    lo = threading.Thread(target=lambda: (MP.pace(), order.append("warrant")))
+    hi.start()
+    _t.sleep(0.02)
+    lo.start()
+    hi.join()
+    lo.join()
+    assert order == ["tape", "warrant"] and MP._prio[0] == 0
