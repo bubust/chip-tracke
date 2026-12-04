@@ -41,7 +41,7 @@ node --check regime-frontend/wave.js          # 改前端 JS 後的語法檢查
   - `levels.py`（支撐壓力區：`build` 日 K、`build_ultra` 分 K）、`intraday.py`（5 分 K → 15／30／60 分 K 各自數浪）、`futdata.py`（台指期連續月，日盤＋夜盤）、`nest.py`（多層浪名＝她的數法：兩種、三種細微脈動、大中小）、`levelmap.py`（價位梯）、`service.py`（組成一份快照 JSON）、`panel.py`（AI 圓桌：Gemini、Groq、Claude，有金鑰才參加）、`stats.json`（研究結果）。
   - `stock_wave.py`：同一套方法用在個股深度分析；`deep_ai.py` 用 Gemini 寫白話，價位只准用系統算好的。
   - `scenario.py`（B131／B132 推演引擎）：R0～R9 只看轉折算價位（併段、重疊線、整段回撤、母級、等幅、均線、起推底座、箱體、套牢區、換組）＋白話判斷；`snapshot.engine` 給結論卡的「🤖 引擎（新）」和新舊對照價位梯。`stock_wave.py` 裡 B123 起的「她 M/D」樣板＝舊版，跟引擎並排顯示，她發新貼文時照她的看法更新。
-- 選股與回測：`scanner.py`（S1、S2 W底、S_FBD 假跌破…）、`backtest_engine.py`（純函式）／`backtest_service.py`、`best_strategy.py`（研究選出的方法，`tests/test_best.py` 跟 `research/best` 逐日比對）、`fbd_live.py`（盤中假跌破、13:15 尾盤 Telegram）、`course_live.py`、`tape_live.py`（B146 盤中掛單：前一天成交金額前 100 檔每 6 秒抓 MIS 五檔＋成交 → 1 分 K 外盤／內盤／大單存 `chip_data/tape.db`，每分鐘判「尾盤偷吃」四個條件，△ 還沒回測；B147 第二層：第 101～600 名每分鐘查一次，量放大＋壓著就升級；網站獨立分頁 🔥 盤中掛單）。
+- 選股與回測：`scanner.py`（S1、S2 W底、S_FBD 假跌破…）、`backtest_engine.py`（純函式）／`backtest_service.py`、`best_strategy.py`（研究選出的方法，`tests/test_best.py` 跟 `research/best` 逐日比對）、`fbd_live.py`（盤中假跌破、13:15 尾盤 Telegram）、`course_live.py`、`tape_live.py`（B146 盤中掛單：前一天成交金額前 100 檔每 6 秒抓 MIS 五檔＋成交 → 1 分 K 外盤／內盤／大單存 `chip_data/tape.db`，每分鐘判「尾盤偷吃」四個條件，△ 還沒回測；B147 第二層：第 101～600 名每分鐘查一次，量放大＋壓著就升級；網站獨立分頁 🔥 盤中掛單）。`preopen_live.py`（B152 盤前試撮：08:30～09:00 每 10 秒抓 MIS 試撮價，盯強勢股＋前 100 名，標「低開急拉／跌停翻平／壓綠翻平」，08:59 推 Telegram，被標到的開盤後交給 `tape_live` 看外盤 1:3，每天結果存 `chip_data/preopen.db` 的 `pre_day`，△ 還沒回測；顯示在 🔥 盤中掛單分頁上方）。
 - 資料來源：Yahoo（`yahoo_price.py`、`price_cache.py`）、證交所／櫃買 openapi、FinMind（台指期，免費額度會用完）、鉅亨即時報價；Supabase 選配（`supabase_store.py`）。
 
 ## 研究慣例（`research/<主題>/`）

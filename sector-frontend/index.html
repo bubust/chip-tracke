@@ -361,12 +361,23 @@
     border: 1px solid var(--border);
     border-radius: 12px;
     padding: 16px 18px;
-    width: min(1280px, 98vw);
-    height: min(760px, 92vh);   /* B148：線圖放大（原本 920 寬、高度跟著內容） */
+    width: min(1600px, 98vw);
+    height: min(900px, 94vh);   /* B151：再放大，左邊多一欄成份股清單 */
     display: flex;
     gap: 16px;
     overflow: hidden;
   }
+  .kline-list {
+    flex: 0 0 220px; width: 220px; overflow-y: auto; font-size: .78rem;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--surface2);
+  }
+  .kline-list .kl-head { position: sticky; top: 0; background: var(--surface2); padding: 6px 8px; color: var(--muted); font-size: .7rem; border-bottom: 1px solid var(--border); }
+  .kline-list .kl-item { display: flex; gap: 6px; align-items: baseline; padding: 5px 8px; cursor: pointer; border-bottom: 1px solid var(--border); }
+  .kline-list .kl-item:hover { background: rgba(88,166,255,.1); }
+  .kline-list .kl-item.active { background: rgba(88,166,255,.22); box-shadow: inset 3px 0 0 var(--accent, #58a6ff); font-weight: 700; }
+  .kline-list .kl-id { flex: 0 0 3.2em; }
+  .kline-list .kl-nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-dim, inherit); }
+  .kline-list .kl-r { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
   .kline-left {
     flex: 3; min-width: 0;
     display: flex; flex-direction: column;
@@ -395,6 +406,7 @@
   @media (max-width: 600px) {
     .kline-modal-box { flex-direction: column; height: auto; max-height: 95vh; overflow-y: auto; }
     #kline-chart { min-height: 340px; }
+    .kline-list { order: 5; flex: 0 0 auto; width: auto; max-height: 260px; }
     .kline-right { max-width: 100%; flex-direction: row; flex-wrap: wrap; gap: 6px; overflow-y: visible; }
     .kline-info-grid { grid-template-columns: repeat(3, 1fr); }
   }
@@ -514,6 +526,8 @@
 <!-- K線 Modal -->
 <div class="kline-modal" id="kline-modal" onclick="if(event.target===this)closeKlineModal()">
   <div class="kline-modal-box">
+    <!-- 最左：同產業成份股清單（沒有產業脈絡時隱藏） -->
+    <div class="kline-list" id="kline-list" style="display:none"></div>
     <!-- 左：K線圖 -->
     <div class="kline-left">
       <div class="kline-modal-header">
@@ -543,6 +557,6 @@
 </div>
 
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-<script src="/sector/static/app.js?v=20261203b149"></script>
+<script src="/sector/static/app.js?v=20261204b151"></script>
 </body>
 </html>

@@ -62,3 +62,5 @@ research/b118/data/
 
 # B131 研究資料（GitHub Actions 抓，research/b131/fetch.py 可重抓）
 research/b131/data/
+# B151 回測資料（GitHub Actions 抓，research/b151/fetch.py 可重抓）
+research/b151/data/

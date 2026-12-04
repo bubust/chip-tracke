@@ -300,13 +300,13 @@ function _tableList(el) {
 }
 function openMainChart(sid, name, el) {
   const p = _mainApp();
-  if (!p) return openKline(sid, name);
+  if (!p) return openKline(sid, name, el && el.closest('#sdp-stocks') ? _sectorStocks : null);
   p.openChartExternal(sid, name, _tableList(el), '產業輪動');
 }
 function openMainDeep(sid, name) {
   const p = _mainApp();
   if (p && typeof p.openDeepPanel === 'function') p.openDeepPanel(sid, name);
-  else openKline(sid, name);
+  else openKline(sid, name, _sectorStocks.some(x => x.stock_id === sid) ? _sectorStocks : null);
 }
 function _stockCells(sid, name) {
   const n = String(name || '').replace(/['"\<>&]/g, '');
@@ -770,25 +770,19 @@ const _QUADS = [
   { key: 'weak', name: '雙弱',     pos: '左下', col: '#3fb950', test: (a, b) => a <  0 && b <  0, hint: '5 日、20 日都跌：避開' },
 ];
 
-// B148 用戶「四個象限要說明趨勢，要怎麼看怎麼利用」
-function _quadGuide() {
-  const c = k => _QUADS.find(q => q.key === k).col;
-  const row = (k, nm, pos, trend, use) => `<tr><td style="white-space:normal;color:${c(k)};font-weight:700;vertical-align:top;padding:6px 8px">${nm}<div style="font-weight:400;color:var(--muted);font-size:.7rem">${pos}</div></td>
-    <td style="vertical-align:top;padding:6px 8px;white-space:normal">${trend}</td><td style="vertical-align:top;padding:6px 8px;white-space:normal">${use}</td></tr>`;
-  return `<details class="quad-guide" open style="margin-top:12px;border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:.8rem;line-height:1.6">
-    <summary style="cursor:pointer;font-weight:700">📖 四個象限怎麼看、怎麼用</summary>
-    <div style="margin:6px 0;color:var(--muted)">橫軸＝最近 5 天漲跌（短線力道，越右越強）；縱軸＝最近 20 天漲跌（中線趨勢，越上越強）。每個泡泡是一個產業（成份股等權平均），泡泡越大成份股越多。</div>
-    <table class="quad-tbl" style="width:100%;border-collapse:collapse;table-layout:fixed"><colgroup><col style="width:7.5em"><col style="width:42%"><col></colgroup><thead><tr style="color:var(--muted);font-size:.72rem;text-align:left">
-      <th style="padding:4px 8px">象限</th><th style="padding:4px 8px">代表的趨勢</th><th style="padding:4px 8px">怎麼利用</th></tr></thead><tbody>
-    ${row('up', '強勢加速', '右上：5 日漲、20 日也漲', '中線已經在漲、最近還在加速 → 現在的<b>主流族群</b>，資金正在裡面。', '找族群裡的強勢股（點泡泡看成份股，20 日漲幅前幾名）。越靠右上角越熱，追高要設停損；離 0 線很遠的已經漲很多。')}
-    ${row('rec', '反彈修復', '左上：20 日漲、5 日回檔', '中線還是多頭，只是最近幾天休息、拉回。', '主流股的<b>拉回買點區</b>：等它 5 日報酬重新翻正（泡泡往右移回右上）再進場比較穩；如果一路往下掉到左下，代表行情結束。')}
-    ${row('turn', '短多長弱', '右下：20 日跌、5 日反彈', '中線還在跌，但最近幾天有資金進來反彈 → 可能<b>落底轉強</b>，也可能只是跌深反彈。', '放觀察名單：如果接下來 20 日報酬也翻正（泡泡往上移進右上），才確認轉強；反彈停住又往左掉就放棄。')}
-    ${row('weak', '雙弱', '左下：5 日、20 日都跌', '短線、中線都弱，資金在流出。', '<b>先避開</b>、不要急著抄底；手上有這個族群的股票要檢查停損。等它先移到右下（短線開始反彈）再說。')}
-    </tbody></table>
-    <div style="margin-top:8px"><b>輪動的順序</b>：產業常常照「左下 雙弱 → 右下 短多長弱 → 右上 強勢加速 → 左上 反彈修復 → 左下」這樣繞圈（逆時針）。所以看<b>泡泡往哪個方向移動</b>比看它現在在哪裡更重要：剛從右下爬進右上的，通常是新的主流；在左上待太久又往下掉的，通常是主流退燒。</div>
-    <div style="margin-top:6px"><b>實際用法</b>：①先看右上有哪些族群（今天的主流）②點進去挑成份股裡量價俱揚的 ③每天看一次，注意右下有沒有新族群冒出來、往右上走（下一波可能的主流）。</div>
-    <div style="margin-top:6px;color:#f59e0b">△ 這是看圖的說明，「照象限進出」本身<b>沒有回測過</b>，只當參考；個股進場還是要看它自己的線圖和停損。</div>
-  </details>`;
+// 四象限說明（畫在泡泡圖裡面）：第一行＝趨勢，其餘＝怎麼用
+const _QUAD_TEXT = {
+  // B151 回測（2018～2026、34 個產業，之後 10 天跟同一天隨便挑 5 個產業比）：全部 △，數字寫在第二行
+  up:   ['主流族群，資金在裡面', '△ 回測：剛進右上，10 天只贏隨機產業 0.03%'],
+  rec:  ['中線多頭、短線休息', '△ 回測：從這裡回右上，跟隨機一樣（−0.02%）'],
+  turn: ['中線跌、最近有資金反彈', '△ 回測：從這裡爬進右上，跟隨機一樣（+0.01%）'],
+  weak: ['短中線都弱，資金流出', '△ 回測：之後 10 天略輸隨機 0.1%，避開幫助很小'],
+};
+// 依寬度把中文短句折行（每個字約等於一個字級寬）
+function _wrapCjk(text, maxChars) {
+  const out = [];
+  for (let i = 0; i < text.length; i += maxChars) out.push(text.slice(i, i + maxChars));
+  return out;
 }
 
 function _shortSector(n) {
@@ -931,6 +925,30 @@ async function renderBubbleChart(sectors) {
   ].map(([x, y, w, c, t, a, tx, ty]) => `<rect x="${x}" y="${y}" width="${Math.max(0, w)}" height="18" fill="${c}" fill-opacity=".08"/>
       <text x="${tx}" y="${ty}" text-anchor="${a}" font-size="${small ? 10 : 11}" font-weight="700" fill="${c}" opacity=".85">${t}</text>`).join('');
 
+  // 象限說明字：淡淡的、不吃滑鼠、畫在泡泡底下；手機只留第一行（趨勢）
+  const qFs = small ? 10 : 11, qLh = qFs + 3;
+  const narrow = small || window.innerWidth < 600;
+  const qGeo = {   // 各象限：左右邊界、對齊方向、是否在上方
+    up:   { x: PAD.left + iW - 6, w: PAD.left + iW - x0, anchor: 'end',   top: true  },
+    rec:  { x: PAD.left + 6,      w: x0 - PAD.left,      anchor: 'start', top: true  },
+    turn: { x: PAD.left + iW - 6, w: PAD.left + iW - x0, anchor: 'end',   top: false },
+    weak: { x: PAD.left + 6,      w: x0 - PAD.left,      anchor: 'start', top: false },
+  };
+  const quadNotes = _QUADS.map(q => {
+    const g = qGeo[q.key], per = Math.max(4, Math.floor((g.w - 14) / qFs));
+    const parts = narrow ? [_QUAD_TEXT[q.key][0]] : _QUAD_TEXT[q.key];
+    const lines = parts.flatMap(t => _wrapCjk(t, per));
+    // 上方象限：標題下面往下排；下方象限：標題上面往上排（標題在最底）
+    const y1 = g.top ? PAD.top + 13 + qLh : PAD.top + iH - 5 - qLh * lines.length;
+    return lines.map((t, i) => `<text x="${g.x}" y="${(y1 + i * qLh).toFixed(1)}" text-anchor="${g.anchor}" font-size="${qFs}"
+      fill="${q.col}" opacity=".55" pointer-events="none">${t}</text>`).join('');
+  }).join('');
+  // 逆時針輪動箭頭：中心十字四邊各一小段弧線（下→右→上→左）
+  const aR = small ? 26 : 34, aSpan = 35;
+  const pt = d => `${(x0 + aR * Math.cos(d * Math.PI / 180)).toFixed(1)},${(y0 + aR * Math.sin(d * Math.PI / 180)).toFixed(1)}`;
+  const arrows = [90, 0, 270, 180].map(c =>
+    `<path d="M${pt(c + aSpan)} A${aR},${aR} 0 0 0 ${pt(c - aSpan)}" fill="none" stroke="#8b949e" stroke-width="1.6" marker-end="url(#rotArr)"/>`).join('');
+
   const circles = bubbles.map(b => {
     const sel = _bubbleSelected === b.sid;
     return `<g cursor="pointer" onclick="onBubbleClick('${b.sid}','${b.name}')">
@@ -945,13 +963,15 @@ async function renderBubbleChart(sectors) {
       fill="#e6edf3" pointer-events="none" paint-order="stroke" stroke="#0d1117" stroke-width="3">${b.label.text}</text>`).join('');
 
   const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:${W}px;touch-action:manipulation">
-    <defs><clipPath id="bcp"><rect x="${PAD.left}" y="${PAD.top}" width="${iW}" height="${iH}"/></clipPath></defs>
+    <defs><clipPath id="bcp"><rect x="${PAD.left}" y="${PAD.top}" width="${iW}" height="${iH}"/></clipPath>
+      <marker id="rotArr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/></marker></defs>
     <rect x="${PAD.left}" y="${PAD.top}" width="${iW}" height="${iH}" fill="#161b22" rx="6"/>
     ${xTicks}${yTicks}
     <rect x="${PAD.left}" y="${PAD.top}" width="${iW}" height="${iH}" fill="none" stroke="#30363d" rx="6"/>
     <line x1="${x0}" y1="${PAD.top}" x2="${x0}" y2="${PAD.top + iH}" stroke="#58a6ff" stroke-dasharray="5,3" opacity=".5"/>
     <line x1="${PAD.left}" y1="${y0}" x2="${PAD.left + iW}" y2="${y0}" stroke="#58a6ff" stroke-dasharray="5,3" opacity=".5"/>
     ${qBands}
+    <g pointer-events="none" clip-path="url(#bcp)">${quadNotes}<g opacity=".4">${arrows}</g></g>
     <text x="${PAD.left + iW / 2}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#6e7681">◀ 5 日報酬率 ▶</text>
     <text x="11" y="${PAD.top + iH / 2}" text-anchor="middle" font-size="10.5" fill="#6e7681" transform="rotate(-90,11,${PAD.top + iH / 2})">▼ 20 日報酬率 ▲</text>
     <g clip-path="url(#bcp)">${circles}${labels}</g>
@@ -960,8 +980,9 @@ async function renderBubbleChart(sectors) {
   const legend = `<div style="display:flex;gap:12px;margin-top:8px;font-size:.72rem;color:var(--muted);flex-wrap:wrap">
     ${_QUADS.map(q => `<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${q.col};margin-right:4px"></span>${q.name}</span>`).join('')}
     <span>泡泡大小＝成份股數</span>${clippedN ? `<span>虛線＋⇢＝超出範圍貼邊（${clippedN} 個）</span>` : ''}
-  </div>`;
-  if (leftEl) leftEl.innerHTML = svg + legend + _quadGuide();
+  </div>
+  <div style="margin-top:6px;font-size:.7rem;color:var(--muted);line-height:1.5">常見的移動路線：左下→右下→右上→左上（逆時針）。<span style="color:#f59e0b">△ 回測（B151，2018～2026）：不管在哪一格、往哪邊移動，之後 10 天都跟隨便挑產業差不多（差 ±0.1%，來回成本約 0.8%）——這張圖適合看「現在誰強」，不能拿來預測下一個主流。</span></div>`;
+  if (leftEl) leftEl.innerHTML = svg + legend;
 }
 
 async function onBubbleClick(sectorId, name) {
@@ -978,6 +999,7 @@ async function onBubbleClick(sectorId, name) {
   document.getElementById("sdp-metrics").innerHTML =
     '<div style="color:var(--muted);font-size:.8rem;grid-column:1/-1">載入中...</div>';
   document.getElementById("sdp-stocks").innerHTML = '';
+  _sectorStocks = [];
 
   try {
     const r = await fetch(`${BASE}/sector/api/sector/${encodeURIComponent(sectorId)}?days=60`);
@@ -1000,6 +1022,7 @@ async function onBubbleClick(sectorId, name) {
     const sr = await fetch(`${BASE}/sector/api/sector/${encodeURIComponent(sectorId)}/stocks`);
     const sd = await sr.json();
     const stks = sd.stocks || [];
+    _sectorStocks = stks;
     document.getElementById("sdp-stocks").innerHTML =
       `<div class="sdp-stocks-title">成份股（${stks.length}支）</div>` +
       renderStocksTablePanel(stks);
@@ -1047,9 +1070,64 @@ function renderStocksTablePanel(stocks) {
 // ── K線 Modal ────────────────────────────────────────────────────────────────
 
 let _klineModalStock = null;
+let _sectorStocks = [];      // 目前點開的產業成份股（K 線彈窗左側清單用）
+let _klineList = null;       // 彈窗正在用的清單（依 20 日漲幅排序）；null＝不顯示清單
+let _klineKeyOn = false;
 
-async function openKline(stockId, name) {
+// 左側成份股清單：依 20 日漲幅高到低，目前這檔高亮；切換時不重畫，只換高亮（捲動位置不變）
+function _renderKlineList(stockId) {
+  const box = document.getElementById('kline-list');
+  if (!box) return;
+  const modalBox = box.closest('.kline-modal-box');
+  if (!_klineList || !_klineList.length) {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = '';
+  if (box.dataset.built !== '1' || box._src !== _klineList) {
+    box.innerHTML = `<div class="kl-head">成份股（${_klineList.length}）・20日</div>` + _klineList.map(s => {
+      const r = s.return_20d;
+      const cls = r == null ? '' : r > 0 ? 'color:var(--up,#f85149)' : r < 0 ? 'color:var(--down,#3fb950)' : '';
+      const t = r == null ? '—' : (r > 0 ? '+' : '') + r.toFixed(1) + '%';
+      return `<div class="kl-item" data-sid="${escHtml(String(s.stock_id))}" onclick="klineSwitch('${escHtml(String(s.stock_id))}')">
+        <span class="kl-id">${escHtml(String(s.stock_id))}</span><span class="kl-nm">${escHtml(s.name || '')}</span><span class="kl-r" style="${cls}">${t}</span></div>`;
+    }).join('');
+    box.dataset.built = '1';
+    box._src = _klineList;
+  }
+  let cur = null;
+  box.querySelectorAll('.kl-item').forEach(el => {
+    const on = el.dataset.sid === String(stockId);
+    el.classList.toggle('active', on);
+    if (on) cur = el;
+  });
+  if (cur) {   // 只在看不到時才捲動，避免清單亂跳
+    const bt = box.scrollTop, bh = box.clientHeight;
+    if (cur.offsetTop < bt + 24 || cur.offsetTop + cur.offsetHeight > bt + bh) box.scrollTop = cur.offsetTop - bh / 2;
+  }
+}
+function klineSwitch(sid) {
+  const s = (_klineList || []).find(x => String(x.stock_id) === String(sid));
+  if (s) openKline(String(s.stock_id), s.name || '', _klineList);
+}
+function _klineKey(e) {
+  if (!_klineList || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+  const i = _klineList.findIndex(x => String(x.stock_id) === String(_klineModalStock && _klineModalStock.id));
+  const j = e.key === 'ArrowDown' ? i + 1 : i - 1;
+  if (i < 0 || j < 0 || j >= _klineList.length) return;
+  e.preventDefault();
+  klineSwitch(_klineList[j].stock_id);
+}
+
+async function openKline(stockId, name, list) {
   _klineModalStock = {id: stockId, name};
+  // 有產業清單才顯示左側清單（由高到低排 20 日漲幅）；切換時傳進來的就是排好的清單
+  if (list !== _klineList) {
+    _klineList = list && list.length ? [...list].sort((a, b) => (b.return_20d ?? -1e9) - (a.return_20d ?? -1e9)) : null;
+  }
+  _renderKlineList(stockId);
+  if (!_klineKeyOn) { document.addEventListener('keydown', _klineKey); _klineKeyOn = true; }
+  const mySeq = (window._klineSeq = (window._klineSeq || 0) + 1);   // 連續快速切換時，只理最後一次的結果
   const modal = document.getElementById('kline-modal');
   document.getElementById('kline-title').textContent = `${stockId}　${name}`;
   modal.style.display = 'flex';
@@ -1063,6 +1141,7 @@ async function openKline(stockId, name) {
   try {
     const res = await fetch(`${BASE}/api/stock/${encodeURIComponent(stockId)}/ohlcv`);
     const d = await res.json();
+    if (mySeq !== window._klineSeq) return;
     const arr = Array.isArray(d) ? d : (d.ohlcv || []);
     const toDate = s => (s && s.length === 8) ? s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8) : s;
     const rawBars = arr.filter(b => b.date && b.close).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
@@ -1142,6 +1221,8 @@ async function openKline(stockId, name) {
 
 function closeKlineModal() {
   document.getElementById('kline-modal').style.display = 'none';
+  document.removeEventListener('keydown', _klineKey); _klineKeyOn = false;
+  window._klineSeq = (window._klineSeq || 0) + 1;
   if (window._klineChart) { try { window._klineChart.remove(); } catch(_){} window._klineChart = null; }
 }
 
