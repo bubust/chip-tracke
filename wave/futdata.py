@@ -316,6 +316,94 @@ def fetch_cnyes_quote(sym: str, get=None) -> Optional[dict]:
     return parse_cnyes_quote(_cnyes_get(CNYES_QUOTE + CNYES_SYM[sym], {"column": "G"}, get))
 
 
+TAIFEX_MIS = "https://mis.taifex.com.tw/futures/api/getQuoteList"
+
+
+def parse_taifex_quote(j: dict) -> Optional[dict]:
+    """B156 期交所 MIS getQuoteList → 台指期近月（-F 結尾、成交量最大那個）{price, ref, high, low, open, chg, ts, month}"""
+    try:
+        rows = [x for x in ((j.get("RtData") or {}).get("QuoteList") or [])
+                if str(x.get("SymbolID", "")).startswith("TXF") and str(x.get("SymbolID", "")).endswith("-F")]
+        f = lambda x, k: float(x[k]) if str(x.get(k) or "").strip() not in ("", "0", "0.00") else None   # noqa: E731
+        rows = [x for x in rows if f(x, "CLastPrice")]
+        if not rows:
+            return None
+        x = max(rows, key=lambda r: f(r, "CTotalVolume") or 0)
+        d, t = str(x.get("CDate") or ""), str(x.get("CTime") or "").zfill(6)
+        ts = int(datetime.strptime(d + t, "%Y%m%d%H%M%S").replace(tzinfo=TW).timestamp())
+        p = f(x, "CLastPrice")
+        return {"price": p, "ref": f(x, "CRefPrice"), "chg": f(x, "CDiff"), "high": f(x, "CHighPrice"), "low": f(x, "CLowPrice"),
+                "open": f(x, "COpenPrice"), "ts": ts, "month": x.get("DispCName")}
+    except Exception:     # noqa: BLE001
+        return None
+
+
+def fetch_taifex_quote(now: Optional[float] = None, post=None) -> Optional[dict]:
+    """B156：期交所官方即時行情（日盤 MarketType 0、夜盤 1）"""
+    d = datetime.fromtimestamp(now or time.time(), TW)
+    day = (8 * 60 + 40) <= d.hour * 60 + d.minute <= (13 * 60 + 50)
+    body = {"MarketType": "0" if day else "1", "SymbolType": "F", "KindID": "1", "CID": "TXF", "ExpireMonth": "",
+            "RowSize": "全部", "PageNo": "", "SortColumn": "", "AscDesc": "A"}
+    post = post or (lambda u, b: httpx.post(u, json=b, timeout=6, headers={
+        **D.UA, "Content-Type": "application/json;charset=UTF-8", "Origin": "https://mis.taifex.com.tw",
+        "Referer": "https://mis.taifex.com.tw/futures/RegularSession/EquityIndices/FuturesDomestic/"}).json())
+    return parse_taifex_quote(post(TAIFEX_MIS, body))
+
+
+QUOTE_STALE = 180     # B155：報價成交時間超過幾秒＝當它卡住
+
+
+def fresh_quote(sym: str, get=None, now: Optional[float] = None, post=None) -> Optional[dict]:
+    """B155：鉅亨即時報價有時會卡住（12/4 09:45 起一直回同一個價、同一個時間，K 線卻正常）。
+    B156：台指期先用期交所 MIS（官方），3 分鐘內有成交就用；不行再走鉅亨報價 → 鉅亨 5 分 K。
+    成交時間在 3 分鐘內 → 用報價；否則加權改用證交所 MIS、台指期改用鉅亨 5 分 K 最後一根的收盤（基準 ref 照用報價的）。
+    回 {price, ref, ts, src, stale_quote}；全部抓不到回 None"""
+    now = now or time.time()
+    tq = None
+    if sym == "TX" and (get is None or post is not None):
+        try:
+            tq = fetch_taifex_quote(now, post)
+        except Exception as e:     # noqa: BLE001
+            log.info(f"[wave] 期交所 MIS：{e}")
+        if tq and -60 <= now - tq["ts"] <= QUOTE_STALE:
+            return {**tq, "src": "期交所 MIS", "stale_quote": False}
+    q = None
+    try:
+        q = fetch_cnyes_quote(sym, get) if get else fetch_cnyes_quote(sym)
+    except Exception as e:     # noqa: BLE001
+        log.info(f"[wave] 鉅亨報價 {sym}：{e}")
+    if q and q.get("price") and q.get("ts") and -60 <= now - q["ts"] <= QUOTE_STALE:
+        return {**q, "src": "鉅亨報價", "stale_quote": False}
+    alt = None
+    if sym == "TWII" and get is None:
+        lt = D.live_taiex()
+        if lt and lt.get("c") and lt.get("time"):
+            try:
+                hh, mm, ss = (int(x) for x in str(lt["time"]).split(":"))
+                d = datetime.fromtimestamp(now, TW)
+                ts = int(d.replace(hour=hh, minute=mm, second=ss, microsecond=0).timestamp())
+                alt = {"price": float(lt["c"]), "ref": lt.get("y") or (q or {}).get("ref"), "ts": ts, "src": "證交所 MIS"}
+            except Exception:     # noqa: BLE001
+                alt = None
+    if alt is None:
+        try:
+            rows = fetch_cnyes(sym, "5", days=1, get=get)
+            if rows:
+                ts, o, h, l, c, v = rows[-1]
+                alt = {"price": float(c), "ref": (q or {}).get("ref"), "ts": int(min(ts + 300, now)), "src": "鉅亨 5 分 K"}
+        except Exception as e:     # noqa: BLE001
+            log.info(f"[wave] 鉅亨 5 分 K {sym}：{e}")
+    if tq and (not alt or tq["ts"] > alt["ts"]):
+        alt = {**tq, "src": "期交所 MIS"}
+    if alt and (not q or not q.get("ts") or alt["ts"] > q["ts"]):
+        if q and q.get("ts"):
+            log.info(f"[wave] {sym} 鉅亨報價卡在 {tw_dt(q['ts']):%H:%M:%S}，改用{alt['src']}")
+        return {**(q or {}), **alt, "stale_quote": True}
+    if q and q.get("price"):
+        return {**q, "src": "鉅亨報價", "stale_quote": True}
+    return None
+
+
 # ── 期交所逐筆檔 ─────────────────────────────────────────────────────────────
 def parse_taifex_ticks(fh, product: str = "TX") -> dict:
     """逐筆 CSV（cp950 文字串流）單次掃描 → {月份: {5 分 K 開始 epoch: [o,h,l,c,v]}}。
@@ -529,7 +617,16 @@ def live_tx_day() -> Optional[dict]:
             return None
         ts, o, h, l, c, v = rows[-1]
         D.mark("cnyes_txd", True)
-        return {"date": tw_dt(ts).strftime("%Y-%m-%d"), "o": o, "h": h, "l": l, "c": c, "v": v}
+        out = {"date": tw_dt(ts).strftime("%Y-%m-%d"), "o": o, "h": h, "l": l, "c": c, "v": v}
+        try:                                               # B155：日 K／報價可能卡住，5 分 K 比較新 → 用它校正收盤、最高、最低
+            r5 = [r for r in fetch_cnyes("TX", "5", days=1) if r[0] >= day_start("TX", out["date"])]
+            if r5:
+                out["c"] = r5[-1][4]
+                out["h"] = max(out["h"], max(r[2] for r in r5))
+                out["l"] = min(out["l"], min(r[3] for r in r5))
+        except Exception as e:     # noqa: BLE001
+            log.info(f"[wave] 5 分 K 校正日 K：{e}")
+        return out
     except Exception as e:     # noqa: BLE001
         D.mark("cnyes_txd", False, repr(e))
         return None

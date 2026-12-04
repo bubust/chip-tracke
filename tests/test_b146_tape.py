@@ -216,3 +216,103 @@ def test_b149_book_side_without_price():
     b = {}
     T.add_bar(b, 600, same, T.classify(p, same))
     assert b[600]["c"] == 99.95                                                     # 沒有成交價用買賣中間價
+
+
+def test_low_coverage_not_counted():
+    """B150：分得出外盤／內盤的量不到總量 5 成 → ① 不判、網站比例標「資料不足」（不會再出現一堆 100%／0%）"""
+    bs = _bars()
+    for b in bs:
+        b["unk"] = 60                                                  # 每分鐘 40 張分得出、60 張分不出＝4 成
+        b["v"] += 60
+    e = T.evaluate(bs, 100.0, up=110.0)
+    assert e["ratio"] == 0.75 and not e["long"]["c1"] and e["cov"] == 0.4
+    r = T._row("9999", "測試", False, {"price": 100.0, "y": 99.0}, bs, e)
+    assert r["ok_ratio"] is False and r["ratio"] == 0.75
+    r = T._row("9999", "測試", False, {"price": 100.0, "y": 99.0}, _bars(), T.evaluate(_bars(), 100.0))
+    assert r["ok_ratio"] is True
+    r = T._row("9999", "測試", False, {"price": 100.0}, _bars(n=2), {})  # 量太少（80 張 < 200）
+    assert r["ok_ratio"] is False
+
+
+def test_fetch_even_batches(monkeypatch):
+    """B150：101 檔平均切成 34＋34＋33（不是 50＋50＋1）；每次請求都記時間"""
+    calls = []
+
+    class C:
+        def get(self, url, params=None, headers=None, timeout=None):
+            calls.append(params["ex_ch"].count("|") + 1)
+
+            class R:
+                def json(self):
+                    return {"msgArray": []}
+            return R()
+    monkeypatch.setattr(T, "_client", lambda: C())
+    from warrant import mis_proxy as MP
+    monkeypatch.setattr(MP, "MIN_INTERVAL", 0)
+    T._perf_reset()
+    T._fetch([str(1000 + i) for i in range(101)], {})
+    assert sorted(calls) == [33, 34, 34] and T._STATE["perf"]["n_req"] == 3
+
+
+def test_perf_in_status(tmp_path):
+    """B150：/api/tape/status 帶每輪花幾秒、沒有成交價幾成"""
+    db = str(tmp_path / "tape.db")
+    T._STATE["day"] = None
+    st = {"v": 0}
+
+    def fetch(codes, mkt):
+        st["v"] += 10
+        return [_it(z="-" if st["v"] % 20 else "100", v=st["v"])]
+
+    watch = lambda d: (["9999"], {"9999": "twse"}, {"9999": "測試"})   # noqa: E731
+    for sec in range(0, 60, 6):
+        T.tick(datetime(2026, 12, 3, 9, 31, sec, tzinfo=T.TW), fetch_fn=fetch, watch_fn=watch, db_path=db, push=False)
+    p = T.live_status(db)["perf"]
+    assert p["ticks"] == 10 and p["no_px_pct"] == 0.5 and p["avg_sec"] < 6 and p["last"]["at"] == "09:31:54"
+
+
+def test_fetch_parallel_paced(monkeypatch):
+    """B154：一輪幾批同時送（不再一批等一批），但全站送出間隔照樣守住（每 MIN_INTERVAL 一個）"""
+    import threading
+    import time as _t
+    from warrant import mis_proxy as MP
+    starts, lk = [], threading.Lock()
+
+    class C:
+        def get(self, url, params=None, headers=None, timeout=None):
+            with lk:
+                starts.append(_t.time())
+            _t.sleep(0.3)                                                  # 證交所回應要 0.3 秒
+
+            class R:
+                def json(self):
+                    return {"msgArray": [{"c": "x"}]}
+            return R()
+    monkeypatch.setattr(T, "_client", lambda: C())
+    monkeypatch.setattr(MP, "MIN_INTERVAL", 0.1)
+    MP._last_request = 0.0
+    T._perf_reset()
+    t0 = _t.time()
+    out = T._fetch([str(1000 + i) for i in range(150)], {})
+    took = _t.time() - t0
+    assert len(out) == 3 and took < 0.75                                   # 一批一批要 ≥ 0.9 秒
+    gaps = [b - a for a, b in zip(sorted(starts), sorted(starts)[1:])]
+    assert min(gaps) >= 0.09 and MP._prio[0] == 0
+
+
+def test_pace_priority(monkeypatch):
+    """B154：盤中掛單等名額時，權證掃描（沒有 prio）先讓"""
+    import threading
+    import time as _t
+    from warrant import mis_proxy as MP
+    monkeypatch.setattr(MP, "MIN_INTERVAL", 0.2)
+    MP._last_request = _t.time()
+    order = []
+    hi = threading.Thread(target=lambda: (MP.pace(prio=True), order.append("tape")))
+    lo = threading.Thread(target=lambda: (MP.pace(), order.append("warrant")))
+    hi.start()
+    _t.sleep(0.02)
+    lo.start()
+    hi.join()
+    lo.join()
+    assert order == ["tape", "warrant"] and MP._prio[0] == 0
