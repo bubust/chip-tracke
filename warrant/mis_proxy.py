@@ -23,6 +23,33 @@ _cache: dict = {}       # ex_ch_key → (timestamp, data)
 _last_request = 0.0
 _lock = Lock()
 MIN_INTERVAL = 0.5      # 秒，保守値（實測 0.2s 不觸發，留緩衝）
+_prio = [0]             # B154：盤中掛單（每 6 秒）等名額時 > 0 → 權證掃描先讓
+
+
+def pace(prio: bool = False) -> float:
+    """B154：拿一個送出名額（全站對 MIS 每 0.5 秒最多送出一個請求），回傳等了幾秒。
+    只管「送出的間隔」，不再握著鎖等證交所回應（以前權證掃描一次握 1～2 秒，盤中掛單排隊排到一輪 20 秒）。
+    prio＝True（盤中掛單、盤前試撮）時，沒有 prio 的人會先讓。"""
+    global _last_request
+    t0 = time.time()
+    if prio:
+        with _lock:
+            _prio[0] += 1
+    try:
+        while True:
+            if not prio and _prio[0] > 0:
+                time.sleep(0.05)
+                continue
+            with _lock:
+                wait = MIN_INTERVAL - (time.time() - _last_request)
+                if wait <= 0:
+                    _last_request = time.time()
+                    return time.time() - t0
+            time.sleep(min(wait, MIN_INTERVAL))
+    finally:
+        if prio:
+            with _lock:
+                _prio[0] -= 1
 
 
 def _build_ex_ch(codes: list[str]) -> str:
@@ -41,27 +68,20 @@ def _build_ex_ch(codes: list[str]) -> str:
 def _fetch_mis(ex_ch: str) -> list[dict]:
     global _last_request
 
-    with _lock:
-        now = time.time()
-        wait = MIN_INTERVAL - (now - _last_request)
-        if wait > 0:
-            time.sleep(wait)
-
-        params = {
-            "ex_ch": ex_ch,
-            "json":  "1",
-            "delay": "0",
-            "_":     str(int(time.time() * 1000)),
-        }
-        try:
-            r = httpx.get(MIS_URL, params=params, headers=MIS_HEADERS, timeout=10)
-            _last_request = time.time()
-            data = r.json()
-            return data.get("msgArray", [])
-        except Exception as e:
-            _last_request = time.time()
-            log.warning(f"[MIS] 請求失敗: {e}")
-            return []
+    pace()                                   # B154：只拿送出名額，不握著鎖等回應
+    params = {
+        "ex_ch": ex_ch,
+        "json":  "1",
+        "delay": "0",
+        "_":     str(int(time.time() * 1000)),
+    }
+    try:
+        r = httpx.get(MIS_URL, params=params, headers=MIS_HEADERS, timeout=10)
+        data = r.json()
+        return data.get("msgArray", [])
+    except Exception as e:
+        log.warning(f"[MIS] 請求失敗: {e}")
+        return []
 
 
 def get_quotes(codes: list[str], cache_ttl: float = 3.0) -> dict[str, dict]:

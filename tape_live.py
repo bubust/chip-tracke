@@ -313,37 +313,41 @@ def _client():
 
 
 def _fetch(codes: list, mkt: dict) -> list:
-    """MIS 批次（每批 50），跟網站其他功能共用 warrant/mis_proxy 的速率限制"""
+    """MIS 批次（每批最多 50），跟網站其他功能共用 warrant/mis_proxy 的送出間隔（每 0.5 秒一個）。
+    B154：幾批同時送（優先拿名額，權證掃描先讓），一輪從 20 秒以上縮回幾秒內"""
+    from concurrent.futures import ThreadPoolExecutor
     from warrant import mis_proxy as MP
-    out = []
+    if not codes:
+        return []
     nb = -(-len(codes) // BATCH) or 1
     sz = -(-len(codes) // nb) or 1                                    # B150：平均切（101 檔＝34＋34＋33，不會有一批只查 1 檔）
-    for i in range(0, len(codes), sz):
-        ex = "|".join(f"{'otc' if mkt.get(s) == 'tpex' else 'tse'}_{s}.tw" for s in codes[i:i + sz])
-        t_l = time.time()
-        with MP._lock:
-            _perf_add("lock_wait", time.time() - t_l)
-            t_r = time.time()
-            wait = MP.MIN_INTERVAL - (time.time() - MP._last_request)
-            if wait > 0:
-                time.sleep(wait)
-            try:
-                r = _client().get(f"{MIS}/stock/api/getStockInfo.jsp",
-                                  params={"ex_ch": ex, "json": "1", "delay": "0", "_": str(int(time.time() * 1000))},
-                                  headers={"Accept": "application/json, text/javascript, */*; q=0.01", "Referer": f"{MIS}/stock/index.jsp",
-                                           "X-Requested-With": "XMLHttpRequest"})
-                out += r.json().get("msgArray", []) or []
-            except Exception as e:     # noqa: BLE001
-                log.warning(f"[tape] MIS：{e}")
-                _perf_add("err", 1)
-                if _STATE.get("perf"):
-                    _STATE["perf"]["last_err"] = f"{datetime.now(TW):%H:%M:%S} {type(e).__name__}: {str(e)[:80]}"
-                _CLIENT["c"] = None
-            finally:
-                MP._last_request = time.time()
-                _perf_add("req", time.time() - t_r)
-                _perf_add("n_req", 1)
-    return out
+    exs = ["|".join(f"{'otc' if mkt.get(s) == 'tpex' else 'tse'}_{s}.tw" for s in codes[i:i + sz]) for i in range(0, len(codes), sz)]
+    client = _client()
+
+    def one(ex):
+        _perf_add("lock_wait", MP.pace(prio=True))
+        t_r = time.time()
+        try:
+            r = client.get(f"{MIS}/stock/api/getStockInfo.jsp",
+                           params={"ex_ch": ex, "json": "1", "delay": "0", "_": str(int(time.time() * 1000))},
+                           headers={"Accept": "application/json, text/javascript, */*; q=0.01", "Referer": f"{MIS}/stock/index.jsp",
+                                    "X-Requested-With": "XMLHttpRequest"})
+            return r.json().get("msgArray", []) or []
+        except Exception as e:     # noqa: BLE001
+            log.warning(f"[tape] MIS：{e}")
+            _perf_add("err", 1)
+            if _STATE.get("perf"):
+                _STATE["perf"]["last_err"] = f"{datetime.now(TW):%H:%M:%S} {type(e).__name__}: {str(e)[:80]}"
+            _CLIENT["c"] = None
+            return []
+        finally:
+            _perf_add("req", time.time() - t_r)
+            _perf_add("n_req", 1)
+
+    if len(exs) == 1:
+        return one(exs[0])
+    with ThreadPoolExecutor(min(len(exs), 4)) as ex_:
+        return [x for part in ex_.map(one, exs) for x in part]
 
 
 def _send(text: str) -> bool:
