@@ -1971,7 +1971,23 @@
     // 盤中每 2 分鐘；總經分頁沒在看（iframe 藏起來）就不抓（PLAN-B77 C2）
     setInterval(() => { if (isSession(st.sym) && shown()) load(false); }, 120000);
     // B158 問問題：用這一頁的快照當資料，AI 回答＋建議（同一個商品、週期；最近 3 題當上下文）
-    const askHist = [];
+    // B160 用戶「我上次問的問題要幫我保留下來」：問答存在伺服器，打開就載入以前的（新的在前；超過 5 題收起來）
+    const TFN = t => (TF[t] || {}).name || t;
+    const askItem = x => `<div class="wv-ask-a" data-id="${x.id || ''}"><div class="q">❓ ${esc(x.q)}<small class="wv-dim">（${esc(x.ts || '')}・${esc(x.sym === 'TX' ? '台指期' : '加權')}・${esc(TFN(x.tf))}）</small>`
+      + (x.id ? `<button type="button" class="wv-ask-del" title="刪掉這一題" data-del="${x.id}">✕</button>` : '') + `</div>`
+      + `<div class="a">${esc(x.answer || '')}</div>`
+      + (x.warn && x.warn.length ? `<div class="w">⚠ 回答裡有系統沒算過的數字：${x.warn.map(v => fmt(v)).join('、')}（請以網站上的價位為準）</div>` : '')
+      + `<div class="m">${esc(x.who || '')} ${esc(x.model || '')}${x.sec != null ? `・${x.sec} 秒` : ''}・用的是 ${esc(x.asof || '')} 的資料</div></div>`;
+    const askPaint = rows => {
+      const out = $('wv-ask-out');
+      if (!out) return;
+      const head = rows.slice(0, 5).map(askItem).join(''), rest = rows.slice(5);
+      out.innerHTML = head + (rest.length ? `<details class="wv-ask-old"><summary>以前問過的 ${rest.length} 題</summary>${rest.map(askItem).join('')}</details>` : '');
+    };
+    let askRows = [];
+    const askLoad = async () => {
+      try { askRows = (await (await fetch('/api/wave/ask/history?limit=100')).json()).rows || []; askPaint(askRows); } catch (e) { /* 讀不到就先空著 */ }
+    };
     const askGo = async q => {
       q = (q || '').trim();
       const out = $('wv-ask-out'), btn = $('wv-ask-go');
@@ -1979,26 +1995,26 @@
       btn.disabled = true; btn.textContent = '思考中…';
       const box = document.createElement('div');
       box.className = 'wv-ask-a';
-      box.innerHTML = `<div class="q">❓ ${esc(q)}<small class="wv-dim">（${esc(st.sym === 'TX' ? '台指期' : '加權')}・${esc((TF[st.tf] || {}).name || st.tf)}）</small></div><div class="a wv-dim">AI 讀網站資料中，約 10～40 秒…</div>`;
+      box.innerHTML = `<div class="q">❓ ${esc(q)}<small class="wv-dim">（${esc(st.sym === 'TX' ? '台指期' : '加權')}・${esc(TFN(st.tf))}）</small></div><div class="a wv-dim">AI 讀網站資料中，約 10～40 秒…</div>`;
       out.prepend(box);
       try {
         const r = await (await fetch('/api/wave/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sym: st.sym, tf: st.tf, q, history: askHist.filter(h => h.sym === st.sym).slice(-3) }) })).json();
-        if (!r.ok) { box.querySelector('.a').textContent = r.msg || r.detail || '沒回答成功'; }
-        else {
-          box.querySelector('.a').textContent = r.answer;
-          box.querySelector('.a').classList.remove('wv-dim');
-          box.insertAdjacentHTML('beforeend', (r.warn && r.warn.length ? `<div class="w">⚠ 回答裡有系統沒算過的數字：${r.warn.map(x => fmt(x)).join('、')}（請以網站上的價位為準）</div>` : '')
-            + `<div class="m">${esc(r.who || '')} ${esc(r.model || '')}・${r.sec} 秒・用的是 ${esc(r.asof || '')} 的資料</div>`);
-          askHist.push({ sym: st.sym, q, a: r.answer });
-          $('wv-ask-q').value = '';
-        }
+          body: JSON.stringify({ sym: st.sym, tf: st.tf, q }) })).json();
+        if (!r.ok) { box.querySelector('.a').textContent = r.msg || r.detail || '沒回答成功'; box.querySelector('.a').classList.remove('wv-dim'); }
+        else { $('wv-ask-q').value = ''; await askLoad(); }
       } catch (e) { box.querySelector('.a').textContent = '連線失敗：' + (e.message || e); }
       btn.disabled = false; btn.textContent = '問';
     };
     if ($('wv-ask-form')) {
       $('wv-ask-form').addEventListener('submit', e => { e.preventDefault(); askGo($('wv-ask-q').value); });
       document.querySelectorAll('.wv-ask-chips button').forEach(b => b.addEventListener('click', () => { $('wv-ask-q').value = b.dataset.q; askGo(b.dataset.q); }));
+      $('wv-ask-out').addEventListener('click', async e => {
+        const id = e.target && e.target.dataset && e.target.dataset.del;
+        if (!id || !confirm('刪掉這一題？')) return;
+        await fetch('/api/wave/ask/' + encodeURIComponent(id), { method: 'DELETE' });
+        askRows = askRows.filter(x => String(x.id) !== String(id)); askPaint(askRows);
+      });
+      askLoad();
     }
     setInterval(pollQuote, 15000);                                    // B108 即時價每 15 秒
     setInterval(tickAgo, 1000);
