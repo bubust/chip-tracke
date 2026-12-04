@@ -1970,6 +1970,36 @@
     loadPanel();
     // 盤中每 2 分鐘；總經分頁沒在看（iframe 藏起來）就不抓（PLAN-B77 C2）
     setInterval(() => { if (isSession(st.sym) && shown()) load(false); }, 120000);
+    // B158 問問題：用這一頁的快照當資料，AI 回答＋建議（同一個商品、週期；最近 3 題當上下文）
+    const askHist = [];
+    const askGo = async q => {
+      q = (q || '').trim();
+      const out = $('wv-ask-out'), btn = $('wv-ask-go');
+      if (!q || !out || btn.disabled) return;
+      btn.disabled = true; btn.textContent = '思考中…';
+      const box = document.createElement('div');
+      box.className = 'wv-ask-a';
+      box.innerHTML = `<div class="q">❓ ${esc(q)}<small class="wv-dim">（${esc(st.sym === 'TX' ? '台指期' : '加權')}・${esc((TF[st.tf] || {}).name || st.tf)}）</small></div><div class="a wv-dim">AI 讀網站資料中，約 10～40 秒…</div>`;
+      out.prepend(box);
+      try {
+        const r = await (await fetch('/api/wave/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sym: st.sym, tf: st.tf, q, history: askHist.filter(h => h.sym === st.sym).slice(-3) }) })).json();
+        if (!r.ok) { box.querySelector('.a').textContent = r.msg || r.detail || '沒回答成功'; }
+        else {
+          box.querySelector('.a').textContent = r.answer;
+          box.querySelector('.a').classList.remove('wv-dim');
+          box.insertAdjacentHTML('beforeend', (r.warn && r.warn.length ? `<div class="w">⚠ 回答裡有系統沒算過的數字：${r.warn.map(x => fmt(x)).join('、')}（請以網站上的價位為準）</div>` : '')
+            + `<div class="m">${esc(r.who || '')} ${esc(r.model || '')}・${r.sec} 秒・用的是 ${esc(r.asof || '')} 的資料</div>`);
+          askHist.push({ sym: st.sym, q, a: r.answer });
+          $('wv-ask-q').value = '';
+        }
+      } catch (e) { box.querySelector('.a').textContent = '連線失敗：' + (e.message || e); }
+      btn.disabled = false; btn.textContent = '問';
+    };
+    if ($('wv-ask-form')) {
+      $('wv-ask-form').addEventListener('submit', e => { e.preventDefault(); askGo($('wv-ask-q').value); });
+      document.querySelectorAll('.wv-ask-chips button').forEach(b => b.addEventListener('click', () => { $('wv-ask-q').value = b.dataset.q; askGo(b.dataset.q); }));
+    }
     setInterval(pollQuote, 15000);                                    // B108 即時價每 15 秒
     setInterval(tickAgo, 1000);
     document.addEventListener('visibilitychange', () => { if (shown() && isSession(st.sym)) { pollQuote(); if (S && Date.now() / 1000 - ((S.asof || {}).ts || 0) > 120) load(false); } });

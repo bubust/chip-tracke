@@ -133,6 +133,15 @@
   #wv-msg { display: none; padding: 14px; color: var(--muted); }
   /* ① 結論卡 */
   .wv-sum { border-color: rgba(91,140,255,.35); }
+  .wv-ask { border-color: rgba(34,197,94,.35); padding: 10px 12px; }
+  .wv-ask-h { font-weight: 700; margin-bottom: 6px; } .wv-ask-h small { font-weight: 400; color: var(--muted, #8b949e); font-size: .75rem; }
+  .wv-ask-row { display: flex; gap: 6px; }
+  .wv-ask-row input { flex: 1; min-width: 0; font-size: 16px; padding: 7px 10px; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: inherit; }
+  .wv-ask-row button, .wv-ask-chips button { border-radius: 8px; border: 1px solid #30363d; background: #21262d; color: inherit; padding: 6px 12px; cursor: pointer; }
+  .wv-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .wv-ask-chips button { font-size: .78rem; padding: 4px 10px; }
+  .wv-ask-a { margin-top: 10px; border-top: 1px solid #30363d; padding-top: 8px; font-size: .9rem; line-height: 1.6; }
+  .wv-ask-a .q { color: #7ee787; font-weight: 700; } .wv-ask-a .a { white-space: pre-wrap; margin-top: 4px; }
+  .wv-ask-a .m { color: var(--muted, #8b949e); font-size: .75rem; margin-top: 4px; } .wv-ask-a .w { color: #f59e0b; font-size: .8rem; margin-top: 4px; }
   .wv-head { font-size: 1.35rem; font-weight: 800; line-height: 1.45; }
   .wv-head .path { font-size: 1.6rem; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
   .wv-sub { font-size: .92rem; color: var(--muted); margin-top: 4px; line-height: 1.6; }
@@ -539,6 +548,13 @@
   </div>
   </div>
   <div id="wv-msg"></div>
+  <!-- B158 問問題 -->
+  <div class="wv-card wv-ask" id="wv-ask">
+    <div class="wv-ask-h">💬 問問題 <small>AI 用這一頁的資料回答、給建議（價位只用系統算好的；△ 只當參考）</small></div>
+    <form class="wv-ask-row" id="wv-ask-form"><input id="wv-ask-q" maxlength="300" placeholder="例：現在可以做多嗎？停損放哪？" autocomplete="off"><button type="submit" id="wv-ask-go">問</button></form>
+    <div class="wv-ask-chips"><button type="button" data-q="現在這個週期，可以做多還是做空？進場、停損放哪？">可以做多還是做空？</button><button type="button" data-q="她的看法跟引擎差在哪？我該聽哪個？">她跟引擎差在哪？</button><button type="button" data-q="手上有多單，要續抱還是先下車？">多單要不要續抱？</button></div>
+    <div id="wv-ask-out"></div>
+  </div>
   <!-- ① 結論卡 -->
   <div class="wv-card wv-sum" id="wv-sum"><div class="wv-dim">載入中…</div></div>
   <!-- 分頁 -->
@@ -1281,6 +1297,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261204b157"></script>
+<script src="/regime/static/wave.js?v=20261204b158"></script>
 </body>
 </html>
