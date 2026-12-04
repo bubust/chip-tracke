@@ -772,10 +772,11 @@ const _QUADS = [
 
 // 四象限說明（畫在泡泡圖裡面）：第一行＝趨勢，其餘＝怎麼用
 const _QUAD_TEXT = {
-  up:   ['主流族群，資金在裡面', '挑族群強勢股；離 0 線越遠漲越多，追高設停損'],
-  rec:  ['中線多頭、短線休息', '等泡泡往右回右上再進場；掉到左下＝行情結束'],
-  turn: ['中線跌、最近有資金反彈', '放觀察；往上進右上才算轉強'],
-  weak: ['短中線都弱，資金流出', '先避開；等它移到右下再說'],
+  // B151 回測（2018～2026、34 個產業，之後 10 天跟同一天隨便挑 5 個產業比）：全部 △，數字寫在第二行
+  up:   ['主流族群，資金在裡面', '△ 回測：剛進右上，10 天只贏隨機產業 0.03%'],
+  rec:  ['中線多頭、短線休息', '△ 回測：從這裡回右上，跟隨機一樣（−0.02%）'],
+  turn: ['中線跌、最近有資金反彈', '△ 回測：從這裡爬進右上，跟隨機一樣（+0.01%）'],
+  weak: ['短中線都弱，資金流出', '△ 回測：之後 10 天略輸隨機 0.1%，避開幫助很小'],
 };
 // 依寬度把中文短句折行（每個字約等於一個字級寬）
 function _wrapCjk(text, maxChars) {
@@ -980,7 +981,7 @@ async function renderBubbleChart(sectors) {
     ${_QUADS.map(q => `<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${q.col};margin-right:4px"></span>${q.name}</span>`).join('')}
     <span>泡泡大小＝成份股數</span>${clippedN ? `<span>虛線＋⇢＝超出範圍貼邊（${clippedN} 個）</span>` : ''}
   </div>
-  <div style="margin-top:6px;font-size:.7rem;color:var(--muted);line-height:1.5">輪動順序：左下→右下→右上→左上（逆時針），看泡泡往哪邊移動比在哪一格更重要。<span style="color:#f59e0b">△ 照象限進出還在回測中，只當參考。</span></div>`;
+  <div style="margin-top:6px;font-size:.7rem;color:var(--muted);line-height:1.5">常見的移動路線：左下→右下→右上→左上（逆時針）。<span style="color:#f59e0b">△ 回測（B151，2018～2026）：不管在哪一格、往哪邊移動，之後 10 天都跟隨便挑產業差不多（差 ±0.1%，來回成本約 0.8%）——這張圖適合看「現在誰強」，不能拿來預測下一個主流。</span></div>`;
   if (leftEl) leftEl.innerHTML = svg + legend;
 }
 
