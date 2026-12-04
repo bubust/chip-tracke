@@ -3,7 +3,7 @@ import json
 import time
 import httpx
 B = "https://qiangni-tactics.fly.dev"
-time.sleep(150)
+time.sleep(30)
 s = httpx.get(B + "/api/tape/status", timeout=60).json()
 b = httpx.get(B + "/api/tape/bars", timeout=120).json().get("bars") or []
 mins = sorted({x["m"] for x in b})
