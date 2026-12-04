@@ -778,11 +778,19 @@ const _QUAD_TEXT = {
   turn: ['中線跌、最近有資金反彈', '△ 回測：從這裡爬進右上，跟隨機一樣（+0.01%）'],
   weak: ['短中線都弱，資金流出', '△ 回測：之後 10 天略輸隨機 0.1%，避開幫助很小'],
 };
-// 依寬度把中文短句折行（每個字約等於一個字級寬）
-function _wrapCjk(text, maxChars) {
-  const out = [];
-  for (let i = 0; i < text.length; i += maxChars) out.push(text.slice(i, i + maxChars));
-  return out;
+// 泡泡圖上方的獨立標題欄：2×2 四格，位置對應四個象限（左上格＝左上象限），字大、有底色（用戶 12/4：圖裡的淡字看不清楚）
+function _quadHeader() {
+  const order = ['rec', 'up', 'weak', 'turn'];                      // 左上、右上、左下、右下
+  const arrow = { up: '↗ 右上', rec: '↖ 左上', turn: '↘ 右下', weak: '↙ 左下' };
+  const cell = k => {
+    const q = _QUADS.find(x => x.key === k), [trend, bt] = _QUAD_TEXT[k];
+    return `<div style="background:${q.col}14;border:1px solid ${q.col}55;border-left:4px solid ${q.col};border-radius:8px;padding:8px 10px;min-width:0">
+      <div style="display:flex;justify-content:space-between;gap:6px;align-items:baseline">
+        <b style="color:${q.col};font-size:clamp(.9rem,2.6vw,1rem)">${q.name}</b><span style="color:${q.col};font-size:.75rem;opacity:.8">${arrow[k]}</span></div>
+      <div style="color:var(--text);font-size:clamp(.78rem,2.3vw,.88rem);margin-top:3px;line-height:1.45">${trend}</div>
+      <div style="color:#f0b45a;font-size:clamp(.72rem,2.1vw,.8rem);margin-top:2px;line-height:1.45">${bt}</div></div>`;
+  };
+  return `<div class="quad-head" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">${order.map(cell).join('')}</div>`;
 }
 
 function _shortSector(n) {
@@ -923,26 +931,8 @@ async function renderBubbleChart(sectors) {
     [x0, PAD.top + iH - 18, PAD.left + iW - x0, '#d29922', '短多長弱 ↘', 'end', PAD.left + iW - 6, PAD.top + iH - 5],
     [PAD.left, PAD.top + iH - 18, x0 - PAD.left, '#3fb950', '↙ 雙弱', 'start', PAD.left + 6, PAD.top + iH - 5],
   ].map(([x, y, w, c, t, a, tx, ty]) => `<rect x="${x}" y="${y}" width="${Math.max(0, w)}" height="18" fill="${c}" fill-opacity=".08"/>
-      <text x="${tx}" y="${ty}" text-anchor="${a}" font-size="${small ? 10 : 11}" font-weight="700" fill="${c}" opacity=".85">${t}</text>`).join('');
+      <text x="${tx}" y="${ty}" text-anchor="${a}" font-size="${small ? 11 : 13}" font-weight="700" fill="${c}">${t}</text>`).join('');
 
-  // 象限說明字：淡淡的、不吃滑鼠、畫在泡泡底下；手機只留第一行（趨勢）
-  const qFs = small ? 10 : 11, qLh = qFs + 3;
-  const narrow = small || window.innerWidth < 600;
-  const qGeo = {   // 各象限：左右邊界、對齊方向、是否在上方
-    up:   { x: PAD.left + iW - 6, w: PAD.left + iW - x0, anchor: 'end',   top: true  },
-    rec:  { x: PAD.left + 6,      w: x0 - PAD.left,      anchor: 'start', top: true  },
-    turn: { x: PAD.left + iW - 6, w: PAD.left + iW - x0, anchor: 'end',   top: false },
-    weak: { x: PAD.left + 6,      w: x0 - PAD.left,      anchor: 'start', top: false },
-  };
-  const quadNotes = _QUADS.map(q => {
-    const g = qGeo[q.key], per = Math.max(4, Math.floor((g.w - 14) / qFs));
-    const parts = narrow ? [_QUAD_TEXT[q.key][0]] : _QUAD_TEXT[q.key];
-    const lines = parts.flatMap(t => _wrapCjk(t, per));
-    // 上方象限：標題下面往下排；下方象限：標題上面往上排（標題在最底）
-    const y1 = g.top ? PAD.top + 13 + qLh : PAD.top + iH - 5 - qLh * lines.length;
-    return lines.map((t, i) => `<text x="${g.x}" y="${(y1 + i * qLh).toFixed(1)}" text-anchor="${g.anchor}" font-size="${qFs}"
-      fill="${q.col}" opacity=".55" pointer-events="none">${t}</text>`).join('');
-  }).join('');
   // 逆時針輪動箭頭：中心十字四邊各一小段弧線（下→右→上→左）
   const aR = small ? 26 : 34, aSpan = 35;
   const pt = d => `${(x0 + aR * Math.cos(d * Math.PI / 180)).toFixed(1)},${(y0 + aR * Math.sin(d * Math.PI / 180)).toFixed(1)}`;
@@ -971,7 +961,7 @@ async function renderBubbleChart(sectors) {
     <line x1="${x0}" y1="${PAD.top}" x2="${x0}" y2="${PAD.top + iH}" stroke="#58a6ff" stroke-dasharray="5,3" opacity=".5"/>
     <line x1="${PAD.left}" y1="${y0}" x2="${PAD.left + iW}" y2="${y0}" stroke="#58a6ff" stroke-dasharray="5,3" opacity=".5"/>
     ${qBands}
-    <g pointer-events="none" clip-path="url(#bcp)">${quadNotes}<g opacity=".4">${arrows}</g></g>
+    <g pointer-events="none" clip-path="url(#bcp)"><g opacity=".4">${arrows}</g></g>
     <text x="${PAD.left + iW / 2}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#6e7681">◀ 5 日報酬率 ▶</text>
     <text x="11" y="${PAD.top + iH / 2}" text-anchor="middle" font-size="10.5" fill="#6e7681" transform="rotate(-90,11,${PAD.top + iH / 2})">▼ 20 日報酬率 ▲</text>
     <g clip-path="url(#bcp)">${circles}${labels}</g>
@@ -982,7 +972,7 @@ async function renderBubbleChart(sectors) {
     <span>泡泡大小＝成份股數</span>${clippedN ? `<span>虛線＋⇢＝超出範圍貼邊（${clippedN} 個）</span>` : ''}
   </div>
   <div style="margin-top:6px;font-size:.7rem;color:var(--muted);line-height:1.5">常見的移動路線：左下→右下→右上→左上（逆時針）。<span style="color:#f59e0b">△ 回測（B151，2018～2026）：不管在哪一格、往哪邊移動，之後 10 天都跟隨便挑產業差不多（差 ±0.1%，來回成本約 0.8%）——這張圖適合看「現在誰強」，不能拿來預測下一個主流。</span></div>`;
-  if (leftEl) leftEl.innerHTML = svg + legend;
+  if (leftEl) leftEl.innerHTML = _quadHeader() + svg + legend;
 }
 
 async function onBubbleClick(sectorId, name) {
