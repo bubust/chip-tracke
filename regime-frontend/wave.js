@@ -242,7 +242,7 @@
     if (!S || S.sym !== sym || !isSession(sym) || !shown()) return;
     try {
       const q = await (await fetch(`/api/wave/quote?sym=${encodeURIComponent(sym)}`)).json();
-      if (q && q.ok && sym === st.sym) { QUOTE[sym] = q; paintPrice(); }
+      if (q && q.ok && sym === st.sym) { QUOTE[sym] = q; paintPrice(); ckTick(q); }
     } catch (e) { /* 下一輪再試 */ }
   }
 
@@ -575,7 +575,7 @@
   // （滾輪／兩指縮放、拖曳移動、雙擊回到預設）。價位軸跟著畫面上的 K 棒自動縮放＋現價；上方／下方／改判離得不遠（不超過 K 棒範圍的一半）才拉進來，
   // 太遠的寫在圖下「圖外」。只有上方／下方／改判畫整條線，其他價位只在右邊價格軸標價，滑過表格那一列才出現整條。
   // CDN 載不到 → 留著 B143 的 SVG 靜態圖
-  let ckPending = null, ckChart = null, ckLines = new Map();
+  let ckPending = null, ckChart = null, ckLines = new Map(), ckLive = null;
   const ckView = {};                                                  // 每個商品＋週期記住縮放／移動到哪（快照更新重畫時還原）
   async function drawCk() {
     const P = ckPending, el = $('ck-lwc');
@@ -642,7 +642,10 @@
         : { price: r.p, color: col, lineWidth: 1, lineStyle: 2, lineVisible: false, axisLabelVisible: true, title: '' };
       ckLines.set(String(r.p), { line: cs.createPriceLine(base), base });
     });
-    cs.createPriceLine({ price: P.price, color: C.accent, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '現在' });
+    const nowLine = cs.createPriceLine({ price: P.price, color: C.accent, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '現在' });
+    // B157 用戶 12/04「價錢跟線圖現價怎麼對不上」：上面即時價每 15 秒、K 線圖跟著快照 2 分鐘才重畫 → 即時價來了就更新「現在」線和最後一根 K 棒
+    const TFS = { '15m': 900, '30m': 1800, '60m': 3600 }[P.tf];
+    ckLive = { ch, cs, nowLine, bars: ckBars, showOhlc, TFS, sym: P.sym, tf: P.tf };
     const n = P.src.length, def = { from: Math.max(0, n - (CK_N[P.tf] || 80)), to: n + 2 };
     const vk = `${P.sym}|${P.tf}`;
     ch.timeScale().setVisibleLogicalRange(ckView[vk] || def);
@@ -656,6 +659,18 @@
     const off = keyRows.filter(k => k.p < lo || k.p > hi).sort((a, b) => b.p - a.p);
     const oe = $('ck-off');
     if (oe) oe.innerHTML = off.length ? '圖外：' + off.map(k => `<b style="color:${ckColor(k)}">${k.p > hi ? '↑' : '↓'} ${fmt(k.p, 0)} ${esc(k.tag)}</b>`).join('　') + '（往上／下拖價格軸或縮小可以看到）' : '';
+  }
+  function ckTick(q) {
+    const L = ckLive;
+    if (!L || ckChart !== L.ch || !q || num(q.price) == null || L.sym !== st.sym) return;
+    const px = +q.price, ts = +q.ts || Math.floor(Date.now() / 1000);
+    try { L.nowLine.applyOptions({ price: px }); } catch (e) { return; }
+    const i = L.bars.length - 1, b = L.bars[i];
+    // 分 K：成交時間還在最後一根的時段裡才改那一根（跨到下一根就等快照重畫）；日 K、週 K 只改「現在」線
+    if (!b || !L.TFS || typeof b.time !== 'number' || ts < b.time || ts >= b.time + L.TFS) return;
+    const nb = { ...b, close: px, high: Math.max(b.high, px), low: Math.min(b.low, px) };
+    L.bars[i] = nb;
+    try { L.cs.update(nb); L.showOhlc(i); } catch (e) { /* 圖已重畫 */ }
   }
   function ckHi(pv, on) {
     const x = ckLines.get(String(pv));
