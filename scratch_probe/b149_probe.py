@@ -1,18 +1,21 @@
-"""暫時檢查：盤中掛單第一天有沒有在錄"""
+"""暫時檢查：MIS 原始欄位（成交價回「-」時還有什麼）"""
 import json
+import time
 import httpx
-B = "https://qiangni-tactics.fly.dev"
-out = {}
+M = "https://mis.twse.com.tw"
+c = httpx.Client(timeout=10, follow_redirects=True, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"})
+out = {"idx": None, "snaps": []}
 try:
-    out["status"] = httpx.get(B + "/api/tape/status", timeout=60).json()
+    out["idx"] = c.get(f"{M}/stock/index.jsp").status_code
 except Exception as e:  # noqa: BLE001
-    out["status"] = {"err": str(e)}
-try:
-    b = httpx.get(B + "/api/tape/bars", timeout=120).json()
-    bars = b.get("bars") or []
-    out["bars"] = {"days": b.get("days"), "n": len(bars), "n_sid": len({x["sid"] for x in bars}), "sample": bars[:3],
-                   "buy": sum(x["buy"] for x in bars), "sell": sum(x["sell"] for x in bars), "unk": sum(x["unk"] for x in bars),
-                   "bbuy": sum(x["bbuy"] for x in bars), "bsell": sum(x["bsell"] for x in bars)}
-except Exception as e:  # noqa: BLE001
-    out["bars"] = {"err": str(e)}
-json.dump(out, open("scratch_probe/tape.json", "w"), ensure_ascii=False)
+    out["idx"] = str(e)
+for k in range(8):
+    try:
+        r = c.get(f"{M}/stock/api/getStockInfo.jsp", params={"ex_ch": "tse_2330.tw|tse_1303.tw|otc_6147.tw|tse_2449.tw", "json": "1", "delay": "0",
+                                                              "_": str(int(time.time() * 1000))},
+                  headers={"Referer": f"{M}/stock/index.jsp", "X-Requested-With": "XMLHttpRequest"})
+        out["snaps"].append(r.json().get("msgArray"))
+    except Exception as e:  # noqa: BLE001
+        out["snaps"].append(str(e))
+    time.sleep(5)
+json.dump(out, open("scratch_probe/mis.json", "w"), ensure_ascii=False)
