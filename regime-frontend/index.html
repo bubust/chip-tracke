@@ -190,7 +190,10 @@
   .ck-box { background: rgba(148,163,184,.04); border: 1px solid var(--border); border-radius: 12px; padding: 8px 8px 4px; }
   .ck-h { font-size: .86rem; font-weight: 700; margin: 0 4px 4px; line-height: 1.5; }
   .ck-svg { width: 100%; height: auto; display: block; }
-  .ck-lwc.live { height: 400px; }
+  .ck-lwc.live { height: 400px; position: relative; }
+  .ck-ohlc { position: absolute; left: 6px; top: 4px; z-index: 3; pointer-events: none; font-size: .8rem; font-variant-numeric: tabular-nums;
+             background: rgba(15,23,42,.72); border-radius: 6px; padding: 2px 8px; display: flex; flex-wrap: wrap; gap: 2px 8px; max-width: calc(100% - 90px); }
+  .ck-ohlc .k { color: var(--muted, #94a3b8); margin-right: 2px; }
   @media (max-width: 720px) { .ck-lwc.live { height: 340px; } }
   .ck-off { font-size: .8rem; color: var(--muted); margin: 4px 6px 0; }
   .ck-off:empty { display: none; }
@@ -1278,6 +1281,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261202b144"></script>
+<script src="/regime/static/wave.js?v=20261204b156"></script>
 </body>
 </html>

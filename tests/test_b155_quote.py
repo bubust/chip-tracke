@@ -36,3 +36,29 @@ def test_stale_quote_kept_when_bars_older():
         return {"statusCode": 200, "data": {"t": [NOW - 3600], "o": [1], "h": [1], "l": [1], "c": [41000.0], "v": [1]}}
     q = FD.fresh_quote("TX", get=get, now=NOW)
     assert q["price"] == 42201.0 and q["stale_quote"]                           # 兩個都舊：留比較新的，標卡住
+
+
+# ── B156 期交所 MIS ──
+def _tx_json(price="41535.00", t="111541", d="20261204"):
+    row = lambda sid, p, v: {"SymbolID": sid, "DispCName": "臺指期", "CLastPrice": p, "CRefPrice": "42022.00", "CDiff": "-487.00",
+                             "CHighPrice": "42587.00", "CLowPrice": "41422.00", "COpenPrice": "42380.00", "CTotalVolume": v, "CDate": d, "CTime": t}
+    return {"RtCode": "0", "RtData": {"QuoteList": [row("TXF-S", "41590.18", ""), row("TXFA7-F", "41670.00", "131"),
+                                                    row("TXFL6-F", price, "40892")]}}
+
+
+def test_b156_parse_taifex_picks_near_month():
+    q = FD.parse_taifex_quote(_tx_json())
+    assert q["price"] == 41535.0 and q["ref"] == 42022.0 and q["high"] == 42587.0
+    assert FD.tw_dt(q["ts"]).strftime("%Y%m%d %H%M%S") == "20261204 111541"
+    assert FD.parse_taifex_quote({"RtData": {"QuoteList": []}}) is None
+
+
+def test_b156_taifex_first_then_fallback():
+    ts = FD.parse_taifex_quote(_tx_json())["ts"]
+    sent = []
+    post = lambda u, b: sent.append(b["MarketType"]) or _tx_json()          # noqa: E731
+    q = FD.fresh_quote("TX", get=lambda u, p: (_ for _ in ()).throw(RuntimeError("x")), now=ts + 5, post=post)
+    assert q["src"] == "期交所 MIS" and q["price"] == 41535.0 and not q["stale_quote"] and sent == ["0"]
+    # 期交所也卡住（超過 3 分鐘）、鉅亨全掛 → 還是給期交所，但標卡住
+    q = FD.fresh_quote("TX", get=lambda u, p: (_ for _ in ()).throw(RuntimeError("x")), now=ts + 900, post=post)
+    assert q["src"] == "期交所 MIS" and q["stale_quote"]

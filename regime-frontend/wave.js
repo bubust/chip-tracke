@@ -611,8 +611,31 @@
         return { priceRange: { minValue: lo, maxValue: hi }, margins: r.margins };
       },
     });
-    cs.setData(P.src.filter(b => num(b.high) != null).map(b => ({ time: b.time, open: +b.open, high: +b.high, low: +b.low, close: +b.close,
-      ...(b.partial ? { color: +b.close >= +b.open ? 'rgba(240,72,72,.5)' : 'rgba(34,197,94,.5)', wickColor: 'rgba(148,163,184,.6)' } : {}) })));
+    const ckBars = P.src.filter(b => num(b.high) != null).map(b => ({ time: b.time, open: +b.open, high: +b.high, low: +b.low, close: +b.close,
+      ...(b.partial ? { color: +b.close >= +b.open ? 'rgba(240,72,72,.5)' : 'rgba(34,197,94,.5)', wickColor: 'rgba(148,163,184,.6)' } : {}) }));
+    cs.setData(ckBars);
+    // B156 用戶 12/04「滑鼠移動到的地方，幫我放上開高低收四個價位」：左上角顯示滑到那根 K 棒的開高低收（沒滑時顯示最後一根）
+    const ohlcEl = document.createElement('div');
+    ohlcEl.className = 'ck-ohlc';
+    el.appendChild(ohlcEl);
+    const tKey = t => typeof t === 'object' && t ? `${t.year}-${t.month}-${t.day}` : String(t);
+    const ckIdx = new Map(ckBars.map((b, i) => [tKey(b.time), i]));
+    const showOhlc = i => {
+      const b = ckBars[i];
+      if (!b) { ohlcEl.innerHTML = ''; return; }
+      const pc = i > 0 ? ckBars[i - 1].close : null, d = pc != null ? b.close - pc : null;
+      const cc = v => v > 0 ? C.up : v < 0 ? C.down : C.muted;
+      const tt = typeof b.time === 'number' ? mdhm(b.time) : String(b.time).slice(5).replace('-', '/');
+      const v = (k, x) => `<span class="k">${k}</span><b style="color:${cc(pc != null ? x - pc : 0)}">${fmt(x, 0)}</b>`;
+      ohlcEl.innerHTML = `<span class="k">${esc(tt)}</span>${v('開', b.open)}${v('高', b.high)}${v('低', b.low)}${v('收', b.close)}`
+        + (d != null ? `<b style="color:${cc(d)}">${d > 0 ? '+' : ''}${fmt(d, 0)}（${d > 0 ? '+' : ''}${(d / pc * 100).toFixed(2)}%）</b>` : '');
+    };
+    showOhlc(ckBars.length - 1);
+    ch.subscribeCrosshairMove(prm => {
+      if (ckChart !== ch) return;
+      const i = prm && prm.time != null ? ckIdx.get(tKey(prm.time)) : undefined;
+      showOhlc(i != null ? i : ckBars.length - 1);
+    });
     P.rows.forEach(r => {
       const col = ckColor(r);
       const base = r.tag ? { price: r.p, color: col, lineWidth: 2, lineStyle: 0, lineVisible: true, axisLabelVisible: true, title: r.tag }
