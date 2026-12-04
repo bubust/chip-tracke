@@ -28,7 +28,7 @@ function tailOnShow() {
 // 用戶「我想要看即時的」：盤中每 6 秒更新；可以自己加股票；表格全部列（全部／我加的／接近的）
 let _tapeTimer = null, _tapeView = 'near', _tapeLast = null;
 // 用戶 12/3：「我想看 1:2 以上的再顯示」＝內盤:外盤 ≥ 1:2（外盤 ≥ 2/3，做多）或 ≥ 2:1（外盤 ≤ 1/3，做空）；自己加的一律顯示
-const _tape12 = x => x.mine || (x.ratio != null && (x.ratio >= 2 / 3 || x.ratio <= 1 / 3));
+const _tape12 = x => x.mine || (x.ok_ratio !== false && x.ratio != null && (x.ratio >= 2 / 3 || x.ratio <= 1 / 3));   // B150：分得出內外盤的量不夠＝不算
 const _TAPE_MACD = { golden: '金叉', pre_golden: '準備金叉', dead: '死叉', pre_dead: '準備死叉', up: '多', down: '空' };
 const _tapeOpen = () => { const tw = new Date(Date.now() + 8 * 3600 * 1000), hm = tw.getUTCHours() * 100 + tw.getUTCMinutes(), wd = tw.getUTCDay();
   return wd >= 1 && wd <= 5 && hm >= 900 && hm <= 1340; };
@@ -83,6 +83,16 @@ function _tapeDraw() {
   document.getElementById('tape-sigs').innerHTML = h.sigs;
   body.innerHTML = h.tbl;
 }
+function _tapePerf(r, live) {                                     // B150：抓得太慢／沒有成交價太多 → 提醒數字不準
+  const p = r.perf;
+  if (!live || !p) return '';
+  const w = [];
+  if (p.avg_sec > 6) w.push(`每輪平均 ${p.avg_sec} 秒（應該 6 秒內）`);
+  if (p.no_px_pct != null && p.no_px_pct > 0.5) w.push(`${Math.round(p.no_px_pct * 100)}% 的快照沒有成交價`);
+  if (!w.length) return '';
+  const tip = `每輪：抓 ${p.last ? p.last.fetch : '—'} 秒、第二層 ${p.last ? p.last.wide : '—'} 秒、判條件 ${p.last ? p.last.eval : '—'} 秒；排隊等 MIS 平均 ${p.avg_lock_wait ?? '—'} 秒、一次請求平均 ${p.avg_req ?? '—'} 秒；MIS 錯 ${p.err} 次、重連 ${p.rebuild} 次、cookie 失敗 ${p.cookie_fail} 次${p.last_err ? '；最後錯誤 ' + p.last_err : ''}`;
+  return `　<span style="color:#f59e0b;cursor:pointer" title="${_tE(tip)}" onclick="toast(this.title)">⚠ ${_tE(w.join('、'))}：內外盤比例會不準</span>`;
+}
 function _tapeHtml(r) {
   const today = !!r.day;                                             // 有錄過就顯示（今天或最後一盤）
   const live = !r.replay && r.day === _tapeToday() && _tapeOpen();
@@ -93,10 +103,11 @@ function _tapeHtml(r) {
   const sigs = today ? r.sigs || [] : [];
   const head = !today ? '還沒有錄過任何一盤：交易日 09:00 起每 6 秒錄，收盤後這裡會留著那一盤。'
     : (live ? `<b style="color:#ef4444">● 盤中</b>　${_tE(r.checked)}（每 6 秒更新）` : `<b style="color:var(--text)">📼 最後一盤 ${_tapeMD(r.day)}</b>　錄到 ${_tE(r.checked)}${r.closed ? '、價格＝收盤價' : ''}`)
-      + `　·　盯 ${r.n_watch} 檔${r.n_wide ? `＋第二層 ${r.n_wide} 檔（每分鐘）` : ''}${r.n_promo ? `、⬆ 升級 ${r.n_promo} 檔` : ''}　·　訊號 <b style="color:var(--text)">${sigs.length}</b> 個${r.error ? `　<span style="color:#f59e0b">⚠ ${_tE(r.error)}</span>` : ''}`;
+      + _tapePerf(r, live) + `　·　盯 ${r.n_watch} 檔${r.n_wide ? `＋第二層 ${r.n_wide} 檔（每分鐘）` : ''}${r.n_promo ? `、⬆ 升級 ${r.n_promo} 檔` : ''}　·　訊號 <b style="color:var(--text)">${sigs.length}</b> 個${r.error ? `　<span style="color:#f59e0b">⚠ ${_tE(r.error)}</span>` : ''}`;
   const sigT = sigs.length ? `<div class="tbl-wrap" style="margin-top:8px"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>時間</th><th>股票</th><th>方向</th><th class="num">訊號價</th><th class="num">收盤</th><th class="num">到收盤</th></tr></thead><tbody>
     ${sigs.map(s => `<tr><td>${_tE(s.time)}</td><td>${nm(s)}</td><td>${s.side > 0 ? '🔥 多' : '🧊 空'}</td><td class="num">${_tN(s.price)}</td><td class="num">${_tN(s.close)}</td><td class="num">${s.ret == null ? '—' : _tP(s.ret * 100 * s.side)}</td></tr>`).join('')}</tbody></table></div>` : '';
-  const bar = x => x.ratio == null ? '—' : `<span class="tp-bar" style="display:inline-block;width:46px;height:7px;background:#22c55e;border-radius:2px;vertical-align:middle;position:relative"><span style="position:absolute;right:0;top:0;bottom:0;width:${Math.round(x.ratio * 100)}%;background:#ef4444;border-radius:2px"></span></span> ${pc(x.ratio)}`;
+  const thin = x => `<span style="color:var(--muted);font-size:.76rem;cursor:pointer" title="分得出外盤／內盤的只有 ${((x.buy || 0) + (x.sell || 0)).toLocaleString()} 張、佔總量 ${pc(x.cov)}（至少 200 張、5 成才算比例）" onclick="toast(this.title)">資料不足</span>`;
+  const bar = x => x.ratio == null ? '—' : x.ok_ratio === false ? thin(x) : `<span class="tp-bar" style="display:inline-block;width:46px;height:7px;background:#22c55e;border-radius:2px;vertical-align:middle;position:relative"><span style="position:absolute;right:0;top:0;bottom:0;width:${Math.round(x.ratio * 100)}%;background:#ef4444;border-radius:2px"></span></span> ${pc(x.ratio)}`;
   const dots = x => { const L = x.n_long >= x.n_short, c = L ? x.long : x.short, col = L ? '#ef4444' : '#22c55e';
     return `<span title="${L ? '多' : '空'}：① 1:3 ${c.c1 ? '✓' : '✗'}　② 大單增 ${c.c2 ? '✓' : '✗'}　③ 持續 ${c.c3 ? '✓' : '✗'}　④ 壓著 ${c.c4 ? '✓' : '✗'}（30 分高低差 ${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}）" style="letter-spacing:1px;color:${col}">${['c1', 'c2', 'c3', 'c4'].map(k => c[k] ? '●' : '<span style="color:#30363d">●</span>').join('')}</span>`; };
   const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:560px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th><th class="num"><span class="tp-px">現價</span><span class="tp-m">漲跌</span></th><th>內:外</th><th class="num">大單淨買</th><th title="①～④ 四個條件，亮幾顆＝中幾個；紅＝偏多、綠＝偏空">條件</th><th>MACD</th></tr></thead><tbody>
@@ -105,7 +116,7 @@ function _tapeHtml(r) {
         <td class="num"><span class="tp-px">${_tN(x.price)} </span>${x.chg == null ? '' : _tP(x.chg * 100)}</td><td>${bar(x)}</td>
         <td class="num" style="color:${(x.big_net || 0) > 0 ? '#ef4444' : (x.big_net || 0) < 0 ? '#22c55e' : 'inherit'}">${x.big_net == null ? '—' : x.big_net.toLocaleString()}</td>
         <td>${dots(x)}</td><td>${_tE(_TAPE_MACD[x.macd] || '—')}${sg ? ' 🔥' : ''}</td></tr>`; }).join('')}</tbody></table></div>`
-    : `<div class="muted" style="font-size:.84rem;margin-top:8px">${_tapeView === 'mine' ? (r.extra && r.extra.length ? `你加的：${r.extra.map(_tE).join('、')}（盤中才有數字）` : '還沒加股票：右上輸入代號按「＋ 盯」') : !today ? '' : _tapeView === 'promo' ? '還沒有從第二層升上來的（09:40～12:40 量突然放大、價格壓著才會升）' : _tapeView === 'near' ? '沒有內:外 1:2 以上的（按「全部」看每一檔）' : '沒有資料'}</div>`;
+    : `<div class="muted" style="font-size:.84rem;margin-top:8px">${_tapeView === 'mine' ? (r.extra && r.extra.length ? `你加的：${r.extra.map(_tE).join('、')}（盤中才有數字）` : '還沒加股票：右上輸入代號按「＋ 盯」') : !today ? '' : _tapeView === 'promo' ? '還沒有從第二層升上來的（09:40～12:40 量突然放大、價格壓著才會升）' : _tapeView === 'near' ? '沒有內:外 1:2 以上的（只算分得出內外盤的量夠多的；按「全部」看每一檔）' : '沒有資料'}</div>`;
   return { head, sigs: sigT, tbl };
 }
 

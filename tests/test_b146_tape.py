@@ -197,3 +197,56 @@ def test_wide_promote_pipeline(tmp_path):
     T._STATE.update(day=None, checked=None)
     rp = T.replay_status("20261207", db)
     assert {x["sid"]: x for x in rp["rows"]}["8888"]["promo"]["vx"] >= 3 and rp["n_promo"] == 1
+
+
+def test_low_coverage_not_counted():
+    """B150：分得出外盤／內盤的量不到總量 5 成 → ① 不判、網站比例標「資料不足」（不會再出現一堆 100%／0%）"""
+    bs = _bars()
+    for b in bs:
+        b["unk"] = 60                                                  # 每分鐘 40 張分得出、60 張分不出＝4 成
+        b["v"] += 60
+    e = T.evaluate(bs, 100.0, up=110.0)
+    assert e["ratio"] == 0.75 and not e["long"]["c1"] and e["cov"] == 0.4
+    r = T._row("9999", "測試", False, {"price": 100.0, "y": 99.0}, bs, e)
+    assert r["ok_ratio"] is False and r["ratio"] == 0.75
+    r = T._row("9999", "測試", False, {"price": 100.0, "y": 99.0}, _bars(), T.evaluate(_bars(), 100.0))
+    assert r["ok_ratio"] is True
+    r = T._row("9999", "測試", False, {"price": 100.0}, _bars(n=2), {})  # 量太少（80 張 < 200）
+    assert r["ok_ratio"] is False
+
+
+def test_fetch_even_batches(monkeypatch):
+    """B150：101 檔平均切成 34＋34＋33（不是 50＋50＋1）；每次請求都記時間"""
+    calls = []
+
+    class C:
+        def get(self, url, params=None, headers=None, timeout=None):
+            calls.append(params["ex_ch"].count("|") + 1)
+
+            class R:
+                def json(self):
+                    return {"msgArray": []}
+            return R()
+    monkeypatch.setattr(T, "_client", lambda: C())
+    from warrant import mis_proxy as MP
+    monkeypatch.setattr(MP, "MIN_INTERVAL", 0)
+    T._perf_reset()
+    T._fetch([str(1000 + i) for i in range(101)], {})
+    assert calls == [34, 34, 33] and T._STATE["perf"]["n_req"] == 3
+
+
+def test_perf_in_status(tmp_path):
+    """B150：/api/tape/status 帶每輪花幾秒、沒有成交價幾成"""
+    db = str(tmp_path / "tape.db")
+    T._STATE["day"] = None
+    st = {"v": 0}
+
+    def fetch(codes, mkt):
+        st["v"] += 10
+        return [_it(z="-" if st["v"] % 20 else "100", v=st["v"])]
+
+    watch = lambda d: (["9999"], {"9999": "twse"}, {"9999": "測試"})   # noqa: E731
+    for sec in range(0, 60, 6):
+        T.tick(datetime(2026, 12, 3, 9, 31, sec, tzinfo=T.TW), fetch_fn=fetch, watch_fn=watch, db_path=db, push=False)
+    p = T.live_status(db)["perf"]
+    assert p["ticks"] == 10 and p["no_px_pct"] == 0.5 and p["avg_sec"] < 6 and p["last"]["at"] == "09:31:54"

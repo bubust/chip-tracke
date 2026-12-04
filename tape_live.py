@@ -24,6 +24,7 @@ BATCH = 50
 BIG_NTD = 3_000_000       # 大單：單筆成交金額 ≥ 300 萬
 RATIO = 0.75              # ① 1:3
 MIN_CLS = 200             # ① 分類過的量至少幾張才判
+MIN_COV = 0.5             # B150：分得出外盤／內盤的量至少佔總量幾成，比例才算數（不到＝網站顯示「資料不足」、① 不判）
 BOX = 0.015               # ④ 30 分鐘高低差 ≤ 1.5%
 SIG_START, SIG_END = 9 * 60 + 30, 13 * 60 + 10
 POLL_END = 13 * 60 + 25   # 13:25～13:30 收盤集合競價不抓
@@ -39,9 +40,21 @@ PROMO_MAX = 30            # 一天最多升幾檔
 PROMO_START, PROMO_END = 9 * 60 + 40, 12 * 60 + 40   # 升上來至少要 30 分鐘資料才能判 ②，12:40 以後不升
 _STATE = {"day": None, "watch": [], "mkt": {}, "names": {}, "st": {}, "res": {}, "sigs": {}, "checked": None, "sec": None,
           "error": None, "closed": False, "last_m": None, "n_items": 0,
-          "wide": {"ids": [], "mkt": {}, "names": {}, "snap": {}, "i": 0}, "promo": {}}
+          "wide": {"ids": [], "mkt": {}, "names": {}, "snap": {}, "i": 0}, "promo": {}, "perf": {}}
 _LOCK = threading.Lock()
-_CLIENT = {"c": None, "t": 0.0}
+_CLIENT = {"c": None, "t": 0.0, "cookie": False}
+
+
+def _perf_reset() -> None:
+    """B150：記這一天每一輪花多久、卡在哪（網站 /api/tape/status 的 perf）"""
+    _STATE["perf"] = {"ticks": 0, "sum_sec": 0.0, "max_sec": 0.0, "slow": 0, "lock_wait": 0.0, "req": 0.0, "n_req": 0, "err": 0,
+                      "rebuild": 0, "cookie_fail": 0, "snaps": 0, "no_px": 0, "wide": 0.0, "eval": 0.0, "last": {}, "last_err": None}
+
+
+def _perf_add(k: str, v) -> None:
+    p = _STATE.get("perf")
+    if p is not None and k in p:
+        p[k] += v
 
 
 # ── 純函式（測試用合成資料）────────────────────────────────────────────────
@@ -151,7 +164,7 @@ def evaluate(bars: list, price: Optional[float], up: Optional[float] = None, dn:
     rec = [x for x in bars if x["m"] > now_m - 30 and x["h"] is not None]
     rng = (max(x["h"] for x in rec) - min(x["l"] for x in rec)) / price if rec else None
     box = span and rng is not None and rng <= BOX
-    enough = ratio is not None and cls >= MIN_CLS
+    enough = ratio is not None and cls >= MIN_CLS and tot > 0 and cls / tot >= MIN_COV
     L = {"c1": enough and ratio >= RATIO, "c2": span and n0 > n15 > n30 and n0 > 0, "c3": all(b > s for b, s in wins),
          "c4": box and (up is None or price < up)}
     Sh = {"c1": enough and ratio <= 1 - RATIO, "c2": span and n0 < n15 < n30 and n0 < 0, "c3": all(s > b for b, s in wins),
@@ -248,18 +261,29 @@ def _ranked(day: str, lo: int, hi: int) -> tuple:
 def _client():
     import httpx
     c = _CLIENT["c"]
+    if c is not None and not _CLIENT["cookie"]:                     # B150：上次沒拿到 cookie（成交價 z 會變 "-"）→ 這次再試
+        try:
+            c.get(f"{MIS}/stock/index.jsp", timeout=4)
+            _CLIENT["cookie"] = True
+        except Exception as e:     # noqa: BLE001
+            _perf_add("cookie_fail", 1)
+            log.info(f"[tape] index.jsp 重試：{e}")
     if c is None or time.time() - _CLIENT["t"] > 3600:
+        _perf_add("rebuild", 1)
         if c is not None:
             try:
                 c.close()
             except Exception:     # noqa: BLE001
                 pass
         c = httpx.Client(timeout=8, follow_redirects=True, headers={"User-Agent": UA, "Accept-Language": "zh-TW,zh;q=0.9"})
+        ok = False
         try:                                                          # 先建 session cookie，成交價 z 才準（server._fetch_mis_prices 同一招）
             c.get(f"{MIS}/stock/index.jsp", timeout=8)
+            ok = True
         except Exception as e:     # noqa: BLE001
+            _perf_add("cookie_fail", 1)
             log.info(f"[tape] index.jsp：{e}")
-        _CLIENT.update(c=c, t=time.time())
+        _CLIENT.update(c=c, t=time.time(), cookie=ok)
     return c
 
 
@@ -267,9 +291,14 @@ def _fetch(codes: list, mkt: dict) -> list:
     """MIS 批次（每批 50），跟網站其他功能共用 warrant/mis_proxy 的速率限制"""
     from warrant import mis_proxy as MP
     out = []
-    for i in range(0, len(codes), BATCH):
-        ex = "|".join(f"{'otc' if mkt.get(s) == 'tpex' else 'tse'}_{s}.tw" for s in codes[i:i + BATCH])
+    nb = -(-len(codes) // BATCH) or 1
+    sz = -(-len(codes) // nb) or 1                                    # B150：平均切（101 檔＝34＋34＋33，不會有一批只查 1 檔）
+    for i in range(0, len(codes), sz):
+        ex = "|".join(f"{'otc' if mkt.get(s) == 'tpex' else 'tse'}_{s}.tw" for s in codes[i:i + sz])
+        t_l = time.time()
         with MP._lock:
+            _perf_add("lock_wait", time.time() - t_l)
+            t_r = time.time()
             wait = MP.MIN_INTERVAL - (time.time() - MP._last_request)
             if wait > 0:
                 time.sleep(wait)
@@ -281,9 +310,14 @@ def _fetch(codes: list, mkt: dict) -> list:
                 out += r.json().get("msgArray", []) or []
             except Exception as e:     # noqa: BLE001
                 log.warning(f"[tape] MIS：{e}")
+                _perf_add("err", 1)
+                if _STATE.get("perf"):
+                    _STATE["perf"]["last_err"] = f"{datetime.now(TW):%H:%M:%S} {type(e).__name__}: {str(e)[:80]}"
                 _CLIENT["c"] = None
             finally:
                 MP._last_request = time.time()
+                _perf_add("req", time.time() - t_r)
+                _perf_add("n_req", 1)
     return out
 
 
@@ -382,6 +416,7 @@ def _prepare(day: str, watch_fn=None, db_path: Optional[str] = None, wide_fn=Non
     _STATE.update(day=day, watch=ids, mkt=mkt, names=names, st=st, res={}, sigs={}, checked=None, sec=None, error=None,
                   closed=False, last_m=None, n_items=0, promo=promo,
                   wide={"ids": wids, "mkt": wmkt, "names": wnames, "snap": {}, "i": 0})
+    _perf_reset()
     try:
         _prune(day, db_path)
     except Exception as e:     # noqa: BLE001
@@ -466,6 +501,9 @@ def _ingest(items: list, m: int) -> None:
         s = _STATE["st"][cur["sid"]]
         cls = classify(s["prev"], cur)
         cur["side"] = cls["side"]
+        _perf_add("snaps", 1)
+        if cur["price"] is None:
+            _perf_add("no_px", 1)
         if s["prev"] is not None:
             add_bar(s["bars"], m, cur, cls)
         if cur["price"] is None and s["prev"] is not None:
@@ -583,18 +621,31 @@ def tick(now: Optional[datetime] = None, fetch_fn=None, watch_fn=None, send_fn=N
         if m >= POLL_END:
             return {"skip": "收盤集合競價"}
         items = (fetch_fn or _fetch)(_STATE["watch"], _STATE["mkt"])
+        t1 = time.time()
         _ingest(items, m)
         _STATE["n_items"] = len(items)
         try:
             _wide_step(day, m, fetch_fn, db_path)                    # 第二層：這 6 秒輪一組
         except Exception as e:     # noqa: BLE001
             log.warning(f"[tape] 第二層：{e}")
+        t2 = time.time()
         new = []
         if _STATE["last_m"] != m:
             _flush(day, m, db_path)
             new = _evaluate_all(day, m, now, send_fn, push, db_path)
             _STATE["last_m"] = m
-        _STATE.update(checked=now.strftime("%H:%M:%S"), sec=round(time.time() - t0, 1), error=None if items else "MIS 沒有回資料")
+        t3 = time.time()
+        sec = t3 - t0
+        P = _STATE.get("perf")
+        if P is not None:                                            # B150：每一輪花多久（抓前 100 檔／第二層／判條件）
+            P["ticks"] += 1
+            P["sum_sec"] += sec
+            P["max_sec"] = max(P["max_sec"], sec)
+            P["slow"] += sec > 6
+            P["wide"] += t2 - t1
+            P["eval"] += t3 - t2
+            P["last"] = {"at": now.strftime("%H:%M:%S"), "fetch": round(t1 - t0, 2), "wide": round(t2 - t1, 2), "eval": round(t3 - t2, 2)}
+        _STATE.update(checked=now.strftime("%H:%M:%S"), sec=round(sec, 1), error=None if items else "MIS 沒有回資料")
         return {"items": len(items), "new": len(new)}
     except Exception as e:     # noqa: BLE001
         _STATE["error"] = f"{type(e).__name__}: {e}"
@@ -612,7 +663,8 @@ def _row(sid: str, name: str, mine: bool, q: dict, bs: list, e: dict) -> dict:
     p, y = q.get("price"), q.get("y")
     return {"sid": sid, "name": name, "mine": mine, "price": p,
             "chg": round(p / y - 1, 4) if p and y else None, "ratio": round(B / (B + S_), 3) if B + S_ else None, "buy": B, "sell": S_,
-            "cov": round((B + S_) / tot, 3) if tot else None, "big_net": sum(b["bbuy"] - b["bsell"] for b in bs),
+            "cov": round((B + S_) / tot, 3) if tot else None, "ok_ratio": B + S_ >= MIN_CLS and bool(tot) and (B + S_) / tot >= MIN_COV,
+            "big_net": sum(b["bbuy"] - b["bsell"] for b in bs),
             "bid5": q.get("bid5"), "ask5": q.get("ask5"), "rng": e.get("rng"), "macd": e.get("macd"),
             "long": e.get("long") or no, "short": e.get("short") or no, "n_long": e.get("n_long", 0), "n_short": e.get("n_short", 0),
             "sig_long": e.get("sig_long", False), "sig_short": e.get("sig_short", False)}
@@ -629,7 +681,7 @@ def _mark_promo(rows: list, promo: dict) -> None:
 
 
 def _finish(rows: list, sigs: list) -> tuple:
-    rows.sort(key=lambda r: (not r["mine"], -max(r["n_long"], r["n_short"]), -(r["ratio"] or 0)))
+    rows.sort(key=lambda r: (not r["mine"], -max(r["n_long"], r["n_short"]), -((r["ratio"] or 0) if r.get("ok_ratio") else 0)))
     rows = [r for r in rows if r["price"] is not None or r["mine"]]
     cl = sum(r["cov"] or 0 for r in rows) / len(rows) if rows else None
     sigs = sorted(sigs, key=lambda s: s["m"])
@@ -639,7 +691,7 @@ def _finish(rows: list, sigs: list) -> tuple:
     return rows, sigs, (None if cl is None else round(cl, 3))
 
 
-_META = {"rule": {"ratio": RATIO, "big_ntd": BIG_NTD, "box": BOX, "min_cls": MIN_CLS},
+_META = {"rule": {"ratio": RATIO, "big_ntd": BIG_NTD, "box": BOX, "min_cls": MIN_CLS, "min_cov": MIN_COV},
          "window": "交易日 09:00～13:25 每 6 秒；09:30～13:10 每分鐘判一次；還沒回測 △"}
 
 
@@ -699,6 +751,20 @@ def _names_all() -> dict:
     return dict(zip(st["stock_id"].astype(str), st["stock_name"]))
 
 
+def _perf_view() -> Optional[dict]:
+    """B150：給網站看的摘要（每輪平均幾秒、超過 6 秒幾成、MIS 錯幾次、沒有成交價幾成）"""
+    P = _STATE.get("perf") or {}
+    n = P.get("ticks") or 0
+    if not n:
+        return None
+    nr = P.get("n_req") or 0
+    return {"ticks": n, "avg_sec": round(P["sum_sec"] / n, 2), "max_sec": round(P["max_sec"], 1), "slow_pct": round(P["slow"] / n, 3),
+            "avg_lock_wait": round(P["lock_wait"] / nr, 2) if nr else None, "avg_req": round(P["req"] / nr, 2) if nr else None,
+            "avg_wide": round(P["wide"] / n, 2), "avg_eval": round(P["eval"] / n, 2), "n_req": nr, "err": P["err"], "rebuild": P["rebuild"],
+            "cookie_fail": P["cookie_fail"], "no_px_pct": round(P["no_px"] / P["snaps"], 3) if P.get("snaps") else None,
+            "last": P.get("last"), "last_err": P.get("last_err")}
+
+
 def live_status(db_path: Optional[str] = None) -> dict:
     """給網站：今天盯幾檔、最後抓的時間、分類比例、每檔四個條件（照符合數排序）、今天的訊號（13:31 以後有收盤價）。
     B147：記憶體裡沒有（伺服器重開）或資料庫有更新的一天 → 改給最後一盤（replay_status）"""
@@ -723,6 +789,7 @@ def live_status(db_path: Optional[str] = None) -> dict:
     return {"day": _STATE["day"], "replay": False, "checked": _STATE["checked"], "sec": _STATE["sec"], "n_watch": len(_STATE["watch"]),
             "n_wide": len(_STATE["wide"]["ids"]), "n_promo": len(_STATE["promo"]),
             "n_items": _STATE["n_items"], "cov": cov, "error": _STATE["error"], "closed": _STATE["closed"], "rows": rows, "sigs": sigs,
+            "perf": _perf_view(),
             "extra": sorted(ext), **_META}
 
 
