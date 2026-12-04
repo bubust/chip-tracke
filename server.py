@@ -1024,6 +1024,20 @@ async def lifespan(app: FastAPI):
         _lg5.getLogger("apscheduler.scheduler").setLevel(_lg5.ERROR)             # 上一次還沒跑完被跳過也不用記
         _pos_watch.add_job(_tape_tick, "cron", day_of_week="mon-fri", hour="9-13", second="*/6",
                            id="tape_live_tick", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=5)
+        # 🌅 盤前試撮（PLAN-B152）：08:30～08:59:50 每 10 秒抓 MIS 試撮價、09:00:20～09:01:50 記開盤價，13:36 記收盤（輕量，不用 jobs.heavy）
+        def _preopen_tick():
+            try:
+                import preopen_live as _pl
+                _pl.tick()
+            except Exception as _pe:
+                import logging as _lg6
+                _lg6.getLogger(__name__).warning(f"[preopen] {_pe}")
+        _pos_watch.add_job(_preopen_tick, "cron", day_of_week="mon-fri", hour=8, minute="30-59", second="*/10",
+                           id="preopen_tick", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=5)
+        _pos_watch.add_job(_preopen_tick, "cron", day_of_week="mon-fri", hour=9, minute="0-1", second="*/10",
+                           id="preopen_tick_open", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=5)
+        _pos_watch.add_job(_preopen_tick, "cron", day_of_week="mon-fri", hour=13, minute=36, second=0,
+                           id="preopen_close", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=60)
         # 🌊 大盤解析（PLAN-B74 §3）：08:20 國外指數、13:45 加權收盤、16:30 籌碼＋AI 圓桌、21:40 融資
         def _wave_job(kind):
             try:
@@ -4361,6 +4375,13 @@ def api_tape_status():
     """🔥 盤中掛單（PLAN-B146）：今天盯幾檔、最後抓的時間、外盤／內盤分類比例、每檔四個條件、今天的訊號（△ 還沒回測）"""
     import tape_live
     return tape_live.live_status()
+
+
+@app.get("/api/preopen/status")
+def api_preopen_status():
+    """🌅 盤前試撮（PLAN-B152）：強勢股 08:30～09:00 的試撮走勢、低開急拉／壓綠翻平標記、開盤後外盤比例（△ 還沒回測）"""
+    import preopen_live
+    return preopen_live.status()
 
 
 @app.post("/api/tape/watch")

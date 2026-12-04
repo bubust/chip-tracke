@@ -39,10 +39,63 @@ async function tapeLoad() {
   clearTimeout(_tapeTimer);
   const el = document.getElementById('tape-card');
   if (el && !document.getElementById('tape-body')) el.innerHTML = _tapeShell();
+  preLoad();                                                      // B152：盤前試撮區塊（不等它，各自載入）
   try { _tapeLast = await api('GET', '/api/tape/status'); _tapeDraw(); }
   catch (e) { const b = document.getElementById('tape-body'); if (b) b.innerHTML = `<div class="muted">讀不到（${_tE(e.message || e)}）</div>`; }
   const tab = document.getElementById('tab-tape');
   if (_tapeOpen() && tab && tab.classList.contains('active')) _tapeTimer = setTimeout(tapeLoad, 6000);   // 只有這一頁開著、盤中才每 6 秒更新
+}
+// 🌅 盤前試撮（B152，用戶 12/4 群組）：08:30～09:00 強勢股的試撮走勢；低開急拉／壓綠翻平；開盤後看外盤是否 1:3。還沒回測 △
+let _preTimer = null, _preAll = false, _preLast = null;
+async function preLoad() {
+  clearTimeout(_preTimer);
+  try { _preLast = await api('GET', '/api/preopen/status'); _preDraw(); }
+  catch (e) { const b = document.getElementById('pre-box'); if (b) b.innerHTML = `<div class="muted" style="font-size:.84rem">🌅 盤前試撮讀不到（${_tE(e.message || e)}）</div>`; }
+  const tab = document.getElementById('tab-tape');
+  if (_preLast && _preLast.live && tab && tab.classList.contains('active')) _preTimer = setTimeout(preLoad, 10000);   // 08:30～09:02 每 10 秒更新，其他時間載一次
+}
+function preAll() { _preAll = !_preAll; _preDraw(); }
+function _preSvg(x) {
+  const W = 120, H = 28, t0 = 30600, span = 1800, y = x.y, p = x.path || [];
+  if (!y || p.length < 2) return '<span class="muted">—</span>';
+  const vs = p.map(a => a[1]).concat([y]), lo = Math.min(...vs), hi = Math.max(...vs), rg = (hi - lo) || y * 0.01;
+  const X = t => Math.max(0, Math.min(W, (t - t0) / span * W)), Y = v => 2 + (hi - v) / rg * (H - 4);
+  let seg = '';
+  for (let i = 1; i < p.length; i++) {
+    const m = (p[i][1] + p[i - 1][1]) / 2;
+    seg += `<line x1="${X(p[i - 1][0]).toFixed(1)}" y1="${Y(p[i - 1][1]).toFixed(1)}" x2="${X(p[i][0]).toFixed(1)}" y2="${Y(p[i][1]).toFixed(1)}" stroke="${m < y ? '#22c55e' : '#ef4444'}" stroke-width="1.5"/>`;
+  }
+  return `<svg class="pre-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="vertical-align:middle;background:rgba(255,255,255,.03)"><line x1="${W * 2 / 3}" y1="0" x2="${W * 2 / 3}" y2="${H}" stroke="#8b949e" stroke-opacity=".35"/><line x1="0" y1="${Y(y).toFixed(1)}" x2="${W}" y2="${Y(y).toFixed(1)}" stroke="#8b949e" stroke-dasharray="3 2"/>${seg}</svg>`;
+}
+function _preDraw() {
+  const box = document.getElementById('pre-box'), r = _preLast;
+  if (!box || !r) return;
+  const pct = (v, y) => v == null || !y ? '—' : _tP((v / y - 1) * 100);
+  const lab = { limit_flip: ['⭐', '跌停翻平', '#f59e0b'], surge: ['🚀', '低開急拉', '#ef4444'], green_flip: ['🔥', '壓綠翻平', '#f97316'] };
+  const all = r.rows || [], rows = _preAll ? all : all.filter(x => (x.flags || []).length);
+  const nm = x => `<a style="cursor:pointer;color:var(--accent);font-weight:700" onclick="openChartExternal('${_tE(x.sid)}', '${_tE(x.name)}', [], '盤前試撮')">${_tE(x.sid)}</a> <span class="tp-nm">${_tE(x.name)}</span>`;
+  const flagH = x => (x.flags || []).map(f => lab[f] ? `<span style="color:${lab[f][2]};white-space:nowrap">${lab[f][0]}<span class="pre-ft"> ${lab[f][1]}</span></span>` : (r.live ? '<span style="color:#f59e0b;white-space:nowrap">⏳<span class="pre-ft"> 壓低中</span></span>' : '<span class="muted" style="white-space:nowrap" title="壓低沒拉起">…<span class="pre-ft">壓低沒拉起</span></span>')).join('<br>');
+  const nowH = x => { const v = x.close ?? x.px ?? x.last, t = x.tape;
+    return pct(v, x.y) + (t && t.ratio != null ? `<br><span style="font-size:.72rem;color:var(--muted)" title="開盤後外盤 ${t.buy.toLocaleString()} 張／內盤 ${t.sell.toLocaleString()} 張${t.ok_ratio ? '' : '（分得出的量不夠，比例僅供參考）'}">外盤 ${Math.round(t.ratio * 100)}%</span>` : '')
+      + (t && t.good ? '<br><span style="font-size:.72rem;color:#22c55e;white-space:nowrap" title="開盤後外盤 ≥ 75%（內:外 ≈ 1:3），△ 還沒回測">＋1:3 ✅</span>' : ''); };
+  const head = !r.day ? '' : `${r.live ? '<b style="color:#ef4444">● 盤前</b>' : `<b style="color:var(--text)">📼 ${_tapeMD(r.day)} 盤前</b>`}　錄到 ${_tE(r.checked || '—')}　·　盯 ${r.n_watch} 檔　·　標到 <b style="color:var(--text)">${all.filter(x => (x.flags || []).some(f => lab[f])).length}</b> 檔`
+    + (r.error ? `　<span style="color:#f59e0b">⚠ ${_tE(r.error)}</span>` : '');
+  const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:420px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th><th class="pre-why">入選原因</th><th>試撮走勢 08:30→09:00</th><th class="num pre-xs">最低</th><th class="num pre-xs">拉升</th><th class="pre-xs">翻平</th><th class="num pre-xs">開盤</th><th class="num">現在／收盤</th><th>標記</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td>${nm(x)}</td><td class="pre-why muted" style="font-size:.74rem">${_tE(x.why)}</td><td>${_preSvg(x)}</td><td class="num pre-xs">${x.low_pct == null ? '—' : _tP(x.low_pct * 100)}</td><td class="num pre-xs">${x.rise == null ? '—' : _tP(x.rise * 100)}</td><td class="pre-xs">${_tE((x.flip || '').slice(0, 8) || '—')}</td><td class="num pre-xs">${pct(x.open, x.y)}</td><td class="num">${nowH(x)}</td><td>${flagH(x)}</td></tr>`).join('')}</tbody></table></div>`
+    : `<div class="muted" style="font-size:.84rem;margin-top:8px">${!r.day ? '交易日 08:30 起錄' : all.length ? '今天盤前沒有符合的（按「全部」看每一檔）' : '今天盤前沒有符合的'}</div>`;
+  box.innerHTML = `<div style="border:1px solid #30363d;border-radius:8px;padding:8px 10px;margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>🌅 盤前試撮（08:30～09:00）</b><span class="muted" style="font-size:.82rem">${head}</span>
+      <button class="btn sm${_preAll ? '' : ' ghost'}" style="margin-left:auto" onclick="preAll()">全部</button></div>
+    ${tbl}
+    <div style="font-size:.76rem;margin-top:6px;color:#f59e0b">△ 還沒回測：照群組說法寫成規則（08:30～08:50 最低試撮價比昨收低 3% 以上，到 08:59 拉回來 3% 以上、而且大部分在 08:50 以後拉；壓綠／跌停到 08:50 後翻平盤也標），每天收盤結果都存下來，錄滿約 4 週再回測。</div>
+    <details class="guide" style="margin-top:6px"><summary>📖 怎麼看</summary><div class="guide-body"><ul>
+      <li>盤前（08:30～09:00）證交所每 5 秒揭示一次「如果現在開盤會成交在哪」的試撮價，我們每 10 秒記一次。盯：最近 3 天漲停或 5 天漲 15% 以上的強勢股（最多 300 檔）＋成交值前 100 ＋你自己加的。</li>
+      <li><b>走勢圖</b>：虛線＝昨收；淡直線＝08:50；線在昨收下面是綠、上面是紅。</li>
+      <li><b>🚀 低開急拉</b>：08:30～08:50 最低試撮價比昨收低 3% 以上，之後（08:59 前最後一筆）從最低拉回 3% 以上，而且拉升的 6 成以上發生在 08:50 以後。群組說法：本來壓很低、越靠近開盤越快拉起來，常是大行情。</li>
+      <li><b>⭐ 跌停翻平</b>：08:30～08:50 有 7 成時間壓在跌停，08:50 後翻到昨收以上；<b>🔥 壓綠翻平</b>：7 成時間壓在昨收以下，08:50 後翻到昨收以上。<b>⏳ 壓低中</b>：目前最低已 −3% 以下、現價還在 −1% 以下。</li>
+      <li><b>＋1:3 ✅</b>：開盤後外盤 ≥ 75%（內:外 ≈ 1:3）。被標到的股票會自動加進下面的盤中掛單一起盯，外盤比例每 6 秒更新（有「🌅」小標）。</li>
+      <li>MIS 盤前哪個欄位是試撮價還在校正，標示若看起來怪怪的先別信。全部都是 △：規則沒回測，只當參考。</li>
+    </ul></div></details></div>`;
 }
 function tapeView(v) { _tapeView = v; document.querySelectorAll('.tape-v').forEach(b => b.classList.toggle('ghost', b.dataset.v !== v)); _tapeDraw(); }
 async function tapeAdd() {
@@ -56,7 +109,8 @@ async function tapeDel(sid) { await api('DELETE', `/api/tape/watch/${sid}`); tap
 function _tapeShell() {
   // B147 用戶「裡面太混亂了，不要放一堆」：一行狀態 → 訊號 → 一排按鈕 → 一張精簡表；說明收在最下面
   const b = (v, t) => `<button class="btn sm tape-v${_tapeView === v ? '' : ' ghost'}" data-v="${v}" onclick="tapeView('${v}')">${t}</button>`;
-  return `<div id="tape-head" class="muted" style="font-size:.84rem"></div>
+  return `<div id="pre-box"></div>
+    <div id="tape-head" class="muted" style="font-size:.84rem"></div>
     <div id="tape-sigs"></div>
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px">${b('near', '1:2 以上')}${b('promo', '⬆ 升級的')}${b('mine', '我加的')}${b('all', '全部')}
       <span style="margin-left:auto;display:flex;gap:6px;align-items:center">
@@ -112,7 +166,7 @@ function _tapeHtml(r) {
     return `<span title="${L ? '多' : '空'}：① 1:3 ${c.c1 ? '✓' : '✗'}　② 大單增 ${c.c2 ? '✓' : '✗'}　③ 持續 ${c.c3 ? '✓' : '✗'}　④ 壓著 ${c.c4 ? '✓' : '✗'}（30 分高低差 ${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}）" style="letter-spacing:1px;color:${col}">${['c1', 'c2', 'c3', 'c4'].map(k => c[k] ? '●' : '<span style="color:#30363d">●</span>').join('')}</span>`; };
   const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:560px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th><th class="num"><span class="tp-px">現價</span><span class="tp-m">漲跌</span></th><th>內:外</th><th class="num">大單淨買</th><th title="①～④ 四個條件，亮幾顆＝中幾個；紅＝偏多、綠＝偏空">條件</th><th>MACD</th></tr></thead><tbody>
     ${rows.map(x => { const sg = x.sig_long || x.sig_short;
-      return `<tr${sg ? ' style="background:rgba(249,115,22,.12)"' : ''}><td>${nm(x)}${x.promo ? ` <span style="font-size:.72rem;color:#f97316;cursor:pointer" title="${_tE(x.promo.time)} 從第二層升上來：最近 10 分鐘量是前面平均的 ${x.promo.vx} 倍、30 分鐘高低差 ${(x.promo.rng * 100).toFixed(1)}%" onclick="toast(this.title)">⬆<span class="tp-px">${_tE(x.promo.time)}</span></span>` : ''}${x.mine ? ` <a style="cursor:pointer;color:var(--muted)" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td>
+      return `<tr${sg ? ' style="background:rgba(249,115,22,.12)"' : ''}><td>${nm(x)}${x.promo ? ` <span style="font-size:.72rem;color:#f97316;cursor:pointer" title="${_tE(x.promo.time)} 從第二層升上來：最近 10 分鐘量是前面平均的 ${x.promo.vx} 倍、30 分鐘高低差 ${(x.promo.rng * 100).toFixed(1)}%" onclick="toast(this.title)">⬆<span class="tp-px">${_tE(x.promo.time)}</span></span>` : ''}${x.pre ? ' <span title="盤前試撮標到的（🌅）：看開盤後外盤是否 1:3" style="font-size:.78rem">🌅</span>' : ''}${x.mine ? ` <a style="cursor:pointer;color:var(--muted)" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td>
         <td class="num"><span class="tp-px">${_tN(x.price)} </span>${x.chg == null ? '' : _tP(x.chg * 100)}</td><td>${bar(x)}</td>
         <td class="num" style="color:${(x.big_net || 0) > 0 ? '#ef4444' : (x.big_net || 0) < 0 ? '#22c55e' : 'inherit'}">${x.big_net == null ? '—' : x.big_net.toLocaleString()}</td>
         <td>${dots(x)}</td><td>${_tE(_TAPE_MACD[x.macd] || '—')}${sg ? ' 🔥' : ''}</td></tr>`; }).join('')}</tbody></table></div>`

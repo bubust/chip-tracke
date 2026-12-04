@@ -40,7 +40,7 @@ PROMO_MAX = 30            # 一天最多升幾檔
 PROMO_START, PROMO_END = 9 * 60 + 40, 12 * 60 + 40   # 升上來至少要 30 分鐘資料才能判 ②，12:40 以後不升
 _STATE = {"day": None, "watch": [], "mkt": {}, "names": {}, "st": {}, "res": {}, "sigs": {}, "checked": None, "sec": None,
           "error": None, "closed": False, "last_m": None, "n_items": 0,
-          "wide": {"ids": [], "mkt": {}, "names": {}, "snap": {}, "i": 0}, "promo": {}, "perf": {}}
+          "wide": {"ids": [], "mkt": {}, "names": {}, "snap": {}, "i": 0}, "promo": {}, "perf": {}, "pre": set()}
 _LOCK = threading.Lock()
 _CLIENT = {"c": None, "t": 0.0, "cookie": False}
 
@@ -382,8 +382,21 @@ def del_extra(sid: str, db_path: Optional[str] = None) -> dict:
     return {"ok": True}
 
 
-def _prepare(day: str, watch_fn=None, db_path: Optional[str] = None, wide_fn=None) -> None:
+def _prepare(day: str, watch_fn=None, db_path: Optional[str] = None, wide_fn=None, pre_fn=None) -> None:
     ids, mkt, names = (watch_fn or _watch_default)(day)
+    ids = list(ids)
+    pre = set()
+    try:                                                             # B152：盤前試撮標到的（低開急拉等）接著盯，開盤後看外盤是否 1:3
+        if pre_fn is None:
+            from preopen_live import flagged as pre_fn
+        for sid, pm, pn in pre_fn(day):
+            pre.add(sid)
+            if sid not in mkt:
+                mkt[sid], names[sid] = pm, pn
+            if sid not in ids:
+                ids.append(sid)
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[tape] 盤前標記：{e}")
     if wide_fn is None and watch_fn is not None:                     # 測試只給第一層：第二層空的
         wide_fn = lambda d: ([], {}, {})                             # noqa: E731
     try:
@@ -414,7 +427,7 @@ def _prepare(day: str, watch_fn=None, db_path: Optional[str] = None, wide_fn=Non
     st = {s: {"prev": None, "bars": old.get(s, {}), "saved": set(old.get(s, {})), "q": None} for s in ids}
     wids = [x for x in wids if x not in st]
     _STATE.update(day=day, watch=ids, mkt=mkt, names=names, st=st, res={}, sigs={}, checked=None, sec=None, error=None,
-                  closed=False, last_m=None, n_items=0, promo=promo,
+                  closed=False, last_m=None, n_items=0, promo=promo, pre=pre,
                   wide={"ids": wids, "mkt": wmkt, "names": wnames, "snap": {}, "i": 0})
     _perf_reset()
     try:
@@ -739,6 +752,13 @@ def replay_status(day: Optional[str] = None, db_path: Optional[str] = None, name
         s_["name"] = names.get(s_["sid"], "")
         s_.pop("info", None)
     _mark_promo(rows, promo)
+    try:
+        from preopen_live import flagged as _pf
+        _ps = {x[0] for x in _pf(day)}
+    except Exception:     # noqa: BLE001
+        _ps = set()
+    for r in rows:
+        r["pre"] = r["sid"] in _ps
     rows, sigs, cov = _finish(rows, sigs)
     out.update(checked=f"{last_m // 60:02d}:{last_m % 60:02d}", n_watch=len(bars), cov=cov, closed=bool(close), rows=rows, sigs=sigs,
                n_promo=len(promo))
@@ -785,6 +805,8 @@ def live_status(db_path: Optional[str] = None) -> dict:
         except Exception:     # noqa: BLE001
             pass
     _mark_promo(rows, _STATE["promo"])
+    for r in rows:
+        r["pre"] = r["sid"] in _STATE.get("pre", ())
     rows, sigs, cov = _finish(rows, [dict(v) for v in _STATE["sigs"].values()])
     return {"day": _STATE["day"], "replay": False, "checked": _STATE["checked"], "sec": _STATE["sec"], "n_watch": len(_STATE["watch"]),
             "n_wide": len(_STATE["wide"]["ids"]), "n_promo": len(_STATE["promo"]),
