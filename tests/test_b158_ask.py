@@ -61,3 +61,16 @@ def test_b160_history_saved(tmp_path):
     assert [x["sym"] for x in A.history_list(10, "TX", db)] == ["TX"]
     A.delete(i1, db)
     assert [x["id"] for x in A.history_list(10, path=db)] == [i2]
+
+
+def test_b161_brief_endpoint(monkeypatch):
+    """B161 GET /api/wave/brief：純文字大盤解析摘要（每日深度研究讀）"""
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from wave import router as R, service as S
+    monkeypatch.setattr(S, "snapshot", lambda sym="TX", force=False: SNAP)
+    app = FastAPI()
+    app.include_router(R.router)
+    r = TestClient(app).get("/api/wave/brief?sym=TX&tf=30m")
+    assert r.status_code == 200 and "現價 40,465" in r.text and "🤖 引擎" in r.text and r.headers["content-type"].startswith("text/plain")
+    assert TestClient(app).get("/api/wave/brief?sym=XX").status_code == 400

@@ -116,6 +116,16 @@ def api_refresh():
     return {"ok": True, "started": True}
 
 
+@router.get("/api/wave/brief")
+def api_brief(sym: str = "TX", tf: str = "1d"):
+    """B161 大盤解析純文字摘要（現價、各週期方向、她的看法、🤖 引擎、價位；跟「問問題」給 AI 的同一份）——給每日深度研究的報告讀"""
+    from fastapi.responses import PlainTextResponse
+    from . import ask as A
+    if sym not in S.SYMS:
+        raise HTTPException(status_code=400, detail="sym 只能是 TWII 或 TX")
+    return PlainTextResponse(A.build_context(S.snapshot(sym=sym), tf if tf in A.TF_NAME else "1d"), media_type="text/plain; charset=utf-8")
+
+
 @router.get("/api/wave/report")
 def api_report(part: str = "wave"):
     """研究報告（純文字）：part＝wave（B74 research/wave/REPORT.md）／futures（B75 research/futures/REPORT.md）"""
