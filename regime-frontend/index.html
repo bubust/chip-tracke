@@ -154,7 +154,7 @@
   .mm-title { font-size: 1.35rem; font-weight: 800; margin-top: 6px; line-height: 1.3; }
   .mm-sub { color: var(--muted); font-size: .9rem; }
   .mm-svg { width: 100%; height: auto; display: block; margin: 6px 0 2px; }
-  .mm > .mm-svg { max-width: 860px; margin-left: auto; margin-right: auto; }   /* B158：寬螢幕字不要放大到 28px */
+  .mm > .mm-svg { max-width: 860px; margin-left: auto; margin-right: auto; }   /* B162：寬螢幕字不要放大到 28px */
   .mm-q { text-align: center; font-weight: 700; margin: 8px 0 6px; color: var(--text); }
   .mm-vs { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 0; }
   .mm-vs.n2 { --n: 2; } .mm-vs.n3 { --n: 3; }
@@ -297,7 +297,7 @@
   .wv-pane[hidden] { display: none !important; }
   /* 圖表分頁 */
   .wv-grid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(320px, 1fr); gap: 14px; align-items: start; }
-  /* B158 美化：價位梯比圖長很多 → 圖不再被拉長留一大塊空白；寬螢幕捲價位梯時圖固定在上方標題列下面 */
+  /* B162 美化：價位梯比圖長很多 → 圖不再被拉長留一大塊空白；寬螢幕捲價位梯時圖固定在上方標題列下面 */
   @media (min-width: 1151px) { .wv-grid > .wv-card:first-child { position: sticky; top: calc(var(--wv-sth, 0px) + 10px); z-index: 1; } }
   .wv-grid > .wv-card { margin-bottom: 14px; }
   .wv-charttools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
@@ -320,7 +320,7 @@
   .wv-lm .vh { font-size: .8rem; color: var(--muted); }
   .wv-why { font-size: .86rem; color: var(--muted); }
   /* 量能卡 */
-  /* B158 美化：四格高矮差很多 → 改成兩欄往下排（不留空白） */
+  /* B162 美化：四格高矮差很多 → 改成兩欄往下排（不留空白） */
   .wv-vgrid { columns: 2; column-gap: 18px; }
   .wv-vgrid > .wv-vbox { break-inside: avoid; margin-bottom: 12px; }
   .wv-vgrid > .wv-vbox:last-child { margin-bottom: 0; }
@@ -1288,6 +1288,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261206b158"></script>
+<script src="/regime/static/wave.js?v=20261206b162"></script>
 </body>
 </html>
