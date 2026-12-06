@@ -725,7 +725,7 @@ def _mark_promo(rows: list, promo: dict) -> None:
 
 
 def _finish(rows: list, sigs: list) -> tuple:
-    rows.sort(key=lambda r: (not r["mine"], -max(r["n_long"], r["n_short"]), -((r["ratio"] or 0) if r.get("ok_ratio") else 0)))
+    rows.sort(key=lambda r: (not r["mine"], -((r["ratio"] or 0) if r.get("ok_ratio") else -1)))   # B159 用戶：外盤多的排上面
     rows = [r for r in rows if r["price"] is not None or r["mine"]]
     cl = sum(r["cov"] or 0 for r in rows) / len(rows) if rows else None
     sigs = sorted(sigs, key=lambda s: s["m"])

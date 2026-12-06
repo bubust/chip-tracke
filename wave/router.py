@@ -42,6 +42,38 @@ def api_snapshot(request: Request, force: int = 0, sym: str = "TWII"):
     return Response(body, media_type="application/json")
 
 
+@router.post("/api/wave/ask")
+def api_ask(body: dict):
+    """B158 問問題：用這一刻的快照當資料，AI 回答＋建議（價位只准用系統算好的；△）"""
+    from . import ask as A
+    sym = body.get("sym") or "TWII"
+    if sym not in S.SYMS:
+        raise HTTPException(status_code=400, detail="sym 只能是 TWII 或 TX")
+    tf = body.get("tf") if body.get("tf") in A.TF_NAME else "1d"
+    q = str(body.get("q") or "")
+    hist = [{"q": x["q"], "a": x["answer"]} for x in reversed(A.history_list(3, sym))]   # B160：上下文用存下來的（換裝置也接得上）
+    r = A.ask(S.snapshot(sym=sym), q, tf, hist)
+    if r.get("ok"):
+        try:
+            r["id"] = A.save(sym, tf, q.strip()[:300], r)
+        except Exception as e:     # noqa: BLE001
+            log.warning(f"[wave] 問答存檔失敗：{e}")
+    return r
+
+
+@router.get("/api/wave/ask/history")
+def api_ask_history(limit: int = 50):
+    """B160 以前問過的問題和回答（新的在前）"""
+    from . import ask as A
+    return {"rows": A.history_list(min(max(limit, 1), 200))}
+
+
+@router.delete("/api/wave/ask/{qid}")
+def api_ask_delete(qid: int):
+    from . import ask as A
+    return A.delete(qid)
+
+
 @router.get("/api/wave/quote")
 def api_quote(sym: str = "TWII"):
     """B108 即時價（盤中前端每 15 秒問一次；伺服器 10 秒快取）"""
@@ -82,6 +114,16 @@ def api_refresh():
         return {"ok": True, "running": True}
     threading.Thread(target=refresh_job, daemon=True).start()
     return {"ok": True, "started": True}
+
+
+@router.get("/api/wave/brief")
+def api_brief(sym: str = "TX", tf: str = "1d"):
+    """B161 大盤解析純文字摘要（現價、各週期方向、她的看法、🤖 引擎、價位；跟「問問題」給 AI 的同一份）——給每日深度研究的報告讀"""
+    from fastapi.responses import PlainTextResponse
+    from . import ask as A
+    if sym not in S.SYMS:
+        raise HTTPException(status_code=400, detail="sym 只能是 TWII 或 TX")
+    return PlainTextResponse(A.build_context(S.snapshot(sym=sym), tf if tf in A.TF_NAME else "1d"), media_type="text/plain; charset=utf-8")
 
 
 @router.get("/api/wave/report")
