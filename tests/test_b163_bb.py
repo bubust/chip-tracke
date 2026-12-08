@@ -1,0 +1,64 @@
+"""B163 她 12/8「日線雙軌：B 波反覆震盪 vs C-3 主跌」：舊版 bb_frame／bb_card、引擎 v8 R14 abc_pull"""
+import stock_wave as SW
+from wave import scenario as SC
+
+# 她 12/8 那一刻的日線結構：33,719→40,900→35,933→42,587，更大一段從 50,265 下來；T 之前最後一個日線低點 37,694
+T12 = {"dir": 1, "case": "3", "full": 50265.0, "big": {"T": 33719.0, "L1": 40900.0, "H2": 35933.0, "ext": 42587.0}, "rebound": 38326.0}
+
+
+def test_bb_frame_her_levels():
+    fr = SW.bb_frame(T12, 38534, 37694)
+    assert fr and fr["kind"] == "bb"
+    assert round(fr["z5"]) == 38153 and round(fr["z618"]) == 37107          # 核心區 38,153～37,107
+    assert fr["sup"] == 37694 and fr["neck"] == 37694                       # 含 37,694 支撐；反抽要站回 37,694
+    assert fr["H2"] == 35933                                                # 前波內部起漲底線
+    assert round(fr["w"][0.382]) == 40040                                   # 站回 40,040＝空方威脅大降
+    assert fr["state"] == "first"                                           # 38,534 還在核心區上面
+    txt = "\n".join(fr["lines"])
+    for s in ("38,153～37,107", "35,933", "37,694", "40,040", "C-3", "B-b"):
+        assert s in txt
+
+
+def test_bb_states():
+    assert SW.bb_frame(T12, 37800, 37694)["state"] == "core"
+    assert SW.bb_frame(T12, 36500, 37694)["state"] == "deep"
+    assert SW.bb_frame(T12, 35500, 37694)["state"] == "break"
+    assert SW.bb_frame(T12, 40500, 37694) is None                          # 壓回不到 0.236 倍，還不用這套
+    assert SW.bb_frame({**T12, "full": 42000.0}, 38534, 37694) is None      # 上面沒有更大一段的高點
+    assert SW.bb_frame(T12, 38534, 39500)["sup"] is None                    # 前低不在核心區附近就不列
+
+
+def test_bb_card_views():
+    fr = SW.bb_frame(T12, 38534, 37694)
+    c = SW.bb_card(fr, 38534)
+    assert c["tiles"]["down"]["price"] == 38153 and c["tiles"]["stop"]["price"] == 35933
+    assert round(c["tiles"]["up"]["price"]) == 40040
+    v = c["views"]["1d"]
+    assert [s["now"] for s in v["scen"]] == [True, False]
+    assert "35,933" in c["flip"] and "37,694" in c["flip"]
+    assert SW.plan_card({**T12, "bb": fr}, 38534)["views"]["1d"]["where"] == v["where"]
+
+
+def _q(p, t, i):
+    return {"p": p, "t": t, "i": i}
+
+
+def test_r14_abc_pull_reverse_leg():
+    st = {"T": _q(50265, "H", 0), "L1": _q(37694, "L", 1), "H2": _q(44911, "H", 2), "X": _q(33719, "L", 3), "d": -1, "rb": 42587.0, "beyond": True}
+    ab = SC.abc_pull(st, None, 38887, base=35933)
+    assert ab and ab["d"] == 1 and ab["T"] == 33719 and ab["X"] == 42587
+    assert round(ab["z5"]) == 38153 and round(ab["z618"]) == 37107 and ab["neck"] == 37694 and round(ab["relief"]) == 40040
+    assert ab["state"] == "first"
+    t = SC.abc_text(ab, 38887)
+    assert "B-b" in t and "C-3" in t and "35,933" in t
+    assert SC.abc_pull(st, None, 38887, base=None) is None                  # 沒有內部起漲底線不判
+    assert SC.abc_pull(st, None, 41500, base=35933) is None                 # 壓回不到 0.236 倍
+    sc = SC.abc_scen(ab, 35000)
+    assert [s["now"] for s in sc] == [False, True]
+
+
+def test_r14_with_alt():
+    st = {"T": _q(50265, "H", 0), "L1": _q(37694, "L", 1), "H2": _q(44911, "H", 2), "X": _q(33719, "L", 3), "d": -1, "rb": 42587.0, "beyond": True}
+    alt = {"T": _q(33719, "L", 3), "L1": _q(40900, "H", 4), "H2": _q(35933, "L", 5), "X": _q(42587, "H", 6), "d": 1}
+    ab = SC.abc_pull(st, alt, 37800)
+    assert ab["A"] == 40900 and ab["base"] == 35933 and ab["state"] == "core"

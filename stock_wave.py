@@ -1175,6 +1175,87 @@ def big_frame(t: dict, price: float, full: Optional[float] = None, lows: Optiona
             "full": full, "mo": mo, "stage": stage, "dev": dev, "d236": d236, "status": st, "lines": lines}
 
 
+def bb_frame(t: dict, price: float, prior_low: Optional[float] = None) -> Optional[dict]:
+    """B163 她 12/8「日線雙軌：B 波反覆震盪 vs C-3 主跌」。t＝structure()，要是往上三段（dir 1、case 3：T 33,719→L1 40,900→H2 35,933→ext 42,587）、
+    上面還有更大一段的高點 full（50,265 ＞ ext），而且現價從 ext 壓回至少 0.236 倍。prior_low＝T 之前最後一個日線低點（37,694，大結構的重疊線）。
+    主軸：T→ext 三段＝小 A 段（B-A），ext 起 B-b 壓回（B-b-a↓ B-b-b↑ B-b-c↓）；空方：full→T＝C-1、T→ext＝C-2，ext 起 C-3 破 T。
+    核心區＝T→ext 的 0.5～0.618（含 prior_low 支撐）；底線＝H2（前波內部起漲底線）；實破 H2＋反抽站不回支撐＝C-3；站回 full→T 的 0.382＝空方威脅大降"""
+    if not t or t.get("dir") != 1 or t.get("case") != "3":
+        return None
+    T, L1, H2, ext = (float(t["big"][k]) for k in ("T", "L1", "H2", "ext"))
+    full = float(t.get("full") or 0)
+    price = float(price)
+    if not (T < H2 < L1 < ext < full) or price >= ext:
+        return None
+    span = ext - T
+    if ext - price < 0.236 * span:
+        return None
+    z5, z618 = ext - 0.5 * span, ext - 0.618 * span
+    sup = float(prior_low) if prior_low and z618 * 0.985 <= float(prior_low) <= z5 * 1.015 and float(prior_low) > H2 else None
+    neck = sup or z618
+    w = {r: round(T + r * (full - T), 2) for r in (0.382, 0.5, 0.618)}
+    low = min(price, float(t.get("rebound") or price))               # 壓回最低到哪
+    st = ("relief" if price >= w[0.382] else "first" if price > z5 else "core" if price >= min(z618, neck) else "deep" if price >= H2 else "break")
+    f = _fmt
+    zt = f"{f(z5)}～{f(z618)}" + (f"（含 {f(sup)} 支撐）" if sup else "")
+    now = {"relief": f"重新站回 {f(w[0.382])}：空方主跌威脅大幅降溫，B-b 震盪架構續走",
+           "first": f"日線第一腿（B-b-a）下壓還在走、還沒進核心區 {zt}；不必在日線止穩訊號出現前盲目摸底",
+           "core": f"進了核心區 {zt}：看能不能逐步止穩、轉入日線 abc 反覆震盪築底",
+           "deep": f"跌出核心區下緣、還沒破前波內部起漲底線 {f(H2)}：B-b 架構仍有效，日線不能實體跌破 {f(H2)}",
+           "break": f"實體跌破前波內部起漲底線 {f(H2)}：反抽站不回 {f(neck)} 就要正式面對 C-3 破底（{f(T)}）"}[st]
+    lines = [f"日線雙軌（她 12/8）：① 主軸——{f(T)}→{f(L1)}→{f(H2)}→{f(ext)} 三段式 a-b-c＝完成第一段小 A 段（B-A），{f(ext)} 起日線 B-b 壓回，"
+             f"內部 B-b-a 下壓→B-b-b 反彈→B-b-c 再壓回，三段磨足時間、完成 B-b 才接下一段回升 "
+             f"② 空方——{f(full)}→{f(T)} 是更大級數的 C-1 初跌，{f(T)}→{f(ext)} 三段只是 C-2 反彈，{f(ext)} 起準備發動破 {f(T)} 的 C-3 主跌；短線急殺不等於直接定論 C-3",
+             f"現在 {f(price)}：{now}",
+             f"核心區 {zt}（{f(T)}→{f(ext)} 的 0.5～0.618）：下壓進來後看能不能逐步止穩、轉入日線 abc 反覆震盪築底",
+             f"分水嶺：日線沒實體跌破前波內部起漲底線 {f(H2)}，B-b 震盪架構都有效；實破 {f(H2)} 且反抽站不回 {f(neck)}，才要正式面對 C-3 破底風險；"
+             f"反彈重新站回 {f(w[0.382])}（{f(full)}→{f(T)} 的 0.382）之上，空方主跌威脅大幅降溫；再上去 {f(w[0.5])}、{f(w[0.618])}",
+             "做法（她 12/8）：日線第一腿下壓還在走，不必急著在日線止穩訊號出現前盲目摸底；中線在雲端資本支出沒縮、沒見全面砍單前，也不必被單日重挫嚇到提前放棄震盪格局"]
+    return {"kind": "bb", "T": T, "L1": L1, "H2": H2, "ext": ext, "full": full, "z5": round(z5, 2), "z618": round(z618, 2), "sup": sup, "neck": round(neck, 2),
+            "w": w, "low": low, "state": st, "status": f"日線雙軌：B-b 壓回反覆震盪（主軸）vs C-3 主跌；{now}", "lines": lines}
+
+
+def bb_card(fr: dict, price: float) -> dict:
+    """B163 她 12/8 的結論卡＋日 K 三段版面（其他週期沿用日 K）"""
+    f = _fmt
+    price = float(price)
+    T, H2, ext, full, z5, z618, sup, neck, w, st = (fr[k] for k in ("T", "H2", "ext", "full", "z5", "z618", "sup", "neck", "w", "state"))
+    pct = lambda v: round((v / price - 1) * 100, 2)                   # noqa: E731
+    tile = lambda v, name, act: {"price": round(v, 2), "dist_pct": pct(v), "name": name, "act": act}   # noqa: E731
+    zt = f"{f(z5)}～{f(z618)}"
+    plays = [{"k": "wait", "tag": "不摸底", "t": f"日線第一腿下壓還在走：等進核心區 {zt}" + (f"（{f(sup)} 支撐）" if sup else "") + " 出現日線止穩訊號再說，不盲目摸底"},
+             {"k": "long", "tag": "止穩再試", "t": f"核心區止穩、轉入日線 abc 反覆震盪才試多；停損放前波內部起漲底線 {f(H2)} 下面（日線實體跌破＝錯）"},
+             {"k": "short", "tag": "C-3 才追空", "t": f"實體跌破 {f(H2)}、反抽站不回 {f(neck)}＝C-3 主跌，往 {f(T)} 以下；在那之前不被單日重挫嚇到放棄震盪格局"},
+             {"k": "wait", "tag": "降溫線", "t": f"反彈重新站回 {f(w[0.382])}＝空方主跌威脅大幅降溫；週四（12/10）事件密集，先看結果"}]
+    ups = [(v, n, a) for v, n, a in ((z5, "核心區上緣 0.5", "跌回下面＝進核心區"), (w[0.382], "降溫線（0.382）", "站回＝C-3 威脅大降"),
+                                     (ext, "小 A 段頂", "B-b 完成後才回來")) if v > price]
+    dns = [(v, n, a) for v, n, a in ((z5, "核心區上緣 0.5", "進來看止穩"), (sup, "支撐", "核心區裡的支撐"), (z618, "核心區下緣 0.618", "止穩就轉入震盪"),
+                                     (H2, "前波內部起漲底線", "實體跌破＝面對 C-3")) if v and v < price]
+    tiles = {"up": tile(*ups[0]) if ups else None, "down": tile(*dns[0]) if dns else None,
+             "stop": tile(H2, "B-b 底線", f"實破、反抽站不回 {f(neck)}＝C-3") if H2 < price else tile(neck, "反抽要站回", "站不回＝C-3 主跌")}
+    flip = f"改判：日線實體跌破 {f(H2)} 且反抽站不回 {f(neck)}＝C-3 主跌（破 {f(T)}）；重新站回 {f(w[0.382])}＝空方主跌威脅大幅降溫"
+    scen = [{"title": "主軸｜日線 B 波壓回反覆震盪", "tag": f"{f(T)}→{f(ext)}＝B-A，{f(ext)} 起 B-b（a↓ b↑ c↓）", "now": price >= H2,
+             "pts": [{"p": T, "label": f(T)}, {"p": ext, "label": "B-A"}, {"p": (z5 + z618) / 2, "label": "B-b-a"}, {"p": z5 + 0.35 * (ext - z5), "label": "B-b-b"},
+                     {"p": z618, "label": "B-b-c"}],
+             "notes": [f"核心區 {zt} 逐步止穩", f"日線不實體跌破 {f(H2)}", "三段磨足時間才接下一段回升"]},
+            {"title": "空方｜C-3 主跌", "tag": f"{f(full)}→{f(T)}＝C-1、{f(T)}→{f(ext)}＝C-2", "now": price < H2,
+             "pts": [{"p": full, "label": "C-1"}, {"p": T, "label": ""}, {"p": ext, "label": "C-2"}, {"p": T - 0.15 * (ext - T), "label": "C-3"}],
+             "notes": [f"實破 {f(H2)}、反抽站不回 {f(neck)}", f"破 {f(T)}"]}]
+    mp = {"title": f"{f(ext)} 起｜日線 B-b 反覆震盪，還是 C-3 主跌？", "sub": f"核心區 {zt}；底線 {f(H2)}；降溫線 {f(w[0.382])}",
+          "path": [{"p": full, "label": "C-1 起點"}, {"p": T, "label": f(T)}, {"p": fr["L1"], "label": "a"}, {"p": H2, "label": "b"}, {"p": ext, "label": "c（小 A 段）"},
+                   {"p": price, "label": "現在", "now": True}],
+          "lines": [{"p": w[0.382], "label": f"降溫線 {f(w[0.382])}", "kind": "up"}, {"p": z5, "label": f"核心區 0.5 {f(z5)}", "kind": "down"},
+                    {"p": z618, "label": f"核心區 0.618 {f(z618)}", "kind": "down"}, {"p": H2, "label": f"底線 {f(H2)}", "kind": "down2"}],
+          "versions": scen, "common": f"共同事實｜{f(T)}→{f(ext)} 漲了 {f(ext - T)} 點、三段走完，{f(ext)} 起壓回 {f(ext - min(price, fr['low']))} 點",
+          "fork": f"真正分歧｜核心區 {zt} 止不止穩、{f(H2)} 守不守（B-b）vs 實破 {f(H2)}＋站不回 {f(neck)}（C-3）", "when": []}
+    where = fr["lines"][1].split("：", 1)[-1]
+    view = {"where": where, "plays": plays, "tiles": tiles, "scen": scen, "common": mp["common"], "fork": mp["fork"], "map": mp, "when": [],
+            "detail": [x for x in fr["lines"] if not x.startswith("現在 ")], "flip": flip}
+    return {"pos": fr["lines"][:2], "shape": "日線雙軌：B-b 壓回反覆震盪（主軸）vs C-3 主跌（空方）", "plays": plays, "exit": EXIT, "flip": flip, "method": METHOD,
+            "tiles": tiles, "signal": None, "steps": None, "map": mp,
+            "watch": {"long": [(round(v, 2), n) for v, n, _ in dns], "short": [(round(v, 2), n) for v, n, _ in ups]}, "views": {"1d": view}}
+
+
 def frame_clock(bars: list, weekly: list, d_l1: str, d_h2: str, d_ext: str, today: str) -> dict:
     """B124 用戶 11/24「你注意一下時間」：她的判斷都帶時間——
     ① 37,694→44,911「只花 4 天」；② 五波版的第 4 浪「止跌後只彈 5～10 天」；③「下週同時收週線與 11 月月線」（11/27 週線、11/30 月 K 長下影、守住月 20T）；
@@ -2093,6 +2174,8 @@ def plan_card(t: dict, price: float, bars15: Optional[list] = None, atr15: Optio
         return None
     if t.get("frame"):                                                # B123 她 11/22～11/23：三筆跌完、反彈闖兩道牆
         return _frame_card(t, t["frame"], float(price), bars15, atr15, atr60)
+    if t.get("bb"):                                                   # B163 她 12/8：B-b 震盪 vs C-3
+        return bb_card(t["bb"], float(price))
     lb, u = t["labels"], -t["dir"]
     pu = ((t.get("ext3") or {}).get("paths") or {}).get("push") or {}
     sb = pu.get("sub") or {}

@@ -170,6 +170,69 @@ def grp_text(g: Optional[dict]) -> str:
             + f"＝還在 {f(g['H2'])} 起這一段裡面，不是大一級的第 4 段；要等過 {f(g['X'])} 之後出現跟第 2 段相當的回落，才拿 {f(g['L1'])} 驗大一級第 4 段")
 
 
+def abc_pull(st: Optional[dict], alt: Optional[dict], price: float, base: Optional[float] = None, min_back: float = 0.236) -> Optional[dict]:
+    """B163 R14 三段走完後的壓回（她 12/8；純函式）：主結構 st（例：50,265→37,694→44,911→33,719）之後的反向段走完（33,719→42,587，
+    中間有起推底座 35,933＝內部起漲底線），現價從反向段的頂往回走了至少 min_back 倍 → 小 A 段走完、頂起 B-b 壓回 vs 主結構的 C-3。
+    反向段用換組三段 alt（方向跟 st 相反才用；有第 1 段終點），沒有就用 st 的 X→rb＋起推底座 base。回價位（PLAN-B163 §2）"""
+    if not st or not st.get("beyond"):
+        return None
+    if alt and alt["d"] == -st["d"]:
+        s = alt["d"]
+        T, A, B, X = (float(alt[k]["p"]) for k in ("T", "L1", "H2", "X"))
+        if s * (X - A) <= 0:
+            return None
+    else:
+        s = -st["d"]
+        T, X, A = float(st["X"]["p"]), float(st["rb"]), None
+        if base is None or not (s * (base - T) > 0 and s * (X - base) > 0) or s * (X - float(st["L1"]["p"])) <= 0:
+            return None                                               # 要有內部起漲底線、而且反向段越過主結構的重疊線
+        B = float(base)
+    span = abs(X - T)
+    back = s * (X - price)
+    if not span or back < min_back * span or s * (price - X) > 0:
+        return None
+    z5, z618 = X - s * 0.5 * span, X - s * 0.618 * span
+    nk = float(st["L1"]["p"])
+    neck = nk if s * (nk - B) > 0 and s * (z5 - nk) >= 0 else z618
+    mT, mX = float(st["T"]["p"]), float(st["X"]["p"])
+    relief = mX + 0.382 * (mT - mX)
+    y = lambda p: s * p                                               # noqa: E731
+    state = ("relief" if y(price) >= y(relief) else "first" if y(price) > y(z5) else "core" if y(price) >= y(min(z618, neck, key=y))
+             else "deep" if y(price) >= y(B) else "break")
+    return {"d": s, "T": T, "A": A, "B": B, "X": X, "z5": round(z5, 2), "z618": round(z618, 2), "neck": round(neck, 2), "base": B,
+            "relief": round(relief, 2), "c3": T, "back": round(back / span, 3), "state": state}
+
+
+def abc_text(ab: Optional[dict], price: float) -> str:
+    if not ab:
+        return ""
+    f = lambda x: f"{x:,.0f}"                                         # noqa: E731
+    dn = "壓回" if ab["d"] > 0 else "反彈"
+    brk, rec = ("實體跌破", "反抽站不回") if ab["d"] > 0 else ("實體突破", "回測跌不回")
+    now = {"relief": f"已經回到降溫線 {f(ab['relief'])} 的另一邊＝主結構 C-3 的威脅大降",
+           "first": f"第一腿{dn}還在走、還沒進核心區",
+           "core": f"進了核心區，看能不能逐步止穩、轉入 a-b-c 反覆震盪",
+           "deep": f"穿過核心區、還沒破底線 {f(ab['base'])}",
+           "break": f"破了底線 {f(ab['base'])}——{rec} {f(ab['neck'])} 就要面對 C-3"}[ab["state"]]
+    path = f"{f(ab['T'])}→{f(ab['A'])}→{f(ab['B'])}→{f(ab['X'])}" if ab.get("A") else f"{f(ab['T'])}→{f(ab['X'])}（中間 {f(ab['B'])} 起漲）"
+    return (f"{path} 三段走完＝小 A 段，{f(ab['X'])} 起當 B-b {dn}（a-b-c 反覆震盪），"
+            f"另一種看法＝主結構的 C-3 往 {f(ab['c3'])}；核心區 {f(ab['z5'])}～{f(ab['z618'])}（頸線 {f(ab['neck'])}），"
+            f"{brk}底線 {f(ab['base'])}＋{rec} {f(ab['neck'])}＝C-3，回到 {f(ab['relief'])}＝C-3 威脅大降；現在{now}（R14 △）")
+
+
+def abc_scen(ab: dict, price: float) -> list:
+    """B163 R14 日線劇本兩張卡（只標現價站在哪一邊 △）"""
+    f = lambda x: f"{x:,.0f}"                                         # noqa: E731
+    s = ab["d"]
+    brk = "跌破" if s > 0 else "突破"
+    return [{"title": "B-b 反覆震盪", "tag": f"核心區 {f(ab['z5'])}～{f(ab['z618'])} 止穩，守底線 {f(ab['base'])}", "now": s * (price - ab["base"]) >= 0,
+             "confirm": [ab["relief"], "降溫線（主結構 0.382）"], "fail": [ab["base"], "底線（第 2 段低點）"], "target": [ab["X"], "小 A 段終點"],
+             "notes": [f"{f(ab['T'])}→{f(ab['X'])} 三段＝小 A 段", "B-b 內部 a↓ b↑ c↓，磨時間" if s > 0 else "B-b 內部 a↑ b↓ c↑，磨時間"]},
+            {"title": "C-3 主跌", "tag": f"{brk}底線 {f(ab['base'])}、反抽站不回 {f(ab['neck'])}", "now": s * (price - ab["base"]) < 0,
+             "confirm": [ab["base"], "底線"], "fail": [ab["relief"], "降溫線"], "target": [ab["c3"], "三段起點"],
+             "notes": [f"{f(ab['T'])}→{f(ab['X'])} 只是 C-2 反彈", f"往 {f(ab['c3'])} 以外"]}]
+
+
 def flat_text(fl: Optional[dict], price: float) -> str:
     """B145 擴張平台一句話"""
     if not fl:
@@ -241,12 +304,14 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
     v＝4：B139 R10 第 3 段量度（往下一級的 60 分小段）、箱頂＝第一個有深回的高點（被突破後箱體還在）；
     v＝5：B142 R11 大中小（b30＝30 分 K：這一段併成五段，看推升是不是一段比一段短）；
     v＝6：B145 R12 擴張平台（60 分 T→A→B 穿頭→C 破底＝(4) 結束候選；大中小遇到穿頭改用 T 之前的回檔）；
-    v＝7：B148 R12 平台走完後還認得（右腳）、R13 級數歸屬（回落 < 第 2 段一半或重疊＝還在這一段裡面）。
+    v＝7：B148 R12 平台走完後還認得（右腳）、R13 級數歸屬（回落 < 第 2 段一半或重疊＝還在這一段裡面）；
+    v＝8：B163 R14 三段走完後的壓回（換組三段跟主結構反向、壓回 ≥ 0.236＝B-b vs C-3）。
     回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構, bms: 大中小, flats: 擴張平台}"""
     out = []
     bms = []
     flats = []
     grps = []
+    abcs = []
 
     def add(p, rule, note):
         if p is not None and np.isfinite(p) and p > 0:
@@ -433,7 +498,16 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                 for z in VO.trapped(seg, price)[:2]:
                     add(z["lo"], "R8", "套牢區下緣")
                     add(z["hi"], "R8", "套牢區上緣")
-    return {"levels": out, "st": st, "alt": alt, "m": m, "bms": bms, "flats": flats, "grps": grps}
+    if v >= 8:                                                        # B163 R14 三段走完後的壓回（她 12/8）
+        r6_ = [x["p"] for x in out if x["rule"] == "R6"]
+        ab_ = abc_pull(st, alt, float(price), base=r6_[-1] if r6_ else None)
+        if ab_:
+            add(ab_["z5"], "R14", "B-b 核心區 0.5")
+            add(ab_["z618"], "R14", "B-b 核心區 0.618")
+            add(ab_["base"], "R14", "B-b 底線（破了＋站不回頸線＝C-3）")
+            add(ab_["relief"], "R14", "C-3 降溫線")
+            abcs.append(ab_)
+    return {"levels": out, "st": st, "alt": alt, "m": m, "bms": bms, "flats": flats, "grps": grps, "abcs": abcs}
 
 
 # ── B132 挑重點線（PLAN-B132 §2，寫死）────────────────────────────────────────
@@ -490,7 +564,7 @@ def bms_text(bm: Optional[dict], price: float) -> str:
 
 
 def describe(st: Optional[dict], price: float, lv: Optional[list] = None, bms: Optional[list] = None, flats: Optional[list] = None,
-             grps: Optional[list] = None) -> str:
+             grps: Optional[list] = None, abcs: Optional[list] = None) -> str:
     """引擎的白話判斷（給網站「引擎（新）」那一行）"""
     if not st:
         return "轉折不夠，還分不出結構"
@@ -511,7 +585,9 @@ def describe(st: Optional[dict], price: float, lv: Optional[list] = None, bms: O
     else:
         pos = f"過了第二道牆 {f(w618)}（S4：判轉勢，回測 △）"
     extra = ""
-    if lv:
+    if abcs:                                                          # B163 R14：三段走完後的壓回優先（舊箱體已經被這三段走過去）
+        extra = "；" + abc_text(abcs[0], price)
+    elif lv:
         r7 = {x["note"]: x["p"] for x in lv if x["rule"] == "R7"}
         r6 = [x["p"] for x in lv if x["rule"] == "R6"]
         if r7.get("箱底") and r7.get("出箱門"):
