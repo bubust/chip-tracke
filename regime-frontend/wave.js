@@ -488,7 +488,10 @@
       <div class="wv-lines">${lines.map(([k, v, c]) => `<span class="k${c ? ' ' + c : ''}">${k}</span><span${c ? ` class="${c}"` : ''}>${v}</span>`).join('')}</div>
       ${lines.some(x => x[2]) ? '<button type="button" class="wv-more-btn">更多（風險、AI）▾</button>' : ''}`;
     const V = hc && hc.views ? (hc.views[st.tf] || hc.views['1d']) : null;
-    if (V) $('wv-sum').innerHTML = threeParts(V, T, hc, lines, sysBox) + intraNote;   // B127 用戶：版面太複雜 → 三段
+    const hero = $('wv-hero');
+    if (V) { const tp = threeParts(V, T, hc, lines, sysBox); $('wv-sum').innerHTML = tp.body + intraNote; if (hero) hero.innerHTML = tp.hero; }   // B127 三段 → B165 Apple 風格
+    else if (hero) hero.innerHTML = '';
+    $('wv-root').classList.toggle('ap-on', !!V);                       // B165 台指期（有她的卡）：隱藏重複的價位梯、舊劇本分頁
     const hiLite = (pv, on) => { $('wv-sum').querySelectorAll(`[data-p="${pv}"]`).forEach(e => e.classList.toggle('hi', on)); ckHi(pv, on); };
     $('wv-sum').querySelectorAll('.cmp-tbl tr[data-p], .ck-svg .lv-g').forEach(x => {
       x.addEventListener('mouseenter', () => hiLite(x.dataset.p, true));
@@ -764,28 +767,45 @@
       ? zigSvg(m.path, m.lines, 440, 360, 15, { right: 6, inline: true })
         + `<div class="mm-leg">${(m.lines || []).map(l => `<span class="${l.kind === 'eng' ? 'e' : l.kind.startsWith('up') ? 'u' : 'd'}${l.kind.endsWith('2') ? ' dot' : ''}">${esc(l.label)}</span>`).join('')}</div>`
       : zigSvg(m.path, m.lines, 760, 300, 15, { right: 175 });
-    const other = lines.filter(x => !/試單/.test(x[0]));
-    return `
-      <section class="hv"><div class="hv-h"><b>①</b> 現在位置・怎麼進出場 <span class="hv-tf">${esc(T.name)}</span></div>
-        <div class="hv-who"><span class="hv-old">舊</span>${esc(V.where || '')}</div>
-        ${G ? `<div class="hv-who eng"><span class="hv-new">新</span>${esc(gtxt)}</div>` : ''}
-        <div class="hv-grid${ck ? '' : ' one'}">${ckBox}<div class="hv-cmp">${cmp}</div></div>
-        <ul class="wv-plays">${(V.plays || []).map(x => `<li><span class="wv-pt ${esc(x.k)}">${esc(x.tag)}</span>${esc(x.t)}</li>`).join('')}</ul>
-        ${sig}${V.flip ? `<div class="wv-sub hv-flip">${esc(V.flip)}</div>` : ''}</section>
-      <section class="hv"><div class="hv-h"><b>②</b> 可能劇本 <span class="hv-tf">${esc(T.name)}</span></div>
-        ${G ? '<div class="hv-sub-h"><span class="hv-old">舊</span>照她貼文寫的</div>' : ''}
-        <div class="hv-scs n${(V.scen || []).length}">${sc}</div>
-        ${V.common || V.fork ? `<div class="hv-cf">${V.common ? `<div class="mm-common">${esc(V.common)}</div>` : ''}${V.fork ? `<div class="mm-fork">${esc(V.fork)}</div>` : ''}</div>` : ''}
-        ${engPlan}</section>
-      <section class="hv"><div class="hv-h"><b>③</b> 圖與詳細解說 <span class="hv-tf">${esc(T.name)}</span></div>
-        <div class="mm"><div class="mm-tag">${esc(m.tag || 'T3 DAILY MOTHER MAP')} <span>她的數法・網站照價位算</span></div>
-          <div class="mm-title">${esc(m.title || '')}</div><div class="mm-sub">${esc(m.sub || '')}</div>${chart}
-          ${(V.when || []).map(x => `<div class="mm-when">${esc(x)}</div>`).join('')}
-          ${(V.detail || []).length ? `<ul class="hv-detail">${V.detail.map(x => `<li>${lab(x)}</li>`).join('')}</ul>` : ''}
-          <div class="mm-note">波浪標記皆為候選｜先辨認級數，再等市場裁決（△ 沒有回測）</div></div>
-        <details class="wv-who"><summary>其他：量能、持股建議、今天、AI、系統自己的數浪</summary>
+    const other = lines.filter(x => !/試單|量能/.test(x[0]));            // B165 量能完整版在「量能與力道」卡，這裡不重複
+    // B165 用戶 12/8「比較 Apple 官網的風格、功能重疊的合在一起」：頂部大標題＋三個大數字；一個區塊一件事；她 vs 引擎並排比較；
+    // 原本的 ③（母圖＋詳細解說）併進「兩種看法」，詳細解說收進最下面
+    const symName = S.sym === 'TX' ? '台指期' : '加權指數';
+    const stat = (k, it, c) => !it || num(it.price) == null ? '' : `<div class="ap-stat ${c}"><div class="ap-k">${k}</div><div class="ap-v">${fmt(it.price, 0)}</div>
+        <div class="ap-c">${esc(it.name || '')}${num(it.dist_pct) != null ? `<span>${it.dist_pct > 0 ? '+' : ''}${(+it.dist_pct).toFixed(1)}%</span>` : ''}</div>${it.act ? `<div class="ap-c2">${esc(it.act)}</div>` : ''}</div>`;
+    const hero = `<div class="ap-hero">
+        <div class="ap-eyebrow">${esc(symName)}・${esc(T.name)}・她的數法 vs 🤖 引擎</div>
+        <h1 class="ap-h1">${esc(m0.title || hc.shape || V.where || '')}</h1>
+        ${V.where ? `<p class="ap-lead">${esc(V.where)}</p>` : ''}
+        <div class="ap-stats">${stat('上方', tl.up, 'up')}${stat('下方', tl.down, 'dn')}${stat('改判', tl.stop, 'st')}</div>
+        ${sig}</div>`;
+    const card = (v, eng) => `<div class="hv-sc${eng ? ' eng' : ''}${v.now ? ' now' : ''}">
+        <div class="hv-sct">${esc(v.title)}${v.now ? ' <span class="mm-nowtag">現在</span>' : ''}</div>
+        ${v.tag ? `<div class="hv-sctag">${esc(v.tag)}</div>` : ''}
+        ${eng ? lineTxt(v.confirm, '確認') + lineTxt(v.fail, '失效') + lineTxt(v.target, '目標') : ''}
+        ${(v.notes || []).map(t => `<div class="hv-scn">${esc(t)}</div>`).join('')}</div>`;
+    const cf = (c, f, eng) => c || f ? `<div class="ap-cf">${c ? `<div class="mm-common${eng ? ' eng' : ''}">${esc(c)}</div>` : ''}${f ? `<div class="mm-fork">${esc(f)}</div>` : ''}</div>` : '';
+    const herCol = `<div class="ap-col"><div class="ap-colh"><span class="hv-old">舊</span>她的看法<small>照她的貼文寫</small></div>
+        ${(V.scen || []).map(v => card(v, false)).join('')}${cf(V.common, V.fork, false)}</div>`;
+    const engCol = !G ? '' : `<div class="ap-col"><div class="ap-colh eng"><span class="hv-new">新</span>🤖 引擎<small>只看轉折自己算 △</small></div>
+        ${gtxt ? `<div class="hv-who eng">${esc(gtxt)}</div>` : ''}
+        ${gp ? (gp.scen || []).map(v => card(v, true)).join('') + cf(gp.common, gp.fork, true) : ''}</div>`;
+    const sec = (n, eb, h, body, cls) => `<section class="hv ap-sec${cls ? ' ' + cls : ''}"><div class="ap-eyebrow">${n}　${eb}<span class="hv-tf">${esc(T.name)}</span></div><h2 class="ap-h2">${h}</h2>${body}</section>`;
+    const body = [
+      sec('①', '現在怎麼做', '怎麼進出場', `<ul class="wv-plays">${(V.plays || []).map(x => `<li><span class="wv-pt ${esc(x.k)}">${esc(x.tag)}</span>${esc(x.t)}</li>`).join('')}</ul>
+        ${V.flip ? `<div class="wv-sub hv-flip">${esc(V.flip)}</div>` : ''}`),
+      sec('②', '價位', 'K 線與價位梯', `<div class="hv-grid${ck ? '' : ' one'}">${ckBox}<div class="hv-cmp">${cmp}</div></div>`),
+      sec('③', '可能劇本', '她的看法 vs 引擎', `<div class="ap-cmp${G ? '' : ' one'}">${herCol}${engCol}</div>
+        ${(m.path || []).length ? `<div class="mm ap-map"><div class="mm-title">${esc(m.title || '')}</div><div class="mm-sub">${esc(m.sub || '')}</div>${chart}
+          <div class="mm-note">波浪標記皆為候選｜先辨認級數，再等市場裁決（△ 沒有回測）</div></div>` : ''}`),
+      `<section class="hv ap-sec ap-more">
+        ${(V.detail || []).length || (V.when || []).length ? `<details class="wv-who"><summary>完整解說</summary>${(V.when || []).map(x => `<div class="mm-when">${esc(x)}</div>`).join('')}
+          ${(V.detail || []).length ? `<ul class="hv-detail">${V.detail.map(x => `<li>${lab(x)}</li>`).join('')}</ul>` : ''}</details>` : ''}
+        <details class="wv-who"><summary>持股建議、今天、AI、系統自己的數浪</summary>
           <div class="wv-lines more">${other.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('')}</div>
-          <div class="wv-sub">${esc(hc.exit || '')}</div>${sysBox}</details></section>`;
+          <div class="wv-sub">${esc(hc.exit || '')}</div>${sysBox}</details>
+        <div class="ap-links"><a data-goto-tab="plan">舊的劇本細節（11 月的版本樹）›</a><a data-goto-tab="chart">進階圖表（費波那契、劇本目標）›</a></div></section>`].join('');
+    return { hero, body };
   }
 
   // ── 📈 價位梯 ──
