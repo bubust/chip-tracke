@@ -524,7 +524,7 @@
 </head>
 <body>
 
-<link rel="stylesheet" href="/regime/static/apple.css?v=20261208b164">
+<link rel="stylesheet" href="/regime/static/apple.css?v=20261208b165">
 <!-- 🌊 大盤解析（PLAN-B80：結論卡＋頁內分頁；10-22 用戶：版面太亂、重複資訊太多）：wave.js -->
 <section class="wv" id="wv-root">
   <!-- 上方固定（10-29 用戶：上下滑動時標題、加權／台指期、價格、週期列固定在上面；捲下去縮小，wave.js 加 .stuck）-->
@@ -558,6 +558,8 @@
   </div>
   </div>
   <div id="wv-msg"></div>
+  <!-- B165 頂部大標題（台指期有她的卡才有）：Apple 官網式 -->
+  <div id="wv-hero"></div>
   <!-- B158 問問題 -->
   <div class="wv-card wv-ask" id="wv-ask">
     <div class="wv-ask-h">💬 問問題 <small>AI 用這一頁的資料回答、給建議（價位只用系統算好的；△ 只當參考）</small></div>
@@ -1307,6 +1309,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261208b164"></script>
+<script src="/regime/static/wave.js?v=20261208b165"></script>
 </body>
 </html>
