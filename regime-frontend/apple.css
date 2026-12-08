@@ -1,0 +1,137 @@
+/* B164 用戶 12/8「UI 更好看、更簡潔，用蘋果設計的 UI 風格」：大盤解析頁的外觀層（只改樣子、不改內容）。
+   放在頁面樣式最後載入（同樣的選擇器、後面的贏）。原則：系統字、純黑底＋灰色分組卡片、不用邊框和漸層、iOS 分段按鈕、
+   毛玻璃固定標題、膠囊按鈕、細分隔線、顏色少而清楚（漲紅跌綠照舊）。 */
+:root {
+  --bg: #000; --card: #1c1c1e; --card2: #2c2c2e; --surface: #1c1c1e; --surface2: #2c2c2e;
+  --border: rgba(84,84,88,.36); --border2: rgba(84,84,88,.6);
+  --text: #f5f5f7; --muted: #98989f; --faint: #636366; --text-dim: #98989f;
+  --accent: #0a84ff; --blue: #0a84ff; --accent-soft: rgba(10,132,255,.18);
+  --up: #ff453a; --down: #30d158; --warn: #ff9f0a;
+  --ap-orange: #ff9f0a; --ap-purple: #bf5af2; --ap-teal: #64d2ff; --ap-fill: rgba(118,118,128,.24); --ap-fill2: rgba(118,118,128,.16);
+  --shadow: none;
+}
+html, body { background: var(--bg); }
+body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang TC", "Noto Sans TC", "Helvetica Neue", "Microsoft JhengHei", sans-serif;
+       letter-spacing: 0; -webkit-font-smoothing: antialiased; }
+.wv { line-height: 1.55; }
+
+/* 標題列：毛玻璃、捲下去只留細分隔線 */
+.wv-sticky { background: rgba(0,0,0,.72); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+.wv-sticky.stuck { box-shadow: none; border-bottom: .5px solid var(--border2); }
+.wv-title { font-size: 1.6rem; font-weight: 700; letter-spacing: -.02em; }
+#wv-price { font-weight: 600; letter-spacing: -.01em; }
+
+/* iOS 分段按鈕（加權／台指期、週期列） */
+.wv-seg { background: var(--ap-fill); border: 0; border-radius: 10px; padding: 2px; gap: 2px; }
+.wv-seg button { border-radius: 8px; color: var(--text); font-weight: 500; padding: 6px 14px; transition: background .2s; }
+.wv-seg button.on { background: #636366; color: #fff; font-weight: 600; box-shadow: 0 3px 8px rgba(0,0,0,.25), 0 1px 1px rgba(0,0,0,.1); }
+.wv-mode button small { color: var(--muted); }
+.wv-seg button.on small { color: rgba(255,255,255,.78); }
+.wv-ladtext { font-weight: 600; }
+
+/* 卡片：分組灰卡、大圓角、沒有邊框 */
+.wv-card, .wv-sum, .wv-ask { background: var(--card); border: 0; border-radius: 20px; box-shadow: none; padding: 20px 22px; margin-bottom: 16px; }
+.wv-sum { padding: 6px; background: transparent; }
+.hv { background: var(--card); border: 0; border-radius: 20px; padding: 20px 22px; margin: 0 0 16px; }
+.hv-h { font-size: 1.25rem; font-weight: 700; letter-spacing: -.01em; margin-bottom: 12px; }
+.hv-h b { color: var(--text); }
+.hv-tf { border: 0; background: var(--ap-fill2); color: var(--muted); padding: 2px 10px; font-weight: 500; }
+.hv-where { font-size: 1.12rem; font-weight: 600; line-height: 1.5; }
+.wv-h3 { font-weight: 700; letter-spacing: -.01em; }
+.wv-what { background: var(--ap-fill2); border-radius: 12px; }
+
+/* 三格價位（上方／下方／改判） */
+.wv-tile { background: var(--card2); border: 0; border-radius: 16px; padding: 12px 16px; }
+.wv-tile .v { font-weight: 700; letter-spacing: -.02em; }
+
+/* 做法清單：膠囊標籤＋細分隔線 */
+.wv-plays li { border-top: .5px solid var(--border); padding: 9px 0; }
+.wv-pt { border-radius: 999px; padding: 1px 10px; font-weight: 600; font-size: .8rem; }
+.wv-pt.wait { background: var(--ap-fill); color: var(--text); }
+.wv-pt.long { background: rgba(255,69,58,.18); }
+.wv-pt.short { background: rgba(48,209,88,.18); }
+.wv-sig { border: 0; background: var(--card2); border-radius: 14px; }
+.wv-sig.on { box-shadow: inset 0 0 0 1.5px var(--ap-orange); background: rgba(255,159,10,.10); }
+
+/* 劇本卡：灰底卡片，「現在」那張用細外框標出來（不再整張變色） */
+.hv-scs { gap: 10px; }
+.hv-sc { background: var(--card2); border: 0; border-radius: 16px; padding: 12px 14px; opacity: .62; transition: opacity .2s; }
+.hv-sc.now { opacity: 1; background: var(--card2); box-shadow: inset 0 0 0 1.5px var(--ap-orange); }
+.hv-sc.eng.now { background: var(--card2); box-shadow: inset 0 0 0 1.5px var(--ap-purple); }
+.hv-sct { color: var(--ap-orange); font-weight: 700; }
+.hv-sc.eng .hv-sct, .hv-sub-h.eng, .mm-common.eng, .mm-leg span.e, .cmp-tbl td.n, .cmp-tbl.slim td.on .n { color: var(--ap-purple); }
+.hv-sctag { font-weight: 600; }
+.hv-scn::before { content: '·　'; color: var(--faint); }
+.mm-nowtag { background: var(--ap-orange); color: #000; font-weight: 600; padding: 1px 8px; }
+.hv-sc.eng.now .mm-nowtag { background: var(--ap-purple); color: #fff; }
+.hv-sub-h.eng { border-top: .5px solid var(--border); padding-top: 14px; margin-top: 16px; }
+.hv-cf { margin-top: 12px; }
+.mm-common, .cmp-tbl td.o, .cmp-tbl.slim td.on .o, .mm-vt { color: var(--ap-orange); }
+.mm-foot { border-color: var(--border); }
+.hv-eng { border-left: 0; background: rgba(191,90,242,.10); border-radius: 12px; padding: 10px 14px; }
+.hv-new { border-color: var(--ap-purple); color: var(--ap-purple); border-radius: 999px; padding: 0 7px; }
+.hv-old { border-radius: 999px; padding: 0 7px; }
+
+/* 母圖 */
+.mm { background: none; border: 0; border-radius: 0; padding: 0; }
+.mm-tag { border: 0; background: var(--ap-fill2); letter-spacing: .04em; }
+.mm-title { font-weight: 700; letter-spacing: -.01em; }
+.mm-v { border-color: var(--border); }
+.mm-v.now { background: rgba(255,159,10,.08); border-radius: 14px; }
+
+/* 表格：只留細分隔線 */
+.cmp-tbl th, .wv-tbl th { border-bottom: .5px solid var(--border2); font-weight: 500; }
+.cmp-tbl td, .wv-tbl td { border-bottom: .5px solid var(--border); }
+.cmp-tbl tr.cmp-now td { color: var(--ap-orange); }
+.cmp-tbl tr.hi td { background: rgba(10,132,255,.16) !important; }
+.wv-tbl .wv-now td { background: rgba(10,132,255,.14); color: #64d2ff; }
+.ck-box { background: transparent; border: 0; padding: 0; }
+.ck-ohlc { background: rgba(28,28,30,.85); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-radius: 8px; }
+
+/* 分頁：膠囊 */
+.wv-tabs { border-bottom: 0; gap: 4px; margin: 8px 0 16px; padding: 2px; }
+.wv-tabs button { border: 0; border-radius: 999px; padding: 7px 16px; font-weight: 600; color: var(--muted); }
+.wv-tabs button.on { background: var(--ap-fill); color: var(--text); border: 0; }
+
+/* 按鈕、輸入框 */
+.btn { border-radius: 999px; background: var(--ap-fill); border: 0; color: var(--text); font-weight: 600; }
+.btn:hover { background: rgba(118,118,128,.36); color: var(--text); border: 0; }
+#wv-alt.on { background: rgba(255,159,10,.2); color: var(--ap-orange); }
+.wv-ask { padding: 16px 18px; }
+.wv-ask-h { font-weight: 700; font-size: 1.05rem; }
+.wv-ask-row input { background: var(--card2); border: 0; border-radius: 12px; padding: 10px 14px; }
+.wv-ask-row input:focus { outline: none; box-shadow: 0 0 0 3px rgba(10,132,255,.45); }
+.wv-ask-row button { background: var(--accent); border: 0; color: #fff; border-radius: 999px; padding: 8px 18px; font-weight: 600; }
+.wv-ask-chips button { background: var(--ap-fill2); border: 0; border-radius: 999px; padding: 5px 12px; color: var(--text); }
+.wv-ask-a { border-top: .5px solid var(--border); }
+.wv-ask-a .q { color: var(--accent); }
+
+/* 收合區塊：iOS 的 chevron */
+details.wv-card > summary::before { content: '›'; display: inline-block; width: 1em; color: var(--muted); transition: transform .2s; }
+details.wv-card[open] > summary::before { content: '›'; transform: rotate(90deg); }
+
+/* 過熱／恐慌小標籤 */
+.oh-pill { background: var(--card); border: 0; border-radius: 12px; }
+.oh-pill.alert { box-shadow: inset 0 0 0 1px var(--ap-orange); background: rgba(255,159,10,.10); border: 0; }
+.oh-pill.near { box-shadow: inset 0 0 0 1px rgba(255,214,10,.6); border: 0; }
+
+/* 其他有邊框的小區塊 */
+.wv-vbox { border-left: 0; background: var(--card2); border-radius: 14px; }
+.wv-vbox.warn { background: rgba(255,159,10,.10); }
+.wv-tree-box, .wv-road, .wv-setup, .wv-dec li, .wv-now-card, .wv-src, .wv-ws { border: 0; background: var(--card2); border-radius: 14px; }
+.wv-chip, .wv-ev, .wv-tag { border: 0; border-radius: 999px; }
+.wv-note { border: 0; border-radius: 12px; background: rgba(255,159,10,.10); color: var(--ap-orange); }
+.wv-chk li { border-bottom: .5px solid var(--border); }
+
+@media (max-width: 760px) {
+  .wv-card, .wv-ask, .hv { padding: 16px; border-radius: 18px; }
+  .wv-sum { padding: 0; }
+  .wv-title { font-size: 1.35rem; }
+  .wv-seg button { padding: 5px 10px; }
+}
+
+/* 引擎那段白話很長：先收成 3 行，點一下展開（用戶 12/8：不要讓畫面太混亂） */
+.hv-who.eng { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; position: relative; }
+.hv-who.eng.open { display: block; -webkit-line-clamp: unset; }
+.hv-who.eng:not(.open)::after { content: '展開'; position: absolute; right: 0; bottom: 0; padding-left: 28px; color: var(--accent); font-weight: 600;
+  background: linear-gradient(90deg, transparent, var(--card) 24px); }

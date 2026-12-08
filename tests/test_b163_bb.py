@@ -62,3 +62,16 @@ def test_r14_with_alt():
     alt = {"T": _q(33719, "L", 3), "L1": _q(40900, "H", 4), "H2": _q(35933, "L", 5), "X": _q(42587, "H", 6), "d": 1}
     ab = SC.abc_pull(st, alt, 37800)
     assert ab["A"] == 40900 and ab["base"] == 35933 and ab["state"] == "core"
+
+
+def test_box_gone_drops_stale_box_cards():
+    """用戶 12/8「失效就拿掉」：反向段衝出過箱頂（42,587 ＞ 40,900）又跌回箱內，箱體卡不再列"""
+    r7 = {"箱頂": 40900.0, "箱底": 35933.0, "出箱門": 39688.0, "結構底線": 38465.0}
+    assert SC.box_gone(r7, 42587)
+    assert not SC.box_gone(r7, 40950)                                       # 只刺過一點點不算
+    st = {"T": _q(50265, "H", 0), "L1": _q(37694, "L", 1), "H2": _q(44911, "H", 2), "X": _q(33719, "L", 3), "d": -1, "rb": 42587.0, "beyond": True}
+    lv = [{"p": v, "rule": "R7", "note": k} for k, v in r7.items()]
+    pl = SC.plan(st, 39052, lv)
+    assert pl["state"] != "箱體" and not any(s["title"] in ("出箱", "箱內輪動", "底線斷裂", "跌破箱底") for s in pl["scen"])
+    assert SC.plan({**st, "rb": 40500.0}, 39052, lv)["state"] == "箱體"     # 還沒突破過：箱體照樣列
+    assert "箱體" not in SC.describe(st, 39052, lv)

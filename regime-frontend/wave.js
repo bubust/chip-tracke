@@ -2023,4 +2023,6 @@
     setInterval(tickAgo, 1000);
     document.addEventListener('visibilitychange', () => { if (shown() && isSession(st.sym)) { pollQuote(); if (S && Date.now() / 1000 - ((S.asof || {}).ts || 0) > 120) load(false); } });
   });
+  // B164 引擎那段白話先收 3 行，點一下展開／收起
+  document.addEventListener('click', e => { const w = e.target.closest('.hv-who.eng'); if (w) w.classList.toggle('open'); });
 })();
