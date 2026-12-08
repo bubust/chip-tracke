@@ -563,6 +563,14 @@ def bms_text(bm: Optional[dict], price: float) -> str:
     return t
 
 
+def box_gone(r7: dict, rb: Optional[float], tol: float = 0.01) -> bool:
+    """B163 箱體失效：反向段的極值（rb）衝出箱頂超過 tol（1%）＝已經突破過、往下一段走了，箱子不再拿來列劇本（用戶 12/8：失效就拿掉）"""
+    if not r7.get("箱頂") or not r7.get("箱底") or rb is None:
+        return False
+    u = 1 if r7["箱頂"] > r7["箱底"] else -1
+    return u * (float(rb) - r7["箱頂"]) > tol * abs(r7["箱頂"])
+
+
 def describe(st: Optional[dict], price: float, lv: Optional[list] = None, bms: Optional[list] = None, flats: Optional[list] = None,
              grps: Optional[list] = None, abcs: Optional[list] = None) -> str:
     """引擎的白話判斷（給網站「引擎（新）」那一行）"""
@@ -590,7 +598,7 @@ def describe(st: Optional[dict], price: float, lv: Optional[list] = None, bms: O
     elif lv:
         r7 = {x["note"]: x["p"] for x in lv if x["rule"] == "R7"}
         r6 = [x["p"] for x in lv if x["rule"] == "R6"]
-        if r7.get("箱底") and r7.get("出箱門"):
+        if r7.get("箱底") and r7.get("出箱門") and not box_gone(r7, st.get("rb")):
             u = 1 if r7["箱頂"] > r7["箱底"] else -1                   # 箱子往哪邊推
             if (price - r7["箱底"]) * u < 0:                          # 現價已經在箱底外面＝箱體破了
                 extra = f"；跌破箱底 {f(r7['箱底'])}（{f(r7['箱底'])}～{f(r7['箱頂'])} 的箱體已經守不住）" if u > 0 else \
@@ -665,7 +673,8 @@ def plan(st: Optional[dict], price: float, lv: Optional[list] = None, name: str 
     r10 = sorted({x["p"] for x in lv or [] if x["rule"] == "R10" and "1 倍" in x["note"] and (x["p"] - price) * (-d) > 0},
                  key=lambda p: abs(p - price))                       # B139 往反向段方向、還沒到的第 3 段量度
     broke = r7.get("箱頂") and r7.get("箱底") and (price - r7["箱頂"]) * (1 if r7["箱頂"] > r7["箱底"] else -1) > 0
-    if r7.get("箱底") and r7.get("出箱門") and r7.get("箱頂") and not broke:   # 箱體（只有日線有；突破箱頂以後回到 S 狀態）
+    gone = box_gone(r7, rb)                                           # B163 用戶「失效就拿掉」：反向段衝出過箱頂又回來＝箱體用完了
+    if r7.get("箱底") and r7.get("出箱門") and r7.get("箱頂") and not broke and not gone:   # 箱體（只有日線有；突破箱頂以後回到 S 狀態）
         lo, hi, top, fl = r7["箱底"], r7["出箱門"], r7["箱頂"], r7.get("結構底線")
         b = lambda p: (p - lo) * (1 if top > lo else -1)               # noqa: E731  箱子往上推為正
         inner = fl if fl is not None else lo

@@ -1114,8 +1114,11 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
             if tf == "60m" and fl_ and plans[tf]:
                 plans[tf]["scen"].append(SC.flat_scen(fl_[0], float(price)))
             ab_ = out.get("abcs") if tf == "1d" else None               # B163 R14 三段走完後的壓回（她 12/8：B-b vs C-3）
-            if ab_ and plans[tf]:
-                plans[tf]["scen"] = SC.abc_scen(ab_[0], float(price)) + plans[tf]["scen"]
+            if ab_ and plans[tf]:                                      # 三段走完後的壓回優先：舊的 S 狀態／箱體卡拿掉（用戶 12/8：失效就拿掉、不要太亂）
+                a0 = ab_[0]
+                plans[tf] = {"state": "三段走完後的壓回", "scen": SC.abc_scen(a0, float(price)),
+                             "common": f"共同事實｜{a0['T']:,.0f}→{a0['X']:,.0f} 三段走完，現在從 {a0['X']:,.0f} 往回走了 {a0['back'] * 100:.0f}%",
+                             "fork": f"真正分歧｜底線 {a0['base']:,.0f} 守不守（B-b）vs 破了又站不回 {a0['neck']:,.0f}（C-3）"}
             texts[tf] = f"{nm}：" + SC.describe(st_, float(price), lv_, bms=bm_, flats=fl_, grps=out.get("grps") if tf == "1d" else None, abcs=ab_)
         except Exception as e:     # noqa: BLE001
             log.info(f"[wave] 引擎劇本 {tf}：{e}")
