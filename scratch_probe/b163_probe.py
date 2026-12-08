@@ -1,4 +1,4 @@
-"""暫時檢查（跟進 @fanny55520 核對她 12/8）：正式站 TX 快照"""（部署後驗證）
+"""暫時檢查（跟進 @fanny55520 核對她 12/8，部署後驗證）：正式站 TX 快照"""
 import json
 import httpx
 B = "https://qiangni-tactics.fly.dev"
