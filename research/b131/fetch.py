@@ -1,4 +1,5 @@
 # 2026-12-04 重抓（核對她 12/4）
+# 重抓到 2026-12-08（B163 核對她 12/8 早）
 """B131 研究資料（GitHub Actions 抓；雲端 session 連不到 FinMind、期交所）→ research/b131/data/
 - tx_d.csv：台指期日 K 2017 起（FinMind TaiwanFuturesDaily TX，日盤＋夜盤；跟網站同一套 select_continuous → full_bars）
 - tx_5m.csv：期交所最近 30 個交易日逐筆檔 → 5 分 K（網站同一支 wave.futdata.fetch_taifex_day；含前一晚夜盤）"""
