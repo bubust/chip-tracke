@@ -1053,14 +1053,14 @@ def _full_from(waves: dict, sm: dict, big: list) -> Optional[float]:
 
 ENG_TF = {                                                            # B132 每個週期挑那個級數的引擎線（看 note）
     "1wk": ("週線轉折", "母級", "三段", "重疊線（第 1 段終點）", "等幅", "第 3 小段"),
-    "1d": ("日線轉折", "重疊線（第 1 段終點）", "最後一段", "三段", "反向段 ", "等幅", "日線 ", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "第 3 小段", "大一級第 4 段"),
+    "1d": ("日線轉折", "重疊線（第 1 段終點）", "最後一段", "三段", "反向段 ", "等幅", "日線 ", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "第 3 小段", "大一級第 4 段", "B-b", "C-3"),
     "60m": ("60 分", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "小段", "大的高點", "擴張平台"),
     "30m": ("15 分轉折", "60 分 5T", "60 分 12T", "60 分 0.236", "起推底座", "出箱門", "結構底線", "擴張平台"),
     "15m": ("15 分轉折", "60 分 5T", "60 分 12T", "60 分 0.236", "起推底座", "出箱門", "結構底線", "擴張平台"),
 }
 
 
-ENG_ROLE = ("重疊線", "三段", "箱", "出箱門", "結構底線", "起推底座", "母級 0", "第 (1) 段終點", "第 3 小段", "第 1 小段終點", "小段起點", "大的高點", "擴張平台")
+ENG_ROLE = ("重疊線", "三段", "箱", "出箱門", "結構底線", "起推底座", "母級 0", "第 (1) 段終點", "第 3 小段", "第 1 小段終點", "小段起點", "大的高點", "擴張平台", "B-b", "C-3 降溫線")
 
 
 def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
@@ -1079,7 +1079,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         return idx.get(nxt, len(dates) - 1)
     d60 = [di(b["time"]) for b in b60]
     b30_ = [b for b in ch.get("i30") or [] if not b.get("partial")]
-    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=7,
+    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=8,
                     b30=b30_ or None)
     lv = out["levels"]
     st, alt = out["st"], out.get("alt")
@@ -1113,7 +1113,10 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
             plans[tf] = SC.plan(st_, float(price), lv_, nm, bms=bm_)
             if tf == "60m" and fl_ and plans[tf]:
                 plans[tf]["scen"].append(SC.flat_scen(fl_[0], float(price)))
-            texts[tf] = f"{nm}：" + SC.describe(st_, float(price), lv_, bms=bm_, flats=fl_, grps=out.get("grps") if tf == "1d" else None)
+            ab_ = out.get("abcs") if tf == "1d" else None               # B163 R14 三段走完後的壓回（她 12/8：B-b vs C-3）
+            if ab_ and plans[tf]:
+                plans[tf]["scen"] = SC.abc_scen(ab_[0], float(price)) + plans[tf]["scen"]
+            texts[tf] = f"{nm}：" + SC.describe(st_, float(price), lv_, bms=bm_, flats=fl_, grps=out.get("grps") if tf == "1d" else None, abcs=ab_)
         except Exception as e:     # noqa: BLE001
             log.info(f"[wave] 引擎劇本 {tf}：{e}")
     txt = SC.describe(st, float(price), lv)
@@ -1121,7 +1124,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         txt += f"；換組：{alt['T']['p']:,.0f}→{alt['L1']['p']:,.0f}→{alt['H2']['p']:,.0f}→{alt['X']['p']:,.0f} 也自己走出三段，另外算一份"
     return {"text": txt, "by_tf": by_tf, "n": len(lv), "plans": plans, "texts": texts,
             "st": None if not st else {k: st[k]["p"] for k in ("T", "L1", "H2", "X")} | {"d": st["d"], "rb": st["rb"]},
-            "note": "引擎只看轉折自己算（R0～R13）。列的是它算出的結構線（重疊線、牆、箱體、底座、母級）＋現價上下各 3 條最近的；挑哪幾條最重要還不會（B132 △）；判方向回測跟亂猜差不多 △"}
+            "note": "引擎只看轉折自己算（R0～R14）。列的是它算出的結構線（重疊線、牆、箱體、底座、母級）＋現價上下各 3 條最近的；挑哪幾條最重要還不會（B132 △）；判方向回測跟亂猜差不多 △"}
 
 
 def _pv15_full(snap: Optional[dict]) -> list:
@@ -1405,6 +1408,25 @@ def _tiers(snap: dict, waves: dict, closes, price: float, a60: Optional[dict] = 
             if fr:
                 t = x
                 break
+    bb = None
+    if not fr and _tiers_rank(t) < 3:                                 # B163 她 12/8：往上三段走完後壓回＝日線 B-b 震盪 vs C-3
+        mid = list((waves.get("mid") or {}).get("pivots") or [])
+        for x in [t] + [c for c in cands if c is not t]:
+            try:
+                T_ = float(x["big"]["T"])
+                k = max((j for j, q in enumerate(mid) if q["t"] == "L" and abs(float(q["p"]) / T_ - 1) < 1e-6), default=None)
+                pl = [float(q["p"]) for q in (mid[:k] if k is not None else []) if q["t"] == "L"]
+                bb = SW.bb_frame(x, price, pl[-1] if pl else None)
+            except Exception as e:     # noqa: BLE001
+                log.warning(f"[wave] B-b 雙軌失敗：{e}")
+                bb = None
+            if bb:
+                t = x
+                break
+    if bb:
+        t["bb"] = bb
+        t["status"] = bb["status"]
+        t["lines"] = bb["lines"]
     if fr:                                                            # B123：狀態、文字改成她 11/22～11/23 的兩道牆
         t["frame"] = fr
         t["status"] = fr["status"]
