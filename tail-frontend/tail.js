@@ -40,6 +40,7 @@ const _tapeVal = {
   ratio: x => _tapeRank(x),
   chg: x => x.chg == null ? -1e9 : x.chg,
   big: x => x.big_net == null ? -1e12 : x.big_net,
+  book: x => (x.bid5 || 0) + (x.ask5 || 0) ? x.bid5 / (x.bid5 + x.ask5) : -1,   // B169 五檔委買佔比
   macd: x => (_TAPE_MRANK[x.macd] ?? -1) * 10 + Math.max(0, _tapeRank(x)),
 };
 const _tapeSort = rows => { const f = _tapeVal[_tapeKey] || _tapeVal.cond;
@@ -181,13 +182,15 @@ function _tapeHtml(r) {
     ${sigs.map(s => `<tr><td>${_tE(s.time)}</td><td>${nm(s)}</td><td>${s.side > 0 ? '🔥 多' : '🧊 空'}</td><td class="num">${_tN(s.price)}</td><td class="num">${_tN(s.close)}</td><td class="num">${s.ret == null ? '—' : _tP(s.ret * 100 * s.side)}</td></tr>`).join('')}</tbody></table></div>` : '';
   const thin = x => `<span style="color:var(--muted);font-size:.76rem;cursor:pointer" title="分得出外盤／內盤的只有 ${((x.buy || 0) + (x.sell || 0)).toLocaleString()} 張、佔總量 ${pc(x.cov)}（至少 200 張、5 成才算比例）" onclick="toast(this.title)">資料不足</span>`;
   const bar = x => x.ratio == null ? '—' : x.ok_ratio === false ? thin(x) : `<span class="tp-bar" style="display:inline-block;width:46px;height:7px;background:#22c55e;border-radius:2px;vertical-align:middle;position:relative"><span style="position:absolute;right:0;top:0;bottom:0;width:${Math.round(x.ratio * 100)}%;background:#ef4444;border-radius:2px"></span></span> ${pc(x.ratio)}`;
+  const book = x => !(x.bid5 || x.ask5) ? '—' : `<span style="color:#ef4444">${(x.bid5 || 0).toLocaleString()}</span><span style="color:var(--muted)">:</span><span style="color:#22c55e">${(x.ask5 || 0).toLocaleString()}</span>`;
   const dots = x => { const L = x.n_long >= x.n_short, c = L ? x.long : x.short, col = L ? '#ef4444' : '#22c55e';
     return `<span title="${L ? '多' : '空'}：① 1:3 ${c.c1 ? '✓' : '✗'}　② 大單增 ${c.c2 ? '✓' : '✗'}　③ 持續 ${c.c3 ? '✓' : '✗'}　④ 壓著 ${c.c4 ? '✓' : '✗'}（30 分高低差 ${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}）" style="letter-spacing:1px;color:${col}">${['c1', 'c2', 'c3', 'c4'].map(k => c[k] ? '●' : '<span style="color:#30363d">●</span>').join('')}</span>`; };
   const sth = (k, lab, cls, tip) => `<th${cls ? ` class="${cls}"` : ''} style="cursor:pointer;white-space:nowrap;${_tapeKey === k ? 'color:var(--accent)' : ''}" title="${_tE(tip || '點一下排序，再點一次反過來')}" onclick="tapeSortBy('${k}')">${lab}${_tapeKey === k ? (_tapeDir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
-  const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:560px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th>${sth('chg', '<span class="tp-px">現價</span><span class="tp-m">漲跌</span>', 'num')}${sth('ratio', '內:外')}${sth('big', '大單淨買', 'num')}${sth('cond', '條件', '', '①～④ 四個條件，亮幾顆＝中幾個；紅＝偏多、綠＝偏空。點一下：偏多條件多的排前面（一樣多比外盤比例）')}${sth('macd', 'MACD')}</tr></thead><tbody>
+  const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:560px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th>${sth('chg', '<span class="tp-px">現價</span><span class="tp-m">漲跌</span>', 'num')}${sth('ratio', '內:外')}${sth('book', '五檔 買:賣', 'num', '五檔委買總張數：委賣總張數（跟券商 App 五檔下面的（買）（賣）同一個）。點一下：委買佔比高的排前面')}${sth('big', '大單淨買', 'num')}${sth('cond', '條件', '', '①～④ 四個條件，亮幾顆＝中幾個；紅＝偏多、綠＝偏空。點一下：偏多條件多的排前面（一樣多比外盤比例）')}${sth('macd', 'MACD')}</tr></thead><tbody>
     ${rows.map(x => { const sg = x.sig_long || x.sig_short;
       return `<tr${sg ? ' style="background:rgba(249,115,22,.12)"' : ''}><td>${nm(x)}${x.promo ? ` <span style="font-size:.72rem;color:#f97316;cursor:pointer" title="${_tE(x.promo.time)} 從第二層升上來：最近 10 分鐘量是前面平均的 ${x.promo.vx} 倍、30 分鐘高低差 ${(x.promo.rng * 100).toFixed(1)}%" onclick="toast(this.title)">⬆<span class="tp-px">${_tE(x.promo.time)}</span></span>` : ''}${x.pre ? ' <span title="盤前試撮標到的（🌅）：看開盤後外盤是否 1:3" style="font-size:.78rem">🌅</span>' : ''}${x.mine ? ` <a style="cursor:pointer;color:var(--muted)" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td>
         <td class="num"><span class="tp-px">${_tN(x.price)} </span>${x.chg == null ? '' : _tP(x.chg * 100)}</td><td>${bar(x)}</td>
+        <td class="num" style="white-space:nowrap">${book(x)}</td>
         <td class="num" style="color:${(x.big_net || 0) > 0 ? '#ef4444' : (x.big_net || 0) < 0 ? '#22c55e' : 'inherit'}">${x.big_net == null ? '—' : x.big_net.toLocaleString()}</td>
         <td>${dots(x)}</td><td>${_tE(_TAPE_MACD[x.macd] || '—')}${sg ? ' 🔥' : ''}</td></tr>`; }).join('')}</tbody></table></div>`
     : `<div class="muted" style="font-size:.84rem;margin-top:8px">${_tapeView === 'mine' ? (r.extra && r.extra.length ? `你加的：${r.extra.map(_tE).join('、')}（盤中才有數字）` : '還沒加股票：右上輸入代號按「＋ 盯」') : !today ? '' : _tapeView === 'promo' ? '還沒有從第二層升上來的（09:40～12:40 量突然放大、價格壓著才會升）' : _tapeView === 'near' ? '沒有外盤是內盤 2 倍以上的（只算分得出內外盤的量夠多的；按「全部」看每一檔）' : '沒有資料'}</div>`;
