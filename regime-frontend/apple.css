@@ -34,13 +34,13 @@ body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Di
 .ap-hero { text-align: center; padding: 48px 8px 40px; }
 .ap-eyebrow { font-size: .95rem; font-weight: 600; color: var(--muted); letter-spacing: .01em; display: flex; align-items: center; gap: 10px; }
 .ap-hero .ap-eyebrow { justify-content: center; color: var(--ap-orange); }
-.ap-h1 { font-size: clamp(2rem, 5vw, 3.4rem); font-weight: 700; letter-spacing: -.025em; line-height: 1.1; margin: 10px auto 14px; max-width: 900px; }
+.ap-h1 { font-size: clamp(1.45rem, 5vw, 3.4rem); font-weight: 700; letter-spacing: -.025em; line-height: 1.1; margin: 10px auto 14px; max-width: 900px; }
 .ap-lead { font-size: clamp(1.05rem, 2vw, 1.3rem); color: var(--muted); line-height: 1.5; max-width: 760px; margin: 0 auto; font-weight: 500; }
 .ap-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-width: 860px; margin: 36px auto 0; }
 .ap-stat { padding: 0 10px; border-left: 1px solid var(--border); }
 .ap-stat:first-child { border-left: 0; }
 .ap-k { font-size: .9rem; font-weight: 600; color: var(--muted); }
-.ap-v { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; margin: 4px 0 6px; }
+.ap-v { font-size: clamp(1.35rem, 5.6vw, 3.6rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; font-variant-numeric: tabular-nums; margin: 4px 0 6px; }
 .ap-stat.up .ap-v { color: var(--up); } .ap-stat.dn .ap-v { color: var(--down); } .ap-stat.st .ap-v { color: var(--ap-orange); }
 .ap-c { font-size: .92rem; font-weight: 600; } .ap-c span { color: var(--muted); font-weight: 400; margin-left: 6px; }
 .ap-c2 { font-size: .86rem; color: var(--muted); margin-top: 2px; line-height: 1.45; }
@@ -162,3 +162,19 @@ details.wv-who > summary::-webkit-details-marker { display: none; }
 .hv-who.eng.open { display: block; -webkit-line-clamp: unset; }
 .hv-who.eng:not(.open)::after { content: '展開'; position: absolute; right: 0; bottom: 0; padding-left: 28px; color: var(--accent); font-weight: 600;
   background: linear-gradient(90deg, transparent, var(--bg) 24px); }
+
+/* B166 用戶 12/9「好像太擠了」：手機（嵌在主網站裡只剩約 360px 寬）三個大數字擠在一起 → 字跟著寬度縮、數字之間留空、標題和說明縮小 */
+@media (max-width: 520px) {
+  .ap-hero { padding: 18px 0 22px; }
+  .ap-hero .ap-eyebrow { font-size: .8rem; }
+  .ap-h1 { margin: 6px auto 10px; line-height: 1.2; }
+  .ap-lead { font-size: .92rem; line-height: 1.55; padding: 0 4px; }
+  .ap-stats { gap: 0; margin-top: 18px; }
+  .ap-stat { padding: 0 4px; min-width: 0; }
+  .ap-k { font-size: .78rem; }
+  .ap-v { letter-spacing: -.02em; margin: 2px 0 4px; }
+  .ap-c { font-size: .72rem; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
+  .ap-c span { font-size: .7rem; }
+  .ap-sec .ap-h2 { font-size: 1.4rem; margin-bottom: 14px; }
+  .hv, .ap-sec { padding: 24px 0 22px; }
+}
