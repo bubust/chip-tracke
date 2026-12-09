@@ -316,3 +316,15 @@ def test_pace_priority(monkeypatch):
     hi.join()
     lo.join()
     assert order == ["tape", "warrant"] and MP._prio[0] == 0
+
+
+def test_b168_opening_auction_not_counted():
+    """用戶 12/9 天品：開盤前累計量 0、開盤一次跳 716 張＝集合競價，不能整筆算外盤"""
+    p0 = T.parse_item(_it(z="-", v=0))
+    op = T.parse_item(_it(z="100", v=716))
+    c = T.classify(p0, op)
+    assert c["buy"] == 0 and c["sell"] == 0 and c["unk"] == 0 and c["auc"] == 716
+    bars = {}
+    T.add_bar(bars, 540, op, c)
+    assert bars[540]["v"] == 0
+    assert T.classify(op, T.parse_item(_it(z="100", v=726)))["buy"] == 10              # 開盤以後照常分

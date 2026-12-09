@@ -88,6 +88,9 @@ def classify(prev: Optional[dict], cur: dict, big_ntd: float = BIG_NTD) -> dict:
     dv = cur["v"] - prev["v"]
     if dv <= 0:
         return out
+    if not prev["v"]:                                                 # B168 用戶 12/9 天品：累計量從 0 跳上來＝開盤集合競價那一筆（716 張），
+        out["auc"] = dv                                               # 不是主動買也不是主動賣 → 不算外盤／內盤、也不算進 1 分 K 的量（券商 App 也不算）
+        return out
     p, side = cur["price"], 0
     if p is not None:
         pa, pb = prev.get("ask"), prev.get("bid")
