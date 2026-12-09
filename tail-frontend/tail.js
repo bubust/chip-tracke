@@ -31,7 +31,24 @@ let _tapeTimer = null, _tapeView = 'near', _tapeLast = null;
 // B159 用戶 12/4：「我主要要找外盤比內盤多的，排上面的要是外盤多的」→ 1:2 以上只列外盤多（外盤 ≥ 2/3），外盤比例高的排上面
 const _tape12 = x => x.mine || (x.ok_ratio !== false && x.ratio != null && x.ratio >= 2 / 3);   // B150：分得出內外盤的量不夠＝不算
 const _tapeRank = x => x.ok_ratio !== false && x.ratio != null ? x.ratio : -1;                  // 分不出內外盤的排最後
-const _tapeSort = rows => [...rows].sort((a, b) => (b.mine - a.mine) || (_tapeRank(b) - _tapeRank(a)));
+// B167 用戶 12/9「讓我可以按照條件排序，條件多達成跟外盤比較高的排在前面」：表頭可以點來排序（再點一次反過來）；
+// 預設＝條件（偏多中幾個）多的在前，一樣多再比外盤比例，再比 MACD（金叉＞準備金叉＞多＞…）
+const _TAPE_MRANK = { golden: 5, pre_golden: 4, up: 3, pre_dead: 2, down: 1, dead: 0 };
+let _tapeKey = (() => { try { return localStorage.getItem('tape_sort') || 'cond'; } catch (e) { return 'cond'; } })(), _tapeDir = -1;
+const _tapeVal = {
+  cond: x => (x.n_long || 0) * 10 + Math.max(0, _tapeRank(x)),
+  ratio: x => _tapeRank(x),
+  chg: x => x.chg == null ? -1e9 : x.chg,
+  big: x => x.big_net == null ? -1e12 : x.big_net,
+  macd: x => (_TAPE_MRANK[x.macd] ?? -1) * 10 + Math.max(0, _tapeRank(x)),
+};
+const _tapeSort = rows => { const f = _tapeVal[_tapeKey] || _tapeVal.cond;
+  return [...rows].sort((a, b) => _tapeDir * (f(a) - f(b)) || (_tapeRank(b) - _tapeRank(a))); };
+function tapeSortBy(k) {
+  if (_tapeKey === k) _tapeDir = -_tapeDir; else { _tapeKey = k; _tapeDir = -1; }
+  try { localStorage.setItem('tape_sort', k); } catch (e) { /* 不存也沒關係 */ }
+  _tapeDraw();
+}
 const _TAPE_MACD = { golden: '金叉', pre_golden: '準備金叉', dead: '死叉', pre_dead: '準備死叉', up: '多', down: '空' };
 const _tapeOpen = () => { const tw = new Date(Date.now() + 8 * 3600 * 1000), hm = tw.getUTCHours() * 100 + tw.getUTCMinutes(), wd = tw.getUTCDay();
   return wd >= 1 && wd <= 5 && hm >= 900 && hm <= 1340; };
@@ -166,7 +183,8 @@ function _tapeHtml(r) {
   const bar = x => x.ratio == null ? '—' : x.ok_ratio === false ? thin(x) : `<span class="tp-bar" style="display:inline-block;width:46px;height:7px;background:#22c55e;border-radius:2px;vertical-align:middle;position:relative"><span style="position:absolute;right:0;top:0;bottom:0;width:${Math.round(x.ratio * 100)}%;background:#ef4444;border-radius:2px"></span></span> ${pc(x.ratio)}`;
   const dots = x => { const L = x.n_long >= x.n_short, c = L ? x.long : x.short, col = L ? '#ef4444' : '#22c55e';
     return `<span title="${L ? '多' : '空'}：① 1:3 ${c.c1 ? '✓' : '✗'}　② 大單增 ${c.c2 ? '✓' : '✗'}　③ 持續 ${c.c3 ? '✓' : '✗'}　④ 壓著 ${c.c4 ? '✓' : '✗'}（30 分高低差 ${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}）" style="letter-spacing:1px;color:${col}">${['c1', 'c2', 'c3', 'c4'].map(k => c[k] ? '●' : '<span style="color:#30363d">●</span>').join('')}</span>`; };
-  const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:560px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th><th class="num"><span class="tp-px">現價</span><span class="tp-m">漲跌</span></th><th>內:外</th><th class="num">大單淨買</th><th title="①～④ 四個條件，亮幾顆＝中幾個；紅＝偏多、綠＝偏空">條件</th><th>MACD</th></tr></thead><tbody>
+  const sth = (k, lab, cls, tip) => `<th${cls ? ` class="${cls}"` : ''} style="cursor:pointer;white-space:nowrap;${_tapeKey === k ? 'color:var(--accent)' : ''}" title="${_tE(tip || '點一下排序，再點一次反過來')}" onclick="tapeSortBy('${k}')">${lab}${_tapeKey === k ? (_tapeDir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
+  const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:560px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th>${sth('chg', '<span class="tp-px">現價</span><span class="tp-m">漲跌</span>', 'num')}${sth('ratio', '內:外')}${sth('big', '大單淨買', 'num')}${sth('cond', '條件', '', '①～④ 四個條件，亮幾顆＝中幾個；紅＝偏多、綠＝偏空。點一下：偏多條件多的排前面（一樣多比外盤比例）')}${sth('macd', 'MACD')}</tr></thead><tbody>
     ${rows.map(x => { const sg = x.sig_long || x.sig_short;
       return `<tr${sg ? ' style="background:rgba(249,115,22,.12)"' : ''}><td>${nm(x)}${x.promo ? ` <span style="font-size:.72rem;color:#f97316;cursor:pointer" title="${_tE(x.promo.time)} 從第二層升上來：最近 10 分鐘量是前面平均的 ${x.promo.vx} 倍、30 分鐘高低差 ${(x.promo.rng * 100).toFixed(1)}%" onclick="toast(this.title)">⬆<span class="tp-px">${_tE(x.promo.time)}</span></span>` : ''}${x.pre ? ' <span title="盤前試撮標到的（🌅）：看開盤後外盤是否 1:3" style="font-size:.78rem">🌅</span>' : ''}${x.mine ? ` <a style="cursor:pointer;color:var(--muted)" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td>
         <td class="num"><span class="tp-px">${_tN(x.price)} </span>${x.chg == null ? '' : _tP(x.chg * 100)}</td><td>${bar(x)}</td>
