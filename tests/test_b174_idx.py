@@ -32,3 +32,14 @@ def test_b175_official_day_close():
     early = {"RtData": {"QuoteList": [{**_row("TXFL6-F", 38800, 38624, 5000), "CTime": "110000"}]}}
     assert FD.official_day_close("2026-12-10", post=lambda u, b: early) is None   # 還沒收盤不算
     assert FD.official_day_close("2026-12-09", post=lambda u, b: j) is None        # 不是同一天不算
+
+
+def test_b175_night_rows_are_dash_m():
+    """夜盤期交所 MIS 的合約代號結尾是 -M（TXFL6-M），以前只認 -F → 夜盤官方報價從來沒用到"""
+    j = {"RtData": {"QuoteList": [{"SymbolID": "TXF-P", "CLastPrice": "", "CRefPrice": "38880.12"},
+                                  {**_row("TXFL6-M", 38188, 38968, 44880), "CDate": "20261210", "CTime": "002857"},
+                                  {**_row("EXFL6-M", 2390, 2410, 800), "CDate": "20261211", "CTime": "002800"}]}}
+    q = FD.parse_taifex_quote(j)
+    assert q["price"] == 38188 and q["ref"] == 38968
+    assert FD.tw_dt(q["ts"]).strftime("%m/%d %H:%M") == "12/11 00:28"            # 過午夜：期交所日期是 12/10，實際是 12/11
+    assert FD.parse_taifex_quote(j, "EXF")["price"] == 2390
