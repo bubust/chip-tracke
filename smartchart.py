@@ -11,6 +11,9 @@ import numpy as np
 from price_levels import pivots, recent_high
 
 FAKE_WITHIN = 3          # 突破／跌破後 3 根內收回＝假突破／假跌破
+STALE_LINE = 10          # 趨勢線穿過超過 10 根就不畫（跑完才補：正式站 6199 畫出很久以前的 91 元下降趨勢線）
+STALE_NECK = 20          # 頸線突破超過 20 根就不畫
+RECENT_FILL = 30         # 缺口：沒補的都畫，補完的只畫最近 30 根內補的（跑完才補：2330 兩年 61 個缺口，畫面太亂）
 MIN_BARS = 30
 
 
@@ -171,8 +174,12 @@ def neck_pattern(h, l, c, sw: dict, atrp: float, recent: int = 60) -> Optional[d
                 k = a + (int(np.argmax(opp[a:b + 1])) if s > 0 else int(np.argmin(opp[a:b + 1])))
                 nk = float(opp[k])
                 ext = max(src[a], src[b]) if s > 0 else min(src[a], src[b])
-                if s * (nk - ext) / nk >= depth:
+                pre = (h if s > 0 else l)[max(0, a - 40):a]
+                came = len(pre) and s * ((float(np.max(pre)) if s > 0 else float(np.min(pre))) - nk) > 0   # B171 跑完才補：前面要有一段跌下來（漲上去）
+                if s * (nk - ext) / nk >= depth and came:
                     cands.append({"kind": kind, "pts": [int(a), int(b)], "n1": int(k), "n2": int(k), "p1": nk, "p2": nk, "s": s, "right": int(b)})
+    # 現價已經跌破兩個底（漲過兩個頭）＝型態失效，不畫（B171 跑完才補）
+    cands = [x for x in cands if s_ok(x, h, l, c)]
     if not cands:
         return None
     pt = max(cands, key=lambda x: (x["right"], x["kind"].startswith("HS")))
@@ -194,6 +201,12 @@ def neck_pattern(h, l, c, sw: dict, atrp: float, recent: int = 60) -> Optional[d
     return {"kind": pt["kind"], "name": name, "pts": pt["pts"], "a": pt["n1"], "pa": round(pt["p1"], 4), "end": n - 1, "pe": round(f(n - 1), 4),
             "broken": brk, "fake": fake, "dir": s,
             "label": f"{name}頸線" + (("（已突破）" if s > 0 else "（已跌破）") if brk is not None else "")}
+
+
+def s_ok(x: dict, h, l, c) -> bool:
+    src = l if x["s"] > 0 else h
+    ext = min(src[i] for i in x["pts"]) if x["s"] > 0 else max(src[i] for i in x["pts"])
+    return x["s"] * (c[-1] - ext) >= 0
 
 
 def trend_state(h, l, c, sw: dict) -> dict:
@@ -229,9 +242,12 @@ def analyze(bars: list, interval: str = "1d") -> dict:
     sw = swing_points(h, l)
     tr = trend_state(h, l, c, sw)
     lines = [x for x in (trendline(h, l, c, sw["lows"], True, tol), trendline(h, l, c, sw["highs"], False, tol)) if x]
+    lines = [x for x in lines if x["broken"] is None or n - 1 - x["broken"] <= STALE_LINE]          # 很久以前就穿過的線＝已經沒用（B171 跑完才補）
     bx = box(h, l, c, atrp)
     nk = neck_pattern(h, l, c, sw, atrp)
-    gp = gaps(o, h, l, c)
+    if nk and nk["broken"] is not None and n - 1 - nk["broken"] > STALE_NECK:
+        nk = None
+    gp = [g for g in gaps(o, h, l, c, min_pct=0.003) if g["fill"] is None or n - 1 - g["fill"] <= RECENT_FILL]
     events = []
     f = lambda v: f"{v:,.2f}".rstrip("0").rstrip(".")               # noqa: E731
     if bx and bx["fake"] is not None:

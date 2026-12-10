@@ -81,3 +81,20 @@ def test_swing_points_match_chart_rule():
 
 def test_too_few_bars():
     assert SC.analyze(_bars([10] * 10))["ok"] is False
+
+
+def test_w_needs_prior_drop_and_dies_below_lows():
+    """B171 跑完才補：W 底前面要有一段跌下來；跌破兩個底＝型態失效"""
+    flat = _path([14.5, 14, 17.5, 14.2, 16], 9)                           # 前面沒有跌下來，只是橫向
+    r = SC.analyze(_bars(([14.5] * 10) + flat, 0.003), "1d")
+    assert not (r["neck"] and r["neck"]["kind"] == "W")
+    dead = _path([16, 20, 14, 17.5, 14.2, 15.5, 13], 9)                   # 跌破兩個底
+    r2 = SC.analyze(_bars(dead, 0.003), "1d")
+    assert not (r2["neck"] and r2["neck"]["kind"] == "W")
+
+
+def test_stale_broken_trendline_hidden():
+    """趨勢線穿過超過 10 根就不畫"""
+    closes = _path([20, 17, 18.5, 15.5, 17, 14, 15.2, 12.5, 16, 19, 21, 22], 7)   # 下跌趨勢後大漲很久
+    r = SC.analyze(_bars(closes, 0.004), "1d")
+    assert all(x["broken"] is None or len(closes) - 1 - x["broken"] <= SC.STALE_LINE for x in r["lines"])
