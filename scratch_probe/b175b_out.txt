@@ -1,5 +1,0 @@
-taiex: {'name': '加權指數', 'price': 38880.12, 'change_pct': 0.64}
-otc: {'name': '上櫃指數', 'price': 310.27, 'change_pct': 2.69}
-tx: {'name': '台指近', 'price': 38174, 'change_pct': -2.04}
-tf: {'name': '金融近', 'price': None, 'change_pct': None}
-te: {'name': '電子近', 'price': 2420.3501, 'change_pct': 0.47}
