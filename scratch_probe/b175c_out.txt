@@ -1,6 +1,0 @@
-taiex: {'name': '加權指數', 'price': 38880.12, 'change_pct': 0.64}
-otc: {'name': '上櫃指數', 'price': 310.27, 'change_pct': 2.69}
-tx: {'name': '台指近', 'price': 38045.0, 'change_pct': -2.37}
-tf: {'name': '金融近', 'price': 3051.0, 'change_pct': -0.36}
-te: {'name': '電子近', 'price': 2354.2, 'change_pct': -2.75}
-大盤解析即時價：{'ok': True, 'sym': 'TX', 'session': True, 'label': '夜盤', 'price': 38056.0, 'time': '00:36:56', 'ts': 1796920616, 'ref': 38968.0, 'src': '期交所 MIS', 'stale': False}
