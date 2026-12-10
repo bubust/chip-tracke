@@ -1,11 +1,11 @@
-TXF: 7 筆
-   TXF-S 臺指現貨 價 38880.12 參考 38633.29 量  133315
-   TXFL6-F 臺指期126 價 38930.00 參考 38624.00 量 108259 134459
-   TXFA7-F 臺指期017 價 39080.00 參考 38758.00 量 2673 134458
-   TXFB7-F 臺指期027 價 39400.00 參考 38889.00 量 32 105908
-   TXFC7-F 臺指期037 價 39318.00 參考 38989.00 量 19 131341
-   TXFF7-F 臺指期067 價 39700.00 參考 39311.00 量 9 093938
-TFF: 0 筆
-TEF: 0 筆
-FTF: 0 筆
-TF: 0 筆
+KindID 1: 105 筆，商品 ['BTF', 'E4F', 'EXF', 'FXF', 'G2F', 'GTF', 'M1F', 'MX4', 'MXF', 'SHF', 'SOF', 'TMF', 'TXF', 'XIF', 'ZEF', 'ZFF']
+   TXFL6-F 臺指期126 價 38930.00 參考 38624.00 量 108259
+   TXFA7-F 臺指期017 價 39080.00 參考 38758.00 量 2673
+   TXFB7-F 臺指期027 價 39400.00 參考 38889.00 量 32
+   TXFC7-F 臺指期037 價 39318.00 參考 38989.00 量 19
+   TXFF7-F 臺指期067 價 39700.00 參考 39311.00 量 9
+   TXFI7-F 臺指期097 價 39772.00 參考 39243.00 量 3
+KindID 2: 7 筆，商品 ['E4F']
+KindID 4: 1550 筆，商品 ['CAF', 'CBF', 'CCF', 'CDF', 'CEF', 'CFF', 'CGF', 'CHF', 'CJF', 'CKF', 'CLF', 'CM1', 'CMF', 'CNF', 'CQF', 'CRF', 'CSF', 'CUF', 'CWF', 'CXF', 'CYF', 'CZF', 'DAF', 'DBF', 'DC1', 'DCF', 'DEF', 'DFF', 'DGF', 'DHF', 'DIF', 'DJF', 'DKF', 'DLF', 'DNF', 'DOF', 'DPF', 'DQF', 'DSF', 'DVF']
+KindID 8: 161 筆，商品 ['OLF', 'OMF', 'OYF', 'PBF', 'PNF', 'PUF', 'PW1', 'PWF', 'PYF', 'QA1', 'QAF', 'QEF', 'QFF', 'QGF', 'QHF', 'QIF', 'QJF', 'QMF', 'QNF', 'QRF', 'QSF', 'RFF', 'RGF', 'RRF', 'RSF', 'RVF', 'RWF', 'SCF', 'SE1', 'SEF', 'SFF', 'SLF', 'SVF', 'SW1', 'SWF', 'SZF', 'UHF', 'UIF', 'ULF', 'UOF']
+大盤解析 TX：price 38983.0 prev_close 38624.0 sess {'cur': {'kind': 'day', 'label': '日盤收', 'date': '12/10', 'open': False, 'price': 38983.0, 'ref': 38624.0, 'ref_label': '12/09 日盤結算價', 'chg': 359.0, 'chg_pct': 0.93}, 'other': {'kind': 'night', 'label': '夜盤收', 'date': '12/09', 'close': 39695.0, 'ref': 38624.0, 'chg': 1071.0, 'chg_pct': 2.77}} asof {'date': '2026-12-10', 'live': None, 'ts': 1796885462, 'stale': False, 'stale_reason': None, 'session': '休市'}
