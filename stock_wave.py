@@ -1256,6 +1256,85 @@ def bb_card(fr: dict, price: float) -> dict:
             "watch": {"long": [(round(v, 2), n) for v, n, _ in dns], "short": [(round(v, 2), n) for v, n, _ in ups]}, "views": {"1d": view}}
 
 
+BB_TFN = {"1wk": "週 K", "60m": "60 分", "30m": "30 分", "15m": "15 分"}
+
+
+def bb_tfs(fr: dict, price: float, piv: dict, ma5: Optional[dict] = None) -> dict:
+    """B174 用戶 12/10「每個時間的分析好像都一樣？」：B163 她 12/8 的雙軌只寫了日 K，其他週期都退回日 K。
+    每個週期用自己的轉折：現在這個週期在走哪一段（從哪個高點／低點來、彈了／跌了幾成）、上方前高／下方前低（站上／跌破＝這個週期轉強／續弱），
+    再放回日線 B-b（第一腿還在走就先當 B-b-a 裡的反彈）；改判照日線（核心區上緣／B-b 底線）。piv＝{tf: [{p, t}]}（舊→新，含暫定轉折）"""
+    f = _fmt
+    price = float(price)
+    T, H2, ext, z5, z618, neck, w, st = (fr[k] for k in ("T", "H2", "ext", "z5", "z618", "neck", "w", "state"))
+    pct = lambda v: round((v / price - 1) * 100, 2)                   # noqa: E731
+    tile = lambda v, name, act: {"price": round(v, 2), "dist_pct": pct(v), "name": name, "act": act}   # noqa: E731
+    daily = {"relief": f"日線已站回降溫線 {f(w[0.382])}，C-3 威脅大降",
+             "first": f"日線 B-b-a 第一腿還在走、還沒進核心區 {f(z5)}～{f(z618)}",
+             "core": f"日線在核心區 {f(z5)}～{f(z618)}，看能不能止穩",
+             "deep": f"日線跌出核心區、還沒破底線 {f(H2)}",
+             "break": f"日線跌破底線 {f(H2)}，反抽站不回 {f(neck)}＝C-3"}[st]
+    out = {}
+    for tf, ps in (piv or {}).items():
+        nm = BB_TFN.get(tf)
+        if not nm or len(ps) < 3:
+            continue
+        last, prev = ps[-1], ps[-2]
+        his, los = [q["p"] for q in ps if q["t"] == "H"], [q["p"] for q in ps if q["t"] == "L"]
+        rng = abs(last["p"] - prev["p"]) or 1.0
+        mv = (price - last["p"]) / rng if last["t"] == "L" else (last["p"] - price) / rng
+        if last["t"] == "L":
+            now = f"從 {f(last['p'])} 反彈中（回了前一段的 {mv:.0%}）" if mv >= 0.236 else f"還在低點 {f(last['p'])} 附近"
+            rising = mv >= 0.236
+        else:
+            now = f"從 {f(last['p'])} 回落中（回了前一段的 {mv:.0%}）" if mv >= 0.236 else f"還在高點 {f(last['p'])} 附近"
+            rising = mv < 0.236
+        hh = len(his) >= 2 and his[-1] > his[-2]
+        hl = len(los) >= 2 and los[-1] > los[-2]
+        shape = "高低點都墊高（短多）" if hh and hl else "高低點都降低（短空）" if not hh and not hl and len(his) >= 2 and len(los) >= 2 else "高低點不一致（整理）"
+        rec = ps[-8:]
+        up = min((q["p"] for q in rec if q["t"] == "H" and q["p"] > price), default=None)
+        dn = max((q["p"] for q in rec if q["t"] == "L" and q["p"] < price), default=None)
+        m5 = (ma5 or {}).get(tf)
+        m5t = f"；{nm} 5T {f(m5)}（現價在{'上' if price >= m5 else '下'}）" if m5 else ""
+        path = "→".join(f(q["p"]) for q in ps[-5:])
+        if tf == "1wk":
+            role = f"週線：{f(T)}→{f(ext)} 這段反彈三段走完；50,265→33,719 的 0.382／0.5／0.618＝{f(w[0.382])}／{f(w[0.5])}／{f(w[0.618])}".replace("50,265", f(fr["full"])).replace("33,719", f(T))
+        elif st in ("first", "relief"):
+            role = "放在日線：反彈先當 B-b-a 下壓裡的反彈（日線還沒止穩），不是 B-b-b" if rising else "放在日線：順著 B-b-a 下壓，往核心區走"
+        else:
+            role = "放在日線：核心區裡的反彈，可能是 B-b-b 的開始（要日線止穩確認）" if rising else "放在日線：核心區裡還在找底，等止穩訊號"
+        where = f"{nm}：{path}，現在 {f(price)} {now}；{shape}{m5t}。{role}"
+        dkey = (z5, "日線核心區上緣", "進來看止穩") if price > z5 else (H2, "B-b 底線", f"實破、站不回 {f(neck)}＝C-3")
+        tiles = {"up": tile(up, f"{nm} 前高", f"站上＝{nm} 轉強") if up else tile(w[0.382], "降溫線（0.382）", "站回＝C-3 威脅大降"),
+                 "down": tile(dn, f"{nm} 前低", f"跌破＝{nm} 續弱") if dn else tile(*dkey),
+                 "stop": tile(*dkey)}
+        nx = min((v for v in (w[0.382], ext) if v > (up or price)), default=None)
+        plays = [{"k": "long", "tag": "短線多", "t": (f"{nm} 站上前高 {f(up)} 再跟，停損放 {f(dn)} 下面" if up and dn else f"{nm} 轉強才跟")
+                  + (f"；日線還在 B-b，反彈先看 {f(nx)}" if nx else "")},
+                 {"k": "short", "tag": "短線空", "t": f"{nm} 跌破前低 {f(dn)}＝續弱，往" + (f" 核心區 {f(z5)}～{f(z618)}" if dn > z5 else f" 底線 {f(H2)}" if dn > H2
+                                                                          else f" {f(T)} 以下（C-3）" if dn > T * 1.001 else "＝破 C-3 起點、主跌展開")
+                  if dn else f"{nm} 沒有更低的前低，看日線 {f(dkey[0])}"},
+                 {"k": "wait", "tag": "大方向", "t": daily}]
+        if tf == "1wk":
+            for p_ in plays[:2]:
+                p_["tag"] = p_["tag"].replace("短線", "波段")
+        ln = [x for x in ((up, f"{nm} 前高", "up"), (dn, f"{nm} 前低", "down"), (z5, "核心區 0.5", "down2"), (z618, "核心區 0.618", "down2")) if x[0]]
+        scen = [{"title": f"{nm} 轉強", "tag": f"站上 {f(up)}" if up else "創這段新高", "now": rising,
+                 "notes": [f"停損 {f(dn)}" if dn else "", "日線還在 B-b，先當反彈" if st in ("first", "relief") else "可能是 B-b-b 的開始"]},
+                {"title": f"{nm} 續弱", "tag": f"跌破 {f(dn)}" if dn else "創這段新低", "now": not rising,
+                 "notes": ["順著日線 B-b-a" if st == "first" else "核心區還在找底", f"往 {f(z5)}～{f(z618)}" if price > z5 else f"守 {f(H2)}"]}]
+        for s_ in scen:
+            s_["notes"] = [x for x in s_["notes"] if x]
+        mp = {"title": f"{nm}｜{path} → 現在 {f(price)}", "sub": f"{nm} 前高 {f(up) if up else '—'}／前低 {f(dn) if dn else '—'}；{daily}",
+              "path": [{"p": q["p"], "label": ""} for q in ps[-6:]] + [{"p": price, "label": "現在", "now": True}],
+              "lines": [{"p": v, "label": f"{n_} {f(v)}", "kind": k_} for v, n_, k_ in ln], "versions": scen,
+              "common": f"共同事實｜{nm} {path}", "fork": f"真正分歧｜{nm} 站上 {f(up)} 還是跌破 {f(dn)}" if up and dn else f"真正分歧｜{daily}", "when": []}
+        out[tf] = {"where": where, "plays": plays, "tiles": tiles, "scen": scen, "common": mp["common"], "fork": mp["fork"], "map": mp, "when": [],
+                   "detail": [x for x in fr["lines"] if not x.startswith("現在 ")],
+                   "flip": f"改判：{nm} 站上 {f(up) if up else '前高'}＝短線轉強、跌破 {f(dn) if dn else '前低'}＝續弱；日線實破 {f(H2)} 且站不回 {f(neck)}＝C-3"}
+    return out
+
+
 def frame_clock(bars: list, weekly: list, d_l1: str, d_h2: str, d_ext: str, today: str) -> dict:
     """B124 用戶 11/24「你注意一下時間」：她的判斷都帶時間——
     ① 37,694→44,911「只花 4 天」；② 五波版的第 4 浪「止跌後只彈 5～10 天」；③「下週同時收週線與 11 月月線」（11/27 週線、11/30 月 K 長下影、守住月 20T）；

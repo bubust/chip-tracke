@@ -1438,7 +1438,7 @@ def _tiers(snap: dict, waves: dict, closes, price: float, a60: Optional[dict] = 
         ch, it = snap.get("chart") or {}, snap.get("intra") or {}
         b15 = [b for b in ch.get("i15") or [] if not b.get("partial")]
         card = SW.plan_card(t, price, b15, (it.get("m15") or {}).get("atr"), it.get("atr"))
-        if card and t.get("frame"):                                   # B126 切週期，結論卡跟著換
+        if card and (t.get("frame") or t.get("bb")):                  # B126 切週期，結論卡跟著換（B174：她 12/8 的雙軌也要）
             pv, m5 = {}, {}
             for tf, wk, ck_ in (("1wk", "mid", None), ("60m", "intra", "i60"), ("30m", "intra30", "i30"), ("15m", "intra15", "i15")):
                 w_ = waves.get(wk) or {}
@@ -1449,8 +1449,11 @@ def _tiers(snap: dict, waves: dict, closes, price: float, a60: Optional[dict] = 
                 cl = [float(b["close"]) for b in ch.get(ck_) or [] if b.get("close") is not None] if ck_ else []
                 if len(cl) >= 5:
                     m5[tf] = round(sum(cl[-5:]) / 5, 2)
-            card["tfs"] = SW.frame_tfs(t["frame"], price, pv, m5)
-            card["views"] = SW.frame_views(card, t["frame"], price)   # B127 三段版面
+            if t.get("frame"):
+                card["tfs"] = SW.frame_tfs(t["frame"], price, pv, m5)
+                card["views"] = SW.frame_views(card, t["frame"], price)   # B127 三段版面
+            else:
+                card["views"] = {**SW.bb_tfs(t["bb"], price, pv, m5), **(card.get("views") or {})}   # 1d 照 bb_card
         if card and card.get("signal") and card["signal"].get("time"):
             card["signal"]["label"] = FD.tw_dt(card["signal"]["time"]).strftime("%m/%d %H:%M")
         t["card"] = card

@@ -319,11 +319,12 @@ def fetch_cnyes_quote(sym: str, get=None) -> Optional[dict]:
 TAIFEX_MIS = "https://mis.taifex.com.tw/futures/api/getQuoteList"
 
 
-def parse_taifex_quote(j: dict) -> Optional[dict]:
-    """B156 期交所 MIS getQuoteList → 台指期近月（-F 結尾、成交量最大那個）{price, ref, high, low, open, chg, ts, month}"""
+def parse_taifex_quote(j: dict, cid: str = "TXF") -> Optional[dict]:
+    """B156 期交所 MIS getQuoteList → 台指期近月（-F 結尾、成交量最大那個）{price, ref, high, low, open, chg, ts, month}；
+    B174 cid 可以換：TFF＝金融期、TEF＝電子期（主網站指數列用）"""
     try:
         rows = [x for x in ((j.get("RtData") or {}).get("QuoteList") or [])
-                if str(x.get("SymbolID", "")).startswith("TXF") and str(x.get("SymbolID", "")).endswith("-F")]
+                if str(x.get("SymbolID", "")).startswith(cid) and str(x.get("SymbolID", "")).endswith("-F")]
         f = lambda x, k: float(x[k]) if str(x.get(k) or "").strip() not in ("", "0", "0.00") else None   # noqa: E731
         rows = [x for x in rows if f(x, "CLastPrice")]
         if not rows:
@@ -338,16 +339,16 @@ def parse_taifex_quote(j: dict) -> Optional[dict]:
         return None
 
 
-def fetch_taifex_quote(now: Optional[float] = None, post=None) -> Optional[dict]:
-    """B156：期交所官方即時行情（日盤 MarketType 0、夜盤 1）"""
+def fetch_taifex_quote(now: Optional[float] = None, post=None, cid: str = "TXF") -> Optional[dict]:
+    """B156：期交所官方即時行情（日盤 MarketType 0、夜盤 1）。B174：日盤收盤到夜盤開盤前（13:50～15:00）也看日盤（夜盤那邊還是前一晚的）"""
     d = datetime.fromtimestamp(now or time.time(), TW)
-    day = (8 * 60 + 40) <= d.hour * 60 + d.minute <= (13 * 60 + 50)
-    body = {"MarketType": "0" if day else "1", "SymbolType": "F", "KindID": "1", "CID": "TXF", "ExpireMonth": "",
+    day = (8 * 60 + 40) <= d.hour * 60 + d.minute < 15 * 60
+    body = {"MarketType": "0" if day else "1", "SymbolType": "F", "KindID": "1", "CID": cid, "ExpireMonth": "",
             "RowSize": "全部", "PageNo": "", "SortColumn": "", "AscDesc": "A"}
     post = post or (lambda u, b: httpx.post(u, json=b, timeout=6, headers={
         **D.UA, "Content-Type": "application/json;charset=UTF-8", "Origin": "https://mis.taifex.com.tw",
         "Referer": "https://mis.taifex.com.tw/futures/RegularSession/EquityIndices/FuturesDomestic/"}).json())
-    return parse_taifex_quote(post(TAIFEX_MIS, body))
+    return parse_taifex_quote(post(TAIFEX_MIS, body), cid)
 
 
 QUOTE_STALE = 180     # B155：報價成交時間超過幾秒＝當它卡住
