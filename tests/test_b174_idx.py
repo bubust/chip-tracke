@@ -14,3 +14,21 @@ def test_parse_taifex_quote_other_products():
     assert FD.parse_taifex_quote(j, "FXF")["price"] == 2150.4
     te = FD.parse_taifex_quote(j, "EXF")
     assert te["price"] == 2550 and te["ref"] == 2520                            # 近月＝成交量最大那個
+
+
+def test_b175_official_day_close():
+    """收盤後到 16:30 以前：日盤收盤用期交所官方最後成交（12/10：38,930；鉅亨拼出來 38,983）"""
+    FD._DAY_CLOSE.clear()
+    j = {"RtData": {"QuoteList": [{**_row("TXFL6-F", 38930, 38624, 108259), "CTime": "134459"}]}}
+    seen = {}
+
+    def post(u, b):
+        seen.update(b)
+        return j
+    assert FD.official_day_close("2026-12-10", post=post) == 38930
+    assert seen["MarketType"] == "0"                                             # 晚上也要問日盤
+    assert FD.official_day_close("2026-12-10", post=lambda u, b: 1 / 0) == 38930  # 抓到就記住
+    FD._DAY_CLOSE.clear()
+    early = {"RtData": {"QuoteList": [{**_row("TXFL6-F", 38800, 38624, 5000), "CTime": "110000"}]}}
+    assert FD.official_day_close("2026-12-10", post=lambda u, b: early) is None   # 還沒收盤不算
+    assert FD.official_day_close("2026-12-09", post=lambda u, b: j) is None        # 不是同一天不算

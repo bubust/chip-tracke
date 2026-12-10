@@ -418,7 +418,15 @@ def _daily(sym: str) -> pd.DataFrame:
             if not fb.empty:
                 y, m, d = (int(x) for x in str(fb.date.iloc[-1])[:10].split("-"))
                 rows = FD.load_bars5("TX", int(datetime(y, m, d, 14, 0, tzinfo=TW).timestamp()))
+                last0 = str(fb.date.iloc[-1])[:10]
                 fb = FD.fill_from_bars5(fb, rows, time.time())
+                if str(fb.date.iloc[-1])[:10] > last0:            # B175：拼出來的那天，收盤改用期交所官方最後成交（鉅亨 5 分 K 對不上）
+                    oc = FD.official_day_close(str(fb.date.iloc[-1])[:10])
+                    if oc:
+                        k = fb.index[-1]
+                        fb.loc[k, "c"] = oc
+                        fb.loc[k, "h"] = max(float(fb.loc[k, "h"]), oc)
+                        fb.loc[k, "l"] = min(float(fb.loc[k, "l"]), oc)
         except Exception as e:     # noqa: BLE001
             log.info(f"[wave] 用 5 分 K 補日 K 失敗：{e}")
         return fb
