@@ -339,11 +339,12 @@ def parse_taifex_quote(j: dict, cid: str = "TXF") -> Optional[dict]:
         return None
 
 
-def fetch_taifex_quote(now: Optional[float] = None, post=None, cid: str = "TXF") -> Optional[dict]:
-    """B156：期交所官方即時行情（日盤 MarketType 0、夜盤 1）。B174：日盤收盤到夜盤開盤前（13:50～15:00）也看日盤（夜盤那邊還是前一晚的）"""
+def fetch_taifex_quote(now: Optional[float] = None, post=None, cid: str = "TXF", market: Optional[str] = None) -> Optional[dict]:
+    """B156：期交所官方即時行情（日盤 MarketType 0、夜盤 1）。B174：日盤收盤到夜盤開盤前（13:50～15:00）也看日盤（夜盤那邊還是前一晚的）；
+    B175 market＝"0"／"1" 可以指定（要日盤的最後成交時用）"""
     d = datetime.fromtimestamp(now or time.time(), TW)
     day = (8 * 60 + 40) <= d.hour * 60 + d.minute < 15 * 60
-    body = {"MarketType": "0" if day else "1", "SymbolType": "F", "KindID": "1", "CID": cid, "ExpireMonth": "",
+    body = {"MarketType": market or ("0" if day else "1"), "SymbolType": "F", "KindID": "1", "CID": cid, "ExpireMonth": "",
             "RowSize": "全部", "PageNo": "", "SortColumn": "", "AscDesc": "A"}
     post = post or (lambda u, b: httpx.post(u, json=b, timeout=6, headers={
         **D.UA, "Content-Type": "application/json;charset=UTF-8", "Origin": "https://mis.taifex.com.tw",
@@ -737,6 +738,28 @@ def ensure_history(background: bool = True) -> bool:
     else:
         _run()
     return True
+
+
+_DAY_CLOSE: dict = {}
+
+
+def official_day_close(date: str, now_ts: Optional[float] = None, post=None) -> Optional[float]:
+    """B175 用戶 12/10 截圖：收盤後到 16:30 期交所日資料進來以前，大盤解析的「日盤收」是鉅亨 5 分 K 拼的（12/10 顯示 38,983，
+    期交所官方最後成交 38,930、結算價 38,968）→ 用期交所 MIS 日盤近月的最後成交（13:44 以後、同一天才算收盤），抓到就記住不再抓"""
+    if date in _DAY_CLOSE:
+        return _DAY_CLOSE[date]
+    try:
+        q = fetch_taifex_quote(now_ts, post, "TXF", market="0")
+    except Exception as e:     # noqa: BLE001
+        log.info(f"[wave] 期交所日盤收盤：{e}")
+        return None
+    if not q or not q.get("price"):
+        return None
+    d = tw_dt(q["ts"])
+    if d.strftime("%Y-%m-%d") != date or (d.hour, d.minute) < (13, 44):
+        return None
+    _DAY_CLOSE[date] = float(q["price"])
+    return _DAY_CLOSE[date]
 
 
 def fill_from_bars5(fb: pd.DataFrame, rows: list, now_ts: float) -> pd.DataFrame:
