@@ -321,7 +321,7 @@ TAIFEX_MIS = "https://mis.taifex.com.tw/futures/api/getQuoteList"
 
 def parse_taifex_quote(j: dict, cid: str = "TXF") -> Optional[dict]:
     """B156 期交所 MIS getQuoteList → 台指期近月（-F 結尾、成交量最大那個）{price, ref, high, low, open, chg, ts, month}；
-    B174 cid 可以換：TFF＝金融期、TEF＝電子期（主網站指數列用）"""
+    B174 cid 可以換：FXF＝金融期、EXF＝電子期（主網站指數列用；期交所 MIS 的代號不是 TF／TE）"""
     try:
         rows = [x for x in ((j.get("RtData") or {}).get("QuoteList") or [])
                 if str(x.get("SymbolID", "")).startswith(cid) and str(x.get("SymbolID", "")).endswith("-F")]

@@ -1886,7 +1886,7 @@ async def _indices_fetch() -> dict:
         # 改用大盤解析在用的期交所 MIS（POST，台指 TXF／金融 TFF／電子 TEF）；台指還抓不到就用大盤解析的最新價；都沒有就顯示「—」，不再用加權冒充
         try:
             from wave import futdata as _WFD
-            for key, cid in (("tx", "TXF"), ("tf", "TFF"), ("te", "TEF")):
+            for key, cid in (("tx", "TXF"), ("tf", "FXF"), ("te", "EXF")):
                 if result[key]["price"] is not None:
                     continue
                 try:
