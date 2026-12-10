@@ -216,7 +216,7 @@
     else if (live) asof = esc(live.time || '盤中');                 // B86 週末顯示「夜盤收 05:00」
     else asof = `${md(S.asof.date)} 收盤價<span class="wv-dim">（現在休市）</span>`;
     const qRef = q && S.sym === 'TX' && num(q.ref) != null;          // B113 用報價自己帶的基準時，標籤也寫結算價
-    if (S.sym === 'TX') asof = `<span class="wv-dim">台指期近月${cu ? `；漲跌比 ${esc(qRef ? cu.ref_label.replace('收盤', '結算價') : cu.ref_label)} ${fmt(qRef ? q.ref : cu.ref, 0)}` : '（含夜盤）'}</span> ` + asof;
+    if (S.sym === 'TX') asof = `<span class="wv-dim wv-refl">台指期近月${cu ? `；漲跌比 ${esc(qRef ? cu.ref_label.replace('收盤', '結算價') : cu.ref_label)} ${fmt(qRef ? q.ref : cu.ref, 0)}` : '（含夜盤）'}</span> ` + asof;
     if (S.basis) {
       const pts = q && num(S.basis.twii) != null ? Math.round(px - S.basis.twii) : S.basis.pts;
       asof += ` <span class="wv-badge" style="background:rgba(148,163,184,.12);color:var(--text);border-color:rgba(148,163,184,.3)" title="台指期 − 加權（${esc(S.basis.when || '')}）">${pts >= 0 ? '正價差' : '逆價差'} ${sgn(pts)} 點</span>`;
