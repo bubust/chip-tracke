@@ -71,6 +71,7 @@
   .chart-period-btn.active { background:var(--accent);color:#fff; }
   .chart-overlay-btn { opacity:.4; }
   .chart-overlay-btn.active { opacity:1; }
+  .smart-sum { position: absolute; left: 8px; bottom: 30px; z-index: 10; font-size: 12px; color: #e9d5ff; background: rgba(19,23,34,.85); border: 1px solid rgba(192,132,252,.35); border-radius: 8px; padding: 3px 9px; max-width: calc(100% - 90px); line-height: 1.45; pointer-events: auto; cursor: help; }
   .screen-strat-btn.active { border-color:var(--accent);color:var(--accent); }
   .btn.green { background: var(--green); }
   .btn.danger { background: var(--red); }
@@ -581,6 +582,7 @@ details.guide[open]>summary::before{content:'▾ ';}
   #chart-head-tools { order: 5; display: flex; flex: 1 1 100%; gap: 4px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
   #chart-head-tools::-webkit-scrollbar, #chart-tools::-webkit-scrollbar { display: none; }
   #chart-period-bar { flex-shrink: 0; }
+  .smart-sum { font-size: 10.5px !important; max-width: calc(100% - 64px) !important; }
   #chart-tools { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 4px 8px !important; }
   #chart-tools > span { flex-shrink: 0; }
   #chart-legend-btn { display: inline-flex; }
@@ -7699,6 +7701,15 @@ function _rebuildChartMarkers() {
     });
   }
 
+  // ── B171 智慧看盤：結構的假突破／假跌破（箱頂、箱底、頸線、趨勢線；均線、10 日高低點的另外有自己的標記）──
+  if (_smartCfg.smart && _smartRes && _smartRes.n === n) {
+    (_smartRes.events || []).forEach(e => {
+      if (!ohlcv[e.i]) return;
+      const up = e.kind === 'fake_up';
+      markers.push({ time: _rt(ohlcv[e.i]), position: up ? 'aboveBar' : 'belowBar', color: up ? '#22c55e' : '#ef4444',
+                     shape: up ? 'arrowDown' : 'arrowUp', size: 1, text: _mt(e.label + ' △', up ? '假突' : '假跌') });
+    });
+  }
   markers.sort((a, b) => a.time < b.time ? -1 : a.time > b.time ? 1 : 0);
   try { cSeries.setMarkers(markers); } catch(e) {}
   _fbdNote(lastReclaim && lastReclaim.j >= n - 5 ? lastReclaim : null);
@@ -7759,6 +7770,193 @@ function _fbdNote(x) {
   }
   el.innerHTML = html;
   el.style.display = 'block';
+}
+
+// ── B171 智慧看盤（用戶 12/10）：▭ 跳空缺口、▤ 價量分布、🧠 自動趨勢線／頸線／箱型／假突破 ──────────────
+// 型態在伺服器算（smartchart.py，純函式、之後可以回測）；畫在 K 線同一個畫布上（lightweight-charts 4.2 的 primitive），跟著縮放、拖曳
+let _smartCfg = (() => { const d = { smart: true, gap: true, vp: true };
+  try { return Object.assign(d, JSON.parse(localStorage.getItem('smart_cfg') || '{}')); } catch (e) { return d; } })();
+let _smartRes = null, _smartKey = '', _smartPrim = null;
+function toggleSmart(k) {
+  _smartCfg[k] = !_smartCfg[k];
+  try { localStorage.setItem('smart_cfg', JSON.stringify(_smartCfg)); } catch (e) {}
+  _smartBtns();
+  if (_smartPrim) _smartPrim.update();
+  _smartSum();
+  _rebuildChartMarkers();
+}
+function _smartBtns() { ['smart', 'gap', 'vp'].forEach(k => { const b = document.getElementById('smart-btn-' + k); if (b) b.classList.toggle('active', !!_smartCfg[k]); }); }
+const _twTick = p => p < 10 ? 0.01 : p < 50 ? 0.05 : p < 100 ? 0.1 : p < 500 ? 0.5 : p < 1000 ? 1 : 5;   // 台股升降單位
+function _vpCalc(ohlcv, from, to) {             // 價量分布：每根 K 棒的量平均攤到最高～最低之間的每個價格格子
+  from = Math.max(0, Math.floor(from)); to = Math.min(ohlcv.length - 1, Math.ceil(to));
+  if (to - from < 2) return null;
+  let lo = Infinity, hi = -Infinity;
+  for (let i = from; i <= to; i++) { lo = Math.min(lo, +ohlcv[i].low); hi = Math.max(hi, +ohlcv[i].high); }
+  if (!(hi > lo)) return null;
+  const tk = _twTick((lo + hi) / 2);
+  let st = tk;
+  for (const m of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000]) { st = tk * m; if ((hi - lo) / st <= 28) break; }   // 格子＝升降單位的整數倍，標出來的價格才是真的價位
+  const base = Math.floor(lo / st + 1e-9) * st, nb = Math.floor((hi - base) / st + 1e-9) + 1, vol = new Array(nb).fill(0);
+  for (let i = from; i <= to; i++) {
+    const r = ohlcv[i], v = +r.volume || 0;
+    if (!v) continue;
+    const a = Math.max(0, Math.floor((+r.low - base) / st + 1e-9)), b = Math.min(nb - 1, Math.floor((+r.high - base) / st + 1e-9));
+    for (let k = a; k <= b; k++) vol[k] += v / (b - a + 1);
+  }
+  return { base, st, vol, max: Math.max(...vol), dg: st < 0.1 ? 2 : st < 1 ? 1 : 0 };
+}
+class _SmartPrimitive {
+  constructor(ohlcv, isIdx) { this.ohlcv = ohlcv; this.isIdx = isIdx; this._vp = null; this._vpKey = ''; }
+  attached(p) { this.chart = p.chart; this.series = p.series; this._req = p.requestUpdate; }
+  detached() { this.chart = this.series = this._req = null; }
+  update() { if (this._req) this._req(); }
+  updateAllViews() {}
+  paneViews() {
+    const self = this;
+    return [{ zOrder: () => 'bottom', renderer: () => ({ draw: t => self._paint(t, true) }) },
+            { zOrder: () => 'top', renderer: () => ({ draw: t => self._paint(t, false) }) }];
+  }
+  _paint(target, under) {
+    if (!this.chart || !this.series) return;
+    target.useMediaCoordinateSpace(({ context: ctx, mediaSize: sz }) => {
+      try { under ? this._under(ctx, sz) : this._over(ctx, sz); } catch (e) { /* 畫不出來就算了，不要讓整張圖壞掉 */ }
+    });
+  }
+  _x(i) { return this.chart.timeScale().logicalToCoordinate(i); }
+  _y(p) { return this.series.priceToCoordinate(p); }
+  _res() { return _smartRes && _smartRes.n === this.ohlcv.length ? _smartRes : null; }
+  _hw() { return Math.max(1, (this.chart.timeScale().options().barSpacing || 6) / 2); }
+  _rect(ctx, x0, x1, y0, y1, fill, stroke, dash) {
+    const x = Math.min(x0, x1), y = Math.min(y0, y1), w = Math.abs(x1 - x0), h = Math.max(1, Math.abs(y1 - y0));
+    ctx.fillStyle = fill; ctx.fillRect(x, y, w, h);
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.setLineDash(dash || []); ctx.strokeRect(x + .5, y + .5, w, h); ctx.setLineDash([]); }
+  }
+  _tag(ctx, text, x, y, color, right, tries) {   // 小標籤：深色底；跟已經放的標籤重疊就上下挪，挪不開就不畫（價量的標籤讓趨勢線的）
+    ctx.font = '11px -apple-system, "PingFang TC", "Noto Sans TC", sans-serif';
+    const w = ctx.measureText(text).width + 8, x0 = right ? x - w : x, P = this._placed || (this._placed = []);
+    for (const dy of tries || [0, -17, 17, -34, 34]) {
+      const r = { x: x0, y: y + dy - 8, w, h: 16 };
+      if (P.some(q => r.x < q.x + q.w && q.x < r.x + r.w && r.y < q.y + q.h && q.y < r.y + r.h)) continue;
+      P.push(r);
+      ctx.fillStyle = 'rgba(19,23,34,.86)'; ctx.fillRect(r.x, r.y, w, 16);
+      ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, x0 + 4, y + dy);
+      return true;
+    }
+    return false;
+  }
+  _under(ctx, sz) {
+    const r = this._res(), n = this.ohlcv.length, hw = this._hw();
+    if (_smartCfg.vp && !this.isIdx) this._vpBars(ctx, sz);
+    if (!r) return;
+    if (_smartCfg.gap) {
+      for (const g of r.gaps || []) {
+        const x0 = this._x(g.i - 1), x1 = g.fill == null ? sz.width : this._x(g.fill), y0 = this._y(g.hi), y1 = this._y(g.lo);
+        if (x0 == null || x1 == null || y0 == null || y1 == null || x1 < 0 || x0 > sz.width) continue;
+        const up = g.dir > 0, open = g.fill == null, c = up ? '239,83,80' : '38,166,154';
+        this._rect(ctx, x0 - hw, x1 + (open ? 0 : hw), y0, y1, `rgba(${c},${open ? .16 : .06})`, `rgba(${c},${open ? .85 : .35})`, open ? null : [3, 3]);
+      }
+    }
+    if (_smartCfg.smart && r.box) {
+      const b = r.box, x0 = this._x(b.s), x1 = this._x(b.state === 'in' ? n - 1 : b.e), y0 = this._y(b.top), y1 = this._y(b.bot);
+      if (x0 != null && x1 != null && y0 != null && y1 != null) this._rect(ctx, x0 - hw, x1 + hw, y0, y1, 'rgba(56,189,248,.07)', 'rgba(56,189,248,.7)', [6, 4]);
+    }
+  }
+  _vpBars(ctx, sz) {
+    const rg = this.chart.timeScale().getVisibleLogicalRange();
+    if (!rg) return;
+    const key = `${Math.floor(rg.from)}|${Math.ceil(rg.to)}|${this.ohlcv.length}`;
+    if (key !== this._vpKey) { this._vp = _vpCalc(this.ohlcv, rg.from, rg.to); this._vpKey = key; }
+    const vp = this._vp;
+    if (!vp || !vp.max) return;
+    const maxW = Math.min(180, sz.width * 0.22);
+    vp.vol.forEach((v, k) => {
+      if (!v) return;
+      const ya = this._y(vp.base + (k + 1) * vp.st), yb = this._y(vp.base + k * vp.st);
+      if (ya == null || yb == null) return;
+      const w = v / vp.max * maxW, poc = v === vp.max;
+      ctx.fillStyle = poc ? 'rgba(245,158,11,.38)' : 'rgba(148,163,184,.17)';
+      ctx.fillRect(sz.width - w, Math.min(ya, yb) + 1, w, Math.max(1, Math.abs(yb - ya) - 2));
+    });
+  }
+  _over(ctx, sz) {
+    this._placed = [];
+    this._overSmart(ctx, sz);
+    if (_smartCfg.vp && !this.isIdx && this._vp && this._vp.max) {   // 成交最多的 4 個價位：「17 元 1,000 張」
+      const vp = this._vp, maxW = Math.min(180, sz.width * 0.22);
+      vp.vol.map((v, k) => ({ v, k })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, sz.width < 520 ? 1 : 4).forEach(({ v, k }) => {   // 手機只標成交最多那一個，免得蓋住 K 棒
+        const p = vp.base + k * vp.st, y = this._y(p + vp.st / 2);
+        if (y == null || y < 8 || y > sz.height - 8) return;
+        this._tag(ctx, `${p.toFixed(vp.dg)} 元 ${Math.round(v).toLocaleString('zh-TW')} 張`, sz.width - v / vp.max * maxW - 4, y, v === vp.max ? '#f59e0b' : '#cbd5e1', true, [0, -9, 9]);
+      });
+    }
+  }
+  _overSmart(ctx, sz) {
+    const r = this._res();
+    if (!r || !_smartCfg.smart) return;
+    const seg = (a, pa, b, pb, color, alpha, label) => {
+      const x0 = this._x(a), x1 = this._x(b), y0 = this._y(pa), y1 = this._y(pb);
+      if (x0 == null || x1 == null || y0 == null || y1 == null) return;
+      ctx.globalAlpha = alpha; ctx.strokeStyle = color; ctx.lineWidth = 1.6; ctx.setLineDash([7, 4]);
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+      if (label && x1 > 40 && x1 < sz.width + 2) this._tag(ctx, label, Math.min(x1, sz.width - 2), y1 - 11, color, true);
+    };
+    const f = v => (+v).toFixed(v < 100 ? 2 : v < 1000 ? 1 : 0).replace(/\.?0+$/, '');
+    for (const ln of r.lines || []) {
+      const up = ln.kind === 'up_tl';
+      if (ln.broken != null) {                                       // 已經跌破／突破：畫到穿過之後 5 根就停（不再是支撐／壓力，畫到右邊只會亂）
+        const e = Math.min(ln.end, ln.broken + 5), pe = ln.pa + (ln.pb - ln.pa) / (ln.b - ln.a) * (e - ln.a);
+        seg(ln.a, ln.pa, e, pe, up ? '#ef5350' : '#26a69a', .45, `${ln.label} △`);
+      } else seg(ln.a, ln.pa, ln.end, ln.pe, up ? '#ef5350' : '#26a69a', .95, `${ln.label} ${f(ln.pe)} △`);
+    }
+    if (r.neck) {
+      const nk = r.neck, low = nk.dir > 0;
+      seg(nk.a, nk.pa, nk.end, nk.pe, '#f59e0b', .95, `${nk.label} ${f(nk.pe)} △`);
+      ctx.fillStyle = '#f59e0b';
+      nk.pts.forEach(i => { const o = this.ohlcv[i]; if (!o) return; const x = this._x(i), y = this._y(low ? +o.low : +o.high);
+        if (x != null && y != null) { ctx.beginPath(); ctx.arc(x, y + (low ? 6 : -6), 3, 0, 7); ctx.fill(); } });
+    }
+    if (r.box) {
+      const b = r.box, x = this._x(b.s);
+      if (x != null) {
+        const xs = Math.max(4, x);
+        const yt = this._y(b.top), yb = this._y(b.bot);
+        if (yt != null) this._tag(ctx, `箱頂 ${f(b.top)}`, xs, yt - 10, '#38bdf8', false);
+        if (yb != null) this._tag(ctx, `箱底 ${f(b.bot)}`, xs, yb + 10, '#38bdf8', false);
+      }
+    }
+  }
+}
+function _smartSum() {
+  const d = document.getElementById('smart-sum');
+  if (!d) return;
+  const r = _smartRes;
+  const on = _smartCfg.smart && r && _chartCachedMarkerData && r.n === _chartCachedMarkerData.ohlcv.length;
+  d.style.display = on ? '' : 'none';
+  if (on) { d.textContent = `🧠 ${r.summary} △`; d.title = `${(r.trend || {}).text || ''}\n${r.note || ''}`; }
+}
+function _smartAttach(series, el, ohlcv, isIdx) {
+  _smartPrim = null;
+  if (typeof series.attachPrimitive === 'function') {
+    _smartPrim = new _SmartPrimitive(ohlcv, isIdx);
+    try { series.attachPrimitive(_smartPrim); } catch (e) { _smartPrim = null; }
+  }
+  const d = document.createElement('div');
+  d.id = 'smart-sum'; d.className = 'smart-sum';
+  el.appendChild(d);
+  _smartBtns();
+  const last = ohlcv[ohlcv.length - 1] || {};
+  const key = `${_chartStockId}|${_chartInterval}|${ohlcv.length}|${_rt(last)}|${last.close}|${last.high}|${last.low}`;
+  if (key === _smartKey && _smartRes) { _smartSum(); return; }        // 盤中每分鐘重畫：K 棒沒變就不用再算
+  _smartKey = key; _smartRes = null; _smartSum();
+  if (ohlcv.length < 30) return;
+  api('POST', '/api/smart/analyze', { interval: _chartInterval, bars: ohlcv.map(x => ({ o: +x.open, h: +x.high, l: +x.low, c: +x.close, v: +x.volume || 0 })) })
+    .then(r => {
+      if (key !== _smartKey) return;                                  // 已經換股／換週期
+      _smartRes = r && r.ok ? r : null;
+      if (_smartPrim) _smartPrim.update();
+      _smartSum();
+      _rebuildChartMarkers();
+    }).catch(() => {});
 }
 
 // 前高／前低（跟 price_levels.py 同一套）：前高＝pivots(h,5,'high')＋recent_high(h,5)（壓力區用的前高）；
@@ -8202,6 +8400,7 @@ async function openChart(stockId, savedRange = null) {
     _chartCachedMarkerData = { ohlcv, closes, ma5, ma10, ma20, ma60, chipDateMap, cSeries,
                                osc: _calcMACD(closes).hist, daily: _chartInterval === '1d' && !stockId.startsWith('__idx_'),
                                live: _trading && String(ohlcv[n - 1].date) === new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10).replace(/-/g, '') };   // 最後一根是今天、盤中
+    _smartAttach(cSeries, cEl, ohlcv, stockId.startsWith('__idx_'));   // B171 智慧看盤、缺口、價量
     _rebuildChartMarkers();
     if (!_fbdParams) _loadFbdParams().then(() => _rebuildChartMarkers());   // 用使用者 ⚙️ 的假跌破參數重標一次
 
@@ -8825,6 +9024,12 @@ async function saveAllStratParams() {
         <button id="fbd-pivot-btn"   class="btn sm ghost chart-overlay-btn" onclick="toggleFakeBdPivot()" style="padding:2px 7px;font-size:.72rem;color:#38bdf8;border-color:#38bdf8" title="偵測收盤跌破前 10 天最低點、隔天收回（破低收復），或收盤突破前 10 天最高點、隔天跌回（破高回落）">破高/破低</button>
         <button id="swing-btn" class="btn sm ghost chart-overlay-btn active" onclick="toggleSwings()" style="padding:2px 7px;font-size:.72rem;color:#f59e0b;border-color:#f59e0b" title="前高＝左右各 5 根的波段高點（壓力區用的前高）、前低＝兩個前高之間的最低點，標在真正的最高／最低價">前高/前低</button>
       </span>
+      <span style="width:1px;height:16px;background:#2a2e39;margin:0 4px"></span>
+      <span style="display:flex;gap:3px;align-items:center">
+        <button id="smart-btn-smart" class="btn sm ghost chart-overlay-btn" onclick="toggleSmart('smart')" style="padding:2px 7px;font-size:.72rem;color:#c084fc;border-color:#c084fc" title="智慧看盤（B171）：自動畫上升／下降趨勢線、頸線（W 底、M 頭、頭肩）、箱型整理，標出假突破／假跌破，左下角一句話寫多頭／空頭走勢；還沒回測 △">🧠 智慧看盤</button>
+        <button id="smart-btn-gap" class="btn sm ghost chart-overlay-btn" onclick="toggleSmart('gap')" style="padding:2px 7px;font-size:.72rem;color:#f87171;border-color:#f87171" title="跳空缺口：紅框＝向上跳空、綠框＝向下跳空；還沒補的框一直延伸到右邊，補完的變淡（除權息的缺口也會出現，回補＝填息）">▭ 缺口</button>
+        <button id="smart-btn-vp" class="btn sm ghost chart-overlay-btn" onclick="toggleSmart('vp')" style="padding:2px 7px;font-size:.72rem;color:#94a3b8;border-color:#94a3b8" title="價量分布：右邊橫條＝畫面上這段時間，每個價位成交了幾張；最多的 4 個價位標出「價格 張數」，橘色＝成交最多的價位">▤ 價量</button>
+      </span>
     </div>
     <!-- 圖例說明列（手機預設收起，按「ℹ️ 圖例」展開）-->
     <div id="chart-legend" style="display:flex;align-items:center;padding:5px 16px;background:#0a0f1a;flex-shrink:0;flex-wrap:wrap;gap:12px;border-bottom:1px solid #1a1f2e">
@@ -8840,6 +9045,10 @@ async function saveAllStratParams() {
       <span style="font-size:.8rem;color:#6b7280">｜</span>
       <span style="font-size:.8rem;color:#f59e0b" title="左右各 5 根的波段高點，跟壓力線同一套">●橘 前高</span>
       <span style="font-size:.8rem;color:#4ade80" title="相鄰兩個小高點（左右各 3 根）之間的最低點，跟支撐、滾動停損同一套">●綠 前低</span>
+      <span style="font-size:.8rem;color:#6b7280">｜</span>
+      <span style="font-size:.8rem;color:#c084fc" title="智慧看盤（B171）：虛線＝自動畫的趨勢線（紅＝上升、綠＝下降）、頸線（橘）；藍框＝箱型整理；▲▼ 假突破／假跌破＝收盤穿過箱頂、箱底、頸線或趨勢線，3 根內又收回；還沒回測 △">🧠 虛線＝自動趨勢線／頸線、藍框＝箱型 △</span>
+      <span style="font-size:.8rem;color:#f87171" title="跳空缺口：紅框＝向上、綠框＝向下；淡＝已經回補">▭ 缺口</span>
+      <span style="font-size:.8rem;color:#94a3b8" title="右邊橫條＝畫面上這段時間每個價位成交幾張，橘＝最多">▤ 價量</span>
       <span class="leg-mob-note" style="font-size:.8rem;color:#9598a1">手機上標記字縮寫：🪤＝假跌破策略成立、站回＝站回均線、假突＝假突破、收復／回落＝破低收復／破高回落、建＝建倉、⚠＝接盤、數字＝前高／前低</span>
     </div>
     <!-- 最近一次站回 MA10：是不是 🪤 假跌破、哪個條件沒過（_fbdNote）-->

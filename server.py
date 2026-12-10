@@ -1242,7 +1242,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="籌碼追蹤系統", lifespan=lifespan)
 
 # ── 寫入保護：設定 ADMIN_PASSWORD 後，所有 POST/PUT/PATCH/DELETE 都要帶有效的 X-Auth-Token ──
-_AUTH_EXEMPT = {"/api/auth/login"}
+_AUTH_EXEMPT = {"/api/auth/login", "/api/smart/analyze"}   # B171 智慧看盤只算、不改資料
 # 讀取也要登入的診斷端點（會露出觀察清單、推播紀錄、資料源原始回應）
 _AUTH_READ_PREFIXES = ("/api/debug", "/api/watchlist/debug", "/api/ingest/debug", "/api/ingest/log",
                        "/warrant/api/ingest/debug", "/warrant/api/ingest/log", "/api/push-log", "/api/positions")
@@ -4399,6 +4399,16 @@ def api_tape_watch_add(body: dict):
 def api_tape_watch_del(sid: str):
     import tape_live
     return tape_live.del_extra(sid)
+
+
+@app.post("/api/smart/analyze")
+def api_smart_analyze(body: dict):
+    """B171 K 線智慧看盤：吃圖上那串 K 棒 [{o,h,l,c,v}]，回趨勢線、頸線、箱型、缺口、假突破／假跌破（還沒回測 △）"""
+    import smartchart
+    bars = (body or {}).get("bars") or []
+    if not isinstance(bars, list) or len(bars) > 2000:
+        raise HTTPException(status_code=400, detail="bars 要是 2,000 根以內的清單")
+    return smartchart.analyze(bars, str((body or {}).get("interval") or "1d"))
 
 
 @app.get("/api/tape/bars")
