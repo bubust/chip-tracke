@@ -178,3 +178,20 @@ details.wv-who > summary::-webkit-details-marker { display: none; }
   .ap-sec .ap-h2 { font-size: 1.4rem; margin-bottom: 14px; }
   .hv, .ap-sec { padding: 24px 0 22px; }
 }
+
+/* B170 用戶 12/10「版面美化跟排列，讓他好看一些」（手機截圖：週期按鈕被擠成三行、上方說明一大串）：
+   手機上週期按鈕只留「15 分 ↓」一行、方向那一句跟按鈕重複先收起來、漲跌基準和更新頻率說明收起來（電腦版照舊） */
+@media (max-width: 520px) {
+  .wv-top { gap: 6px 10px; }
+  .wv-title { font-size: 1.15rem; }
+  #wv-price { font-size: 1.35rem; }
+  #wv-asof { font-size: .78rem; line-height: 1.5; }
+  #wv-asof .wv-refl, #wv-asof .wv-upd { display: none; }
+  .wv-tfbar { margin-bottom: 8px; }
+  .wv-mode { display: flex; width: 100%; }
+  .wv-mode button { flex: 1 1 0; flex-direction: row; justify-content: center; gap: 2px; min-width: 0; padding: 7px 2px; white-space: nowrap; font-size: .86rem; }
+  .wv-mode button small, .wv-ladtext { display: none; }
+  .wv-mode button .ar { margin-left: 1px; }
+  .oh-pill { padding: 4px 10px 8px; }
+  .oh-pill .v { font-size: .98rem; }
+}

@@ -1392,6 +1392,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# B170 用戶 12/10「效能提升」：之前完全沒壓縮——首頁 609 KB、大盤解析 wave.js 172 KB、快照幾百 KB 每次照原樣傳；
+# 1 KB 以上的回應用 gzip（瀏覽器說可以才壓），手機網路下開頁快很多
+from starlette.middleware.gzip import GZipMiddleware  # noqa: E402
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
 
 
 # ════════════════════════════════════════════════════════════════════════════
