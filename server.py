@@ -1882,27 +1882,29 @@ async def _indices_fetch() -> dict:
         except Exception as e:
             print(f"[indices] TAIFEX MIS 失敗: {e}")
 
-        # 若 TAIFEX MIS 失敗，TX 用 ^TWII 近似值補充
+        # B174 用戶 12/10 截圖：上面那個 GET 從雲端常常失敗，以前就拿「加權指數」冒充台指近（38,880 跟加權一模一樣）→
+        # 改用大盤解析在用的期交所 MIS（POST，台指 TXF／金融 TFF／電子 TEF）；台指還抓不到就用大盤解析的最新價；都沒有就顯示「—」，不再用加權冒充
         try:
+            from wave import futdata as _WFD
+            for key, cid in (("tx", "TXF"), ("tf", "TFF"), ("te", "TEF")):
+                if result[key]["price"] is not None:
+                    continue
+                try:
+                    q = await asyncio.to_thread(_WFD.fetch_taifex_quote, None, None, cid)
+                except Exception as _qe:      # noqa: BLE001
+                    q = None
+                    print(f"[indices] 期交所 MIS {cid} 失敗: {_qe}")
+                if q and q.get("price"):
+                    ref = q.get("ref")
+                    result[key].update({"price": q["price"], "change_pct": round((q["price"] - ref) / ref * 100, 2) if ref else None})
             if result["tx"]["price"] is None:
-                async with httpx.AsyncClient(timeout=8, verify=False, follow_redirects=True,
-                    headers={"User-Agent": UA, "Accept": "application/json"}) as yc:
-                    yr = await yc.get(
-                        "https://query1.finance.yahoo.com/v8/finance/chart/%5ETWII",
-                        params={"interval": "1d", "range": "5d"},
-                    )
-                    if yr.status_code == 200:
-                        res = (yr.json().get("chart", {}).get("result") or [])
-                        if res:
-                            closes = res[0]["indicators"]["quote"][0].get("close", [])
-                            closes = [c for c in closes if c]
-                            if len(closes) >= 2:
-                                price = round(float(closes[-1]), 2)
-                                prev  = round(float(closes[-2]), 2)
-                                pct   = round((price - prev) / prev * 100, 2) if prev else None
-                                result["tx"].update({"price": price, "change_pct": pct, "name": "台指近(近似)"})
-        except Exception:
-            pass
+                from wave import service as _WS
+                sd = ((_WS._cache.get("TX") or {}).get("data")) or _WS.last_good("TX")
+                if sd and sd.get("price"):
+                    cur = (sd.get("sess") or {}).get("cur") or {}
+                    result["tx"].update({"price": round(float(sd["price"])), "change_pct": cur.get("chg_pct", sd.get("chg_pct"))})
+        except Exception as _fe:      # noqa: BLE001
+            print(f"[indices] 期貨備援失敗: {_fe}")
 
         # ── 3. FinMind 備援：TF/TE 最近日收盤 ──
         import datetime as _dt_idx

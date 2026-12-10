@@ -75,3 +75,17 @@ def test_box_gone_drops_stale_box_cards():
     assert pl["state"] != "箱體" and not any(s["title"] in ("出箱", "箱內輪動", "底線斷裂", "跌破箱底") for s in pl["scen"])
     assert SC.plan({**st, "rb": 40500.0}, 39052, lv)["state"] == "箱體"     # 還沒突破過：箱體照樣列
     assert "箱體" not in SC.describe(st, 39052, lv)
+
+
+def test_b174_each_timeframe_its_own_view():
+    """用戶 12/10「每個時間的分析好像都一樣？」：15／30／60 分、週 K 用自己的轉折，不再全部退回日 K"""
+    fr = SW.bb_frame(T12, 38983, 37694)
+    piv = {"15m": [{"p": 38600, "t": "L"}, {"p": 39100, "t": "H"}, {"p": 38700, "t": "L"}, {"p": 39050, "t": "H"}, {"p": 38800, "t": "L"}],
+           "60m": [{"p": 42587, "t": "H"}, {"p": 38326, "t": "L"}, {"p": 39845, "t": "H"}, {"p": 38500, "t": "L"}]}
+    v = SW.bb_tfs(fr, 38983, piv, {"15m": 38900})
+    assert set(v) == {"15m", "60m"}
+    assert v["15m"]["where"].startswith("15 分") and v["15m"]["where"] != v["60m"]["where"]
+    assert v["15m"]["tiles"]["up"]["price"] == 39050 and v["15m"]["tiles"]["down"]["price"] == 38800
+    assert v["60m"]["tiles"]["up"]["price"] == 39845 and v["60m"]["tiles"]["down"]["price"] == 38500
+    assert v["60m"]["tiles"]["stop"]["price"] == round(fr["z5"], 2)                 # 改判照日線（現價在核心區上面＝核心區上緣）
+    assert "反彈" in v["60m"]["where"] and "B-b-a" in v["60m"]["where"]
