@@ -324,7 +324,7 @@ def parse_taifex_quote(j: dict, cid: str = "TXF") -> Optional[dict]:
     B174 cid 可以換：FXF＝金融期、EXF＝電子期（主網站指數列用；期交所 MIS 的代號不是 TF／TE）"""
     try:
         rows = [x for x in ((j.get("RtData") or {}).get("QuoteList") or [])
-                if str(x.get("SymbolID", "")).startswith(cid) and str(x.get("SymbolID", "")).endswith("-F")]
+                if str(x.get("SymbolID", "")).startswith(cid) and str(x.get("SymbolID", ""))[-2:] in ("-F", "-M")]   # B175：夜盤是 -M（以前只認 -F，夜盤官方報價從來沒用到）
         f = lambda x, k: float(x[k]) if str(x.get(k) or "").strip() not in ("", "0", "0.00") else None   # noqa: E731
         rows = [x for x in rows if f(x, "CLastPrice")]
         if not rows:
@@ -332,6 +332,8 @@ def parse_taifex_quote(j: dict, cid: str = "TXF") -> Optional[dict]:
         x = max(rows, key=lambda r: f(r, "CTotalVolume") or 0)
         d, t = str(x.get("CDate") or ""), str(x.get("CTime") or "").zfill(6)
         ts = int(datetime.strptime(d + t, "%Y%m%d%H%M%S").replace(tzinfo=TW).timestamp())
+        if str(x.get("SymbolID", "")).endswith("-M") and t < "060000":   # B175：夜盤過午夜，期交所日期還是開盤那天（12/11 00:28 標 20261210）
+            ts += 86400
         p = f(x, "CLastPrice")
         return {"price": p, "ref": f(x, "CRefPrice"), "chg": f(x, "CDiff"), "high": f(x, "CHighPrice"), "low": f(x, "CLowPrice"),
                 "open": f(x, "COpenPrice"), "ts": ts, "month": x.get("DispCName")}
