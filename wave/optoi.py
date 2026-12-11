@@ -22,6 +22,19 @@ MIN_OI = 1000
 KEEP_DAYS = 10
 
 
+def _ymd(x: str) -> str:
+    """日期欄位統一成 YYYY-MM-DD：2026/12/10、2026-12-10、20261210、民國 1151210 都接受；看不懂回空字串"""
+    x = x.strip()
+    p = [q for q in x.replace("-", "/").split("/") if q]
+    if len(p) == 3 and all(q.isdigit() for q in p):
+        y = int(p[0]) + (1911 if len(p[0]) <= 3 else 0)
+        return f"{y:04d}-{int(p[1]):02d}-{int(p[2]):02d}"
+    if x.isdigit() and len(x) in (7, 8):
+        y = int(x[:-4]) + (1911 if len(x) == 7 else 0)
+        return f"{y:04d}-{x[-4:-2]}-{x[-2:]}"
+    return ""
+
+
 def parse(text: str) -> dict:
     """optDataDown 的 CSV（已解碼）→ {交易日 'YYYY-MM-DD': {到期別: {"due": 'YYYY-MM-DD', "put": {履約價: 口}, "call": {…}}}}。只用一般交易時段"""
     out: dict = {}
@@ -46,9 +59,11 @@ def parse(text: str) -> dict:
             k = int(float(r[ix["履約價"]]))
         except ValueError:
             continue
-        d = r[ix["交易日期"]].strip().replace("/", "-")
+        d = _ymd(r[ix["交易日期"]])
         exp = r[ix["到期月份(週別)"]].strip()
-        due = r[idue].strip().replace("/", "-") if idue is not None and idue < len(r) else ""
+        due = _ymd(r[idue]) if idue is not None and idue < len(r) else ""
+        if not d:
+            continue
         side = "put" if "賣" in r[ix["買賣權"]] else "call"
         c = out.setdefault(d, {}).setdefault(exp, {"due": due, "put": {}, "call": {}})
         c[side][k] = int(oi)
@@ -109,7 +124,7 @@ def update(now: Optional[datetime] = None, post=None, path: Optional[str] = None
 
 
 def _label(code: str, due: str) -> str:
-    md = f"{int(due[5:7])}/{int(due[8:10])}" if len(due) >= 10 else due
+    md = f"{int(due[5:7])}/{int(due[8:10])}" if len(due) == 10 and due[5:7].isdigit() and due[8:10].isdigit() else due
     if len(code) == 6:
         return f"月選（{md} 結算）"
     kind = "週五選" if "F" in code[6:] else "週三選" if "W" in code[6:] else "週選"
@@ -123,7 +138,7 @@ def walls(snapshot: dict, price: float, min_oi: int = MIN_OI, win: float = 0.08)
     if not snapshot:
         return None
     d = max(snapshot)
-    cons = [(code, c) for code, c in snapshot[d].items() if c.get("due", "") > d]
+    cons = [(code, c) for code, c in snapshot[d].items() if len(c.get("due", "")) == 10 and c["due"] > d]
     if not cons:
         return None
     cons.sort(key=lambda x: (x[1]["due"], len(x[0])))

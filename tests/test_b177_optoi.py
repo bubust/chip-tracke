@@ -30,6 +30,14 @@ def test_parse_keeps_regular_session_only():
     assert s["2026-12-10"]["202612"]["due"] == "2026-12-16"
 
 
+def test_parse_date_formats():
+    for d, due in (("20261210", "20261211"), ("115/12/10", "115/12/11"), ("2026-12-10", "2026-12-11")):
+        s = OI.parse("\n".join([HD, row("202612F2", 36500, "賣權", 1016, due=due, d=d)]))
+        assert s["2026-12-10"]["202612F2"]["due"] == "2026-12-11"
+    s = OI.parse("\n".join([HD, row("202612F2", 36500, "賣權", 1016, due="")]))
+    assert OI.walls(s, 36700) is None                                  # 沒有到期日就不挑（不會把結算掉的算進來）
+
+
 def test_parse_bad_text():
     assert OI.parse("") == {} and OI.parse("a,b,c\n1,2,3") == {}
 
