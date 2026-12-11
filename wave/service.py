@@ -1061,7 +1061,7 @@ def _full_from(waves: dict, sm: dict, big: list) -> Optional[float]:
 
 ENG_TF = {                                                            # B132 每個週期挑那個級數的引擎線（看 note）
     "1wk": ("週線轉折", "母級", "三段", "重疊線（第 1 段終點）", "等幅", "第 3 小段"),
-    "1d": ("日線轉折", "重疊線（第 1 段終點）", "最後一段", "三段", "反向段 ", "等幅", "日線 ", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "第 3 小段", "大一級第 4 段", "B-b", "C-3"),
+    "1d": ("日線轉折", "重疊線（第 1 段終點）", "最後一段", "三段", "反向段 ", "等幅", "日線 ", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "第 3 小段", "大一級第 4 段", "B-b", "C-3", "B-b-c"),
     "60m": ("60 分", "起推底座", "箱", "出箱門", "結構底線", "套牢區", "小段", "大的高點", "擴張平台"),
     "30m": ("15 分轉折", "60 分 5T", "60 分 12T", "60 分 0.236", "起推底座", "出箱門", "結構底線", "擴張平台"),
     "15m": ("15 分轉折", "60 分 5T", "60 分 12T", "60 分 0.236", "起推底座", "出箱門", "結構底線", "擴張平台"),
@@ -1087,7 +1087,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         return idx.get(nxt, len(dates) - 1)
     d60 = [di(b["time"]) for b in b60]
     b30_ = [b for b in ch.get("i30") or [] if not b.get("partial")]
-    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=8,
+    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=9,
                     b30=b30_ or None)
     lv = out["levels"]
     st, alt = out["st"], out.get("alt")
@@ -1135,7 +1135,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         txt += f"；換組：{alt['T']['p']:,.0f}→{alt['L1']['p']:,.0f}→{alt['H2']['p']:,.0f}→{alt['X']['p']:,.0f} 也自己走出三段，另外算一份"
     return {"text": txt, "by_tf": by_tf, "n": len(lv), "plans": plans, "texts": texts,
             "st": None if not st else {k: st[k]["p"] for k in ("T", "L1", "H2", "X")} | {"d": st["d"], "rb": st["rb"]},
-            "note": "引擎只看轉折自己算（R0～R14）。列的是它算出的結構線（重疊線、牆、箱體、底座、母級）＋現價上下各 3 條最近的；挑哪幾條最重要還不會（B132 △）；判方向回測跟亂猜差不多 △"}
+            "note": "引擎只看轉折自己算（R0～R15）。列的是它算出的結構線（重疊線、牆、箱體、底座、母級）＋現價上下各 3 條最近的；挑哪幾條最重要還不會（B132 △）；判方向回測跟亂猜差不多 △"}
 
 
 def _pv15_full(snap: Optional[dict]) -> list:
@@ -1330,6 +1330,20 @@ def _tiers_inputs(big: list, n60: dict, P: dict, sm: dict, a60: Optional[dict]):
             yield bg, pv[k:]
 
 
+def _bb_sub(waves: dict, ext: float) -> Optional[dict]:
+    """B176 她 12/11：B-b 內部——60 分轉折裡 ext（42,587）之後第一個低點＝B-b-a、再下一個高點＝B-b-b（含暫定轉折）"""
+    w60 = waves.get("intra") or {}
+    p60 = [{"p": float(q["p"]), "t": q["t"]} for q in w60.get("pivots") or []]
+    if w60.get("tentative"):
+        p60.append({"p": float(w60["tentative"]["p"]), "t": w60["tentative"]["t"]})
+    kx = max((k for k, q in enumerate(p60) if q["t"] == "H" and abs(q["p"] - ext) <= 0.0005 * ext), default=None)
+    if kx is None:
+        return None
+    ka = next((k for k in range(kx + 1, len(p60)) if p60[k]["t"] == "L"), None)
+    kb = next((k for k in range((ka or len(p60)) + 1, len(p60)) if p60[k]["t"] == "H"), None) if ka is not None else None
+    return {"a": p60[ka]["p"], "b": p60[kb]["p"] if kb is not None else None} if ka is not None else None
+
+
 def _tiers_rank(t: Optional[dict]) -> int:
     """B110：幾組都算得出來時挑哪一組——有她的「大中小／5-2」的（3）＞有初推小 5 段的（2）＞其他（1）"""
     if not t:
@@ -1420,14 +1434,14 @@ def _tiers(snap: dict, waves: dict, closes, price: float, a60: Optional[dict] = 
                 t = x
                 break
     bb = None
-    if not fr and _tiers_rank(t) < 3:                                 # B163 她 12/8：往上三段走完後壓回＝日線 B-b 震盪 vs C-3
+    if not fr:                                                        # B163 她 12/8：往上三段走完後壓回＝日線 B-b 震盪 vs C-3（B176：她最新的看法優先，不管舊樣板排名）
         mid = list((waves.get("mid") or {}).get("pivots") or [])
         for x in [t] + [c for c in cands if c is not t]:
             try:
                 T_ = float(x["big"]["T"])
                 k = max((j for j, q in enumerate(mid) if q["t"] == "L" and abs(float(q["p"]) / T_ - 1) < 1e-6), default=None)
                 pl = [float(q["p"]) for q in (mid[:k] if k is not None else []) if q["t"] == "L"]
-                bb = SW.bb_frame(x, price, pl[-1] if pl else None)
+                bb = SW.bb_frame(x, price, pl[-1] if pl else None, sub=_bb_sub(waves, float(x["big"]["ext"])))
             except Exception as e:     # noqa: BLE001
                 log.warning(f"[wave] B-b 雙軌失敗：{e}")
                 bb = None

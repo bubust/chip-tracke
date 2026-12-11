@@ -203,6 +203,29 @@ def abc_pull(st: Optional[dict], alt: Optional[dict], price: float, base: Option
             "relief": round(relief, 2), "c3": T, "back": round(back / span, 3), "state": state}
 
 
+def abc_sub(ab: dict, piv: list, price: float) -> Optional[dict]:
+    """B176 R15 B-b 內部 a-b-c（她 12/11「追蹤 B-b-c」；純函式）：反向段的頂 X（42,587）之後第一個反向的轉折＝B-b-a（38,281），
+    再下一個＝B-b-b（39,736，要比 X 低）；現價穿過 a＝B-b-c 進行中。量度：B-b-c＝0.618／1 倍 B-b-a（從 b 量）。piv＝60 分轉折（含暫定）"""
+    if not piv:
+        return None
+    s, X = ab["d"], ab["X"]
+    tx, ta = ("H", "L") if s > 0 else ("L", "H")
+    kx = max((k for k, q in enumerate(piv) if q["t"] == tx and abs(q["p"] - X) <= 0.0005 * abs(X)), default=None)
+    if kx is None:
+        return None
+    ka = next((k for k in range(kx + 1, len(piv)) if piv[k]["t"] == ta), None)
+    if ka is None:
+        return None
+    a = float(piv[ka]["p"])
+    kb = next((k for k in range(ka + 1, len(piv)) if piv[k]["t"] == tx), None)
+    out = {"a": a, "b": None, "c618": None, "c100": None, "broke": s * (price - a) < 0}
+    if kb is not None and s * (X - piv[kb]["p"]) > 0:
+        b = float(piv[kb]["p"])
+        leg = abs(X - a)
+        out.update(b=b, c618=round(b - s * 0.618 * leg, 2), c100=round(b - s * leg, 2))
+    return out
+
+
 def abc_text(ab: Optional[dict], price: float) -> str:
     if not ab:
         return ""
@@ -217,7 +240,17 @@ def abc_text(ab: Optional[dict], price: float) -> str:
     path = f"{f(ab['T'])}→{f(ab['A'])}→{f(ab['B'])}→{f(ab['X'])}" if ab.get("A") else f"{f(ab['T'])}→{f(ab['X'])}（中間 {f(ab['B'])} 起漲）"
     return (f"{path} 三段走完＝小 A 段，{f(ab['X'])} 起當 B-b {dn}（a-b-c 反覆震盪），"
             f"另一種看法＝主結構的 C-3 往 {f(ab['c3'])}；核心區 {f(ab['z5'])}～{f(ab['z618'])}（頸線 {f(ab['neck'])}），"
-            f"{brk}底線 {f(ab['base'])}＋{rec} {f(ab['neck'])}＝C-3，回到 {f(ab['relief'])}＝C-3 威脅大降；現在{now}（R14 △）")
+            f"{brk}底線 {f(ab['base'])}＋{rec} {f(ab['neck'])}＝C-3，回到 {f(ab['relief'])}＝C-3 威脅大降；現在{now}（R14 △）" + _sub_text(ab, f))
+
+
+def _sub_text(ab: dict, f) -> str:
+    sb = ab.get("sub")
+    if not sb:
+        return ""
+    if sb.get("b") is None:
+        return f"；B-b 內部：a {f(ab['X'])}→{f(sb['a'])} 走完、等 b 反彈（R15 △）"
+    return (f"；B-b 內部：a {f(ab['X'])}→{f(sb['a'])}、b →{f(sb['b'])}、c " + ("進行中（已穿過 a " + f(sb['a']) + "）" if sb["broke"] else "還沒穿過 a " + f(sb['a']))
+            + f"，c＝0.618／1 倍 a＝{f(sb['c618'])}／{f(sb['c100'])}（R15 △）")
 
 
 def abc_scen(ab: dict, price: float) -> list:
@@ -305,7 +338,8 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
     v＝5：B142 R11 大中小（b30＝30 分 K：這一段併成五段，看推升是不是一段比一段短）；
     v＝6：B145 R12 擴張平台（60 分 T→A→B 穿頭→C 破底＝(4) 結束候選；大中小遇到穿頭改用 T 之前的回檔）；
     v＝7：B148 R12 平台走完後還認得（右腳）、R13 級數歸屬（回落 < 第 2 段一半或重疊＝還在這一段裡面）；
-    v＝8：B163 R14 三段走完後的壓回（換組三段跟主結構反向、壓回 ≥ 0.236＝B-b vs C-3）。
+    v＝8：B163 R14 三段走完後的壓回（換組三段跟主結構反向、壓回 ≥ 0.236＝B-b vs C-3）；
+    v＝9：B176 R15 B-b 內部 a-b-c（60 分轉折：X 之後第一個反向轉折＝a、再下一個＝b；B-b-c＝0.618／1 倍 a）。
     回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構, bms: 大中小, flats: 擴張平台}"""
     out = []
     bms = []
@@ -365,6 +399,7 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
             add(q["p"], "R0", "母級轉折")
     for n in (5, 10, 12, 20, 60):
         add(_ma(np.r_[d_c[:-1], price], n), "R5", f"日線 {n}T")
+    s6: list = []
     if b60 and len(b60) >= 30:
         h6, l6, c6 = (np.array([b[k] for b in b60], dtype=float) for k in ("high", "low", "close"))
         from . import intraday as I
@@ -506,6 +541,14 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
             add(ab_["z618"], "R14", "B-b 核心區 0.618")
             add(ab_["base"], "R14", "B-b 底線（破了＋站不回頸線＝C-3）")
             add(ab_["relief"], "R14", "C-3 降溫線")
+            if v >= 9:                                                # B176 R15 B-b 內部 a-b-c（她 12/11）
+                sb_ = abc_sub(ab_, s6, float(price))
+                if sb_:
+                    ab_["sub"] = sb_
+                    add(sb_["a"], "R15", "B-b-a 低點（穿過＝B-b-c 進行中）")
+                    if sb_.get("c618") is not None:
+                        add(sb_["c618"], "R15", "B-b-c＝0.618 倍 B-b-a")
+                        add(sb_["c100"], "R15", "B-b-c＝1 倍 B-b-a")
             abcs.append(ab_)
     return {"levels": out, "st": st, "alt": alt, "m": m, "bms": bms, "flats": flats, "grps": grps, "abcs": abcs}
 
@@ -614,7 +657,7 @@ def describe(st: Optional[dict], price: float, lv: Optional[list] = None, bms: O
                     extra += f"（刺破底線到 {f(r7['刺破最低'])} 又站回）"
         elif r6:
             extra = f"；起推底座 {f(r6[-1])}"
-    bt = bms_text((bms or [None])[0], price) if bms else ""
+    bt = bms_text((bms or [None])[0], price) if bms and not abcs else ""   # B176：三段走完後的壓回（R14）成立，舊的大中小那句已經過時，不列
     ft = flat_text((flats or [None])[0], price) if flats else ""
     gt = grp_text((grps or [None])[0]) if grps else ""
     return head + f"；現在 {f(price)}，" + pos + extra + (f"；{bt}" if bt else "") + (f"；{ft}" if ft else "") + (f"；{gt}" if gt else "")
