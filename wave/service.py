@@ -1758,6 +1758,13 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         if tw_px:
             snap["basis"] = {"pts": _f(price - tw_px, 0), "pct": _pct(price, tw_px), "twii": _f(tw_px), "when": tw_when,
                              "label": "正價差" if price > tw_px else "逆價差"}
+    try:                                                   # B177 台指選擇權未平倉：最近結算合約的千口地板／天花板（加權、台指期都放）
+        from . import optoi as OI
+        ow = OI.walls(OI.load(), price)
+        if ow:
+            snap["optoi"] = ow
+    except Exception as e:     # noqa: BLE001
+        log.info(f"[wave] 選擇權未平倉：{e}")
     snap["scenario"] = _scenario(an, lv, price, fc)
     # B79 她的「日線定位」寫法（母尺、防守區、鐵律底線、威脅版本）
     snap["positioning"] = {tf: NE.positioning(waves.get(dg, {}).get("primary"), waves.get(dg, {}).get("alternate"), price, nm)
