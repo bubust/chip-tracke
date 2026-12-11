@@ -1,0 +1,3 @@
+/regime/ 200 len=77320 b178=True wv-list=True heroHtml=False ap-row=False
+/regime/static/wave.js?v=20261211b178 200 len=151371 b178=False wv-list=True heroHtml=True ap-row=True
+/regime/static/apple.css?v=20261211b178 200 len=17588 b178=False wv-list=False heroHtml=False ap-row=True
