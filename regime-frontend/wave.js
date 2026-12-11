@@ -45,6 +45,10 @@
   if (!['TWII', 'TX'].includes(st.sym)) st.sym = 'TWII';
   if (!TABS.includes(st.tab)) st.tab = 'chart';           // 存的值不對 → 圖表（審查 R3 Groq S2）
   const T_ = () => TF[st.tf];
+  // B178 一列一件事（Apple 設定頁式）：點開的列記住（每 2 分鐘重畫、換週期、下次打開都還開著）
+  const OPEN = new Set(String(lsGet('wv_open', '')).split(',').filter(Boolean));
+  const isOpen = k => OPEN.has(k);
+  const apRow = (k, ic, t, v, body) => `<details class="ap-row" data-row="${k}"${OPEN.has(k) ? ' open' : ''}><summary><span class="ap-ri">${ic}</span><span class="ap-rt">${t}</span><span class="ap-rv">${v || ''}</span></summary><div class="ap-rb">${body}</div></details>`;
   // 進階「自己選級數」只影響日 K／週 K（分 K 一律用自己的級數）
   const deg = () => T_().intra || st.degSel === 'auto' ? T_().wv : st.degSel;
   const intraIv = () => T_().intra;
@@ -191,7 +195,8 @@
     renderForecast();
     renderContext();
     renderResearch();
-    if (st.tab === 'chart') drawChart();
+    if (isOpen('chart')) drawChart();                                  // B178 列收著就先不畫（量不到寬度）
+    rowPreviews();
   }
 
   // B108 價格和更新時間：盤中每 15 秒問一次即時報價（輕量），寫清楚是幾點的價、幾秒前；波浪和價位照舊每 2 分鐘重算
@@ -223,8 +228,8 @@
     }
     if (S.asof.stale) asof += ` <span class="wv-badge">⚠ ${esc(S.asof.stale_reason || '資料過期')}</span>`;
     if ((S.problems || []).length) asof += ` <span class="wv-badge" title="${esc(S.problems.map(p => p.src + ' 連續失敗 ' + p.fails + ' 次').join('、'))}">⚠ ${S.problems.length} 個資料來源有問題</span>`;
-    if (sess) asof += `<div class="wv-upd">價格每 15 秒更新；波浪、價位每 2 分鐘重算（上次 ${esc(String(S.generated || '').slice(11, 19))}）</div>`;
     $('wv-asof').innerHTML = asof;
+    $('wv-asof').title = sess ? `價格每 15 秒更新；波浪、價位每 2 分鐘重算（上次 ${String(S.generated || '').slice(11, 19)}）` : '';   // B178 說明收進滑過提示
     tickAgo();
   }
   function tickAgo() {
@@ -384,18 +389,44 @@
         ${exitSteps(su)}</details>`;
   }
 
-  // B177 台指選擇權未平倉（她 12/11「36,600～36,500 是破千口結算的地板」）：最近結算合約的千口 Put＝地板、千口 Call＝天花板（△）
-  function optText() {
-    const w = S && S.optoi;
-    if (!w || !(w.contracts || []).length) return '';
-    return w.contracts.map(c => `${c.label}：${c.floor ? `地板 Put ${fmt(c.floor.k, 0)}（${fmt(c.floor.oi, 0)} 口）` : '下方沒有千口 Put'}、${c.ceiling ? `天花板 Call ${fmt(c.ceiling.k, 0)}（${fmt(c.ceiling.oi, 0)} 口）` : '上方沒有千口 Call'}`).join('；');
+  // B178 頂部一眼看懂（加權、台指期同一個樣子）：在哪裡（大標題＋一句）、三個價位、現在怎麼做一行、三個小膠囊（選擇權／持股／量）
+  function apStat(k, it, c) {
+    return !it || num(it.price) == null ? '' : `<div class="ap-stat ${c}"><div class="ap-k">${k}</div><div class="ap-v">${fmt(it.price, 0)}</div>
+        <div class="ap-c">${esc(it.name || '')}${num(it.dist_pct) != null ? `<span>${it.dist_pct > 0 ? '+' : ''}${(+it.dist_pct).toFixed(1)}%</span>` : ''}</div>${it.act ? `<div class="ap-c2">${esc(it.act)}</div>` : ''}</div>`;
   }
-  function optHtml() {
+  function volPv(tf) {
+    const vx = volOf(tf);
+    if (!vx || !vx.ok || !vx.has_vol) return '';
+    const x = vx.partial && num(vx.partial.rv) != null ? vx.partial : vx.last && num(vx.last.rv) != null ? vx.last : null;
+    return x ? `${x.rv.toFixed(1)} 倍・${x.label || ''}` : '';
+  }
+  function heroChips() {
+    const out = [];
+    const c0 = ((S.optoi || {}).contracts || [])[0];
+    if (c0) out.push(['opt', '🧱', `地板 ${c0.floor ? fmt(c0.floor.k, 0) : '—'}・天花板 ${c0.ceiling ? fmt(c0.ceiling.k, 0) : '—'}`, `選擇權未平倉 ${c0.label}（千口 Put／Call，△）`]);
+    const rg = (S.advice || {}).ok ? (S.advice.range || {}) : null;
+    if (rg && rg.lo != null) out.push(['do', '💼', `持股 ${rg.lo}～${rg.hi}%`, (rg.why || []).join('；')]);
+    const vp = volPv(st.tf);
+    if (vp) out.push(['vol', '🔋', `量 ${vp}`, '這個週期的量是平常同時段的幾倍']);
+    return out.length ? `<div class="ap-chips">${out.map(([k, ic, t, ti]) => `<button type="button" class="ap-chip" data-open-row="${k}" title="${esc(ti)}">${ic} ${esc(t)}</button>`).join('')}</div>` : '';
+  }
+  function heroHtml(o) {
+    return `<div class="ap-hero">
+        <div class="ap-eyebrow">${esc(o.eyebrow)}</div>
+        <h1 class="ap-h1">${esc(o.title)}</h1>
+        ${o.lead ? `<p class="ap-lead">${esc(o.lead)}</p>` : ''}
+        <div class="ap-stats">${(o.stats || []).map(([k, it, c]) => apStat(k, it, c)).join('')}</div>
+        ${o.act ? `<div class="ap-act" data-open-row="do"><span class="ap-act-k">現在怎麼做</span><div class="ap-act-v">${o.act}</div></div>` : ''}
+        ${heroChips()}${o.sig || ''}</div>`;
+  }
+
+  // B177 台指選擇權未平倉（她 12/11「36,600～36,500 是破千口結算的地板」）：最近結算合約的千口 Put＝地板、千口 Call＝天花板（△）
+  function optHtml(bare) {
     const w = S && S.optoi;
     if (!w || !(w.contracts || []).length) return '';
     const it = c => `<div class="ap-opt-c"><b>${esc(c.label)}</b><span>${c.floor ? `地板 <em class="dn">Put ${fmt(c.floor.k, 0)}</em> <small>${fmt(c.floor.oi, 0)} 口</small>` : '<small>下方沒有千口 Put</small>'}</span>`
       + `<span>${c.ceiling ? `天花板 <em class="up">Call ${fmt(c.ceiling.k, 0)}</em> <small>${fmt(c.ceiling.oi, 0)} 口</small>` : '<small>上方沒有千口 Call</small>'}</span></div>`;
-    return `<div class="ap-opt" title="${esc(w.note || '')}"><div class="ap-opt-h">🧱 選擇權未平倉 <small>${esc(String(w.date || '').slice(5).replace('-', '/'))} 收盤・千口＝≥${fmt(w.min_oi, 0)} 口・△</small></div>${w.contracts.map(it).join('')}</div>`;
+    return `<div class="ap-opt" title="${esc(w.note || '')}"><div class="ap-opt-h">${bare ? '' : '🧱 選擇權未平倉 '}<small>${esc(String(w.date || '').slice(5).replace('-', '/'))} 收盤・千口＝≥${fmt(w.min_oi, 0)} 口・△</small></div>${w.contracts.map(it).join('')}</div>`;
   }
 
   function renderSummary() {
@@ -450,7 +481,6 @@
       const risks = (a.risks || []).slice(0, 2);
       if (risks.length) lines.push(['⚠ 風險', esc(risks.join('；')), 'mh']);      // 手機先收起來（籌碼分頁有完整的）
     }
-    if (optText()) lines.push(['🧱 選擇權', esc(optText())]);          // B177
     const pr = panelData && panelData.result, mo = pr && pr.moderator;
     if (mo && mo.summary) {
       const sc = /多/.test(mo.stance || '') ? 'var(--up)' : /空/.test(mo.stance || '') ? 'var(--down)' : 'var(--muted)';
@@ -484,40 +514,46 @@
     const sysBox = !hc ? '' : `<details class="wv-who"><summary>她的方法怎麼來的、系統自己的數浪（${esc(T.name)}：${esc((nz && nz.ok && nz.primary && nz.primary.path) || (p && p.title) || '—')}）</summary>
         <div class="wv-sub">${esc(hc.method || '')}</div>
         <div class="wv-sub" style="margin-top:6px"><b>系統數浪</b>　${head}<br>${sub.join('<br>')}${sl ? `<br><b>系統價位梯的試單</b>　${sl}` : ''}</div></details>`;
-    const tl = top.her ? ['⬆ 上方', '⬇ 下方', '🔁 改判線'] : null;
-    const tvm = hc && (hc.tfs || {})[st.tf];
-    const mm = hc && (tvm ? tvm.map : hc.map) ? motherMap(tvm ? tvm.map : hc.map) : '';
-    const herText = mm ? `<details class="wv-who mm-text"><summary>📖 文字說明（現在位階、怎麼做、出場、改判）</summary>${herTop}${herPlay}</details>` : '';
-    $('wv-sum').innerHTML = `
-      ${mm ? mm : hc ? herTop : `<div class="wv-head">${head}</div>
-      <div class="wv-sub">${sub.join('<br>')}</div>`}
-      ${intraNote}
-      ${hc ? `<div class="wv-tiles${top.stop ? '' : ' two'}">${tileHtml(tl[0], top.up, 'var(--up)')}${tileHtml(tl[1], top.down, 'var(--down)')}${top.stop ? tileHtml(tl[2], top.stop, 'var(--warn)') : ''}</div>${mm ? sigBox + herText : herPlay}${sysBox}` : ''}
-      <div class="wv-tiles${top.stop ? '' : ' two'}"${hc ? ' style="display:none"' : ''}>
-        ${tileHtml(top.stop_same === 'up' ? '⬆ 上方關鍵（也是停損）' : '⬆ 上方關鍵', top.up, 'var(--up)')}
-        ${tileHtml(top.stop_same === 'down' ? '⬇ 下方關鍵（也是停損）' : '⬇ 下方關鍵', top.down, 'var(--down)')}
-        ${top.stop ? tileHtml(top.stop_src === 'setup' ? '🛑 多空線（試單停損）' : top.stop_pos === 'before' ? (top.stop_same === 'down' ? '⬇ 途中先遇到' : '⬆ 途中先遇到')
-                   : top.stop_same === 'down' ? '⬇⬇ 跌破後再看' : top.stop_same === 'up' ? '⬆⬆ 站上後再看' : '🛑 停損（轉折點）', top.stop,
-                   top.stop_same === 'down' ? 'var(--down)' : top.stop_same === 'up' ? 'var(--up)' : 'var(--warn)') : ''}
-      </div>
-      <div class="wv-lines">${lines.map(([k, v, c]) => `<span class="k${c ? ' ' + c : ''}">${k}</span><span${c ? ` class="${c}"` : ''}>${v}</span>`).join('')}</div>
-      ${lines.some(x => x[2]) ? '<button type="button" class="wv-more-btn">更多（風險、AI）▾</button>' : ''}`;
     const V = hc && hc.views ? (hc.views[st.tf] || hc.views['1d']) : null;
     const hero = $('wv-hero');
-    if (V) { const tp = threeParts(V, T, hc, lines, sysBox); $('wv-sum').innerHTML = tp.body + intraNote; if (hero) hero.innerHTML = tp.hero; }   // B127 三段 → B165 Apple 風格
-    else if (hero) hero.innerHTML = '';
-    $('wv-root').classList.toggle('ap-on', !!V);                       // B165 台指期（有她的卡）：隱藏重複的價位梯、舊劇本分頁
+    $('wv-sum-h').textContent = `這個週期・${S.sym === 'TX' ? '台指期' : '加權指數'} ${T.name}`;
+    let rows;
+    if (V) { const tp = threeParts(V, T, hc, lines, sysBox, intraNote); rows = tp.rows; hero.innerHTML = tp.hero; }   // B127 三段 → B165 Apple 風格 → B178 列
+    else {
+      // 加權（沒有她的卡）：系統數浪＋價位梯挑的三個價位，跟台指期同一個樣子
+      const stopLab = !top.stop ? '' : top.stop_src === 'setup' ? '多空線' : top.stop_pos === 'before' ? '途中先遇到'
+        : top.stop_same === 'down' ? '跌破後再看' : top.stop_same === 'up' ? '站上後再看' : '停損';
+      const ttl = nz && nz.ok && nz.primary ? `${nz.primary.path}・${trendTxt(nz.primary, nz)}` : p ? p.title : '結構不清楚，看價位梯就好';
+      const lead = nz && nz.ok && nz.primary ? lastSeg(nz.primary.text || '') : p ? p.meaning : '';
+      const act = sl || (a.ok ? `建議持股 ${esc(rg.lo)}～${esc(rg.hi)}%：${esc(String(a.headline || '').replace(/^建議持股[^：]*：/, ''))}` : '');
+      hero.innerHTML = heroHtml({ eyebrow: `${S.sym === 'TX' ? '台指期' : '加權指數'}・${T.name}・系統數浪`, title: ttl, lead,
+        stats: [[top.stop_same === 'up' ? '上方（也是停損）' : '上方', top.up, 'up'], [top.stop_same === 'down' ? '下方（也是停損）' : '下方', top.down, 'dn'], [stopLab, top.stop, top.stop_same === 'down' ? 'dn' : top.stop_same === 'up' ? 'up' : 'st']],
+        act });
+      const pv = sl ? (/試多/.test(sl) ? '試多' : /試空/.test(sl) ? '試空' : /減碼/.test(sl) ? '減碼' : '') : '';
+      rows = [
+        apRow('do', '🎯', '怎麼進出場', `${pv}${pv && a.ok ? '・' : ''}${a.ok ? `持股 ${esc(rg.lo)}～${esc(rg.hi)}%` : ''}`,
+          `<div class="wv-lines">${lines.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('')}</div>`),
+        optRow(),
+        apRow('wave', '🌊', '數浪細節', esc(nz && nz.ok && nz.primary ? nz.primary.path : p ? p.title : ''),
+          `<div class="wv-head">${head}</div><div class="wv-sub">${sub.join('<br>')}</div>${intraNote}`),
+      ];
+    }
+    $('wv-sum').innerHTML = rows.filter(Boolean).join('');
+    $('wv-root').classList.toggle('ap-on', !!V);                       // B165 台指期（有她的卡）：隱藏重複的價位梯
+    $('wv-rt-chart').textContent = V ? '進階 K 線圖' : 'K 線圖與價位梯';
+    $('wv-rt-plan').textContent = V ? '舊的劇本細節（11 月版本樹）' : '劇本：版本樹、如果…就…';
+    $('wv-rv-vol').textContent = volPv(tf);
     const hiLite = (pv, on) => { $('wv-sum').querySelectorAll(`[data-p="${pv}"]`).forEach(e => e.classList.toggle('hi', on)); ckHi(pv, on); };
     $('wv-sum').querySelectorAll('.cmp-tbl tr[data-p], .ck-svg .lv-g').forEach(x => {
       x.addEventListener('mouseenter', () => hiLite(x.dataset.p, true));
       x.addEventListener('mouseleave', () => hiLite(x.dataset.p, false));
       x.addEventListener('click', () => { const on = !x.classList.contains('hi'); $('wv-sum').querySelectorAll('.hi[data-p]').forEach(e => hiLite(e.dataset.p, false)); if (on) hiLite(x.dataset.p, true); });
     });
-    if (V) drawCk();                                                   // B144 可縮放、移動的 K 線（載不到 CDN 就留 SVG）
-    $('wv-sum').querySelectorAll('[data-goto-tab]').forEach(x => x.onclick = () => setTab(x.dataset.gotoTab));
-    $('wv-sum').querySelectorAll('.wv-tile').forEach(x => x.onclick = () => x.classList.toggle('open'));   // 手機：點開看完整說明
-    const mb = $('wv-sum').querySelector('.wv-more-btn');
-    if (mb) mb.onclick = () => { const on = $('wv-sum').classList.toggle('more'); mb.textContent = on ? '收起 ▴' : '更多（風險、AI）▾'; };
+    if (V && isOpen('ck')) drawCk();                                   // B144 可縮放、移動的 K 線（列收著就先不畫，點開才畫）
+  }
+  function optRow() {                                                  // B177 → B178 選擇權未平倉一列
+    const c0 = ((S.optoi || {}).contracts || [])[0];
+    return c0 ? apRow('opt', '🧱', '選擇權未平倉', `地板 ${c0.floor ? fmt(c0.floor.k, 0) : '—'}・天花板 ${c0.ceiling ? fmt(c0.ceiling.k, 0) : '—'}`, optHtml(true) + `<div class="wv-dim" style="margin-top:8px">${esc(S.optoi.note || '')}</div>`) : '';
   }
 
   // B143 用戶 12/02「想要看到 K 線圖，比較好對照位置」：① 的價位梯旁邊畫這個週期的 K 線，價位梯每一列畫成一條橫線
@@ -697,7 +733,7 @@
   }
 
   // B127 用戶 11/25「版面太複雜，請優化」：① 現在位置、怎麼進出場 ② 可能劇本 ③ 圖跟詳細解說——三段都跟著週期換
-  function threeParts(V, T, hc, lines, sysBox) {
+  function threeParts(V, T, hc, lines, sysBox, intraNote) {
     const lab = t => { const k = String(t).indexOf('：'); return k > 0 && k <= 12 ? `<b class="lab">${esc(t.slice(0, k))}</b>：${esc(t.slice(k + 1))}` : esc(t); };
     const tl = V.tiles || {};
     const sg = hc.signal;
@@ -793,14 +829,10 @@
     // B165 用戶 12/8「比較 Apple 官網的風格、功能重疊的合在一起」：頂部大標題＋三個大數字；一個區塊一件事；她 vs 引擎並排比較；
     // 原本的 ③（母圖＋詳細解說）併進「兩種看法」，詳細解說收進最下面
     const symName = S.sym === 'TX' ? '台指期' : '加權指數';
-    const stat = (k, it, c) => !it || num(it.price) == null ? '' : `<div class="ap-stat ${c}"><div class="ap-k">${k}</div><div class="ap-v">${fmt(it.price, 0)}</div>
-        <div class="ap-c">${esc(it.name || '')}${num(it.dist_pct) != null ? `<span>${it.dist_pct > 0 ? '+' : ''}${(+it.dist_pct).toFixed(1)}%</span>` : ''}</div>${it.act ? `<div class="ap-c2">${esc(it.act)}</div>` : ''}</div>`;
-    const hero = `<div class="ap-hero">
-        <div class="ap-eyebrow">${esc(symName)}・${esc(T.name)}・她的數法 vs 🤖 引擎</div>
-        <h1 class="ap-h1">${esc(m0.title || hc.shape || V.where || '')}</h1>
-        ${V.where ? `<p class="ap-lead">${esc(V.where)}</p>` : ''}
-        <div class="ap-stats">${stat('上方', tl.up, 'up')}${stat('下方', tl.down, 'dn')}${stat('改判', tl.stop, 'st')}</div>
-        ${optHtml()}${sig}</div>`;
+    const p0 = (V.plays || [])[0];
+    const hero = heroHtml({ eyebrow: `${symName}・${T.name}・她的數法 vs 🤖 引擎`, title: m0.title || hc.shape || V.where || '', lead: V.where || '',
+      stats: [['上方', tl.up, 'up'], ['下方', tl.down, 'dn'], ['改判', tl.stop, 'st']],
+      act: p0 ? `<span class="wv-pt ${esc(p0.k)}">${esc(p0.tag)}</span> ${esc(p0.t)}` : '', sig });
     const card = (v, eng) => `<div class="hv-sc${eng ? ' eng' : ''}${v.now ? ' now' : ''}">
         <div class="hv-sct">${esc(v.title)}${v.now ? ' <span class="mm-nowtag">現在</span>' : ''}</div>
         ${v.tag ? `<div class="hv-sctag">${esc(v.tag)}</div>` : ''}
@@ -812,22 +844,21 @@
     const engCol = !G ? '' : `<div class="ap-col"><div class="ap-colh eng"><span class="hv-new">新</span>🤖 引擎<small>只看轉折自己算 △</small></div>
         ${gtxt ? `<div class="hv-who eng">${esc(gtxt)}</div>` : ''}
         ${gp ? (gp.scen || []).map(v => card(v, true)).join('') + cf(gp.common, gp.fork, true) : ''}</div>`;
-    const sec = (n, eb, h, body, cls) => `<section class="hv ap-sec${cls ? ' ' + cls : ''}"><div class="ap-eyebrow">${n}　${eb}<span class="hv-tf">${esc(T.name)}</span></div><h2 class="ap-h2">${h}</h2>${body}</section>`;
-    const body = [
-      sec('①', '現在怎麼做', '怎麼進出場', `<ul class="wv-plays">${(V.plays || []).map(x => `<li><span class="wv-pt ${esc(x.k)}">${esc(x.tag)}</span>${esc(x.t)}</li>`).join('')}</ul>
+    const gNow = gp && (gp.scen || []).find(v => v.now), hNow = (V.scen || []).find(v => v.now);
+    const rows = [
+      apRow('do', '🎯', '怎麼進出場', p0 ? esc(p0.tag) : '', `<ul class="wv-plays">${(V.plays || []).map(x => `<li><span class="wv-pt ${esc(x.k)}">${esc(x.tag)}</span>${esc(x.t)}</li>`).join('')}</ul>
         ${V.flip ? `<div class="wv-sub hv-flip">${esc(V.flip)}</div>` : ''}`),
-      sec('②', '價位', 'K 線與價位梯', `<div class="hv-grid${ck ? '' : ' one'}">${ckBox}<div class="hv-cmp">${cmp}</div></div>`),
-      sec('③', '可能劇本', '她的看法 vs 引擎', `<div class="ap-cmp${G ? '' : ' one'}">${herCol}${engCol}</div>
+      apRow('ck', '📈', 'K 線與價位梯', `${keep.length} 個價位`, `<div class="hv-grid${ck ? '' : ' one'}">${ckBox}<div class="hv-cmp">${cmp}</div></div>`),
+      apRow('scen', '🧭', '她的看法 vs 引擎', esc([hNow && hNow.title, gNow && '引擎同向'].filter(Boolean)[0] || ''), `<div class="ap-cmp${G ? '' : ' one'}">${herCol}${engCol}</div>
         ${(m.path || []).length ? `<div class="mm ap-map"><div class="mm-title">${esc(m.title || '')}</div><div class="mm-sub">${esc(m.sub || '')}</div>${chart}
           <div class="mm-note">波浪標記皆為候選｜先辨認級數，再等市場裁決（△ 沒有回測）</div></div>` : ''}`),
-      `<section class="hv ap-sec ap-more">
-        ${(V.detail || []).length || (V.when || []).length ? `<details class="wv-who"><summary>完整解說</summary>${(V.when || []).map(x => `<div class="mm-when">${esc(x)}</div>`).join('')}
-          ${(V.detail || []).length ? `<ul class="hv-detail">${V.detail.map(x => `<li>${lab(x)}</li>`).join('')}</ul>` : ''}</details>` : ''}
-        <details class="wv-who"><summary>持股建議、今天、AI、系統自己的數浪</summary>
+      optRow(),
+      apRow('more', '📖', '完整解說・持股・系統數浪', '', `${(V.when || []).map(x => `<div class="mm-when">${esc(x)}</div>`).join('')}
+          ${(V.detail || []).length ? `<ul class="hv-detail">${V.detail.map(x => `<li>${lab(x)}</li>`).join('')}</ul>` : ''}
           <div class="wv-lines more">${other.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('')}</div>
-          <div class="wv-sub">${esc(hc.exit || '')}</div>${sysBox}</details>
-        <div class="ap-links"><a data-goto-tab="plan">舊的劇本細節（11 月的版本樹）›</a><a data-goto-tab="chart">進階圖表（費波那契、劇本目標）›</a></div></section>`].join('');
-    return { hero, body };
+          <div class="wv-sub">${esc(hc.exit || '')}</div>${sysBox}${intraNote || ''}`),
+    ];
+    return { hero, rows };
   }
 
   // ── 📈 價位梯 ──
@@ -1949,13 +1980,35 @@
   }
 
   // ── 分頁 ──
+  // B178 原本的分頁改成列：「看劇本 →」這類連結＝打開那一列、捲過去
   function setTab(tab) {
-    if (!TABS.includes(tab)) tab = 'chart';
-    st.tab = tab; lsSet('wv_tab', tab);
-    document.querySelectorAll('[data-wv-tab]').forEach(b => { b.classList.toggle('on', b.dataset.wvTab === tab); b.setAttribute('aria-selected', b.dataset.wvTab === tab ? 'true' : 'false'); });
-    document.querySelectorAll('.wv-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
-    if (tab === 'chart' && S) requestAnimationFrame(() => drawChart());          // 切回來明確重設寬度再畫（審查 R1 Gemini F3）
-    if (tab === 'macro' && window.__regimeRedraw) requestAnimationFrame(() => window.__regimeRedraw());
+    const d = document.querySelector(`details.ap-row[data-row="${tab}"]`);
+    if (!d) return;
+    d.open = true;                                                     // 畫圖交給 toggle
+    requestAnimationFrame(() => d.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+  function onRowToggle(e) {
+    const d = e.target;
+    if (!d || !d.matches || !d.matches('details.ap-row[data-row]')) return;
+    const k = d.dataset.row;
+    if (d.open === OPEN.has(k)) return;                                // 重畫時本來就開著的，不用再畫一次
+    if (d.open) OPEN.add(k); else OPEN.delete(k);
+    lsSet('wv_open', [...OPEN].join(','));
+    if (!d.open || !S) return;
+    if (k === 'ck') drawCk();
+    else if (k === 'chart') requestAnimationFrame(() => drawChart());   // 打開才量得到寬度（審查 R1 Gemini F3）
+    else if (k === 'macro' && window.__regimeRedraw) requestAnimationFrame(() => window.__regimeRedraw());
+  }
+  function rowPreviews() {                                             // 列右邊的灰字＝不用點開就知道大概
+    const set = (id, t) => { const el = $(id); if (el) el.textContent = t || ''; };
+    const nz = T_().intra ? nestOf(st.tf) : null;
+    set('wv-rv-plan', nz && nz.ok && nz.tiers && nz.tiers.status ? nz.tiers.status.split('；')[0] : '');
+    const cp = S.composite, H = (cp && cp.horizons) || {}, dir = (cp && cp.dir) || {};
+    set('wv-rv-chips', Object.keys(H).slice(0, 2).map(h => `${H[h]}${dir[h] && dir[h].score != null ? (dir[h].score > 0 ? '偏多' : dir[h].score < 0 ? '偏空' : '中性') : '—'}`).join('・'));
+    const mo = panelData && panelData.result && panelData.result.moderator;
+    set('wv-rv-ai', mo && mo.stance ? `圓桌：${mo.stance}` : '用這一頁的資料回答');
+    const rgm = ((S.context || {}).regime || {}).label;
+    set('wv-rv-macro', rgm ? String(rgm).replace(/^\S+\s/, '') : '');
   }
 
   // ── 控制 ──
@@ -1970,7 +2023,11 @@
       load(false);
     });
     document.querySelectorAll('[data-wv-tf]').forEach(b => b.onclick = () => setTf(b.dataset.wvTf));
-    document.querySelectorAll('[data-wv-tab]').forEach(b => b.onclick = () => setTab(b.dataset.wvTab));
+    document.addEventListener('toggle', onRowToggle, true);            // B178 toggle 不冒泡 → 在捕獲階段接
+    document.addEventListener('click', e => {                          // 「看劇本 →」、頂部膠囊、現在怎麼做 → 打開那一列
+      const x = e.target.closest && e.target.closest('[data-goto-tab], [data-open-row]');
+      if (x && $('wv-root').contains(x)) { e.preventDefault(); setTab(x.dataset.gotoTab || x.dataset.openRow); }
+    });
     document.querySelectorAll('[data-wv-deg]').forEach(b => b.onclick = () => { st.degSel = b.dataset.wvDeg; lsSet('wv_deg2', st.degSel); if (S) render(); });
     $('wv-alt').onclick = () => { st.alt = !st.alt; if (S) { renderHead(); drawChart(); } };
     document.querySelectorAll('[data-wv-show]').forEach(cb => cb.onchange = () => {
@@ -2010,7 +2067,7 @@
     if (!$('wv-root')) return;
     bindSticky();
     bind();
-    setTab(st.tab);
+    document.querySelectorAll('#wv-list details.ap-row[data-row]').forEach(d => { d.open = OPEN.has(d.dataset.row); });
     load(false);
     loadPanel();
     // 盤中每 2 分鐘；總經分頁沒在看（iframe 藏起來）就不抓（PLAN-B77 C2）

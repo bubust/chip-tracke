@@ -207,3 +207,54 @@ details.wv-who > summary::-webkit-details-marker { display: none; }
   .ap-opt { margin-top: 16px; padding: 10px 12px; font-size: .86rem; }
   .ap-opt-c b { flex-basis: 100%; }                                   /* 手機：合約名一行，地板／天花板並排下一行 */
 }
+
+/* B178 用戶 12/11「顯示給我最直觀的東西就好，想想 Apple 設計的概念」：
+   頂部一眼看懂（大標題、三個價位、現在怎麼做、三個小膠囊）；其他一列一件事，點開才看（Apple 設定頁的分組列表），點開的列會記住 */
+.oh-top[hidden], .oh-pill[hidden] { display: none !important; }
+.ap-act { max-width: 760px; margin: 26px auto 0; text-align: left; background: var(--card); border-radius: 16px; padding: 14px 18px; cursor: pointer; }
+.ap-act-k { display: block; font-size: .8rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+.ap-act-v { font-size: 1.02rem; line-height: 1.6; }
+.ap-act-v .wv-pt { margin-right: 4px; }
+.ap-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px auto 0; max-width: 760px; }
+.ap-chip { background: var(--ap-fill2); border: 0; color: var(--text); border-radius: 999px; padding: 6px 14px; font-size: .88rem; font-weight: 500; cursor: pointer;
+           font-variant-numeric: tabular-nums; font-family: inherit; }
+.ap-chip:hover { background: var(--ap-fill); }
+.ap-hero .wv-sig { margin-top: 14px; }
+
+.ap-grp-h { font-size: .82rem; font-weight: 600; color: var(--muted); letter-spacing: .02em; margin: 22px 18px 8px; }
+.ap-list { background: var(--card); border-radius: 20px; overflow: hidden; margin: 0 0 8px; }
+.ap-row { border-top: 1px solid var(--border); scroll-margin-top: calc(var(--wv-sth, 120px) + 8px); }
+.ap-row:first-child { border-top: 0; }
+.ap-row > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 13px 18px; min-height: 52px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ap-row > summary::-webkit-details-marker { display: none; }
+.ap-row > summary::after { content: '›'; color: var(--faint); font-size: 1.35rem; line-height: 1; transition: transform .2s; flex: 0 0 auto; }
+.ap-row[open] > summary::after { transform: rotate(90deg); }
+.ap-row > summary:hover { background: rgba(255,255,255,.03); }
+.ap-ri { width: 30px; height: 30px; border-radius: 8px; background: var(--ap-fill2); display: inline-flex; align-items: center; justify-content: center; flex: 0 0 30px; font-size: .98rem; }
+.ap-rt { font-weight: 600; font-size: 1.02rem; flex: 0 1 auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap-rv { margin-left: auto; color: var(--muted); font-size: .92rem; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1 1 0; min-width: 0; }
+.ap-rb { padding: 2px 18px 22px; }
+.ap-rb > .wv-card, .ap-rb .wv-grid > .wv-card, .ap-rb > .wv-ask { background: transparent; padding: 0; margin: 0 0 14px; border-radius: 0; }
+.ap-rb details.wv-card { background: var(--card2); padding: 14px 16px; border-radius: 14px; margin: 0 0 10px; }
+.ap-rb .hv-sc { background: var(--card2); }
+.ap-rb .wv-tile, .ap-rb .wv-vbox, .ap-rb .wv-setup, .ap-rb .wv-now-card { background: var(--card2); }
+.ap-rb .wv-plays li:first-child { border-top: 0; }
+.ap-rb .ap-opt { margin: 0; padding: 0; background: transparent; max-width: none; }
+.ap-rb .ap-opt-h small { margin-left: 0; }
+.ap-rb .ap-cmp { margin-top: 6px; }
+.ap-rb .wv-lines { margin-top: 4px; }
+
+@media (max-width: 520px) {
+  .ap-act { margin-top: 18px; padding: 12px 14px; }
+  .ap-act-v { font-size: .94rem; }
+  .ap-chips { gap: 6px; margin-top: 12px; }
+  .ap-chip { padding: 5px 11px; font-size: .8rem; }
+  .ap-grp-h { margin: 18px 6px 6px; }
+  .ap-list { border-radius: 16px; }
+  .ap-row > summary { padding: 11px 14px; gap: 10px; min-height: 48px; }
+  .ap-ri { width: 28px; height: 28px; flex-basis: 28px; font-size: .9rem; }
+  .ap-rt { font-size: .96rem; }
+  .ap-rv { font-size: .8rem; }
+  .ap-rb { padding: 0 12px 16px; }
+}
+.ap-row[data-row="vol"] #wv-vol > .wv-h3:first-child { display: none; }   /* 列標題已經寫了 */
