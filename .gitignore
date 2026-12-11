@@ -65,3 +65,6 @@ research/b118/data/
 research/b131/data/
 # B151 回測資料（GitHub Actions 抓，research/b151/fetch.py 可重抓）
 research/b151/data/
+chip_data/catchup.json
+chip_data/scan_results_cache.json
+chip_data/scan_timestamp.txt

@@ -524,7 +524,7 @@
 </head>
 <body>
 
-<link rel="stylesheet" href="/regime/static/apple.css?v=20261211b177b">
+<link rel="stylesheet" href="/regime/static/apple.css?v=20261211b178">
 <!-- 🌊 大盤解析（PLAN-B80：結論卡＋頁內分頁；10-22 用戶：版面太亂、重複資訊太多）：wave.js -->
 <section class="wv" id="wv-root">
   <!-- 上方固定（10-29 用戶：上下滑動時標題、加權／台指期、價格、週期列固定在上面；捲下去縮小，wave.js 加 .stuck）-->
@@ -560,22 +560,15 @@
   <div id="wv-msg"></div>
   <!-- B165 頂部大標題（台指期有她的卡才有）：Apple 官網式 -->
   <div id="wv-hero"></div>
-  <!-- B158 問問題 -->
-  <div class="wv-card wv-ask" id="wv-ask">
-    <div class="wv-ask-h">💬 問問題 <small>AI 用這一頁的資料回答、給建議（價位只用系統算好的；△ 只當參考）</small></div>
-    <form class="wv-ask-row" id="wv-ask-form"><input id="wv-ask-q" maxlength="300" placeholder="例：現在可以做多嗎？停損放哪？" autocomplete="off"><button type="submit" id="wv-ask-go">問</button></form>
-    <div class="wv-ask-chips"><button type="button" data-q="現在這個週期，可以做多還是做空？進場、停損放哪？">可以做多還是做空？</button><button type="button" data-q="她的看法跟引擎差在哪？我該聽哪個？">她跟引擎差在哪？</button><button type="button" data-q="手上有多單，要續抱還是先下車？">多單要不要續抱？</button></div>
-    <div id="wv-ask-out"></div>
-  </div>
-  <!-- ① 結論卡 -->
-  <div class="wv-card wv-sum" id="wv-sum"><div class="wv-dim">載入中…</div></div>
-  <!-- 分頁 -->
-  <nav class="wv-tabs" id="wv-tabs" role="tablist">
-    <button data-wv-tab="chart" role="tab">📈 圖表</button><button data-wv-tab="plan" role="tab">🧭 劇本</button><button data-wv-tab="chips" role="tab">🏦 籌碼</button><button data-wv-tab="ai" role="tab">🤖 AI</button><button data-wv-tab="macro" role="tab">📊 總經</button>
-  </nav>
-
-  <!-- 📈 圖表：K 線＋量、價位梯、量能與力道 -->
-  <div class="wv-pane" data-pane="chart">
+  <!-- B178 用戶 12/11「顯示給我最直觀的東西就好，想想 Apple 設計的概念」：上面一眼看懂（hero），其他一列一件事、點開才看（Apple 設定頁的列表）。
+       原本的分頁（圖表／劇本／籌碼／AI／總經）也併成列；點開的列會記住 -->
+  <div class="ap-grp-h" id="wv-sum-h">這個週期</div>
+  <div class="ap-list" id="wv-sum"><div class="wv-dim" style="padding:14px 18px">載入中…</div></div>
+  <div class="ap-grp-h">更多資料</div>
+  <div class="ap-list" id="wv-list">
+  <details class="ap-row wv-pane" data-pane="chart" data-row="chart">
+    <summary><span class="ap-ri">📈</span><span class="ap-rt" id="wv-rt-chart">K 線圖與價位梯</span><span class="ap-rv" id="wv-rv-chart">費波那契、劇本目標</span></summary>
+    <div class="ap-rb">
     <div class="wv-grid">
       <div class="wv-card">
         <div class="wv-charttools">
@@ -591,22 +584,26 @@
       </div>
       <div class="wv-card" id="wv-lmap"></div>
     </div>
-    <div class="wv-card" id="wv-vol"></div>
-    <div class="wv-more">
-      <details class="wv-card" id="wv-research"></details>
-      <details class="wv-card" id="wv-fc"></details>
     </div>
-  </div>
-
+  </details>
+  <details class="ap-row" data-row="vol">
+    <summary><span class="ap-ri">🔋</span><span class="ap-rt">量能與力道</span><span class="ap-rv" id="wv-rv-vol"></span></summary>
+    <div class="ap-rb"><div class="wv-card" id="wv-vol"></div></div>
+  </details>
   <!-- 🧭 劇本：母級定位、版本樹、如果…就…、三條路 -->
-  <div class="wv-pane" data-pane="plan" hidden>
+  <details class="ap-row wv-pane" data-pane="plan" data-row="plan">
+    <summary><span class="ap-ri">🧭</span><span class="ap-rt" id="wv-rt-plan">劇本：版本樹、如果…就…</span><span class="ap-rv" id="wv-rv-plan"></span></summary>
+    <div class="ap-rb">
     <div class="wv-card" id="wv-plan"></div>
     <details class="wv-card" id="wv-tl"></details>
     <details class="wv-card" id="wv-rules"></details>
-  </div>
+    </div>
+  </details>
 
   <!-- 🏦 籌碼：期貨＋籌碼綜合、融資、借券、法人與期貨、國際、過熱恐慌 -->
-  <div class="wv-pane" data-pane="chips" hidden>
+  <details class="ap-row wv-pane" data-pane="chips" data-row="chips">
+    <summary><span class="ap-ri">🏦</span><span class="ap-rt">籌碼</span><span class="ap-rv" id="wv-rv-chips"></span></summary>
+    <div class="ap-rb">
     <details class="wv-card" id="wv-comp" open></details>
     <div class="wv-more">
       <details class="wv-card" id="wv-margin" open></details>
@@ -619,15 +616,28 @@
         回測（加權 26 年＋台指期 2017 年起）：<b>只有台指期夜盤、前一晚費半對「隔天」有效 ✅</b>；外資現貨／期貨／選擇權、散戶小台、融資對 1～4 週都沒有預測力 △，只當描述。
         <br>🔥 <b>過熱</b>／😱 <b>恐慌</b>（最上面）：收盤後證交所算的。過熱＝成交量 ÷ 委買量，≥50% 代表買單被大量吃掉、追漲風險高，&lt;30% 委買多但觀望；恐慌＝成交量 ÷ 委賣量，≥75% 代表賣單幾乎全成交、恐慌殺盤，&lt;50% 賣壓還沒爆發。條上的橘色小線＝警示線。</div>
     </details>
-  </div>
+    </div>
+  </details>
 
-  <!-- 🤖 AI -->
-  <div class="wv-pane" data-pane="ai" hidden>
+  <!-- 🤖 問 AI（B158 問問題）＋ AI 圓桌 -->
+  <details class="ap-row wv-pane" data-pane="ai" data-row="ai">
+    <summary><span class="ap-ri">💬</span><span class="ap-rt">問 AI・AI 圓桌</span><span class="ap-rv" id="wv-rv-ai"></span></summary>
+    <div class="ap-rb">
+  <!-- B158 問問題 -->
+    <div class="wv-ask" id="wv-ask">
+      <div class="wv-ask-h">💬 問問題 <small>AI 用這一頁的資料回答、給建議（價位只用系統算好的；△ 只當參考）</small></div>
+      <form class="wv-ask-row" id="wv-ask-form"><input id="wv-ask-q" maxlength="300" placeholder="例：現在可以做多嗎？停損放哪？" autocomplete="off"><button type="submit" id="wv-ask-go">問</button></form>
+      <div class="wv-ask-chips"><button type="button" data-q="現在這個週期，可以做多還是做空？進場、停損放哪？">可以做多還是做空？</button><button type="button" data-q="她的看法跟引擎差在哪？我該聽哪個？">她跟引擎差在哪？</button><button type="button" data-q="手上有多單，要續抱還是先下車？">多單要不要續抱？</button></div>
+      <div id="wv-ask-out"></div>
+    </div>
     <div class="wv-card" id="wv-ai"><div class="wv-h3">🤖 AI 圓桌</div><div class="wv-dim">載入中…</div></div>
-  </div>
+    </div>
+  </details>
 
   <!-- 📊 總經：原本總經面板全部搬進來（id 不變） -->
-  <div class="wv-pane" data-pane="macro" hidden>
+  <details class="ap-row wv-pane" data-pane="macro" data-row="macro">
+    <summary><span class="ap-ri">📊</span><span class="ap-rt">總經</span><span class="ap-rv" id="wv-rv-macro"></span></summary>
+    <div class="ap-rb">
     <div class="header">
       <h1>📊 總經面板</h1>
       <span class="date" id="regime-date">—</span>
@@ -713,6 +723,17 @@
       </div>
       <div class="wv-what">級數＝看多大的波段。<b>小級</b>每段約 2 週（短線）、<b>中級</b>約 2 個月（波段）、<b>大級</b>約半年以上（長期背景）。預設：15／30／60 分看各自分 K 的級數，日 K 看小級、週 K 看中級；這裡只影響日 K／週 K。</div>
     </details>
+    </div>
+  </details>
+
+  <!-- 回測：這些方法準不準、過去經驗（本來就是收起來的兩列） -->
+  <details class="ap-row" data-row="res">
+    <summary><span class="ap-ri">🔬</span><span class="ap-rt">準不準・過去經驗</span><span class="ap-rv">回測結果</span></summary>
+    <div class="ap-rb">
+      <details class="wv-card" id="wv-research"></details>
+      <details class="wv-card" id="wv-fc"></details>
+    </div>
+  </details>
   </div>
 </section>
 <script>
@@ -830,6 +851,9 @@ function _ohOne(prefix, cardId, v, prev, warn, low, txt) {
   const el = document.getElementById(prefix + '-val'), bar = document.getElementById(prefix + '-bar');
   const st = document.getElementById(prefix + '-st'), card = document.getElementById(cardId);
   card.classList.remove('alert', 'near');
+  card.hidden = v == null;                                // B178 沒資料就不佔位置
+  const top = document.getElementById('oh-top');
+  if (top) top.hidden = [...top.querySelectorAll('.oh-pill')].every(x => x.hidden);
   if (v == null) {
     el.textContent = '—'; el.style.color = '#8b949e'; bar.style.width = '0%'; st.textContent = '還沒有資料';
     document.getElementById(prefix + '-d').textContent = '';
@@ -1309,6 +1333,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261211b177"></script>
+<script src="/regime/static/wave.js?v=20261211b178"></script>
 </body>
 </html>
