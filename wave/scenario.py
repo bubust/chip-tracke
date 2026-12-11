@@ -203,24 +203,48 @@ def abc_pull(st: Optional[dict], alt: Optional[dict], price: float, base: Option
             "relief": round(relief, 2), "c3": T, "back": round(back / span, 3), "state": state}
 
 
-def abc_sub(ab: dict, piv: list, price: float) -> Optional[dict]:
-    """B176 R15 B-b 內部 a-b-c（她 12/11「追蹤 B-b-c」；純函式）：反向段的頂 X（42,587）之後第一個反向的轉折＝B-b-a（38,281），
-    再下一個＝B-b-b（39,736，要比 X 低）；現價穿過 a＝B-b-c 進行中。量度：B-b-c＝0.618／1 倍 B-b-a（從 b 量）。piv＝60 分轉折（含暫定）"""
-    if not piv:
-        return None
-    s, X = ab["d"], ab["X"]
+def bb_sub_points(piv: list, X: float, s: int = 1) -> Optional[dict]:
+    """B176 R15 B-b 內部 a、b（純函式；舊版 stock_wave 跟引擎共用）。piv＝轉折（含暫定，舊→新），X＝反向段的頂（42,587），s＝1 往下壓回。
+    D＝X 之後最深的低點。候選：D 之前的每個高點 H，a＝H 之前到目前為止的最低點，要佔 X→D 跌幅一半以上（B-b-a＝主要的第一段，
+    不是途中 40,408→41,176 那種小波）、H−a ≥ 0.236 倍 X−a、H 比 X 低；取反彈最大的那組＝(a, b)。D 比 a 再低 0.3% 以上＝B-b-c 進行中；
+    否則 a＝D、b＝D 之後最高的高點（還在 B-b-b，或 c 剛開始）"""
     tx, ta = ("H", "L") if s > 0 else ("L", "H")
-    kx = max((k for k, q in enumerate(piv) if q["t"] == tx and abs(q["p"] - X) <= 0.0005 * abs(X)), default=None)
+    y = lambda p: s * p                                               # noqa: E731  往上為正
+    kx = max((k for k, q in enumerate(piv or []) if q["t"] == tx and abs(q["p"] - X) <= 0.0005 * abs(X)), default=None)
     if kx is None:
         return None
-    ka = next((k for k in range(kx + 1, len(piv)) if piv[k]["t"] == ta), None)
-    if ka is None:
+    af = piv[kx + 1:]
+    lows = [k for k, q in enumerate(af) if q["t"] == ta]
+    if not lows:
         return None
-    a = float(piv[ka]["p"])
-    kb = next((k for k in range(ka + 1, len(piv)) if piv[k]["t"] == tx), None)
+    kd = min(lows, key=lambda k: (y(af[k]["p"]), -k))
+    D = float(af[kd]["p"])
+    best, run = None, None
+    for k in range(kd):
+        q = af[k]
+        if q["t"] == ta:
+            run = q["p"] if run is None or y(q["p"]) < y(run) else run
+        elif run is not None and y(X) - y(q["p"]) > 0:
+            leg, reb = y(X) - y(run), y(q["p"]) - y(run)
+            if leg >= 0.5 * (y(X) - y(D)) and reb >= 0.236 * leg and (best is None or reb > best[2]):
+                best = (float(run), float(q["p"]), reb)
+    if best and y(D) < y(best[0]) - 0.003 * abs(best[0]):
+        return {"a": best[0], "b": best[1], "broke": True}
+    hs = [q["p"] for q in af[kd + 1:] if q["t"] == tx and y(X) - y(q["p"]) > 0]
+    return {"a": D, "b": float(max(hs, key=y)) if hs else None, "broke": False}
+
+
+def abc_sub(ab: dict, piv: list, price: float) -> Optional[dict]:
+    """B176 R15 B-b 內部 a-b-c（她 12/11「追蹤 B-b-c」）：a、b 用 bb_sub_points；現價穿過 a＝B-b-c 進行中。
+    量度：B-b-c＝0.618／1 倍 B-b-a（從 b 量）"""
+    s, X = ab["d"], ab["X"]
+    pt = bb_sub_points(piv, X, s)
+    if not pt:
+        return None
+    a = pt["a"]
     out = {"a": a, "b": None, "c618": None, "c100": None, "broke": s * (price - a) < 0}
-    if kb is not None and s * (X - piv[kb]["p"]) > 0:
-        b = float(piv[kb]["p"])
+    if pt["b"] is not None:
+        b = pt["b"]
         leg = abs(X - a)
         out.update(b=b, c618=round(b - s * 0.618 * leg, 2), c100=round(b - s * leg, 2))
     return out
