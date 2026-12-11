@@ -52,6 +52,13 @@ def build_context(snap: dict, tf: str) -> str:
              + (f"（{sess.get('label', '')} {sess.get('date', '')}，漲跌 {_n(sess.get('chg'))} 點、{sess.get('chg_pct', '—')}%）" if sess else ""))
     if snap.get("ladder_text"):
         L.append(f"各週期方向：{snap['ladder_text']}")
+    try:                                                              # B177 選擇權未平倉（她說的「破千口結算的地板」）
+        from . import optoi as OI
+        ot = OI.text(snap.get("optoi"))
+        if ot:
+            L.append(ot)
+    except Exception:     # noqa: BLE001
+        pass
     for r in snap.get("ladder") or []:
         k = r.get("key") or {}
         L.append(f"{r.get('label', '')}：{r.get('title', '')}；{k.get('kind', '')} {_n(k.get('price'))}；下方支撐 {_n((r.get('s1') or {}).get('price'))}、"

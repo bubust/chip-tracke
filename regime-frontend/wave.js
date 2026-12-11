@@ -384,6 +384,20 @@
         ${exitSteps(su)}</details>`;
   }
 
+  // B177 台指選擇權未平倉（她 12/11「36,600～36,500 是破千口結算的地板」）：最近結算合約的千口 Put＝地板、千口 Call＝天花板（△）
+  function optText() {
+    const w = S && S.optoi;
+    if (!w || !(w.contracts || []).length) return '';
+    return w.contracts.map(c => `${c.label}：${c.floor ? `地板 Put ${fmt(c.floor.k, 0)}（${fmt(c.floor.oi, 0)} 口）` : '下方沒有千口 Put'}、${c.ceiling ? `天花板 Call ${fmt(c.ceiling.k, 0)}（${fmt(c.ceiling.oi, 0)} 口）` : '上方沒有千口 Call'}`).join('；');
+  }
+  function optHtml() {
+    const w = S && S.optoi;
+    if (!w || !(w.contracts || []).length) return '';
+    const it = c => `<div class="ap-opt-c"><b>${esc(c.label)}</b><span>${c.floor ? `地板 <em class="dn">Put ${fmt(c.floor.k, 0)}</em> <small>${fmt(c.floor.oi, 0)} 口</small>` : '<small>下方沒有千口 Put</small>'}</span>`
+      + `<span>${c.ceiling ? `天花板 <em class="up">Call ${fmt(c.ceiling.k, 0)}</em> <small>${fmt(c.ceiling.oi, 0)} 口</small>` : '<small>上方沒有千口 Call</small>'}</span></div>`;
+    return `<div class="ap-opt" title="${esc(w.note || '')}"><div class="ap-opt-h">🧱 選擇權未平倉 <small>${esc(String(w.date || '').slice(5).replace('-', '/'))} 收盤・千口＝≥${fmt(w.min_oi, 0)} 口・△</small></div>${w.contracts.map(it).join('')}</div>`;
+  }
+
   function renderSummary() {
     const T = T_(), tf = st.tf;
     const nz = T.intra ? nestOf(tf) : null;
@@ -436,6 +450,7 @@
       const risks = (a.risks || []).slice(0, 2);
       if (risks.length) lines.push(['⚠ 風險', esc(risks.join('；')), 'mh']);      // 手機先收起來（籌碼分頁有完整的）
     }
+    if (optText()) lines.push(['🧱 選擇權', esc(optText())]);          // B177
     const pr = panelData && panelData.result, mo = pr && pr.moderator;
     if (mo && mo.summary) {
       const sc = /多/.test(mo.stance || '') ? 'var(--up)' : /空/.test(mo.stance || '') ? 'var(--down)' : 'var(--muted)';
@@ -719,6 +734,13 @@
       const nm = engLabel(g);
       if (nm && !r.n.includes(nm) && r.n.length < 2) r.n.push(nm);
     });
+    const ow0 = S.optoi && (S.optoi.contracts || [])[0];               // B177 選擇權千口地板／天花板也列進價位梯
+    if (ow0) [['floor', 'Put'], ['ceiling', 'Call']].forEach(([k, nm]) => {
+      const x = ow0[k];
+      if (!x || Math.abs(x.k / price - 1) > WIN) return;
+      const r = rowAt(+x.k), t = `選擇權 ${nm} ${fmt(x.oi, 0)} 口`;
+      if (!r.o.includes(t)) r.o.push(t);
+    });
     let keep = rowsCmp.filter(r => r.tag).concat(rowsCmp.filter(r => !r.tag).sort((a, b) => Math.abs(a.p - price) - Math.abs(b.p - price)));
     keep = keep.slice(0, 10).sort((a, b) => b.p - a.p);
     const dist = p => { const d = p - price; return `${d > 0 ? '+' : '−'}${fmt(Math.abs(d), 0)} 點・${(Math.abs(d) / price * 100).toFixed(1)}%`; };
@@ -778,7 +800,7 @@
         <h1 class="ap-h1">${esc(m0.title || hc.shape || V.where || '')}</h1>
         ${V.where ? `<p class="ap-lead">${esc(V.where)}</p>` : ''}
         <div class="ap-stats">${stat('上方', tl.up, 'up')}${stat('下方', tl.down, 'dn')}${stat('改判', tl.stop, 'st')}</div>
-        ${sig}</div>`;
+        ${optHtml()}${sig}</div>`;
     const card = (v, eng) => `<div class="hv-sc${eng ? ' eng' : ''}${v.now ? ' now' : ''}">
         <div class="hv-sct">${esc(v.title)}${v.now ? ' <span class="mm-nowtag">現在</span>' : ''}</div>
         ${v.tag ? `<div class="hv-sctag">${esc(v.tag)}</div>` : ''}

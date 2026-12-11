@@ -25,6 +25,9 @@ def startup():
         D.ensure_chips_history(background=True)
         FD.ensure_history(background=True)
         VD.ensure(background=True)              # B80：加權盤中量（近 45 天）＋每日成交金額（2020 起），缺的才補
+        import threading
+        from . import optoi as OI                # B177 選擇權未平倉：開機背景抓一次最近的
+        threading.Thread(target=OI.update, daemon=True, name="optoi-init").start()
     except Exception as e:     # noqa: BLE001
         log.warning(f"[wave] 啟動初始化失敗：{e}")
 
@@ -192,6 +195,12 @@ def scheduled(kind: str):
             return
         if wd >= 5:
             return
+        if kind in ("premarket", "chips"):       # B177 選擇權未平倉（期交所收盤後才有；08:20 補前一天、16:30 抓今天）
+            try:
+                from . import optoi as OI
+                OI.update()
+            except Exception as e:     # noqa: BLE001
+                log.warning(f"[wave] 選擇權未平倉失敗：{e}")
         if kind == "premarket":
             refresh_job(chips=False)
         elif kind == "close":

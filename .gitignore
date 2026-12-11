@@ -40,6 +40,7 @@ research/link/data/
 research/best2/results/grid2.csv
 research/best2/results/strat_grid.csv
 chip_data/best_near.json
+chip_data/opt_oi.json
 research/wave/data/
 research/wave/results/events.csv.gz
 research/futures/data/
