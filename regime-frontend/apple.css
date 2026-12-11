@@ -203,3 +203,7 @@ details.wv-who > summary::-webkit-details-marker { display: none; }
 .ap-opt-c:first-of-type { border-top: 0; }
 .ap-opt-c b { min-width: 9.5em; font-weight: 600; } .ap-opt-c em { font-style: normal; font-weight: 700; } .ap-opt-c em.up { color: var(--up); } .ap-opt-c em.dn { color: var(--down); }
 .ap-opt-c small { color: var(--muted); }
+@media (max-width: 520px) {
+  .ap-opt { margin-top: 16px; padding: 10px 12px; font-size: .86rem; }
+  .ap-opt-c b { flex-basis: 100%; }                                   /* 手機：合約名一行，地板／天花板並排下一行 */
+}
