@@ -1331,17 +1331,13 @@ def _tiers_inputs(big: list, n60: dict, P: dict, sm: dict, a60: Optional[dict]):
 
 
 def _bb_sub(waves: dict, ext: float) -> Optional[dict]:
-    """B176 她 12/11：B-b 內部——60 分轉折裡 ext（42,587）之後第一個低點＝B-b-a、再下一個高點＝B-b-b（含暫定轉折）"""
+    """B176 她 12/11：B-b 內部 a、b——60 分轉折（含暫定），規則跟引擎 R15 同一個（scenario.bb_sub_points）"""
+    from . import scenario as SC
     w60 = waves.get("intra") or {}
     p60 = [{"p": float(q["p"]), "t": q["t"]} for q in w60.get("pivots") or []]
     if w60.get("tentative"):
         p60.append({"p": float(w60["tentative"]["p"]), "t": w60["tentative"]["t"]})
-    kx = max((k for k, q in enumerate(p60) if q["t"] == "H" and abs(q["p"] - ext) <= 0.0005 * ext), default=None)
-    if kx is None:
-        return None
-    ka = next((k for k in range(kx + 1, len(p60)) if p60[k]["t"] == "L"), None)
-    kb = next((k for k in range((ka or len(p60)) + 1, len(p60)) if p60[k]["t"] == "H"), None) if ka is not None else None
-    return {"a": p60[ka]["p"], "b": p60[kb]["p"] if kb is not None else None} if ka is not None else None
+    return SC.bb_sub_points(p60, ext, 1)
 
 
 def _tiers_rank(t: Optional[dict]) -> int:

@@ -104,3 +104,18 @@ def test_b176_bb_c_running():
     assert SW.bb_frame(T12, 38900, 37694, sub={"a": 38281, "b": 39736})["sub"]["run"] is False      # 還沒破 B-b-a
     v = SW.bb_tfs(fr, 36898, {"15m": [{"p": 37650, "t": "L"}, {"p": 37978, "t": "H"}, {"p": 36554, "t": "L"}, {"p": 36917, "t": "H"}, {"p": 36610, "t": "L"}]})
     assert "B-b-c 進行中" in v["15m"]["plays"][2]["t"]
+
+
+def test_b176_sub_points_ignore_small_first_swing():
+    """正式站 60 分轉折比較細：42,587 之後先有 40,408→41,176 小波，B-b-a 要取主要的那段 38,281、B-b-b＝39,736"""
+    from wave import scenario as SC
+    H, L = "H", "L"
+    fine = [{"p": 35933, "t": L}, {"p": 42587, "t": H}, {"p": 40408, "t": L}, {"p": 41176, "t": H}, {"p": 38326, "t": L}, {"p": 39391, "t": H},
+            {"p": 38281, "t": L}, {"p": 39736, "t": H}, {"p": 38615, "t": L}, {"p": 39433, "t": H}, {"p": 36554, "t": L}]
+    assert SC.bb_sub_points(fine, 42587) == {"a": 38281, "b": 39736, "broke": True}
+    coarse = [{"p": 35933, "t": L}, {"p": 42587, "t": H}, {"p": 38281, "t": L}, {"p": 39736, "t": H}, {"p": 36554, "t": L}]
+    assert SC.bb_sub_points(coarse, 42587) == {"a": 38281, "b": 39736, "broke": True}
+    on_1210 = fine[:8]                                                        # 12/10：還在 B-b-b（最低還是 38,281）
+    assert SC.bb_sub_points(on_1210, 42587) == {"a": 38281, "b": 39736, "broke": False}
+    on_1209 = fine[:7]                                                        # 12/9：剛做 38,281，還沒有 b
+    assert SC.bb_sub_points(on_1209, 42587) == {"a": 38281, "b": None, "broke": False}
