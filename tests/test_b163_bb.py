@@ -89,3 +89,18 @@ def test_b174_each_timeframe_its_own_view():
     assert v["60m"]["tiles"]["up"]["price"] == 39845 and v["60m"]["tiles"]["down"]["price"] == 38500
     assert v["60m"]["tiles"]["stop"]["price"] == round(fr["z5"], 2)                 # 改判照日線（現價在核心區上面＝核心區上緣）
     assert "反彈" in v["60m"]["where"] and "B-b-a" in v["60m"]["where"]
+
+
+def test_b176_bb_c_running():
+    """她 12/11：B-b-a 42,587→38,281、B-b-b →39,736，跌破 38,281＝B-b-c 進行中；破位區＝核心區 0.618 37,107 跟 B-b-c＝0.618 倍 B-b-a 37,075"""
+    fr = SW.bb_frame(T12, 36898, 37694, sub={"a": 38281, "b": 39736})
+    sb = fr["sub"]
+    assert sb["run"] and round(sb["c618"]) == 37075 and round(sb["dz"][0]) == 37107
+    txt = "\n".join(fr["lines"])
+    assert "B-b-c 進行中" in txt and "37,075" in txt and "空單續抱" in txt and "頸線 37,694" in txt
+    c = SW.bb_card(fr, 36898)
+    assert c["plays"][0]["tag"] == "空單續抱"
+    assert round(c["tiles"]["up"]["price"]) == 37107 and c["tiles"]["down"]["price"] == 35933 and c["tiles"]["stop"]["price"] == 37694
+    assert SW.bb_frame(T12, 38900, 37694, sub={"a": 38281, "b": 39736})["sub"]["run"] is False      # 還沒破 B-b-a
+    v = SW.bb_tfs(fr, 36898, {"15m": [{"p": 37650, "t": "L"}, {"p": 37978, "t": "H"}, {"p": 36554, "t": "L"}, {"p": 36917, "t": "H"}, {"p": 36610, "t": "L"}]})
+    assert "B-b-c 進行中" in v["15m"]["plays"][2]["t"]
