@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 台股「戰術中心」網站（正式站 https://qiangni-tactics.fly.dev）＋背後的量化研究。
 
-專案 skill 在 `.claude/skills/`：`backtest-research`（回測研究流程）、`follow-fanny`（跟進她的貼文）、`ship`（收尾、部署、存正式站快照）。
+專案 skill 在 `.claude/skills/`：`backtest-research`（回測研究流程）、`follow-fanny`（跟進她的貼文）、`ship`（收尾、部署、存正式站快照）、`kronos`（用開源 K 線模型 Kronos 預測接下來幾天，在 GitHub Actions 跑，還沒回測 △）。
 
 ## 溝通
 - 用戶用繁體中文；回覆、程式註解、文件、commit 訊息都用**繁體中文白話**（少用術語，數字講清楚是點數還是 %）。
