@@ -21,31 +21,46 @@ import pandas as pd
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "results")
-UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
+UA = "Mozilla/5.0"
 MODELS = {"mini": ("NeoQuasar/Kronos-mini", "NeoQuasar/Kronos-Tokenizer-2k", 2048),
           "small": ("NeoQuasar/Kronos-small", "NeoQuasar/Kronos-Tokenizer-base", 512),
           "base": ("NeoQuasar/Kronos-base", "NeoQuasar/Kronos-Tokenizer-base", 512)}
 
 
 def yahoo_daily(sym: str) -> tuple[str, pd.DataFrame]:
-    """代號 → (Yahoo 代號, 日 K DataFrame[timestamps, open, high, low, close, volume, amount])"""
+    """代號 → (Yahoo 代號, 日 K DataFrame[timestamps, open, high, low, close, volume, amount])。
+    User-Agent 用簡短的 "Mozilla/5.0"（跟 research/b80/fetch.py 一樣；完整瀏覽器字串在 Actions 會被擋）；query1／query2 輪流、重試 3 次"""
+    import time
     cands = [sym] if ("." in sym or sym.startswith("^")) else [sym + ".TW", sym + ".TWO"]
+    errs = []
     for ys in cands:
-        try:
-            r = httpx.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{ys}", params={"interval": "1d", "range": "5y"},
-                          headers={"User-Agent": UA}, timeout=30, follow_redirects=True)
-            j = r.json()["chart"]["result"][0]
-            q = j["indicators"]["quote"][0]
-            df = pd.DataFrame({"timestamps": pd.to_datetime(j["timestamp"], unit="s", utc=True).tz_convert("Asia/Taipei").tz_localize(None).normalize(),
-                               "open": q["open"], "high": q["high"], "low": q["low"], "close": q["close"], "volume": q["volume"]})
-            df = df.dropna(subset=["open", "high", "low", "close"]).drop_duplicates("timestamps", keep="last").reset_index(drop=True)
-            df["volume"] = df["volume"].fillna(0).astype(float)
-            df["amount"] = df["volume"] * df[["open", "high", "low", "close"]].mean(axis=1)
-            if len(df) >= 100:
-                return ys, df
-        except Exception as e:  # noqa: BLE001
-            print(f"[kronos] {ys}：{e}")
-    raise RuntimeError(f"抓不到 {sym} 的日 K")
+        for k in range(3):
+            host = ("query1", "query2")[k % 2]
+            try:
+                r = httpx.get(f"https://{host}.finance.yahoo.com/v8/finance/chart/{ys}", params={"interval": "1d", "range": "5y"},
+                              headers={"User-Agent": UA}, timeout=30, follow_redirects=True)
+                if r.status_code != 200:
+                    raise RuntimeError(f"HTTP {r.status_code} {r.text[:60]!r}")
+                res = (r.json().get("chart") or {}).get("result")
+                if not res:
+                    raise RuntimeError(f"沒有資料 {r.text[:60]!r}")
+                j = res[0]
+                q = j["indicators"]["quote"][0]
+                df = pd.DataFrame({"timestamps": pd.to_datetime(j["timestamp"], unit="s", utc=True).tz_convert("Asia/Taipei").tz_localize(None).normalize(),
+                                   "open": q["open"], "high": q["high"], "low": q["low"], "close": q["close"], "volume": q["volume"]})
+                df = df.dropna(subset=["open", "high", "low", "close"]).drop_duplicates("timestamps", keep="last").reset_index(drop=True)
+                df["volume"] = df["volume"].fillna(0).astype(float)
+                df["amount"] = df["volume"] * df[["open", "high", "low", "close"]].mean(axis=1)
+                if len(df) >= 100:
+                    return ys, df
+                raise RuntimeError(f"只有 {len(df)} 根")
+            except Exception as e:  # noqa: BLE001
+                errs.append(f"{ys}@{host}: {str(e)[:80]}")
+                print(f"[kronos] {errs[-1]}", flush=True)
+                time.sleep(2 + 3 * k)
+            if errs and "只有" in errs[-1]:
+                break
+    raise RuntimeError("抓不到日 K：" + "；".join(errs[-2:]))
 
 
 def next_days(last: pd.Timestamp, n: int) -> pd.Series:
@@ -137,7 +152,7 @@ def main():
                         f"| {dn['p10']:,}～{dn['p90']:,}（中 {dn['p50']:,}）| {dn['up']:.0%} |")
             print(f"[kronos] {sym} ok")
         except Exception as e:  # noqa: BLE001
-            rows.append(f"| {sym} | 失敗：{str(e)[:80]} | | | | | |")
+            rows.append(f"| {sym} | 失敗：{str(e)[:160]} | | | | | |")
             print(f"[kronos] {sym} 失敗：{e}")
     n = cfg["pred"]
     md = [f"# Kronos 最近一次預測（{datetime.utcnow():%Y-%m-%d %H:%M} UTC，Kronos-{cfg['model']}，{cfg['paths']} 條路）", "",
