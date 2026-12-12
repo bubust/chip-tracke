@@ -675,6 +675,41 @@ details.guide[open]>summary::before{content:'▾ ';}
   .tab iframe { height: calc(100dvh - 110px - var(--tabbar-h)) !important; }
 }
 @media (min-width: 769px) { .tab iframe { height: calc(100dvh - 136px) !important; } }   /* 標題列＋選單約 127px */
+/* B182 觀察清單（手機）：一檔一列像 iPhone 股市 App＝代號・名稱・股價漲跌 ›／訊號＋停損警示；點 › 展開關鍵價位、加入後、千張、月線、融資、備註、按鈕 */
+.wl-tg, .wl-more { display: none; }
+@media (max-width: 700px) {
+  .wl-more { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; width: 34px; height: 30px; border: 0; border-radius: 999px;
+             background: rgba(118,118,128,.2); color: var(--text); font-size: 1.1rem; cursor: pointer; }
+  #wl-tools { display: none !important; }
+  #watchlist-card.tools-on #wl-tools { display: flex !important; width: 100%; }
+  #watchlist-table tr.wl-row { background: transparent !important; border-radius: 0 !important; margin: 0 !important; padding: 12px 2px !important; gap: 6px 6px !important;
+                               border-bottom: 1px solid rgba(255,255,255,.08) !important; }
+  #watchlist-table tr.wl-row.open { background: rgba(255,255,255,.04) !important; border-radius: 14px !important; padding: 12px 10px !important; margin: 4px 0 !important; border-bottom-color: transparent !important; }
+  #watchlist-table tr.wl-row > td:nth-child(1) { grid-column: 1 / 4 !important; }
+  #watchlist-table tr.wl-row > td:nth-child(2) { grid-column: 4 / 9 !important; }
+  #watchlist-table tr.wl-row > td:nth-child(7) { grid-column: 9 / 12 !important; text-align: right; }
+  #watchlist-table tr.wl-row > td.wl-tg { display: flex !important; align-items: center; justify-content: flex-end; grid-row: 1; grid-column: 12 / 13;
+                                          color: #6e6e73; font-size: 1.35rem; line-height: 1; cursor: pointer; }
+  #watchlist-table tr.wl-row > td.wl-tg::before { display: none !important; }
+  #watchlist-table tr.wl-row.open > td.wl-tg { transform: rotate(90deg); justify-content: center; }
+  #watchlist-table tr.wl-row > td:nth-child(9) { grid-row: 2 !important; grid-column: 1 / 8 !important; }
+  /* 收起來：只留第一列＋訊號＋停損／目標旗子 */
+  #watchlist-table tr.wl-row:not(.open) > td:is(:nth-child(4), :nth-child(6), :nth-child(10), :nth-child(14), :nth-child(15), :nth-child(16), :nth-child(17), :nth-child(19)) { display: none !important; }
+  #watchlist-table tr.wl-row:not(.open) > td:nth-child(8) { grid-row: 2 !important; grid-column: 8 / 13 !important; text-align: right; background: none !important; padding: 0 !important; }
+  #watchlist-table tr.wl-row:not(.open) > td:nth-child(8):not(:has(.lv-flag)) { display: none !important; }
+  #watchlist-table tr.wl-row:not(.open) > td:nth-child(8) > span { font-size: 0 !important; line-height: 1 !important; }
+  #watchlist-table tr.wl-row:not(.open) > td:nth-child(8) > span > :not(.lv-flag) { display: none !important; }
+  #watchlist-table tr.wl-row:not(.open) > td:nth-child(8) .lv-flag { font-size: .74rem !important; padding: 2px 6px !important; display: inline-block; }
+  /* 展開：訊號＋狀態／關鍵價位／三格數字／月線／融資／備註／按鈕 */
+  #watchlist-table tr.wl-row.open > td:nth-child(17) { grid-row: 2 !important; grid-column: 8 / 13 !important; }
+  #watchlist-table tr.wl-row.open > td:nth-child(8) { grid-row: 3 !important; }
+  #watchlist-table tr.wl-row.open > td:is(:nth-child(4), :nth-child(15), :nth-child(10)) { grid-row: 4 !important; }
+  #watchlist-table tr.wl-row.open > td:nth-child(14) { grid-row: 5 !important; }
+  #watchlist-table tr.wl-row.open > td:nth-child(16) { grid-row: 6 !important; }
+  #watchlist-table tr.wl-row.open > td:nth-child(6) { grid-row: 7 !important; }
+  #watchlist-table tr.wl-row.open > td:nth-child(19) { grid-row: 8 !important; }
+}
+
 /* B181 策略篩選結果（手機）：一檔一列＝代號・名稱・股價・漲跌 ›，點 › 才展開其他欄位和「加入清單」（像 iPhone 股市 App） */
 .mc-tg { display: none; }
 @media (max-width: 700px) {
@@ -831,7 +866,8 @@ details.guide[open]>summary::before{content:'▾ ';}
         <div class="section-title" style="margin:0">我的選股清單</div>
         <span id="chip-data-date" style="font-size:.75rem;color:var(--muted);background:var(--card2);padding:2px 8px;border-radius:6px;border:1px solid var(--border);display:none"></span>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button type="button" class="wl-more" onclick="document.getElementById('watchlist-card').classList.toggle('tools-on')" title="匯出、更新千張大戶、現價自動刷新">⋯</button>
+      <div id="wl-tools" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <button class="btn sm ghost" onclick="exportWatchlist()" title="匯出觀察清單為 CSV，可用手機 Excel/Numbers 查看">📤 匯出清單</button>
         <button class="btn sm ghost" id="btn-refresh-tdcc" onclick="refreshWatchlistTdcc()" title="用 FinMind 更新觀察清單的千張大戶週資料">🏦 更新千張大戶</button>
         <span style="color:var(--muted);font-size:.8rem">現價自動刷新：</span>
@@ -3091,6 +3127,17 @@ async function loadWatchlist() {
   updateLocalWlInfo();
 }
 
+// B182 手機觀察清單一檔一列（代號・名稱・股價／訊號、停損警示），點 › 才展開其他欄位；點開的記住（每 5 秒刷新價格、重畫都還開著）
+let _wlOpen = new Set();
+try { _wlOpen = new Set(JSON.parse(localStorage.getItem('wl_open') || '[]')); } catch (e) { /* 私密模式 */ }
+function _wlToggle(sid, el) {
+  const tr = el.closest('tr');
+  const on = !_wlOpen.has(sid);
+  if (on) _wlOpen.add(sid); else _wlOpen.delete(sid);
+  if (tr) tr.classList.toggle('open', on);
+  try { localStorage.setItem('wl_open', JSON.stringify([..._wlOpen])); } catch (e) { /* 私密模式 */ }
+}
+const _wlTg = sid => `<td class="wl-tg" onclick="event.stopPropagation();_wlToggle('${sid}', this)" title="看其他欄位">›</td>`;
 function renderWatchlist(opts) {
   try { document.querySelector('#tab-warrant iframe').contentWindow.refreshWlButtons(); } catch (e) { /* 權證分頁還沒載入 */ }
   if (!(opts && opts.snapshot)) {   // 先畫上次資料時不重抓關鍵價位（伺服器回來會再畫一次）
@@ -3176,7 +3223,7 @@ function renderWatchlist(opts) {
       const ndStageCell = `<td onclick="event.stopPropagation()" title="${ndStage.desc || ''}">
         <span style="display:inline-block;padding:2px 7px;border-radius:10px;font-size:.75rem;font-weight:600;background:${ndStageColor}22;color:${ndStageColor};border:1px solid ${ndStageColor}44;white-space:nowrap">${ndStageLabel}</span>
       </td>`;
-      return `<tr class="clickable wl-row" draggable="true" data-sid="${s.stock_id}"
+      return `<tr class="clickable wl-row${_wlOpen.has(s.stock_id) ? ' open' : ''}" draggable="true" data-sid="${s.stock_id}"
         ondragstart="wlDragStart(event)" ondragend="wlDragEnd(event)" ondragover="wlDragOver(event)" ondragleave="wlDragLeave(event)" ondrop="wlDrop(event)"
         onclick="openDetail('${s.stock_id}')">
         <td onclick="event.stopPropagation();openWlChart('${s.stock_id}')" style="cursor:pointer">${_wlHandle()}<b style="color:var(--accent)">${s.stock_id}</b></td>
@@ -3201,6 +3248,7 @@ function renderWatchlist(opts) {
           <button class="btn sm ghost" style="margin-left:4px;border-color:var(--yellow);color:var(--yellow)" onclick="openWarrant('${s.stock_id}','${(s.name||s.stock_id).replace(/'/g,'')}')">權證/股期</button>
           <span id="del-wrap-${s.stock_id}" style="position:relative;display:inline-block"><button class="btn sm danger" style="margin-left:4px" onclick="showDelConfirm('${s.stock_id}')">刪除</button></span>
         </td>
+        ${_wlTg(s.stock_id)}
       </tr>`;
     }
     const level = s.signal_level || 0;
@@ -3248,7 +3296,7 @@ function renderWatchlist(opts) {
         onkeydown="if(event.key==='Enter')this.blur()"
         onclick="event.stopPropagation()" />
     </td>`;
-    return `<tr class="clickable wl-row" draggable="true" data-sid="${s.stock_id}"
+    return `<tr class="clickable wl-row${_wlOpen.has(s.stock_id) ? ' open' : ''}" draggable="true" data-sid="${s.stock_id}"
         ondragstart="wlDragStart(event)" ondragend="wlDragEnd(event)" ondragover="wlDragOver(event)" ondragleave="wlDragLeave(event)" ondrop="wlDrop(event)"
         onclick="openDetail('${s.stock_id}')">
       <td onclick="event.stopPropagation();openWlChart('${s.stock_id}')" style="cursor:pointer">${_wlHandle()}<b style="color:var(--accent)">${s.stock_id}</b></td>
@@ -3273,6 +3321,7 @@ function renderWatchlist(opts) {
         <button class="btn sm ghost" style="margin-left:4px;border-color:var(--yellow);color:var(--yellow)" onclick="openWarrant('${s.stock_id}','${(s.name||s.stock_id).replace(/'/g,'')}')">權證/股期</button>
         <span id="del-wrap-${s.stock_id}" style="position:relative;display:inline-block"><button class="btn sm danger" style="margin-left:4px" onclick="showDelConfirm('${s.stock_id}')">刪除</button></span>
       </td>
+      ${_wlTg(s.stock_id)}
     </tr>`;
   }).join('');
   // 非同步補充千張大戶多週趨勢
@@ -3308,9 +3357,9 @@ function _levelsCell(s) {
         const icon = lv.mode && lv.mode !== '一般' ? `<span style="color:#a78bfa"> ${lv.mode.startsWith('平地') ? '⚡' : '▭'}</span>` : '';
         const held = lv.entry && lv.entry.kind === 'cost';
         const al = lv.alerts || {};
-        const flag = al.stop_hit ? `<br><b style="color:#fff;background:#dc2626;border-radius:4px;padding:0 4px;font-size:.72rem" title="今天價格跌破昨天的停損線 ${_esc(al.stop_ref)}">已跌破停損</b>`
-          : al.breached_on ? `<br><b style="color:#fca5a5;border:1px solid #dc2626;border-radius:4px;padding:0 4px;font-size:.72rem" title="持有中：這天收盤跌破滾動停損，停損停在這裡（出場或更新成本）">${String(al.breached_on).slice(4, 6)}/${String(al.breached_on).slice(6)} 已跌破</b>`
-          : al.target_hit ? `<br><b style="color:#fff;background:#ea580c;border-radius:4px;padding:0 4px;font-size:.72rem" title="今天最高碰到昨天的目標價 ${_esc(al.target_ref)}">已到目標</b>` : '';
+        const flag = al.stop_hit ? `<br><b class="lv-flag" style="color:#fff;background:#dc2626;border-radius:4px;padding:0 4px;font-size:.72rem" title="今天價格跌破昨天的停損線 ${_esc(al.stop_ref)}">已跌破停損</b>`
+          : al.breached_on ? `<br><b class="lv-flag" style="color:#fca5a5;border:1px solid #dc2626;border-radius:4px;padding:0 4px;font-size:.72rem" title="持有中：這天收盤跌破滾動停損，停損停在這裡（出場或更新成本）">${String(al.breached_on).slice(4, 6)}/${String(al.breached_on).slice(6)} 已跌破</b>`
+          : al.target_hit ? `<br><b class="lv-flag" style="color:#fff;background:#ea580c;border-radius:4px;padding:0 4px;font-size:.72rem" title="今天最高碰到昨天的目標價 ${_esc(al.target_ref)}">已到目標</b>` : '';
         return `<span style="font-size:.74rem;line-height:1.45;display:inline-block;white-space:nowrap">
           ${held ? `<span title="持有中：成本 ${lv.entry.price}（${lv.entry.pnl_pct > 0 ? '+' : ''}${lv.entry.pnl_pct}%）">💼</span>` : ''}${lv.target != null ? `<span style="color:#ef4444;font-weight:700">標 ${lv.target}</span>` : '<span class="muted">標 —</span>'}${icon}
           <br>${p1 != null ? `<span style="color:#f59e0b">壓 ${p1}${p2 != null ? ' · ' + p2 : ''}</span>` : '<span class="muted">無前高</span>'}
