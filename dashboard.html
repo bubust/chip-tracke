@@ -675,6 +675,48 @@ details.guide[open]>summary::before{content:'▾ ';}
   .tab iframe { height: calc(100dvh - 110px - var(--tabbar-h)) !important; }
 }
 @media (min-width: 769px) { .tab iframe { height: calc(100dvh - 136px) !important; } }   /* 標題列＋選單約 127px */
+/* B181 策略篩選結果（手機）：一檔一列＝代號・名稱・股價・漲跌 ›，點 › 才展開其他欄位和「加入清單」（像 iPhone 股市 App） */
+.mc-tg { display: none; }
+@media (max-width: 700px) {
+  #screen-tbody tr { grid-template-columns: auto minmax(0, 1fr) auto auto 26px !important; gap: 2px 10px !important; padding: 11px 2px !important; }
+  #screen-tbody tr > td:nth-child(2) { grid-row: 1; grid-column: 1 !important; }
+  #screen-tbody tr > td:nth-child(3) { grid-row: 1; grid-column: 2 !important; overflow: hidden; white-space: nowrap !important; }
+  #screen-tbody tr > td:nth-child(4) { grid-row: 1; grid-column: 3; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  #screen-tbody tr > td:nth-child(4) br, #screen-tbody tr > td:nth-child(4) span { display: none; }
+  #screen-tbody tr > td:nth-child(5) { grid-row: 1; grid-column: 4; text-align: right; font-variant-numeric: tabular-nums; min-width: 58px; }
+  #screen-tbody tr > td:nth-child(4)::before, #screen-tbody tr > td:nth-child(5)::before { display: none !important; }
+  #screen-tbody tr > td.mc-tg { display: block; grid-row: 1; grid-column: 5 !important; text-align: center !important; color: #6e6e73; font-size: 1.3rem; line-height: 1; cursor: pointer; transition: transform .2s; }
+  #screen-tbody tr.open > td.mc-tg { transform: rotate(90deg); }
+  #screen-tbody tr > td:nth-child(n+6):not(.mc-tg) { display: none !important; }
+  #screen-tbody tr.open > td:nth-child(n+6):not(.mc-tg):not(.hide-mobile) { display: flex !important; grid-column: 1 / -1 !important; justify-content: space-between; gap: 12px; font-size: .86rem; padding: 4px 0 !important; border-top: 1px solid rgba(255,255,255,.06) !important; }
+  #screen-tbody tr.open > td:nth-child(n+6)[data-l]::before { display: inline !important; margin: 0 !important; flex: 0 0 auto; }
+  #screen-tbody tr.open > td:nth-last-child(2) { justify-content: flex-end !important; border-top: 0 !important; padding-top: 6px !important; }
+  #screen-tbody tr > td[colspan] { display: block !important; grid-column: 1 / -1 !important; }
+  #screen-tbody tr > td { background: transparent !important; position: static !important; box-shadow: none !important; }
+  #screen-tbody tr.open > td:nth-last-child(2)[data-l]::before { display: none !important; }
+}
+
+/* B180 上課筆記：一則一列（標題＋停損一行，點開看全文），同類放一組（Apple 設定頁的分組列表） */
+.nt-sum { color: var(--muted); font-size: .84rem; margin: 2px 0 10px; }
+.nt-h { display: flex; align-items: center; gap: 8px; font-size: .84rem; font-weight: 600; color: var(--muted); margin: 20px 6px 6px; }
+.nt-h span { font-size: .8rem; } .nt-n { margin-left: auto; font-weight: 500; color: #6e6e73 !important; }
+.nt-list { background: rgba(255,255,255,.04); border-radius: 14px; overflow: hidden; }
+.nt-row { border-top: 1px solid rgba(255,255,255,.08); }
+.nt-row:first-child { border-top: 0; }
+.nt-row > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nt-row > summary::-webkit-details-marker { display: none; }
+.nt-row > summary::after { content: '›'; color: #6e6e73; font-size: 1.3rem; line-height: 1; transition: transform .2s; flex: 0 0 auto; }
+.nt-row[open] > summary::after { transform: rotate(90deg); }
+.nt-row > summary:hover { background: rgba(255,255,255,.03); }
+.nt-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dc); flex: 0 0 8px; }
+.nt-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.nt-t b { font-weight: 600; font-size: .98rem; line-height: 1.35; }
+.nt-t small { color: var(--muted); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.nt-new { display: inline-block; margin-left: 6px; font-size: .68rem; font-weight: 600; color: #ff9f0a; background: rgba(255,159,10,.15); border-radius: 999px; padding: 0 7px; vertical-align: 2px; }
+.nt-v { flex: 0 0 auto; font-size: .92rem; opacity: .85; }
+.nt-b { padding: 0 14px 14px 32px; font-size: .92rem; line-height: 1.7; }
+.nt-b ul { margin: 0 0 6px; padding-left: 1.1em; }
+.nt-b .note-go { margin-top: 8px; }
 </style>
 </head>
 <body>
@@ -1811,7 +1853,7 @@ async function loadHealth() {
     .wl-add .ra-t { display: none; }
     #tab-treasury > .card:first-child .btn, #tab-mna > .card:first-child .btn, #tab-cb > .card:first-child .btn,
     #tab-market > .card:first-child .btn:not(#pill-buy):not(#pill-sell) { min-height: 36px !important; padding: 6px 12px !important; font-size: .82rem !important; }
-    /* 策略篩選結果：卡片（欄位依策略不同，小標從表頭來） */
+    /* 策略篩選結果：卡片（欄位依策略不同，小標從表頭來）→ B181 改成一檔一列（見最下面） */
     #screen-table { min-width: 0 !important; width: 100%; }
     #screen-table thead { display: none; }
     #screen-table, #screen-tbody { display: block; }
@@ -7286,6 +7328,7 @@ function renderScreenTable(strategy, data) {
       <td class="${(row.bb_score??0)>0?'pos':(row.bb_score??0)<0?'neg':'muted'} hide-mobile" title="上軌=+10 中軌=0 下軌=-10">${row.bb_score!=null ? ((row.bb_score>0?'+':'')+row.bb_score) : '—'}</td>
       <td class="hide-mobile" style="max-width:160px">${(_otherStratMap[row.stock_id]||[]).map(k=>`<span style="display:inline-block;font-size:.72rem;background:rgba(79,142,247,.13);color:var(--accent);border:1px solid rgba(79,142,247,.3);border-radius:3px;padding:1px 5px;margin:1px;white-space:nowrap" title="${STRATEGY_LABELS[k]||k}">${STRATEGY_SHORT[k]||k}</span>`).join('') || '<span class="muted" style="font-size:.72rem">—</span>'}</td>
       <td style="white-space:nowrap"><button class="btn sm ghost" onclick="addFromMarket('${row.stock_id}','${(STRATEGY_LABELS[strategy]||strategy).replace(/[（(][^）)]{10,}[）)]/g,'').trim()}')">+ 加入清單</button></td>
+      <td class="mc-tg" onclick="this.parentNode.classList.toggle('open')" title="看其他欄位">›</td>
     </tr>`;
   }).join('');
   _mcLabel('screen-table');
@@ -9181,7 +9224,7 @@ async function saveAllStratParams() {
 <script src="/mna/static/mna.js?v=20261024b82b"></script>
 <script src="/cb/static/cb.js?v=20261024b82b"></script>
 <script src="/tail/static/tail.js?v=20261209b169"></script>
-<script src="/notes/static/notes.js?v=20261211b176"></script>
+<script src="/notes/static/notes.js?v=20261212b180"></script>
 <script src="/discuss/static/discuss.js?v=20261007a"></script>
 </body>
 </html>

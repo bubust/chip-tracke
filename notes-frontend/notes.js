@@ -274,8 +274,12 @@ const _NOTE_CATS = [
   ['all', '全部'], ['t', '📈 技術面'], ['c', '🧮 籌碼面'], ['f', '🏭 基本面／族群'], ['e', '📰 事件'], ['m', '🧠 心法'], ['w', '🌊 波浪（芬妮）'], ['check', '✅ 下單前檢查'],
 ];
 const _NOTE_DIR = { long: ['做多', '#ef4444'], exit: ['做空／出場', '#22c55e'], info: ['觀念', '#58a6ff'] };
-let _notesCat = 'all', _notesDir = '', _notesAuto = false, _notesView = 'card';
-try { _notesView = localStorage.getItem('notes_view') || 'card'; } catch (e) {}
+let _notesCat = 'all', _notesDir = '', _notesAuto = false;
+// B180 用戶 12/11「照 Apple 的做法」：每則筆記一列（標題＋停損一行），點開才看全文；點開的會記住（存這台裝置）
+let _notesOpen = new Set();
+try { _notesOpen = new Set(JSON.parse(localStorage.getItem('notes_open') || '[]')); } catch (e) {}
+const _strip = x => String(x || '').replace(/<[^>]+>/g, '');
+const _escA = x => String(x).replace(/[&"<>]/g, c => ({ '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }[c]));
 
 function _noteLabel(k) {
   if (k === '@cb') return '可轉債分頁';
@@ -293,31 +297,16 @@ function notesRender() {
   const chip = (on, label, onclick, color = 'var(--accent)') =>
     `<button onclick="${onclick}" style="flex:0 0 auto;cursor:pointer;border-radius:14px;padding:4px 12px;font-size:.8rem;border:1px solid ${on ? color : '#30363d'};background:${on ? color + '22' : 'transparent'};color:${on ? color : 'var(--muted)'}">${label}</button>`;
   const head = `
-    <div class="notes-stats">
-      <span>共 <b>${NOTES.length}</b> 則</span>
-      <span>🤖 能自動選股 <b>${auto}</b></span>
-      <span>✍️ 要手動查／觀念 <b>${NOTES.length - auto}</b></span>
-      <span>🆕 這次新增 <b>${NOTES.filter(n => n.isNew).length}</b></span>
-    </div>
+    <div class="nt-sum">共 ${NOTES.length} 則・🔍 ${auto} 則能直接看選股結果・✍️ ${NOTES.length - auto} 則要自己查或是觀念</div>
     <div class="notes-bar">${_NOTE_CATS.map(([k, l]) => chip(_notesCat === k, k === 'check' ? l : `${l} <b>${cnt(k)}</b>`, `_notesCat='${k}';notesRender()`)).join('')}</div>
     ${_notesCat === 'check' ? '' : `<div class="notes-bar" style="margin-top:6px">
       ${chip(!_notesDir, '全部方向', "_notesDir='';notesRender()")}
       ${Object.entries(_NOTE_DIR).map(([k, [l, c]]) => chip(_notesDir === k, l, `_notesDir='${k}';notesRender()`, c)).join('')}
-      ${chip(_notesAuto, '🤖 只看能自動選股', '_notesAuto=!_notesAuto;notesRender()', '#a78bfa')}
-      <span style="flex:0 0 auto;margin-left:auto;display:flex;gap:4px">
-        ${chip(_notesView === 'card', '卡片', "_notesSetView('card')", '#94a3b8')}${chip(_notesView === 'list', '一覽表', "_notesSetView('list')", '#94a3b8')}
-      </span></div>`}`;
+      ${chip(_notesAuto, '🔍 只看能自動選股', '_notesAuto=!_notesAuto;notesRender()', '#a78bfa')}</div>`}`;
   if (_notesCat === 'check') { root.innerHTML = head + _notesChecklistHtml(); _notesInitChecklist(); return; }
   const rows = NOTES.filter(n => (_notesCat === 'all' || n.cat === _notesCat) && (!_notesDir || n.dir === _notesDir) && (!_notesAuto || n.go));
   if (!rows.length) { root.innerHTML = head + '<div class="muted" style="text-align:center;padding:30px">這個條件沒有筆記</div>'; return; }
-  const body = _notesView === 'list' ? _notesListHtml(rows) : _notesCardsHtml(rows);
-  root.innerHTML = head + body;
-}
-
-function _notesSetView(v) {
-  _notesView = v;
-  try { localStorage.setItem('notes_view', v); } catch (e) {}
-  notesRender();
+  root.innerHTML = head + _notesRowsHtml(rows);
 }
 
 function _noteGoBtns(n, sm = '') {
@@ -325,7 +314,7 @@ function _noteGoBtns(n, sm = '') {
     : '<span class="note-tag" style="color:var(--muted);border-color:#30363d">✍️ 手動查</span>';
 }
 
-function _notesCardsHtml(rows) {
+function _notesRowsHtml(rows) {
   const catName = Object.fromEntries(_NOTE_CATS);
   const groups = [];
   rows.forEach(n => {
@@ -336,16 +325,26 @@ function _notesCardsHtml(rows) {
   });
   return groups.map(g => {
     const [dl, dc] = _NOTE_DIR[g.dir];
-    return `<h3 class="notes-h3">${catName[g.cat]}<span style="color:${dc};font-size:.82rem;margin-left:8px">${dl}</span></h3>
-      <div class="note-grid">${g.items.map(n => `
-        <div class="note-card" style="border-left:3px solid ${dc}">
-          <div class="note-h"><b>${n.title}${n.isNew ? ' <span class="note-tag" style="color:#f59e0b;border-color:#f59e0b66">🆕</span>' : ''}</b></div>
-          ${_notePts(n)}
-          ${n.stop ? `<div class="note-stop">🛑 ${n.stop}</div>` : ''}
-          <div class="note-go">${_noteGoBtns(n)}</div>
-        </div>`).join('')}</div>`;
+    return `<div class="nt-h">${catName[g.cat]}<span style="color:${dc}">${dl}</span><span class="nt-n">${g.items.length} 則</span></div>
+      <div class="nt-list">${g.items.map(n => `
+        <details class="nt-row" data-t="${_escA(n.title)}"${_notesOpen.has(n.title) ? ' open' : ''} style="--dc:${dc}">
+          <summary><span class="nt-dot"></span><span class="nt-t"><b>${n.title}${n.isNew ? '<span class="nt-new">新</span>' : ''}</b>
+            <small>${n.stop ? '🛑 ' + _strip(n.stop) : _strip((n.recent ? n.pts[n.pts.length - 1] : n.pts[0]) || '')}</small></span>
+            <span class="nt-v" title="${n.go ? '能直接看選股結果' : '要自己查／觀念'}">${n.go ? '🔍' : '✍️'}</span></summary>
+          <div class="nt-b">${_notePts(n)}
+            ${n.stop ? `<div class="note-stop">🛑 ${n.stop}</div>` : ''}
+            <div class="note-go">${_noteGoBtns(n)}</div></div>
+        </details>`).join('')}</div>`;
   }).join('');
 }
+document.addEventListener('toggle', e => {                          // toggle 不冒泡 → 捕獲階段接；記住點開的
+  const d = e.target;
+  if (!d || !d.classList || !d.classList.contains('nt-row')) return;
+  const t = d.dataset.t;
+  if (d.open === _notesOpen.has(t)) return;
+  if (d.open) _notesOpen.add(t); else _notesOpen.delete(t);
+  try { localStorage.setItem('notes_open', JSON.stringify([..._notesOpen])); } catch (err) { /* 私密模式 */ }
+}, true);
 
 // B102：時間軸卡（recent＝N）新的在上面，只展開最近 N 則，更早的收進「更早的 M 則」
 function _notePts(n) {
@@ -353,19 +352,6 @@ function _notePts(n) {
   const xs = n.pts.slice().reverse();
   return `<ul>${xs.slice(0, n.recent).map(x => `<li>${x}</li>`).join('')}</ul>
     <details><summary style="cursor:pointer;font-size:.85rem">更早的 ${xs.length - n.recent} 則</summary><ul>${xs.slice(n.recent).map(x => `<li>${x}</li>`).join('')}</ul></details>`;
-}
-
-function _notesListHtml(rows) {
-  const catName = Object.fromEntries(_NOTE_CATS);
-  return `<div class="notes-list">${rows.map(n => {
-    const [dl, dc] = _NOTE_DIR[n.dir];
-    return `<div class="notes-li">
-      <div class="notes-li-t"><span class="note-tag" style="color:${dc};border-color:${dc}66">${dl}</span> <b>${n.title}</b>${n.isNew ? ' 🆕' : ''}
-        <span class="muted" style="font-size:.72rem">・${catName[n.cat].replace(/^\S+\s/, '')}</span></div>
-      <div class="notes-li-s">${n.stop ? `🛑 ${n.stop}` : '<span class="muted">（觀念，無停損規則）</span>'}</div>
-      <div class="notes-li-g">${_noteGoBtns(n, 'padding:1px 8px;font-size:.72rem')}</div>
-    </div>`;
-  }).join('')}</div>`;
 }
 
 const _NOTE_CHECKS = [
