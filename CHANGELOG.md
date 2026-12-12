@@ -4,6 +4,11 @@
 
 ## 2026-12-12
 
+### feat: 安裝 Kronos 技能（開源 K 線預測模型，在 GitHub Actions 跑）（B183）
+- 用戶 12/12「幫我安裝 Kronos 的技能」：官方沒有現成技能、網路上的第三方技能被安全掃描標風險 → 自己做一個只用官方程式碼和模型的
+- 改 research/kronos/request.txt（要預測哪幾檔、幾天）→ GitHub Actions 跑 → 結果（每天收盤八成範圍、幾成的路往上）存回 research/kronos/results/
+- 還沒回測 △，先不放網站。詳見 PLAN-B183.md、.claude/skills/kronos/SKILL.md
+
 ### feat: 觀察清單手機版一檔一列，像 iPhone 股市 App（B182）
 - 以前每檔一張大卡片（正式站 21 檔＝8,915 px）→ 代號・名稱・股價漲跌一列，第二行訊號＋「已跌破停損」旗子（2,182 px）
 - 點 › 才展開關鍵價位、千張大戶、月線、融資、備註、按鈕，點開的會記住；匯出／更新千張大戶／自動刷新收進「⋯」。電腦版不變。詳見 PLAN-B182.md

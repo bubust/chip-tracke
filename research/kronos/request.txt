@@ -1,0 +1,6 @@
+# Kronos 預測要跑什麼（改這個檔 push 到 claude/ 分支 → GitHub Actions 跑 kronos.yml → 結果 commit 回 research/kronos/results/）
+syms = ^TWII 2330 2317 2454    # ^TWII 加權；4 碼自動試 .TW／.TWO；也可以寫 6488.TWO
+pred = 10                       # 預測幾個交易日
+lookback = 400                  # 餵多少根日 K（small／base 最多 512）
+paths = 20                      # 抽樣幾條路（越多越穩、越慢）
+model = small                   # mini／small／base
