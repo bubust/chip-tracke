@@ -178,6 +178,7 @@ def main():
     res["calib"] = calib(d)
     res["dip"] = dip(d)
     res["zdiag"] = zdiag(d)
+    res["zdiag_from"] = d.date.iloc[399] if len(d) >= 400 else None
     json.dump(res, open(os.path.join(RES, "bt_summary.json"), "w"), ensure_ascii=False, indent=1)
     report(res)
 
@@ -190,6 +191,7 @@ def report(res):
     L = [f"# Kronos 台指期回測報告（B184，程式產生）", "",
          f"資料：台指期近月連續日 K，預測日 {res['data']['first']}～{res['data']['last']}（{res['data']['days']} 天）。"
          f"主要＝樣本外 {OOS} 起；之前標「可能偷看」只當參考。規則見 PLAN-bt.md。", "",
+         "換月那天近月換次月有價差跳動（通常幾十點），照 PLAN 不調整：抱單跨換月時進出場價分屬不同月份合約。", "",
          "## 主要檢定：照 Kronos 的上漲比例進場 vs 同一年隨便挑一天（扣來回 0.02%）", "",
          "| 期間 | 做法 | 筆數 | 勝率 | 每筆平均 | 每筆點數 | 總點數 | 最大回落（點） | 隨便挑日子 | 差（95% 區間） | q | 判定 |", "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     nm = {"L5": "上漲比例≥70% 做多抱 5 天", "S5": "上漲比例≤30% 做空抱 5 天", "L10": "上漲比例≥70% 做多抱 10 天", "S10": "上漲比例≤30% 做空抱 10 天"}
@@ -219,7 +221,7 @@ def report(res):
         L.append(f"| {'樣本外' if per == 'oos' else '參考'} | {x['n']} | {f(x['avg_up5'])} | {f(x['real_up5'])} | {f(x['all_avg_up5'])} | {f(x['all_real_up5'])} |")
     if res.get("zdiag"):
         L += ["", "## 補充（看到結果才加的，不判 ✅）：現價離 400 天平均多遠 vs Kronos 5 天預測", "",
-              "z＝(現價 − 最近 400 天平均) ÷ 最近 400 天標準差；Kronos 每次只看這 400 根，先把它們標準化再預測。全部期間一起算。", "",
+              f"z＝(現價 − 最近 400 天平均) ÷ 最近 400 天標準差；Kronos 每次只看這 400 根，先把它們標準化再預測。樣本外＋參考期一起算，但要先有 400 天預測紀錄才算得出 z，所以從 {res['zdiag_from']} 起。", "",
               "| z | 天數 | Kronos 平均上漲比例 | Kronos 中位數 5 天漲跌 | 實際 5 天後收高 | 實際 5 天平均漲跌 | 實際落在八成範圍 |", "|---|---|---|---|---|---|---|"]
         for r in res["zdiag"]:
             L.append(f"| {r['z']} | {r['n']} | {r['avg_up5']:.0%} | {pct(r['p50_chg5'], 1)} | {r['real_up5']:.0%} | {pct(r['real_chg5'], 1)} | {r['cover5']:.0%} |")
