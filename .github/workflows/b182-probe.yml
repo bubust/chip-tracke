@@ -1,4 +1,6 @@
 name: b182-probe
+permissions:
+  contents: write
 on:
   push:
     branches: [claude/backtest-redesign-impl-516r4s]
@@ -14,8 +16,18 @@ jobs:
           python-version: "3.11"
       - run: pip install -q playwright==1.47.0 && python -m playwright install --with-deps chromium >/dev/null
       - run: python scratch_probe/b182_probe.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: b182
-          path: scratch_probe/out/
-          retention-days: 1
+      - name: 加密（只有本機私鑰能解；repo 是公開的）
+        run: |
+          cd scratch_probe
+          tar czf out.tgz out
+          openssl rand -out k.bin 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in out.tgz -out b182_out.enc -pass file:k.bin
+          openssl pkeyutl -encrypt -pubin -inkey b182_pub.pem -pkeyopt rsa_padding_mode:oaep -in k.bin -out b182_key.enc
+          rm -rf out out.tgz k.bin
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f scratch_probe/b182_out.enc scratch_probe/b182_key.enc
+          git commit -m "chore: 暫時資料（加密）" || exit 0
+          git pull --rebase origin claude/backtest-redesign-impl-516r4s
+          git push origin HEAD:claude/backtest-redesign-impl-516r4s
