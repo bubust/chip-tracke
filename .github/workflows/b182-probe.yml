@@ -1,0 +1,21 @@
+name: b182-probe
+on:
+  push:
+    branches: [claude/backtest-redesign-impl-516r4s]
+    paths: ["scratch_probe/b182_probe.py"]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q playwright==1.47.0 && python -m playwright install --with-deps chromium >/dev/null
+      - run: python scratch_probe/b182_probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: b182
+          path: scratch_probe/out/
+          retention-days: 1
