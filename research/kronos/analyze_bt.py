@@ -136,6 +136,23 @@ def dip(d: pd.DataFrame) -> dict:
     return out
 
 
+def zdiag(d: pd.DataFrame) -> list:
+    """補充（看到結果才加的，不判 ✅）：現價在最近 400 天裡多高（z＝(現價−400 天平均)÷400 天標準差）
+    跟 Kronos 5 天預測的關係。只用回測檔裡的收盤，前 399 天算不出來。"""
+    c = d.c0
+    z = (c - c.rolling(400).mean()) / c.rolling(400).std()
+    out = []
+    for lo, hi, lab in ((-99, 0, "低於平均"), (0, 1, "0～1"), (1, 1.5, "1～1.5"), (1.5, 2, "1.5～2"), (2, 2.5, "2～2.5"), (2.5, 99, "2.5 以上")):
+        k = (z >= lo) & (z < hi) & d.c_5.notna()
+        if not k.any():
+            continue
+        x = d[k]
+        out.append({"z": lab, "n": int(k.sum()), "avg_up5": float(x.up_5.mean()), "p50_chg5": float((x.p50_5 / x.c0 - 1).mean()),
+                    "real_up5": float((x.c_5 > x.c0).mean()), "real_chg5": float((x.c_5 / x.c0 - 1).mean()),
+                    "cover5": float(((x.c_5 >= x.p10_5) & (x.c_5 <= x.p90_5)).mean())})
+    return out
+
+
 def main():
     d = load()
     res = {"data": {"first": d.date.iloc[0], "last": d.date.iloc[-1], "days": int(len(d)), "oos_from": OOS}, "tests": {}}
@@ -160,6 +177,7 @@ def main():
             res["tests"][f"{per}_{name}"] = {**s, "boot": b, "q": q, "verdict": verdict(s, b, q) if per == "oos" else "參考（可能偷看）"}
     res["calib"] = calib(d)
     res["dip"] = dip(d)
+    res["zdiag"] = zdiag(d)
     json.dump(res, open(os.path.join(RES, "bt_summary.json"), "w"), ensure_ascii=False, indent=1)
     report(res)
 
@@ -199,6 +217,12 @@ def report(res):
         x = res["dip"][per]
         f = lambda v: "—" if v is None else f"{v:.0%}"                          # noqa: E731
         L.append(f"| {'樣本外' if per == 'oos' else '參考'} | {x['n']} | {f(x['avg_up5'])} | {f(x['real_up5'])} | {f(x['all_avg_up5'])} | {f(x['all_real_up5'])} |")
+    if res.get("zdiag"):
+        L += ["", "## 補充（看到結果才加的，不判 ✅）：現價離 400 天平均多遠 vs Kronos 5 天預測", "",
+              "z＝(現價 − 最近 400 天平均) ÷ 最近 400 天標準差；Kronos 每次只看這 400 根，先把它們標準化再預測。全部期間一起算。", "",
+              "| z | 天數 | Kronos 平均上漲比例 | Kronos 中位數 5 天漲跌 | 實際 5 天後收高 | 實際 5 天平均漲跌 | 實際落在八成範圍 |", "|---|---|---|---|---|---|---|"]
+        for r in res["zdiag"]:
+            L.append(f"| {r['z']} | {r['n']} | {r['avg_up5']:.0%} | {pct(r['p50_chg5'], 1)} | {r['real_up5']:.0%} | {pct(r['real_chg5'], 1)} | {r['cover5']:.0%} |")
     by = res["tests"]["ref_L5"].get("by_year") or {}
     if by:
         L += ["", "## 參考期每年（L5 做多抱 5 天）", "", "| 年 | 筆數 | 每筆平均 |", "|---|---|---|"] + [f"| {y} | {v['n']} | {pct(v['avg_ret'])} |" for y, v in by.items()]
