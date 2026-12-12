@@ -68,3 +68,5 @@ research/b151/data/
 chip_data/catchup.json
 chip_data/scan_results_cache.json
 chip_data/scan_timestamp.txt
+# B184 Kronos 回測資料（GitHub Actions 抓，research/kronos/fetch_tx.py 可重抓）
+research/kronos/data/
