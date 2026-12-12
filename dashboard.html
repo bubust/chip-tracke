@@ -633,6 +633,49 @@ details.guide[open]>summary::before{content:'▾ ';}
   }
 </style>
 <link rel="stylesheet" href="/theme.css?v=20261210b172">   <!-- B172 全站 Apple 風格（放在上面的樣式後面）-->
+<style>
+/* B179 選單分組（Apple 式）：電腦＝上面一列「分組｜這組的頁｜設定」；手機＝上面這組的頁（分段按鈕）＋底下一排分組（像 iPhone App） */
+#ap-nav { display: flex; align-items: center; gap: 14px; padding: 8px 20px !important; flex-wrap: nowrap !important; overflow: visible; }
+#ap-nav::after { display: none !important; }
+#ap-nav button { min-height: 0; flex-shrink: 0; border: 0; cursor: pointer; font-family: inherit; box-shadow: none; }
+#ap-nav i, .ap-tabbar i { font-style: normal; }
+.ap-gseg { display: flex; gap: 2px; background: rgba(118,118,128,.14); border-radius: 999px; padding: 3px; flex: 0 0 auto; }
+#ap-nav .ap-gbtn { background: transparent; color: var(--text); padding: 6px 14px !important; border-radius: 999px; font-size: .9rem !important; font-weight: 500;
+                   display: inline-flex; align-items: center; gap: 5px; }
+#ap-nav .ap-gbtn.on { background: #f5f5f7; color: #000; font-weight: 600; }
+.ap-subs { display: flex; gap: 2px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ap-subs::-webkit-scrollbar { display: none; }
+#ap-nav .ap-subbtn { background: transparent; color: var(--muted); padding: 7px 13px !important; border-radius: 999px; font-size: .92rem !important; font-weight: 500; white-space: nowrap; }
+#ap-nav .ap-subbtn:hover { color: var(--text); background: rgba(118,118,128,.14); }
+#ap-nav .ap-subbtn.on { color: var(--text); font-weight: 600; background: rgba(118,118,128,.28); }
+#ap-nav .ap-subbtn .s { display: none; }
+.ap-subttl { font-weight: 600; padding: 7px 4px; }
+#ap-nav .ap-gear { background: transparent; color: var(--muted); padding: 6px 12px !important; border-radius: 999px; font-size: .9rem !important; display: inline-flex; gap: 5px; align-items: center; }
+#ap-nav .ap-gear:hover, #ap-nav .ap-gear.on { color: var(--text); background: rgba(118,118,128,.2); }
+.ap-tabbar { display: none; }
+@media (max-width: 1100px) { #ap-nav .ap-gbtn { padding: 6px 11px !important; } #ap-nav .ap-gbtn i, #ap-nav .ap-gear span { display: none; } }
+@media (max-width: 768px) {
+  :root { --tabbar-h: calc(56px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-bottom: var(--tabbar-h); }
+  #ap-nav { padding: 6px 8px !important; gap: 0; }
+  #ap-nav .ap-gseg, #ap-nav .ap-gear { display: none; }
+  .ap-subs { background: rgba(118,118,128,.18); border-radius: 10px; padding: 2px; gap: 0; }
+  #ap-nav .ap-subbtn { flex: 1 1 0; text-align: center; padding: 6px 4px !important; border-radius: 8px; font-size: .86rem !important; color: var(--text); min-height: 32px; }
+  #ap-nav .ap-subbtn.on { background: #636366; }
+  #ap-nav .ap-subbtn .f { display: none; } #ap-nav .ap-subbtn .s { display: inline; }
+  .ap-subttl { padding: 6px 8px; }
+  .ap-tabbar { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 950; height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom, 0px);
+               background: rgba(22,22,23,.88); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); border-top: 1px solid rgba(255,255,255,.1); }
+  .ap-tbtn { flex: 1 1 0; background: none; border: 0; color: #8e8e93; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+             font-size: .68rem; font-weight: 500; cursor: pointer; font-family: inherit; -webkit-tap-highlight-color: transparent; padding: 4px 0 0; }
+  .ap-tbtn i { font-size: 1.32rem; line-height: 1; filter: grayscale(1) opacity(.55); }
+  .ap-tbtn.on { color: #0a84ff; } .ap-tbtn.on i { filter: none; }
+  #toast { bottom: calc(16px + var(--tabbar-h)) !important; }
+  #_js-err-banner { bottom: calc(8px + var(--tabbar-h)) !important; }
+  .tab iframe { height: calc(100dvh - 110px - var(--tabbar-h)) !important; }
+}
+@media (min-width: 769px) { .tab iframe { height: calc(100dvh - 136px) !important; } }   /* 標題列＋選單約 127px */
+</style>
 </head>
 <body>
 
@@ -663,24 +706,9 @@ details.guide[open]>summary::before{content:'▾ ';}
 </div>
 
 
-<nav>
-  <button class="active" onclick="switchTab('watchlist')">觀察清單</button>
-  <button onclick="switchTab('market')">全市場排行</button>
-  <button onclick="switchTab('screen')">策略篩選</button>
-  <button onclick="switchTab('tape')">🔥 盤中掛單</button>
-  <button onclick="switchTab('tail')">🎯 尾盤追蹤</button>
-  <button onclick="switchTab('warrant')">權證股期選擇器</button>
-  <button onclick="switchTab('regime')">📊 總經面板</button>
-  <button onclick="switchTab('sector')">🔄 產業輪動</button>
-  <button onclick="switchTab('relationship')">📊 市場關聯</button>
-  <button onclick="switchTab('link')">🔗 連動／處置</button>
-  <button onclick="switchTab('treasury')">🏦 庫藏股</button>
-  <button onclick="switchTab('mna')">🤝 收購併購</button>
-  <button onclick="switchTab('cb')">🎫 可轉債</button>
-  <button onclick="switchTab('notes')">📚 上課筆記</button>
-  <button onclick="switchTab('discuss')">💬 戰略討論區</button>
-  <button onclick="switchTab('settings')">設定</button>
-</nav>
+<!-- B179 用戶 12/11「照 Apple 的做法整理」：16 個分頁收成 4 組＋設定（像 iPhone App 底下那排）。
+     電腦：上面一列＝分組＋這組的頁；手機：上面＝這組的頁（分段按鈕）、底下＝分組。由 _NAV 畫，switchTab(name) 照舊 -->
+<nav id="ap-nav" aria-label="主選單"></nav>
 
 <main>
 
@@ -1479,6 +1507,7 @@ details.guide[open]>summary::before{content:'▾ ';}
 
 </main>
 <div id="toast"></div>
+<div class="ap-tabbar" id="ap-tabbar" aria-label="分組"></div>
 <div id="_js-err-banner" style="display:none;position:fixed;bottom:8px;left:50%;transform:translateX(-50%);background:#b91c1c;color:#fff;padding:8px 16px 8px 12px;border-radius:8px;font-size:.78rem;z-index:99999;max-width:92vw;word-break:break-all;box-shadow:0 2px 12px rgba(0,0,0,.5);cursor:pointer" onclick="this.style.display='none'" title="點擊關閉"></div>
 
 <!-- ══════════════════ 設定頁密碼 Modal ══════════════════ -->
@@ -2703,7 +2732,7 @@ function renderDpBody(tab, d) {
         const d = document.createElement('div');
         d.id = '_new-build-banner';
         d.textContent = '🔄 網站已更新，點這裡重新整理';
-        d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:2147482000;background:#2563eb;color:#fff;padding:10px 18px;border-radius:22px;font-size:.9rem;font-weight:600;box-shadow:0 6px 24px #000a;cursor:pointer';
+        d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + var(--tabbar-h, 0px));z-index:2147482000;background:#2563eb;color:#fff;padding:10px 18px;border-radius:22px;font-size:.9rem;font-weight:600;box-shadow:0 6px 24px #000a;cursor:pointer';
         d.onclick = () => location.reload();
         document.body.appendChild(d);
       }
@@ -2772,17 +2801,45 @@ function _lazyFrame(id) {
   return f;
 }
 
+// B179 分組（電腦上面一列、手機底下一排）；每組記住上次看的頁
+const _NAV = [
+  { k: 'watch', ic: '👀', t: '盯盤', items: [['watchlist', '觀察清單', '清單'], ['regime', '大盤解析', '大盤'], ['tape', '盤中掛單', '掛單'], ['tail', '尾盤追蹤', '尾盤']] },
+  { k: 'pick', ic: '🔍', t: '選股', items: [['screen', '策略篩選', '篩選'], ['market', '全市場排行', '排行'], ['warrant', '權證股期', '權證']] },
+  { k: 'event', ic: '📰', t: '事件', items: [['link', '連動／處置', '連動'], ['treasury', '庫藏股', '庫藏股'], ['mna', '收購併購', '併購'], ['cb', '可轉債', '可轉債']] },
+  { k: 'study', ic: '📚', t: '研究', items: [['sector', '產業輪動', '產業'], ['relationship', '市場關聯', '關聯'], ['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論']] },
+];
+let _navCur = 'watchlist';
+const _navGroupOf = name => _NAV.find(g => g.items.some(x => x[0] === name)) || null;
+function _navLast() { try { return JSON.parse(localStorage.getItem('nav_last') || '{}') || {}; } catch (e) { return {}; } }
+function switchGroup(k) {
+  const g = _NAV.find(x => x.k === k);
+  if (!g) return;
+  const last = _navLast()[k];
+  switchTab(g.items.some(x => x[0] === last) ? last : g.items[0][0]);
+}
+function renderNav(cur) {
+  const g = _navGroupOf(cur);
+  const grpBtns = (cls) => _NAV.map(x => `<button type="button" class="${cls}${g && g.k === x.k ? ' on' : ''}" data-grp="${x.k}" onclick="switchGroup('${x.k}')"><i>${x.ic}</i><span>${x.t}</span></button>`).join('');
+  const set = `<button type="button" class="ap-gear${cur === 'settings' ? ' on' : ''}" onclick="switchTab('settings')" title="設定"><i>⚙️</i><span>設定</span></button>`;
+  const subs = g ? g.items.map(([n, full, short]) => `<button type="button" class="ap-subbtn${n === cur ? ' on' : ''}" data-tab="${n}" onclick="switchTab('${n}')"><span class="f">${full}</span><span class="s">${short}</span></button>`).join('')
+                 : `<span class="ap-subttl">⚙️ 設定</span>`;
+  const nav = document.getElementById('ap-nav');
+  if (nav) nav.innerHTML = `<div class="ap-gseg">${grpBtns('ap-gbtn')}</div><div class="ap-subs">${subs}</div>${set}`;
+  const tb = document.getElementById('ap-tabbar');
+  if (tb) tb.innerHTML = grpBtns('ap-tbtn') + set.replace('ap-gear', 'ap-tbtn');
+}
+
 function switchTab(name) {
   // 設定頁：伺服器端驗證
   if (name === 'settings' && !_settingsUnlocked) { _openSettingsWithAuth(); return; }
   document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
-  document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
   document.getElementById('tab-' + name).classList.add('active');
-  const navBtn = document.querySelector(`nav button[onclick="switchTab('${name}')"]`);   // 用按鈕本身找（加分頁不用改編號）
-  if (navBtn) {
-    navBtn.classList.add('active');
-    if (window.innerWidth < 900) { try { navBtn.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); } catch (e) { /* 舊瀏覽器 */ } }
-  }
+  const changed = name !== _navCur;                                   // B179 選單＝分組＋這組的頁；換頁回到最上面
+  _navCur = name;
+  const grp = _navGroupOf(name);
+  if (grp) { const last = _navLast(); last[grp.k] = name; try { localStorage.setItem('nav_last', JSON.stringify(last)); } catch (e) { /* 私密模式 */ } }
+  renderNav(name);
+  if (changed) window.scrollTo(0, 0);
   if (name === 'settings') { _doSwitchSettings(); }
   // 權證／總經／產業：第一次點分頁才載入（PLAN-B77 E2：以前首頁一打開就把 3 個 iframe 都載入，總經頁就 21 個請求＋171KB）
   if (name === 'warrant') _lazyFrame('warrant-iframe');
@@ -7269,6 +7326,7 @@ async function warmupServer() {
   return false;
 }
 
+renderNav('watchlist');                                              // B179 選單先畫（不用等伺服器）
 (async function init() {
   await warmupServer();
   // B74：指數列、觀察清單一開始就並行（以前要等掃描結果 311KB 下載完、觀察清單 10 秒後才開始抓指數）
