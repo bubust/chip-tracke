@@ -127,3 +127,15 @@ def test_version_switch_not_overwritten():
     r2 = {x["rule"] + x["note"] for x in SC.levels(h, l, c, 40000.0, b60, b15=b15, v=2)["levels"]}
     assert any("60 分" in x for x in r1)                               # 60 分那段有跑到
     assert not any("15 分轉折" in x for x in r1) and any("15 分轉折" in x for x in r2)
+
+
+def test_coarse_pivots_without_c1_c2():
+    """60 分轉折比較粗（42,587→38,281→39,736→36,180→37,490）：沒有 c-1、c-2 也要畫得出來（只用整段 B-b-c）"""
+    coarse = _p([(35933, L), (42587, H), (38281, L), (39736, H), (36180, L), (37490, H)])
+    fv = SC.bbc_five(coarse, 42587, 1, 37313, REL)
+    assert fv and fv["five"] is False and fv["g3"] is None and fv["c1"] is None
+    assert round(fv["gc"][0.382]) == 37538 and fv["turn"][0] == fv["turn"][1] and fv["state"] == "c4"
+    fr = _frame(37313, coarse)
+    c = SW.bb_card(fr, 37313)
+    assert "c-4 三道關" in "\n".join(fr["lines"]) and c["plays"][0]["tag"] == "第一關" and round(c["tiles"]["stop"]["price"]) == 38627
+    assert SW.bb_tfs(fr, 37313, {"60m": [{"p": q["p"], "t": q["t"]} for q in coarse]})["60m"]["where"]
