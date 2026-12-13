@@ -1087,7 +1087,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         return idx.get(nxt, len(dates) - 1)
     d60 = [di(b["time"]) for b in b60]
     b30_ = [b for b in ch.get("i30") or [] if not b.get("partial")]
-    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=9,
+    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=10,
                     b30=b30_ or None)
     lv = out["levels"]
     st, alt = out["st"], out.get("alt")
@@ -1330,14 +1330,28 @@ def _tiers_inputs(big: list, n60: dict, P: dict, sm: dict, a60: Optional[dict]):
             yield bg, pv[k:]
 
 
-def _bb_sub(waves: dict, ext: float) -> Optional[dict]:
-    """B176 她 12/11：B-b 內部 a、b——60 分轉折（含暫定），規則跟引擎 R15 同一個（scenario.bb_sub_points）"""
+def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Optional[float] = None) -> Optional[dict]:
+    """B176 她 12/11：B-b 內部 a、b——60 分轉折（含暫定），規則跟引擎 R15 同一個（scenario.bb_sub_points）。
+    B185 她 12/13：只低不到 0.3% 不算新低（B-b-a＝38,326）＋B-b-c 內部五段（scenario.bbc_five，引擎 R16 同一個）"""
     from . import scenario as SC
     w60 = waves.get("intra") or {}
     p60 = [{"p": float(q["p"]), "t": q["t"]} for q in w60.get("pivots") or []]
     if w60.get("tentative"):
         p60.append({"p": float(w60["tentative"]["p"]), "t": w60["tentative"]["t"]})
-    return SC.bb_sub_points(p60, ext, 1)
+    pt = SC.bb_sub_points(p60, ext, 1, flat=True)
+    if pt:
+        pt["five"] = SC.bbc_five(p60, ext, 1, price, relief)
+    return pt
+
+
+def _mother_low(waves: dict, full: Optional[float]) -> Optional[float]:
+    """B185 她 12/13「週線 0.618 37,564」：full（50,265）之前大級最後一個低點（17,015）"""
+    if not full:
+        return None
+    big = [q for q in (waves.get("big") or {}).get("pivots") or []]
+    k = max((j for j, q in enumerate(big) if q["t"] == "H" and abs(float(q["p"]) / float(full) - 1) < 1e-6), default=None)
+    lows = [float(q["p"]) for q in big[:k] if q["t"] == "L"] if k is not None else []
+    return lows[-1] if lows else None
 
 
 def _tiers_rank(t: Optional[dict]) -> int:
@@ -1437,7 +1451,10 @@ def _tiers(snap: dict, waves: dict, closes, price: float, a60: Optional[dict] = 
                 T_ = float(x["big"]["T"])
                 k = max((j for j, q in enumerate(mid) if q["t"] == "L" and abs(float(q["p"]) / T_ - 1) < 1e-6), default=None)
                 pl = [float(q["p"]) for q in (mid[:k] if k is not None else []) if q["t"] == "L"]
-                bb = SW.bb_frame(x, price, pl[-1] if pl else None, sub=_bb_sub(waves, float(x["big"]["ext"])))
+                T_f = float(x.get("full") or 0)
+                rel = T_ + 0.382 * (T_f - T_) if T_f > T_ else None
+                bb = SW.bb_frame(x, price, pl[-1] if pl else None, sub=_bb_sub(waves, float(x["big"]["ext"]), price, rel),
+                                 mother=_mother_low(waves, T_f), ma5=x.get("ma5"))
             except Exception as e:     # noqa: BLE001
                 log.warning(f"[wave] B-b 雙軌失敗：{e}")
                 bb = None
