@@ -145,6 +145,54 @@ def setup_at(piv: list, h, l, t: int, near: float = NEAR, lo: float = MIN_REB, h
             "ia": p1["i"], "iL": p2["i"], "iB": tent["i"]}
 
 
+# ── 二次確認：低不破低（用戶 12/14 第五版）──────────────────────────────────
+def mirror(piv: list) -> list:
+    """做空用：把轉折上下顛倒（價格變負、H↔L），配 -l 當 h、-h 當 l，就能用做多的同一套判斷"""
+    return [{"i": p["i"], "p": -p["p"], "t": "L" if p["t"] == "H" else "H", "ci": p["ci"]} for p in piv]
+
+
+def _retest_long(piv: list, h, l, t: int, near: float, lo: float, hi: float, lo2: float) -> Optional[dict]:
+    conf, tent = E.state_at(piv, h, l, t)
+    if not tent or not conf:
+        return None
+    if conf[-1]["t"] == "L" and tent["t"] == "H" and len(conf) >= 3:   # 第二次回檔還不到一段：B1 確認了、H2 是還在走的高點
+        A, H1, B1, H2 = conf[-3], conf[-2], conf[-1], tent
+        if H2["i"] >= t:
+            return None
+        j = H2["i"] + 1 + int(np.argmin(np.asarray(l[H2["i"] + 1: t + 1], dtype=float)))
+        B2 = {"i": j, "p": float(l[j])}
+    elif conf[-1]["t"] == "H" and tent["t"] == "L" and len(conf) >= 4:  # 第二次回檔已經一段：H2 也確認了、B2 是還在走的低點
+        A, H1, B1, H2, B2 = conf[-4], conf[-3], conf[-2], conf[-1], tent
+    else:
+        return None
+    if not (A["t"] == "L" and H1["t"] == "H" and B1["t"] == "L"):
+        return None
+    up, bounce = H1["p"] - A["p"], H2["p"] - B1["p"]
+    if up <= 0 or bounce <= 0 or not (B2["p"] > B1["p"]):              # 低不破低
+        return None
+    r1, r2 = (H1["p"] - B1["p"]) / up, (H2["p"] - B2["p"]) / bounce
+    if not (lo <= r1 < hi) or r2 < lo2:
+        return None
+    if float(l[t]) - B2["p"] > abs(B2["p"]) * near:                     # 今天在第二個低點附近
+        return None
+    return {"A": A["p"], "H1": H1["p"], "B1": B1["p"], "H2": H2["p"], "B2": B2["p"], "r1": round(r1, 3), "r2": round(r2, 3),
+            "iA": A["i"], "iH1": H1["i"], "iB1": B1["i"], "iH2": H2["i"], "iB2": B2["i"]}
+
+
+def retest_at(piv: list, h, l, t: int, side: int, near: float = NEAR, lo: float = MIN_REB, hi: float = WEAK, lo2: float = MIN_REB,
+              mpiv: Optional[list] = None) -> Optional[dict]:
+    """第 t 天收盤後（做多；做空 side=-1 完全反過來）：A→H1 漲一段；第一次回檔到 B1＝漲幅的 lo～hi 倍、而且 B1 已確認（之後彈出一段）；
+    反彈到 H2；第二次回檔到 B2：**B2 比 B1 高（低不破低＝二次確認）**、回了反彈的 lo2 倍以上；今天最低離 B2 1% 以內 → 等多方訊號，
+    隔天最低不破訊號那天最低＝確認（呼叫端判斷）。回 {s, A, H1, B1, H2, B2, r1, r2, i…}（做空時 H1＝前低、B1／B2＝兩個反彈高點）"""
+    if side > 0:
+        r = _retest_long(piv, h, l, t, near, lo, hi, lo2)
+        return {**r, "s": 1} if r else None
+    r = _retest_long(mpiv if mpiv is not None else mirror(piv), -np.asarray(l, dtype=float), -np.asarray(h, dtype=float), t, near, lo, hi, lo2)
+    if not r:
+        return None
+    return {**r, **{k: -r[k] for k in ("A", "H1", "B1", "H2", "B2")}, "s": -1}
+
+
 # ── 破底翻／破頂翻 等幅測距（觀察清單用）─────────────────────────────────────
 def neckline_target(piv: list, h, l, t: int, price: float, side: Optional[int] = None, since: Optional[int] = None) -> Optional[dict]:
     """破底翻（做多）：最後三個轉折 L1（前低）→ N（中間的高點＝頸線）→ L2（破底：比 L1 低）；
