@@ -21,7 +21,7 @@ GAP = 0.01                              # 跳空：開盤比前一天收盤跳 1
 SIG_HERS = ("gap", "long", "hammer")    # 用戶的三個訊號
 SIG_ALL = ("gap", "long", "long_x", "hammer", "engulf", "star", "island", "keyrev", "volbig")
 SIG_NAME = {"gap": "跳空", "long": "長紅／長黑", "long_x": "長紅／長黑（嚴：過前一根最高／最低）", "hammer": "錘子線",
-            "engulf": "吞噬", "star": "晨星／夜星", "island": "島狀反轉", "keyrev": "關鍵反轉日", "volbig": "爆量長紅／長黑"}
+            "engulf": "吞噬", "star": "晨星／夜星", "island": "島狀反轉", "keyrev": "關鍵反轉日", "volbig": "爆量（量 ≥ 20 日均量 1.5 倍）"}
 
 
 def theta(h, l, c, m: float = LEG["m"], floor: float = LEG["floor"]) -> np.ndarray:
@@ -94,8 +94,8 @@ def signals(o, h, l, c, v, t: int, s: int, gap: float = GAP) -> list:
     if v is not None and t >= 20:
         vv = np.asarray(v[t - 20:t], dtype=float)
         vv = vv[np.isfinite(vv) & (vv > 0)]
-        if len(vv) >= 10 and np.isfinite(v[t]) and float(v[t]) >= 1.5 * float(vv.mean()) and "long" in out:
-            out.append("volbig")
+        if len(vv) >= 10 and np.isfinite(v[t]) and float(v[t]) >= 1.5 * float(vv.mean()):
+            out.append("volbig")                                      # B186 用戶：訊號一個就好、不用一起 → 爆量單獨算（不用同時長紅／長黑）
     return out
 
 
@@ -126,10 +126,11 @@ def setup_at(piv: list, h, l, t: int, near: float = NEAR) -> Optional[dict]:
 
 
 # ── 破底翻／破頂翻 等幅測距（觀察清單用）─────────────────────────────────────
-def neckline_target(piv: list, h, l, t: int, price: float) -> Optional[dict]:
+def neckline_target(piv: list, h, l, t: int, price: float, side: Optional[int] = None, since: Optional[int] = None) -> Optional[dict]:
     """破底翻（做多）：最後三個轉折 L1（前低）→ N（中間的高點＝頸線）→ L2（破底：比 L1 低）；
     第一目標＝L1 之前的那個高點（前高）、第二目標＝頸線＋(頸線−L2)。站上頸線＝翻成功；站上過又跌回頸線下＝翻失敗。
-    破頂翻（做空）反過來。只用第 t 天收盤後看得到的轉折。"""
+    破頂翻（做空）反過來。只用第 t 天收盤後看得到的轉折。
+    side＝+1 只找破底翻、-1 只找破頂翻；since＝頸線要在這根 K 棒（含）之後（B186 選股：頸線、B 點都要在最近 4 段裡）"""
     conf, tent = E.state_at(piv, h, l, t)
     pts = conf + ([tent] if tent else [])
     ks = list(range(len(conf) - 1, 2, -1)) + ([len(pts) - 1] if tent and len(pts) >= 4 else [])   # 先用確認過的轉折找最近的一組，沒有才用還在走的極值
@@ -140,6 +141,8 @@ def neckline_target(piv: list, h, l, t: int, price: float) -> Optional[dict]:
         elif b["t"] == "H" and x["t"] == "L" and y["t"] == "H" and y["p"] > b["p"] and a["t"] == "L":
             s, N, low, prev_hi = -1, x["p"], y["p"], a["p"]
         else:
+            continue
+        if (side is not None and s != side) or (since is not None and x["i"] < since):
             continue
         after = np.asarray((h if s > 0 else l)[y["i"] + 1: t + 1], dtype=float)
         crossed = bool(len(after)) and bool(after.max() > N if s > 0 else after.min() < N)

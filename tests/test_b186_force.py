@@ -113,3 +113,37 @@ def test_price_levels_neck():
     nk = lv["neck"]
     assert nk and nk["kind"] == "破底翻" and abs(nk["t2"] - (nk["neck"] * 2 - nk["extreme"])) < 0.02 and len(nk["neck_date"]) == 8
     assert "target" in lv and lv["target_kind"]                       # 原本的目標價還在
+
+
+def test_rs_scan_v2_rules():
+    """第二版（research/force/PLAN-rs.md）：飆股＝不像、最新那段要贏、分割整檔不列、ETF 不列、要跟大盤很像（相關 ≥ 0.5）"""
+    import pandas as pd
+    import rs_scan as RS
+    idx, prices = _rs_data()
+    RS.set_index(idx)
+    try:
+        legs = RS.index_legs(RS._index(), prices["STR"].date.iloc[-1])
+        assert all(abs(g["pct"]) >= 0.02 for g in legs)
+        assert RS._judge(0.10, 0.25, "strong") == "odd"                 # 大盤漲 10%、它漲 25%（超過一倍）＝不像
+        assert RS._judge(0.10, 0.15, "strong") == "ok" and RS._judge(-0.10, 0.02, "strong") == "ok"   # 漲多一點；大盤跌它小漲 2%（不太跌）
+        assert RS._judge(-0.10, 0.05, "strong") == "odd"                # 大盤跌、它大漲＝錯
+        assert RS._judge(0.10, 0.20, "weak") == "no" and RS._judge(-0.10, -0.25, "weak") == "odd"
+        hot = prices["STR"].copy()                                      # 飆股：漲段漲 3 倍
+        r = np.r_[0, np.diff(np.log(idx.c.to_numpy()))]
+        sc = 50 * np.exp(np.cumsum(np.where(r > 0, 3.0 * r, 0.4 * r)))
+        hot["open"], hot["high"], hot["low"], hot["close"] = sc, sc * 1.002, sc * 0.998, sc
+        assert RS.classify(RS.compare(hot, legs)) is None
+        sp = prices["STR"].copy()                                       # 分割：某一天收盤少一半
+        k = len(sp) - 15
+        for col in ("open", "high", "low", "close"):
+            sp.loc[k:, col] = sp.loc[k:, col] / 2
+        assert RS.compare(sp, legs)["split"] and RS.classify(RS.compare(sp, legs)) is None
+        etf = {"0050": prices["STR"], "STR": prices["STR"]}
+        assert [x["stock_id"] for x in RS.screen_rs_strong(etf, {}, {"min_vol_lots": 0})] == ["STR"]
+        noisy = prices["STR"].copy()                                    # 每段結果一樣、但每天亂跳（不像大盤）
+        rng = np.random.default_rng(1)
+        z = noisy["close"].to_numpy() * np.exp(rng.normal(0, 0.03, len(noisy)))
+        noisy["open"], noisy["high"], noisy["low"], noisy["close"] = z, z * 1.002, z * 0.998, z
+        assert RS.corr_index(RS._index(), noisy) < 0.5 and RS.corr_index(RS._index(), prices["STR"]) > 0.9
+    finally:
+        RS.set_index(None)
