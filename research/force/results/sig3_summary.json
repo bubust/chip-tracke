@@ -1,0 +1,17 @@
+{
+ "plan": "research/force/PLAN-sig.md（第三版）",
+ "tests": {
+  "J1": {
+   "name": "加權做空",
+   "q": 0.81,
+   "verdict": "△",
+   "n": 82
+  },
+  "J2": {
+   "name": "加權做多",
+   "q": 0.548,
+   "verdict": "△",
+   "n": 97
+  }
+ }
+}
