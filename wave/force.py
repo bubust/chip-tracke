@@ -120,7 +120,7 @@ def hers_arr(o, h, l, c, s: int, gap: float = GAP) -> np.ndarray:
 
 
 # ── 進場位置（用戶圖上的「3」）──────────────────────────────────────────────
-def setup_at(piv: list, h, l, t: int, near: float = NEAR) -> Optional[dict]:
+def setup_at(piv: list, h, l, t: int, near: float = NEAR, lo: float = MIN_REB, hi: float = WEAK) -> Optional[dict]:
     """第 t 天收盤後：剛確認一段下跌（H→L），反彈彈回 38.2%～9 成、而且今天在反彈最高點附近 → 等空方訊號（s＝-1）；
     做多反過來。回 {s, A(前一段起點), L(前一段終點), B(這段反彈的極值), ratio, target(等幅 C＝A), ia, iL, iB}"""
     conf, tent = E.state_at(piv, h, l, t)
@@ -135,7 +135,7 @@ def setup_at(piv: list, h, l, t: int, near: float = NEAR) -> Optional[dict]:
     if D <= 0:
         return None
     ratio = R / D
-    if not (MIN_REB <= ratio < WEAK):
+    if not (lo <= ratio < hi):                                       # B186 第三版回測：回檔無力＝lo=0、hi=0.5（用戶畫圖）
         return None
     if s < 0 and float(h[t]) < tent["p"] * (1 - near):
         return None
