@@ -1,0 +1,17 @@
+{
+ "plan": "research/force/PLAN-sig.md（第二版出場）",
+ "tests": {
+  "H1": {
+   "name": "加權做空",
+   "q": 0.476,
+   "verdict": "△",
+   "n": 171
+  },
+  "H2": {
+   "name": "加權做多",
+   "q": 0.476,
+   "verdict": "△",
+   "n": 164
+  }
+ }
+}
