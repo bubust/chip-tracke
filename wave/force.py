@@ -99,6 +99,26 @@ def signals(o, h, l, c, v, t: int, s: int, gap: float = GAP) -> list:
     return out
 
 
+def hers_arr(o, h, l, c, s: int, gap: float = GAP) -> np.ndarray:
+    """研究用向量版：每一天是否出現用戶的三個訊號任一（跳空、長紅／長黑、錘子線），跟 signals() 逐天一樣（測試比對）"""
+    O, H, L, C = (np.asarray(x, dtype=float) for x in (o, h, l, c))
+    o1, c1 = np.r_[np.nan, O[:-1]], np.r_[np.nan, C[:-1]]
+    body, rng = np.abs(C - O), H - L
+    with np.errstate(invalid="ignore"):
+        if s > 0:
+            g = O >= c1 * (1 + gap)
+            lg = (C > O) & (C > np.fmax(o1, c1))
+            sh = np.minimum(O, C) - L
+        else:
+            g = O <= c1 * (1 - gap)
+            lg = (C < O) & (C < np.fmin(o1, c1))
+            sh = H - np.maximum(O, C)
+        hm = (rng > 0) & (sh >= body) & (sh >= rng / 3)
+    out = g | lg | hm
+    out[:2] = False
+    return out
+
+
 # ── 進場位置（用戶圖上的「3」）──────────────────────────────────────────────
 def setup_at(piv: list, h, l, t: int, near: float = NEAR) -> Optional[dict]:
     """第 t 天收盤後：剛確認一段下跌（H→L），反彈彈回 38.2%～9 成、而且今天在反彈最高點附近 → 等空方訊號（s＝-1）；
