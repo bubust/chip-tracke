@@ -147,3 +147,19 @@ def test_rs_scan_v2_rules():
         assert RS.corr_index(RS._index(), noisy) < 0.5 and RS.corr_index(RS._index(), prices["STR"]) > 0.9
     finally:
         RS.set_index(None)
+
+
+def test_hers_arr_matches_signals():
+    """研究用向量版 hers_arr 要跟網站的 signals()（跳空、長紅／長黑、錘子線任一）逐天一樣"""
+    rng = np.random.default_rng(7)
+    n = 400
+    c = 100 * np.exp(np.cumsum(rng.normal(0, 0.015, n)))
+    o = c * np.exp(rng.normal(0, 0.012, n))
+    h = np.maximum(o, c) * np.exp(np.abs(rng.normal(0, 0.008, n)))
+    l = np.minimum(o, c) * np.exp(-np.abs(rng.normal(0, 0.008, n)))
+    o[50], c[50], h[50], l[50] = 100.0, 100.0, 101.0, 98.0               # 十字線：兩個方向的錘子線都可能
+    for s in (1, -1):
+        a = F.hers_arr(o, h, l, c, s)
+        b = np.array([any(k in F.SIG_HERS for k in F.signals(o, h, l, c, None, t, s)) for t in range(n)])
+        assert (a == b).all()
+        assert 0.2 < a.mean() < 0.9

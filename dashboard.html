@@ -1044,7 +1044,7 @@ details.guide[open]>summary::before{content:'▾ ';}
       <button class="btn ghost screen-strat-btn" data-s="S_THUNDER" onclick="viewStrategy('S_THUNDER')" title="合併版：①盤整 90 天（區間 ≤15%）後帶量 2.5 倍突破（回檔 ≤0.618 時目標價＝第一段高點−突破點＋回檔低點）②底部量滾量（跌深後站上季線＋連續爆量）">⚡ 平地一聲雷 <span class="strat-cnt" id="cnt-S_THUNDER"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_XIANREN" onclick="viewStrategy('S_XIANREN')" title="盤整後上攻收長上影線（第一次出量）→ 繼續盤整 1～10 天不破低、沒過頂 → 今天第二次出量收紅；停損＝仙人指路那根的低點">🧙 仙人指路 <span class="strat-cnt" id="cnt-S_XIANREN"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_WARRANT_TOP" onclick="viewStrategy('S_WARRANT_TOP')">📈 認購前十大 <span class="strat-cnt" id="cnt-S_WARRANT_TOP"></span></button>
-      <div class="strat-divider" style="flex-basis:100%;color:var(--muted)">💪 力道選股（跟加權最近 4 段逐段比；△ 回測 2016～2026：之後 20 天跟同一天、同波動的股票隨便挑差不多）</div>
+      <div class="strat-divider" style="flex-basis:100%;color:var(--muted)">💪 力道選股（跟加權最近 4 段逐段比；△ 回測 2016～2026：抱 20 天、或在 B 的位置出訊號進場＋反彈（下跌）出一段後出反向訊號才出場，都跟同一天、同波動的股票隨便挑差不多）</div>
       <button class="btn ghost screen-strat-btn" data-s="S_RS_STRONG" onclick="viewStrategy('S_RS_STRONG')" title="加權最近 4 段（日 K 轉折的高低點）：大盤跌的段它跌得少（小跌、不太跌）、大盤漲的段它漲得多（最多多一倍）；4 段至少 3 段、漲段跌段各至少 1 段、最新那段一定要贏、平均也要贏；近 60 天跟加權相關 ≥ 0.5（很像大盤）；飆股、反向大動、ETF、分割減資不列＝做多觀察">💪 比大盤稍強 <span class="strat-cnt" id="cnt-S_RS_STRONG"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_RS_WEAK" onclick="viewStrategy('S_RS_WEAK')" title="加權最近 4 段：大盤跌它跌更兇（最多兇一倍）、大盤漲它漲得少；4 段至少 3 段、漲段跌段各至少 1 段、最新那段一定要輸、平均也要輸；近 60 天跟加權相關 ≥ 0.5＝之後做空的目標">🥀 比大盤稍弱 <span class="strat-cnt" id="cnt-S_RS_WEAK"></span></button>
       <div class="strat-divider" style="flex-basis:100%;color:var(--muted)">📚 上課筆記（做多 14 個、⛔ 做空／出場 7 個；籌碼類掃描最後另外算）</div>
@@ -5832,8 +5832,8 @@ const STRATEGY_LABELS = {
   S_KDJ_LOW: '🪝 KDJ低檔金叉（大跌後 K、D < 20、J < 0，J 往上穿越 K、D）',
   S_BREAKBOTTOM: '🔻 破底翻（跌深後長黑收最低，隔天守住長黑低點不再破底）',
   S_NBREAK: '📐 關鍵價突破N字（大漲→拉回→長紅帶量突破頸線，或回測頸線守住）',
-  S_RS_STRONG: '💪 比大盤稍強（加權最近 4 段：大盤跌它跌得少、大盤漲它漲得多；△ 回測：之後 20 天跟同一天同波動隨便挑差不多（−0.23%））',
-  S_RS_WEAK: '🥀 比大盤稍弱（加權最近 4 段：大盤跌它跌更兇、大盤漲它漲得少；△ 回測：之後 20 天只比同一天同波動隨便挑弱 0.31%，沒過）',
+  S_RS_STRONG: '💪 比大盤稍強（加權最近 4 段：大盤跌它跌得少、大盤漲它漲得多；△ 回測：抱 20 天、或回檔無力出多方訊號買＋反彈出一段後出空方訊號賣，都跟同一天同波動隨便挑差不多）',
+  S_RS_WEAK: '🥀 比大盤稍弱（加權最近 4 段：大盤跌它跌更兇、大盤漲它漲得少；△ 回測：抱 20 天、或反彈無力出空方訊號空＋下跌出一段後出多方訊號補，都跟同一天同波動隨便挑差不多）',
   S_VOLROLL: '🌋 底部量滾量（跌深盤整後重新站上季線＋連續爆量）',
   S_KDJ_HIGH: '🎢 KDJ高檔死叉（K、D > 80、J > 100 往下穿：先賣一半）',
   S_KDJ_DIV: '📉 KDJ高檔背離（股價創新高、K 值沒創新高＋死叉：逢高減碼）',
