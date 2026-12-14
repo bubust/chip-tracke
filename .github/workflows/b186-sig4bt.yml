@@ -1,8 +1,8 @@
-name: b186-sig3bt
+name: b186-sig4bt
 on:
   push:
     branches: [claude/backtest-redesign-impl-516r4s]
-    paths: ["research/force/run_sig3.py"]
+    paths: ["research/force/run_sig4.py"]
 permissions:
   contents: write
 jobs:
@@ -22,11 +22,11 @@ jobs:
           path: research/force/data
           key: rs-data-v1-${{ steps.day.outputs.d }}
       - run: test -f research/force/data/rs_stocks.csv.gz || python research/force/fetch_rs.py
-      - run: python research/force/run_sig3.py stocks
+      - run: python research/force/run_sig4.py stocks
       - run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
-          git add -f research/force/REPORT-sig3.md research/force/results/sig3_stocks.json research/force/results/sig3_stocks_trades.csv.gz research/force/results/sig3_summary.json
-          git commit -m "research: 出現訊號才進場、第三版（回檔無力＝回得淺）：股票回測結果（B186）"
+          git add -f research/force/REPORT-sig4.md research/force/results/sig4_stocks.json research/force/results/sig4_stocks_trades.csv.gz research/force/results/sig4_summary.json
+          git commit -m "research: 出現訊號才進場、第四版（回檔 0.3～0.9 倍）：股票回測結果（B186）"
           git pull --rebase origin claude/backtest-redesign-impl-516r4s
           git push origin HEAD:claude/backtest-redesign-impl-516r4s

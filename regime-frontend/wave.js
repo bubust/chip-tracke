@@ -567,7 +567,7 @@
     const now = `最新一段${last.done ? '' : '（還在走）'}：${path(last)} ${dw(last)} ${fmt(last.pts, 0)} 點，是前一段${last.d < 0 ? '漲' : '跌'} ${fmt(last.prev_pts, 0)} 點的 ${rt(last)}＝${last.who}`;
     const stTxt = st ? `前一段${st.s < 0 ? '跌' : '漲'} ${fmt(Math.abs(st.A - st.P), 0)} 點、這段${st.s < 0 ? '反彈' : '拉回'} ${fmt(Math.abs(st.B - st.P), 0)} 點（${Math.round(st.ratio * 100)}%）＝${st.s < 0 ? '回漲的少、空方強' : '跌回的少、多方強'}；`
       + `今天在${st.s < 0 ? '反彈最高點' : '拉回最低點'} ${fmt(st.B, 0)} 附近（B 的位置）：${st.signals.length ? `出現${st.s < 0 ? '空' : '多'}方訊號 ${st.signals.join('、')}` : `還沒出${st.s < 0 ? '空' : '多'}方訊號`}；等幅目標 ${fmt(st.target, 0)}`
-      : '現在不在 B 的位置（要等一段走完、反向彈回 38.2%～9 成，到那一段的最高／最低點附近才看訊號）';
+      : '現在不在 B 的位置（要等一段走完、反向彈回 3 成～9 成（3 成以下看盤整），到那一段的最高／最低點附近才看訊號）';
     const nkTxt = nk ? `${nk.kind}：頸線 ${fmt(nk.neck, 0)}（${md(nk.d_neck)}）、B 點${nk.s > 0 ? '低點' : '高點'} ${fmt(nk.extreme, 0)}（${md(nk.d_extreme)}${nk.extreme_done ? '' : '，還在走'}）`
       + ` → 第一目標 ${fmt(nk.t1, 0)}、第二目標 ${fmt(nk.t2, 0)}（頸線${nk.s > 0 ? '＋' : '－'}等幅）；現在${nk.state}` : '';
     return apRow('force', '💪', '力道分析', esc(val), `<div class="wv-dim">${esc(F.rule)}（${md(F.asof)} 收盤）</div>${tbl}

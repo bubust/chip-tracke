@@ -36,7 +36,7 @@ def scan(x: dict, gap: float = F.GAP) -> dict:
     piv = F.pivots(h, l, c)
     out = {}
     for t in range(START, x["n"] - 1):
-        st = F.setup_at(piv, h, l, t)
+        st = F.setup_at(piv, h, l, t, lo=0.382)                      # 第一、二版研究用 0.382（網站 12/14 起照用戶改成 0.3）
         if st:
             out[t] = (st, F.signals(o, h, l, c, v, t, st["s"], gap))
     return out
