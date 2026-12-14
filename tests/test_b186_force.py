@@ -100,3 +100,16 @@ def test_rs_scan_strong_weak():
         assert s[0]["excess"] > 0 and s[0]["beat"].endswith("/4") and "加權" in s[0]["note"]
     finally:
         RS.set_index(None)
+
+
+def test_price_levels_neck():
+    """觀察清單：compute_levels 多一個 neck（破底翻等幅測距），原本的目標價規則不動"""
+    import pandas as pd
+    from price_levels import compute_levels
+    o, h, l, c = _path([43, 45, 40, 42, 38, 42.5], n=10)
+    df = pd.DataFrame({"date": pd.bdate_range("2026-06-01", periods=len(c)).strftime("%Y%m%d"), "open": o, "high": h, "low": l, "close": c,
+                       "volume": 1000.0})
+    lv = compute_levels(df)
+    nk = lv["neck"]
+    assert nk and nk["kind"] == "破底翻" and abs(nk["t2"] - (nk["neck"] * 2 - nk["extreme"])) < 0.02 and len(nk["neck_date"]) == 8
+    assert "target" in lv and lv["target_kind"]                       # 原本的目標價還在

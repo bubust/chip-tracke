@@ -3350,6 +3350,13 @@ function _levelsPrimaryStop(lv) {
   const st = (lv && lv.stops) || {};      // 舊版回應（部署交接時的快取）
   return st.uptrend_exit || st.volume_low || st.swing_low || st.prev_low || null;
 }
+// B186 用戶 12/14：破底翻／破頂翻等幅測距（頸線、第二目標＝頸線±(頸線−B 點)；△ 沒有回測）
+function _neckLine(nk) {
+  if (!nk) return '';
+  const mark = nk.ok ? '✅' : nk.failed ? '✗' : '';
+  const tip = `${nk.kind}：頸線 ${nk.neck}、B 點${nk.s > 0 ? '低點' : '高點'} ${nk.extreme} → 第一目標 ${nk.t1}、第二目標 ${nk.t2}；${nk.state}（△ 沒有回測）`;
+  return `<br><span style="color:#38bdf8" title="${_esc(tip)}">${nk.s > 0 ? '底翻' : '頂翻'} 頸 ${nk.neck}→${nk.t2}${mark ? ' ' + mark : ''}</span>`;
+}
 function _levelsCell(s) {
   const lv = _levelsData[s.stock_id];
   const inner = !lv ? '<span class="muted">…</span>'
@@ -3369,7 +3376,7 @@ function _levelsCell(s) {
           <br><span style="color:#4ade80"${lv.support && lv.support.kind === 'wave' ? ` title="${_esc(_supNote(lv.support))}"` : ''}>撐 ${sup ?? '—'}${lv.support && lv.support.kind === 'wave' ? '<span style="font-size:.68rem;color:#38bdf8">浪</span>' : ''}</span> · <span style="color:#22c55e;font-weight:700">損 ${stop ? stop.price : '—'}</span>${lv.stop && lv.stop.basis === 'roll' ? `<span style="font-size:.72rem;color:#38bdf8" title="${_esc(lv.stop.label || '')}"> 滾動</span>`
             : lv.stop && lv.stop.basis === 'trail' ? '<span style="font-size:.72rem;color:#a78bfa" title="強勢股離前低太遠：撐看 10 日線，停損＝20 日線 − 1 ATR，跟著月線上移"> 移動</span>'
             : lv.stop && lv.stop.basis === 'risk' ? '<span class="muted" style="font-size:.72rem" title="前低太遠、又不是強勢：附近沒有可靠支撐，停損用現價 − 3.5 ATR"> 風險上限</span>'
-            : lv.stop && lv.stop.basis === 'entry10' ? `<span style="font-size:.72rem;color:#f472b6" title="停損不低於${held ? '成本' : '加入價'} ${lv.entry.price} 的 −10%"> ${held ? '成本' : '加入'}−10%</span>` : ''}${flag}</span>`;
+            : lv.stop && lv.stop.basis === 'entry10' ? `<span style="font-size:.72rem;color:#f472b6" title="停損不低於${held ? '成本' : '加入價'} ${lv.entry.price} 的 −10%"> ${held ? '成本' : '加入'}−10%</span>` : ''}${_neckLine(lv.neck)}${flag}</span>`;
       })();
   return `<td id="levels-${s.stock_id}" onclick="event.stopPropagation();showLevels('${_jsq(s.stock_id)}')" style="cursor:pointer" title="點開看關鍵價位">${inner}</td>`;
 }
@@ -3414,6 +3421,12 @@ async function showLevels(sid) {
     + (lv.stop_today && lv.stop_today.price != null && stp && lv.stop_today.price !== stp.price
         ? `<div class="muted" style="font-size:.74rem;margin-left:22px;line-height:1.5">如果今天才買：停損 <b style="color:var(--text)">${lv.stop_today.price}</b>（${_esc(lv.stop_today.label || '')}）</div>` : '')
     + (lv.rr != null ? `<div style="margin-top:6px">⚖️ 報酬風險比 <b style="color:${lv.rr >= 2 ? '#ef4444' : lv.rr >= 1 ? '#f59e0b' : '#94a3b8'}">${lv.rr}</b> <span class="muted" style="font-size:.76rem">（目標 ${lv.upside_pct != null ? '+' + lv.upside_pct + '%' : '—'} ／ 停損 ${lv.downside_pct != null ? lv.downside_pct + '%' : '—'}）</span></div>` : '');
+  const nk = lv.neck;
+  const neckHtml = nk ? `<div style="margin-top:10px;padding:8px 10px;border:1px solid #38bdf855;border-radius:6px;font-size:.8rem;line-height:1.7">
+      📐 <b>等幅測距（${_esc(nk.kind)}）</b>　頸線 <b>${nk.neck}</b> <span class="muted">${fmtD(nk.neck_date)}</span>、B 點${nk.s > 0 ? '低點' : '高點'} <b>${nk.extreme}</b> <span class="muted">${fmtD(nk.extreme_date)}${nk.extreme_done ? '' : '（還在走）'}</span>
+      <br>第一目標 <b style="color:${nk.s > 0 ? '#ef4444' : '#22c55e'}">${nk.t1}</b> <span class="muted">（前${nk.s > 0 ? '高' : '低'}）</span>、第二目標 <b style="color:${nk.s > 0 ? '#ef4444' : '#22c55e'}">${nk.t2}</b> <span class="muted">（頸線${nk.s > 0 ? '＋' : '－'}頸線到 B 點的距離）</span>
+      <br>現在：<b>${_esc(nk.state)}</b>
+      <div class="muted" style="font-size:.72rem">△ 沒有回測（用戶 12/14 的等幅測距；「一段」跟大盤解析力道分析同一套）；上面的目標價還是照原本規則（先看前高）</div></div>` : '';
   const ss = lv.struct_support;
   const structRow = ss ? `<div>· <b>${ss.price}</b> <span class="muted">${_esc(ss.label)} ${fmtD(ss.date)}（離現價超過 3 倍 ATR）</span></div>` : '';
   const ma5Row = lv.stop && lv.stop.basis === 'trail' && lv.ma5 != null ? `<div>· <b>${lv.ma5}</b> <span class="muted">5 日線：短線參考（回測顯示用 5／10 日線頻繁進出容易被洗，停損以移動停損為準）</span></div>` : '';
@@ -3451,7 +3464,7 @@ async function showLevels(sid) {
       <b style="font-size:1rem">${_esc(sid)} ${_esc(name)}</b><button class="btn sm ghost" onclick="this.closest('div[style*=fixed]').remove()">✕</button></div>
     ${lv.error ? `<div class="muted">${_esc(lv.error)}</div>` : `
     <div class="muted" style="margin-bottom:8px">現價 <b style="color:var(--text)">${lv.price}</b>（${fmtD(lv.date)}）· 型態：<b style="color:#a78bfa">${_esc(lv.mode)}</b></div>
-    <div style="line-height:1.7">${fivesHtml}</div>${sizeRow}${upExit}${alertHtml}${posHtml}
+    <div style="line-height:1.7">${fivesHtml}</div>${neckHtml}${sizeRow}${upExit}${alertHtml}${posHtml}
     ${refRows || structRow || ma5Row ? `<div style="margin-top:10px;font-size:.8rem"><b>參考低點</b>（你的規則：跌破爆量低點出場、站回是假跌破）${structRow}${ma5Row}${refRows}</div>` : ''}${thHtml}
     ${(lv.notes || []).length ? `<div style="margin-top:8px;font-size:.78rem;color:#f59e0b">${lv.notes.map(_esc).join('<br>')}</div>` : ''}
     <div style="margin-top:12px;display:flex;gap:8px"><button class="btn sm" onclick="this.closest('div[style*=fixed]').remove();openWlChart('${_jsq(sid)}')">📈 K 線（畫出價位線）</button></div>
