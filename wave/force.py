@@ -21,7 +21,7 @@ GAP = 0.01                              # 跳空：開盤比前一天收盤跳 1
 SIG_HERS = ("gap", "long", "hammer")    # 用戶的三個訊號
 SIG_ALL = ("gap", "long", "long_x", "hammer", "engulf", "star", "island", "keyrev", "volbig")
 SIG_NAME = {"gap": "跳空", "long": "長紅／長黑", "long_x": "長紅／長黑（嚴：過前一根最高／最低）", "hammer": "錘子線",
-            "engulf": "吞噬", "star": "晨星／夜星", "island": "島狀反轉", "keyrev": "關鍵反轉日", "volbig": "爆量長紅／長黑"}
+            "engulf": "吞噬", "star": "晨星／夜星", "island": "島狀反轉", "keyrev": "關鍵反轉日", "volbig": "爆量（量 ≥ 20 日均量 1.5 倍）"}
 
 
 def theta(h, l, c, m: float = LEG["m"], floor: float = LEG["floor"]) -> np.ndarray:
@@ -94,8 +94,8 @@ def signals(o, h, l, c, v, t: int, s: int, gap: float = GAP) -> list:
     if v is not None and t >= 20:
         vv = np.asarray(v[t - 20:t], dtype=float)
         vv = vv[np.isfinite(vv) & (vv > 0)]
-        if len(vv) >= 10 and np.isfinite(v[t]) and float(v[t]) >= 1.5 * float(vv.mean()) and "long" in out:
-            out.append("volbig")
+        if len(vv) >= 10 and np.isfinite(v[t]) and float(v[t]) >= 1.5 * float(vv.mean()):
+            out.append("volbig")                                      # B186 用戶：訊號一個就好、不用一起 → 爆量單獨算（不用同時長紅／長黑）
     return out
 
 

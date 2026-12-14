@@ -1334,10 +1334,10 @@ FORCE_BT = ("B186 回測（加權 2000～2026 日 K）：照這套規則在 B �
             "都跟同一年隨便挑一天差不多（6 個檢定都 △）；「彈得少之後跌破前低」約七成，但打亂順序的假資料也有六成多（大部分是幾何）。只當參考。")
 
 
-def _force(dates, o, h, l, c, price: float) -> Optional[dict]:
+def _force(dates, o, h, l, c, price: float, v=None) -> Optional[dict]:
     """B186 力道分析（wave/force.py）：每段跟前一段比、B 的位置有沒有出訊號、等幅目標、破底翻／破頂翻"""
     from . import force as FO
-    r = FO.describe(o, h, l, c, None)
+    r = FO.describe(o, h, l, c, v)
     if not r:
         return None
     ds = lambda i: str(dates[int(i)])                                  # noqa: E731
@@ -1347,7 +1347,7 @@ def _force(dates, o, h, l, c, price: float) -> Optional[dict]:
     setup = None
     if st:
         setup = {"side": "做空" if st["s"] < 0 else "做多", "s": st["s"], "A": _f(st["A"]), "P": _f(st["L"]), "B": _f(st["B"]), "ratio": st["ratio"],
-                 "target": _f(st["target"]), "signals": [FO.SIG_NAME[k] for k in r["signals"] if k in FO.SIG_HERS + ("engulf", "star", "island", "keyrev")]}
+                 "target": _f(st["target"]), "signals": [FO.SIG_NAME[k] for k in r["signals"] if k in FO.SIG_HERS + ("engulf", "star", "island", "keyrev", "volbig")]}
     nk = r["neck"]
     neck = None
     if nk:
@@ -1811,7 +1811,9 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
     except Exception as e:     # noqa: BLE001
         log.info(f"[wave] 選擇權未平倉：{e}")
     try:                                                   # B186 用戶 12/14「力道分析」（日 K 收完才判斷；回測 △）
-        snap["force"] = _force(dates, o, h, l, c, price)
+        tw_ = b.get("tw")
+        vv_ = tw_["v"].to_numpy(float) if tw_ is not None and "v" in tw_ else None
+        snap["force"] = _force(dates, o, h, l, c, price, vv_ if vv_ is not None and len(vv_) == len(c) else None)
     except Exception as e:     # noqa: BLE001
         log.warning(f"[wave] 力道分析失敗：{e}")
     snap["scenario"] = _scenario(an, lv, price, fc)
