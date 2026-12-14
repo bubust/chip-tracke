@@ -1,4 +1,4 @@
-"""B186 用戶 12/14 選股：拿個股跟加權用同一個尺度比（純函式＋掃描策略；△ 沒有回測）。第二版規則見 research/force/PLAN-rs.md：
+"""B186 用戶 12/14 選股：拿個股跟加權用同一個尺度比（純函式＋掃描策略；B186 回測 2016～2026：跟同一天、同波動的股票隨便挑差不多 △）。第二版規則見 research/force/PLAN-rs.md：
 - 加權最近 4 段（wave.force 同一套「一段」，用轉折的高點／低點量；還在走的那段不到 2% 先不算）。
 - 個股那一段：起點、終點各取加權轉折那天前後 1 天內的最低／最高（漲段：低→高；跌段：高→低）。
 - 每段：稍強＝漲段 g < s ≤ g＋max(3%, |g|)、跌段 g < s ≤ +3%；稍弱鏡像；超出範圍、反向大動＝「不像」（走勢不一樣）。
@@ -194,7 +194,7 @@ def _screen(prices: dict, names: dict, params: dict, want: str, key: str) -> lis
                     "beat": f"{n_ok}/{len(cmp['legs'])}", "n_ok": n_ok, "corr": round(cr, 2),
                     "legs_txt": legs_text(cmp), "neck_kind": nk["kind"] if nk else None, "neck": round(nk["neck"], 2) if nk else None,
                     "t2": round(nk["t2"], 2) if nk else None, "neck_state": nk["state"] if nk else None,
-                    "note": legs_text(cmp) + "（△ 沒有回測）"})
+                    "note": legs_text(cmp) + "（△ 回測 2016～2026：跟同一天、同波動的股票隨便挑差不多）"})
     out.sort(key=lambda r: (-r["n_ok"], r["steady"]))
     return out
 
