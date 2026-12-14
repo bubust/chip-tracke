@@ -67,3 +67,36 @@ def test_service_force_json():
     r = S._force(dates, o, h, l, c, float(c[-1]))
     assert r and r["legs"] and r["bt"].startswith("B186") and {"who", "pts", "ratio", "d_from", "d_to"} <= set(r["legs"][-1])
     json.dumps(r)
+
+
+def _rs_data():
+    import pandas as pd
+    o, h, l, c = _path([10000, 11000, 10000, 11200, 10100, 11500, 10600], n=10)
+    dates = pd.bdate_range("2026-01-05", periods=len(c)).strftime("%Y%m%d")
+    idx = pd.DataFrame({"date": dates, "o": o, "h": h, "l": l, "c": c})
+    r = np.r_[0, np.diff(np.log(c))]
+
+    def stock(up, dn, base=50.0):
+        sc = base * np.exp(np.cumsum(np.where(r > 0, up * r, dn * r)))
+        return pd.DataFrame({"date": dates, "open": sc, "high": sc * 1.002, "low": sc * 0.998, "close": sc, "volume": 1000.0})
+    return idx, {"STR": stock(1.4, 0.4), "WEK": stock(0.4, 1.5), "OPP": stock(-1.0, -1.0), "SAME": stock(1.0, 1.0)}
+
+
+def test_rs_scan_strong_weak():
+    import rs_scan as RS
+    idx, prices = _rs_data()
+    RS.set_index(idx)
+    try:
+        ix = RS._index()
+        legs = RS.index_legs(ix, prices["STR"].date.iloc[-1])
+        assert len(legs) == 4 and [g["d"] for g in legs] == [1, -1, 1, -1]  # 11,200→10,100→11,500→10,600 那幾段
+        assert RS.classify(RS.compare(prices["STR"], legs)) == "strong"
+        assert RS.classify(RS.compare(prices["WEK"], legs)) == "weak"
+        assert RS.classify(RS.compare(prices["OPP"], legs)) is None          # 大盤跌它大漲＝走勢不一樣，不列
+        assert RS.classify(RS.compare(prices["SAME"], legs)) is None         # 跟大盤一樣，不強也不弱
+        s = RS.screen_rs_strong(prices, {"STR": "強"}, {"min_vol_lots": 0})
+        w = RS.screen_rs_weak(prices, {}, {"min_vol_lots": 0})
+        assert [x["stock_id"] for x in s] == ["STR"] and [x["stock_id"] for x in w] == ["WEK"]
+        assert s[0]["excess"] > 0 and s[0]["beat"].endswith("/4") and "加權" in s[0]["note"]
+    finally:
+        RS.set_index(None)

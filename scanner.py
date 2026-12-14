@@ -1144,3 +1144,9 @@ import best_strategy as _best  # noqa: E402
 STRATEGIES[_best.KEY] = _best.LABEL.lstrip("🔬🏆 ")
 STRATEGY_PARAMS_SCHEMA[_best.KEY] = []
 PRICE_STRATEGY_FNS[_best.KEY] = _best.screen_best
+# ── B186 用戶 12/14 力道選股：跟加權逐段比（rs_scan.py；△ 沒有回測）──
+import rs_scan as _rs  # noqa: E402
+STRATEGIES.update(_rs.STRATEGIES)
+STRATEGY_PARAMS_SCHEMA.update(_rs.PARAMS)
+PRICE_STRATEGY_FNS.update(_rs.FNS)
+SHORT_STRATEGIES |= _rs.SHORT
