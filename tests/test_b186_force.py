@@ -178,3 +178,16 @@ def test_retest_low_not_break_low():
     piv = F.pivots(h, l, c)
     st = F.retest_at(piv, h, l, len(c) - 1, -1)
     assert st and st["s"] == -1 and st["B2"] < st["B1"] and abs(st["B1"] - 34000) < 100 and abs(st["B2"] - 33000) < 100
+
+
+def test_retest_cap_h2():
+    """第六版：中間反彈不能超過前高（做空＝下跌不能跌破前低）"""
+    o, h, l, c = _path([30000, 40000, 36000, 39000, 37000])           # 反彈 39,000 < 前高 40,000：算
+    piv = F.pivots(h, l, c)
+    assert F.retest_at(piv, h, l, len(c) - 1, 1, cap_h2=True)
+    o, h, l, c = _path([30000, 40000, 36000, 42000, 38500])           # 反彈 42,000 超過前高：不算（不加條件時算）
+    piv = F.pivots(h, l, c)
+    assert F.retest_at(piv, h, l, len(c) - 1, 1) and F.retest_at(piv, h, l, len(c) - 1, 1, cap_h2=True) is None
+    o, h, l, c = _path([40000, 30000, 34000, 28000, 32000])           # 做空：下跌 28,000 跌破前低 30,000：不算
+    piv = F.pivots(h, l, c)
+    assert F.retest_at(piv, h, l, len(c) - 1, -1) and F.retest_at(piv, h, l, len(c) - 1, -1, cap_h2=True) is None
