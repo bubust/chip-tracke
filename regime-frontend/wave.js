@@ -533,6 +533,7 @@
       rows = [
         apRow('do', '🎯', '怎麼進出場', `${pv}${pv && a.ok ? '・' : ''}${a.ok ? `持股 ${esc(rg.lo)}～${esc(rg.hi)}%` : ''}`,
           `<div class="wv-lines">${lines.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('')}</div>`),
+        forceRow(),
         optRow(),
         apRow('wave', '🌊', '數浪細節', esc(nz && nz.ok && nz.primary ? nz.primary.path : p ? p.title : ''),
           `<div class="wv-head">${head}</div><div class="wv-sub">${sub.join('<br>')}</div>${intraNote}`),
@@ -550,6 +551,30 @@
       x.addEventListener('click', () => { const on = !x.classList.contains('hi'); $('wv-sum').querySelectorAll('.hi[data-p]').forEach(e => hiLite(e.dataset.p, false)); if (on) hiLite(x.dataset.p, true); });
     });
     if (V && isOpen('ck')) drawCk();                                   // B144 可縮放、移動的 K 線（列收著就先不畫，點開才畫）
+  }
+  function forceRow() {                                                // B186 用戶 12/14「力道分析」：每段跟前一段比、B 的位置、等幅測距（回測 △）
+    const F = S.force;
+    if (!F || !(F.legs || []).length) return '';
+    const lg = F.legs, last = lg[lg.length - 1], st = F.setup, nk = F.neck;
+    const dw = x => x.d < 0 ? '跌' : '漲';
+    const path = x => `${fmt(x.from, 0)}→${fmt(x.to, 0)}`;
+    const rt = x => x.ratio == null ? '—' : `${Number(x.ratio).toFixed(2)} 倍`;
+    const short = w => ({ '空方強': '空強', '多方強': '多強', '相等（盤整）': '盤整' })[w] || w;
+    const val = st ? `${st.side}位置・${st.signals.length ? '出訊號：' + st.signals.join('、') : '等訊號'}` : `最新一段${last.done ? '' : '（還在走）'}：${last.who}`;
+    const tbl = `<table class="wv-tbl fo-tbl"><tr><th>日期</th><th>這一段</th><th>點數</th><th>跟前一段比</th><th>誰強</th></tr>${lg.map(x =>
+      `<tr${x.done ? '' : ' class="wv-now"'}><td>${md(x.d_from)}→${md(x.d_to)}${x.done ? '' : '（走中）'}</td><td>${path(x)}</td>
+       <td style="color:${x.d < 0 ? 'var(--down)' : 'var(--up)'}">${dw(x)} ${fmt(x.pts, 0)}</td><td>${rt(x)}</td><td><b>${esc(short(x.who))}</b></td></tr>`).join('')}</table>`;
+    const now = `最新一段${last.done ? '' : '（還在走）'}：${path(last)} ${dw(last)} ${fmt(last.pts, 0)} 點，是前一段${last.d < 0 ? '漲' : '跌'} ${fmt(last.prev_pts, 0)} 點的 ${rt(last)}＝${last.who}`;
+    const stTxt = st ? `前一段${st.s < 0 ? '跌' : '漲'} ${fmt(Math.abs(st.A - st.P), 0)} 點、這段${st.s < 0 ? '反彈' : '拉回'} ${fmt(Math.abs(st.B - st.P), 0)} 點（${Math.round(st.ratio * 100)}%）＝${st.s < 0 ? '回漲的少、空方強' : '跌回的少、多方強'}；`
+      + `今天在${st.s < 0 ? '反彈最高點' : '拉回最低點'} ${fmt(st.B, 0)} 附近（B 的位置）：${st.signals.length ? `出現${st.s < 0 ? '空' : '多'}方訊號 ${st.signals.join('、')}` : `還沒出${st.s < 0 ? '空' : '多'}方訊號`}；等幅目標 ${fmt(st.target, 0)}`
+      : '現在不在 B 的位置（要等一段走完、反向彈回 38.2%～9 成，到那一段的最高／最低點附近才看訊號）';
+    const nkTxt = nk ? `${nk.kind}：頸線 ${fmt(nk.neck, 0)}（${md(nk.d_neck)}）、B 點${nk.s > 0 ? '低點' : '高點'} ${fmt(nk.extreme, 0)}（${md(nk.d_extreme)}${nk.extreme_done ? '' : '，還在走'}）`
+      + ` → 第一目標 ${fmt(nk.t1, 0)}、第二目標 ${fmt(nk.t2, 0)}（頸線${nk.s > 0 ? '＋' : '－'}等幅）；現在${nk.state}` : '';
+    return apRow('force', '💪', '力道分析', esc(val), `<div class="wv-dim">${esc(F.rule)}（${md(F.asof)} 收盤）</div>${tbl}
+      <div class="wv-head" style="margin-top:10px">${esc(now)}</div>
+      <div class="wv-sub"><b>B 的位置</b>　${esc(stTxt)}</div>
+      ${nkTxt ? `<div class="wv-sub"><b>等幅測距</b>　${esc(nkTxt)}</div>` : ''}
+      <div class="wv-dim" style="margin-top:8px">△ ${esc(F.bt)}</div>`);
   }
   function optRow() {                                                  // B177 → B178 選擇權未平倉一列
     const c0 = ((S.optoi || {}).contracts || [])[0];
@@ -852,6 +877,7 @@
       apRow('scen', '🧭', '她的看法 vs 引擎', esc([hNow && hNow.title, gNow && '引擎同向'].filter(Boolean)[0] || ''), `<div class="ap-cmp${G ? '' : ' one'}">${herCol}${engCol}</div>
         ${(m.path || []).length ? `<div class="mm ap-map"><div class="mm-title">${esc(m.title || '')}</div><div class="mm-sub">${esc(m.sub || '')}</div>${chart}
           <div class="mm-note">波浪標記皆為候選｜先辨認級數，再等市場裁決（△ 沒有回測）</div></div>` : ''}`),
+      forceRow(),
       optRow(),
       apRow('more', '📖', '完整解說・持股・系統數浪', '', `${(V.when || []).map(x => `<div class="mm-when">${esc(x)}</div>`).join('')}
           ${(V.detail || []).length ? `<ul class="hv-detail">${V.detail.map(x => `<li>${lab(x)}</li>`).join('')}</ul>` : ''}

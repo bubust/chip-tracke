@@ -132,7 +132,8 @@ def neckline_target(piv: list, h, l, t: int, price: float) -> Optional[dict]:
     破頂翻（做空）反過來。只用第 t 天收盤後看得到的轉折。"""
     conf, tent = E.state_at(piv, h, l, t)
     pts = conf + ([tent] if tent else [])
-    for k in range(len(pts) - 1, 2, -1):                              # 從最新往回找最近的一組
+    ks = list(range(len(conf) - 1, 2, -1)) + ([len(pts) - 1] if tent and len(pts) >= 4 else [])   # 先用確認過的轉折找最近的一組，沒有才用還在走的極值
+    for k in ks:
         a, b, x, y = pts[k - 3], pts[k - 2], pts[k - 1], pts[k]
         if b["t"] == "L" and x["t"] == "H" and y["t"] == "L" and y["p"] < b["p"] and a["t"] == "H":
             s, N, low, prev_hi = 1, x["p"], y["p"], a["p"]
@@ -141,14 +142,14 @@ def neckline_target(piv: list, h, l, t: int, price: float) -> Optional[dict]:
         else:
             continue
         after = np.asarray((h if s > 0 else l)[y["i"] + 1: t + 1], dtype=float)
-        crossed = bool(len(after)) and (after.max() > N if s > 0 else after.min() < N)
+        crossed = bool(len(after)) and bool(after.max() > N if s > 0 else after.min() < N)
         above = (price - N) * s > 0
         state = "翻成功（站上頸線）" if above else "翻了又失敗（跌回頸線下）" if crossed else "還沒翻（在頸線下）"
         if s < 0:
             state = "翻成功（跌破頸線）" if above else "翻了又失敗（站回頸線上）" if crossed else "還沒翻（在頸線上）"
         return {"s": s, "kind": "破底翻" if s > 0 else "破頂翻", "neck": N, "extreme": low, "t1": prev_hi,
                 "t2": round(N + (N - low), 2), "state": state, "ok": above, "failed": crossed and not above,
-                "i_extreme": y["i"], "i_neck": x["i"]}
+                "i_extreme": y["i"], "i_neck": x["i"], "i_t1": a["i"], "extreme_done": y.get("ci") is not None}
     return None
 
 

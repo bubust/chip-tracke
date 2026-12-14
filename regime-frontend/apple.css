@@ -258,3 +258,7 @@ details.wv-who > summary::-webkit-details-marker { display: none; }
   .ap-rb { padding: 0 12px 16px; }
 }
 .ap-row[data-row="vol"] #wv-vol > .wv-h3:first-child { display: none; }   /* 列標題已經寫了 */
+.fo-tbl { margin-top: 8px; font-size: .86rem; }                       /* B186 力道分析 */
+.fo-tbl td { white-space: nowrap; text-align: left; }
+.fo-tbl tr.wv-now td { text-align: left; }
+@media (max-width: 720px) { .fo-tbl { font-size: .78rem; } .fo-tbl th, .fo-tbl td { padding: 5px 3px; } .fo-tbl td:first-child { white-space: normal; } }
