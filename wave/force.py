@@ -151,7 +151,7 @@ def mirror(piv: list) -> list:
     return [{"i": p["i"], "p": -p["p"], "t": "L" if p["t"] == "H" else "H", "ci": p["ci"]} for p in piv]
 
 
-def _retest_long(piv: list, h, l, t: int, near: float, lo: float, hi: float, lo2: float) -> Optional[dict]:
+def _retest_long(piv: list, h, l, t: int, near: float, lo: float, hi: float, lo2: float, cap_h2: bool = False) -> Optional[dict]:
     conf, tent = E.state_at(piv, h, l, t)
     if not tent or not conf:
         return None
@@ -170,6 +170,8 @@ def _retest_long(piv: list, h, l, t: int, near: float, lo: float, hi: float, lo2
     up, bounce = H1["p"] - A["p"], H2["p"] - B1["p"]
     if up <= 0 or bounce <= 0 or not (B2["p"] > B1["p"]):              # 低不破低
         return None
+    if cap_h2 and H2["p"] > H1["p"]:                                     # 第六版：中間反彈不能超過前高（做空＝下跌不能跌破前低）
+        return None
     r1, r2 = (H1["p"] - B1["p"]) / up, (H2["p"] - B2["p"]) / bounce
     if not (lo <= r1 < hi) or r2 < lo2:
         return None
@@ -180,14 +182,14 @@ def _retest_long(piv: list, h, l, t: int, near: float, lo: float, hi: float, lo2
 
 
 def retest_at(piv: list, h, l, t: int, side: int, near: float = NEAR, lo: float = MIN_REB, hi: float = WEAK, lo2: float = MIN_REB,
-              mpiv: Optional[list] = None) -> Optional[dict]:
+              mpiv: Optional[list] = None, cap_h2: bool = False) -> Optional[dict]:
     """第 t 天收盤後（做多；做空 side=-1 完全反過來）：A→H1 漲一段；第一次回檔到 B1＝漲幅的 lo～hi 倍、而且 B1 已確認（之後彈出一段）；
     反彈到 H2；第二次回檔到 B2：**B2 比 B1 高（低不破低＝二次確認）**、回了反彈的 lo2 倍以上；今天最低離 B2 1% 以內 → 等多方訊號，
     隔天最低不破訊號那天最低＝確認（呼叫端判斷）。回 {s, A, H1, B1, H2, B2, r1, r2, i…}（做空時 H1＝前低、B1／B2＝兩個反彈高點）"""
     if side > 0:
-        r = _retest_long(piv, h, l, t, near, lo, hi, lo2)
+        r = _retest_long(piv, h, l, t, near, lo, hi, lo2, cap_h2)
         return {**r, "s": 1} if r else None
-    r = _retest_long(mpiv if mpiv is not None else mirror(piv), -np.asarray(l, dtype=float), -np.asarray(h, dtype=float), t, near, lo, hi, lo2)
+    r = _retest_long(mpiv if mpiv is not None else mirror(piv), -np.asarray(l, dtype=float), -np.asarray(h, dtype=float), t, near, lo, hi, lo2, cap_h2)
     if not r:
         return None
     return {**r, **{k: -r[k] for k in ("A", "H1", "B1", "H2", "B2")}, "s": -1}
