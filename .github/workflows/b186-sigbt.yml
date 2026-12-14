@@ -1,0 +1,32 @@
+name: b186-sigbt
+on:
+  push:
+    branches: [claude/backtest-redesign-impl-516r4s]
+    paths: ["research/force/run_sig.py"]
+permissions:
+  contents: write
+jobs:
+  bt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q httpx pandas numpy
+      - id: day
+        run: echo "d=$(TZ=Asia/Taipei date +%Y%m%d)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: research/force/data
+          key: rs-data-v1-${{ steps.day.outputs.d }}
+      - run: test -f research/force/data/rs_stocks.csv.gz || python research/force/fetch_rs.py
+      - run: python research/force/run_sig.py stocks
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f research/force/REPORT-sig.md research/force/results/sig_stocks.json research/force/results/sig_stocks_trades.csv.gz research/force/results/sig_summary.json
+          git commit -m "research: 出現訊號才進場、反向訊號出場：股票回測結果（B186）"
+          git pull --rebase origin claude/backtest-redesign-impl-516r4s
+          git push origin HEAD:claude/backtest-redesign-impl-516r4s
