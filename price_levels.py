@@ -576,8 +576,24 @@ def compute_levels(df: pd.DataFrame, thunder_params: dict = None, wave: bool = T
         "ma5": _r(m5) if not np.isnan(m5) else None,
         "downside_pct": _r((stop["price"] / price - 1) * 100, 1) if stop else None,
         "measured": {k: (_r(x, 3) if isinstance(x, float) else x) for k, x in mm.items()} if mm else None,
-        "stops": stops, "thunder": th, "ma_near": ma_near, "notes": notes,
+        "stops": stops, "thunder": th, "ma_near": ma_near, "notes": notes, "neck": _neck(df, h, l, c, last, price),
     }
+
+
+def _neck(df: pd.DataFrame, h, l, c, last: int, price: float) -> Optional[dict]:
+    """B186 用戶 12/14：破底翻／破頂翻的等幅測距（wave.force，跟大盤解析「力道分析」同一套「一段」；△ 沒有回測）。
+    破底翻：頸線＝兩個低點中間的高點、B 點低點＝破底的那個低點；第一目標＝前高、第二目標＝頸線＋(頸線−B 點低點)"""
+    try:
+        from wave import force as FO
+        nk = FO.neckline_target(FO.pivots(h, l, c), h, l, last, price)
+    except Exception:          # noqa: BLE001
+        return None
+    if not nk:
+        return None
+    d = lambda i: str(df["date"].iloc[int(i)])                        # noqa: E731
+    return {"kind": nk["kind"], "s": nk["s"], "neck": _r(nk["neck"]), "extreme": _r(nk["extreme"]), "t1": _r(nk["t1"]), "t2": _r(nk["t2"]),
+            "state": nk["state"], "ok": bool(nk["ok"]), "failed": bool(nk["failed"]), "extreme_done": bool(nk["extreme_done"]),
+            "neck_date": d(nk["i_neck"]), "extreme_date": d(nk["i_extreme"])}
 
 
 def apply_entry_floor(lv: dict, entry: Optional[float], kind: str = "added", prev: Optional[dict] = None) -> dict:

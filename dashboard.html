@@ -1044,6 +1044,9 @@ details.guide[open]>summary::before{content:'▾ ';}
       <button class="btn ghost screen-strat-btn" data-s="S_THUNDER" onclick="viewStrategy('S_THUNDER')" title="合併版：①盤整 90 天（區間 ≤15%）後帶量 2.5 倍突破（回檔 ≤0.618 時目標價＝第一段高點−突破點＋回檔低點）②底部量滾量（跌深後站上季線＋連續爆量）">⚡ 平地一聲雷 <span class="strat-cnt" id="cnt-S_THUNDER"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_XIANREN" onclick="viewStrategy('S_XIANREN')" title="盤整後上攻收長上影線（第一次出量）→ 繼續盤整 1～10 天不破低、沒過頂 → 今天第二次出量收紅；停損＝仙人指路那根的低點">🧙 仙人指路 <span class="strat-cnt" id="cnt-S_XIANREN"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_WARRANT_TOP" onclick="viewStrategy('S_WARRANT_TOP')">📈 認購前十大 <span class="strat-cnt" id="cnt-S_WARRANT_TOP"></span></button>
+      <div class="strat-divider" style="flex-basis:100%;color:var(--muted)">💪 力道選股（跟加權最近 4 段逐段比；△ 還沒回測）</div>
+      <button class="btn ghost screen-strat-btn" data-s="S_RS_STRONG" onclick="viewStrategy('S_RS_STRONG')" title="加權最近 4 段（日 K 轉折到轉折）：大盤跌的段它跌得少、大盤漲的段它漲得多，4 段至少 3 段贏、沒有反向大漲大跌（走勢不一樣的不列）＝做多觀察">💪 比大盤稍強 <span class="strat-cnt" id="cnt-S_RS_STRONG"></span></button>
+      <button class="btn ghost screen-strat-btn" data-s="S_RS_WEAK" onclick="viewStrategy('S_RS_WEAK')" title="加權最近 4 段：大盤跌它跌更兇、大盤漲它漲得少，4 段至少 3 段輸＝之後做空的目標">🥀 比大盤稍弱 <span class="strat-cnt" id="cnt-S_RS_WEAK"></span></button>
       <div class="strat-divider" style="flex-basis:100%;color:var(--muted)">📚 上課筆記（做多 14 個、⛔ 做空／出場 7 個；籌碼類掃描最後另外算）</div>
       <button class="btn ghost screen-strat-btn" data-s="S_WMACD" onclick="viewStrategy('S_WMACD')" title="週 K、MACD(10,20,50)：大跌後重新站上 20 週線且週柱由綠翻紅；沒破 20 週線、MACD 沒翻綠就抱">📅 週MACD大波段 <span class="strat-cnt" id="cnt-S_WMACD"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_BIAS" onclick="viewStrategy('S_BIAS')" title="季線（60BIAS）負乖離 ≤ −20%；確認：定海神針（長下影不破低）或第一個向上跳空；分批或 10% 停損">🧲 負乖離抄底 <span class="strat-cnt" id="cnt-S_BIAS"></span></button>
@@ -3347,6 +3350,13 @@ function _levelsPrimaryStop(lv) {
   const st = (lv && lv.stops) || {};      // 舊版回應（部署交接時的快取）
   return st.uptrend_exit || st.volume_low || st.swing_low || st.prev_low || null;
 }
+// B186 用戶 12/14：破底翻／破頂翻等幅測距（頸線、第二目標＝頸線±(頸線−B 點)；△ 沒有回測）
+function _neckLine(nk) {
+  if (!nk) return '';
+  const mark = nk.ok ? '✅' : nk.failed ? '✗' : '';
+  const tip = `${nk.kind}：頸線 ${nk.neck}、B 點${nk.s > 0 ? '低點' : '高點'} ${nk.extreme} → 第一目標 ${nk.t1}、第二目標 ${nk.t2}；${nk.state}（△ 沒有回測）`;
+  return `<br><span style="color:#38bdf8" title="${_esc(tip)}">${nk.s > 0 ? '底翻' : '頂翻'} 頸 ${nk.neck}→${nk.t2}${mark ? ' ' + mark : ''}</span>`;
+}
 function _levelsCell(s) {
   const lv = _levelsData[s.stock_id];
   const inner = !lv ? '<span class="muted">…</span>'
@@ -3366,7 +3376,7 @@ function _levelsCell(s) {
           <br><span style="color:#4ade80"${lv.support && lv.support.kind === 'wave' ? ` title="${_esc(_supNote(lv.support))}"` : ''}>撐 ${sup ?? '—'}${lv.support && lv.support.kind === 'wave' ? '<span style="font-size:.68rem;color:#38bdf8">浪</span>' : ''}</span> · <span style="color:#22c55e;font-weight:700">損 ${stop ? stop.price : '—'}</span>${lv.stop && lv.stop.basis === 'roll' ? `<span style="font-size:.72rem;color:#38bdf8" title="${_esc(lv.stop.label || '')}"> 滾動</span>`
             : lv.stop && lv.stop.basis === 'trail' ? '<span style="font-size:.72rem;color:#a78bfa" title="強勢股離前低太遠：撐看 10 日線，停損＝20 日線 − 1 ATR，跟著月線上移"> 移動</span>'
             : lv.stop && lv.stop.basis === 'risk' ? '<span class="muted" style="font-size:.72rem" title="前低太遠、又不是強勢：附近沒有可靠支撐，停損用現價 − 3.5 ATR"> 風險上限</span>'
-            : lv.stop && lv.stop.basis === 'entry10' ? `<span style="font-size:.72rem;color:#f472b6" title="停損不低於${held ? '成本' : '加入價'} ${lv.entry.price} 的 −10%"> ${held ? '成本' : '加入'}−10%</span>` : ''}${flag}</span>`;
+            : lv.stop && lv.stop.basis === 'entry10' ? `<span style="font-size:.72rem;color:#f472b6" title="停損不低於${held ? '成本' : '加入價'} ${lv.entry.price} 的 −10%"> ${held ? '成本' : '加入'}−10%</span>` : ''}${_neckLine(lv.neck)}${flag}</span>`;
       })();
   return `<td id="levels-${s.stock_id}" onclick="event.stopPropagation();showLevels('${_jsq(s.stock_id)}')" style="cursor:pointer" title="點開看關鍵價位">${inner}</td>`;
 }
@@ -3411,6 +3421,12 @@ async function showLevels(sid) {
     + (lv.stop_today && lv.stop_today.price != null && stp && lv.stop_today.price !== stp.price
         ? `<div class="muted" style="font-size:.74rem;margin-left:22px;line-height:1.5">如果今天才買：停損 <b style="color:var(--text)">${lv.stop_today.price}</b>（${_esc(lv.stop_today.label || '')}）</div>` : '')
     + (lv.rr != null ? `<div style="margin-top:6px">⚖️ 報酬風險比 <b style="color:${lv.rr >= 2 ? '#ef4444' : lv.rr >= 1 ? '#f59e0b' : '#94a3b8'}">${lv.rr}</b> <span class="muted" style="font-size:.76rem">（目標 ${lv.upside_pct != null ? '+' + lv.upside_pct + '%' : '—'} ／ 停損 ${lv.downside_pct != null ? lv.downside_pct + '%' : '—'}）</span></div>` : '');
+  const nk = lv.neck;
+  const neckHtml = nk ? `<div style="margin-top:10px;padding:8px 10px;border:1px solid #38bdf855;border-radius:6px;font-size:.8rem;line-height:1.7">
+      📐 <b>等幅測距（${_esc(nk.kind)}）</b>　頸線 <b>${nk.neck}</b> <span class="muted">${fmtD(nk.neck_date)}</span>、B 點${nk.s > 0 ? '低點' : '高點'} <b>${nk.extreme}</b> <span class="muted">${fmtD(nk.extreme_date)}${nk.extreme_done ? '' : '（還在走）'}</span>
+      <br>第一目標 <b style="color:${nk.s > 0 ? '#ef4444' : '#22c55e'}">${nk.t1}</b> <span class="muted">（前${nk.s > 0 ? '高' : '低'}）</span>、第二目標 <b style="color:${nk.s > 0 ? '#ef4444' : '#22c55e'}">${nk.t2}</b> <span class="muted">（頸線${nk.s > 0 ? '＋' : '－'}頸線到 B 點的距離）</span>
+      <br>現在：<b>${_esc(nk.state)}</b>
+      <div class="muted" style="font-size:.72rem">△ 沒有回測（用戶 12/14 的等幅測距；「一段」跟大盤解析力道分析同一套）；上面的目標價還是照原本規則（先看前高）</div></div>` : '';
   const ss = lv.struct_support;
   const structRow = ss ? `<div>· <b>${ss.price}</b> <span class="muted">${_esc(ss.label)} ${fmtD(ss.date)}（離現價超過 3 倍 ATR）</span></div>` : '';
   const ma5Row = lv.stop && lv.stop.basis === 'trail' && lv.ma5 != null ? `<div>· <b>${lv.ma5}</b> <span class="muted">5 日線：短線參考（回測顯示用 5／10 日線頻繁進出容易被洗，停損以移動停損為準）</span></div>` : '';
@@ -3448,7 +3464,7 @@ async function showLevels(sid) {
       <b style="font-size:1rem">${_esc(sid)} ${_esc(name)}</b><button class="btn sm ghost" onclick="this.closest('div[style*=fixed]').remove()">✕</button></div>
     ${lv.error ? `<div class="muted">${_esc(lv.error)}</div>` : `
     <div class="muted" style="margin-bottom:8px">現價 <b style="color:var(--text)">${lv.price}</b>（${fmtD(lv.date)}）· 型態：<b style="color:#a78bfa">${_esc(lv.mode)}</b></div>
-    <div style="line-height:1.7">${fivesHtml}</div>${sizeRow}${upExit}${alertHtml}${posHtml}
+    <div style="line-height:1.7">${fivesHtml}</div>${neckHtml}${sizeRow}${upExit}${alertHtml}${posHtml}
     ${refRows || structRow || ma5Row ? `<div style="margin-top:10px;font-size:.8rem"><b>參考低點</b>（你的規則：跌破爆量低點出場、站回是假跌破）${structRow}${ma5Row}${refRows}</div>` : ''}${thHtml}
     ${(lv.notes || []).length ? `<div style="margin-top:8px;font-size:.78rem;color:#f59e0b">${lv.notes.map(_esc).join('<br>')}</div>` : ''}
     <div style="margin-top:12px;display:flex;gap:8px"><button class="btn sm" onclick="this.closest('div[style*=fixed]').remove();openWlChart('${_jsq(sid)}')">📈 K 線（畫出價位線）</button></div>
@@ -5816,6 +5832,8 @@ const STRATEGY_LABELS = {
   S_KDJ_LOW: '🪝 KDJ低檔金叉（大跌後 K、D < 20、J < 0，J 往上穿越 K、D）',
   S_BREAKBOTTOM: '🔻 破底翻（跌深後長黑收最低，隔天守住長黑低點不再破底）',
   S_NBREAK: '📐 關鍵價突破N字（大漲→拉回→長紅帶量突破頸線，或回測頸線守住）',
+  S_RS_STRONG: '💪 比大盤稍強（加權最近 4 段：大盤跌它跌得少、大盤漲它漲得多；做多觀察，△ 沒回測）',
+  S_RS_WEAK: '🥀 比大盤稍弱（加權最近 4 段：大盤跌它跌更兇、大盤漲它漲得少；之後做空的目標，△ 沒回測）',
   S_VOLROLL: '🌋 底部量滾量（跌深盤整後重新站上季線＋連續爆量）',
   S_KDJ_HIGH: '🎢 KDJ高檔死叉（K、D > 80、J > 100 往下穿：先賣一半）',
   S_KDJ_DIV: '📉 KDJ高檔背離（股價創新高、K 值沒創新高＋死叉：逢高減碼）',
@@ -5846,6 +5864,8 @@ const COURSE_COLS = {
   S_KDJ_LOW: [['K', 'k'], ['D', 'd'], ['J', 'j'], ['J開口', 'j_open'], ['量', 'big_vol'], ['停損(前波低)', 'stop'], ['今天低點', 'day_low']],
   S_BREAKBOTTOM: [['長黑跌幅', 'black_pct', _pctF], ['波段跌幅', 'drop_pct', v => v + '%'], ['停損(長黑低)', 'stop']],
   S_NBREAK: [['階段', 'stage'], ['頸線(停損)', 'neckline'], ['突破日', 'break_date', _dF], ['高於頸線', 'above_pct', _pctF]],
+  S_RS_STRONG: [['贏大盤段數', 'beat'], ['每段平均多賺', 'excess', v => (v > 0 ? '+' : '') + v + '%'], ['等幅測距', 'neck_kind'], ['頸線', 'neck'], ['第二目標', 't2']],
+  S_RS_WEAK: [['輸大盤段數', 'beat'], ['每段平均少賺', 'excess', v => (v > 0 ? '+' : '') + v + '%'], ['等幅測距', 'neck_kind'], ['頸線', 'neck'], ['第二目標', 't2']],
   S_VOLROLL: [['季線', 'ma60'], ['量能倍數', 'vol_x', v => v + '倍'], ['爆量K低點', 'vol_low'], ['停損', 'stop']],
   S_KDJ_HIGH: [['K', 'k'], ['D', 'd'], ['J', 'j'], ['鈍化天數', 'dull_days'], ['5MA', 'ma5'], ['10MA', 'ma10'], ['月線', 'ma20']],
   S_KDJ_DIV: [['前波高點', 'prev_high'], ['前高日', 'prev_high_date', _dF], ['前波K', 'k_prev'], ['這次K', 'k_now']],
@@ -5886,6 +5906,8 @@ const STRATEGY_SHORT = {
   S_KDJ_LOW: '🪝 KDJ低檔金叉',
   S_BREAKBOTTOM: '🔻 破底翻',
   S_NBREAK: '📐 關鍵價突破N字',
+  S_RS_STRONG: '💪 比大盤稍強',
+  S_RS_WEAK: '🥀 比大盤稍弱',
   S_VOLROLL: '🌋 底部量滾量',
   S_KDJ_HIGH: '🎢 KDJ高檔死叉',
   S_KDJ_DIV: '📉 KDJ高檔背離',

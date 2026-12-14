@@ -1,0 +1,115 @@
+"""B186 用戶 12/14「力道分析」：wave/force.py（每段跟前一段比、B 的位置、訊號、等幅測距）＋大盤解析 _force
+python -m pytest tests/test_b186_force.py -q（不連網）"""
+import json
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from wave import force as F  # noqa: E402
+
+
+def _path(pts, n=8):
+    x = []
+    for a, b in zip(pts[:-1], pts[1:]):
+        x += list(np.linspace(a, b, n, endpoint=False))
+    x.append(pts[-1])
+    x = np.array(x, dtype=float)
+    return x.copy(), x * 1.001, x * 0.999, x.copy()                 # o, h, l, c（很小的上下影）
+
+
+def test_judge():
+    assert F.judge(9000, 6000) == "prev"                              # 彈的少＝前一段（跌）那方強
+    assert F.judge(9000, 9500) == "flat"                              # 差不到一成＝相等
+    assert F.judge(4000, 6000) == "cur"                               # 這一段那方強
+
+
+def test_setup_her_example():
+    """她 12/14 的圖：1＝47,060 → 2＝37,837 跌很多 → 3＝44,525 彈得少（0.72 倍）→ 在 3 等空方訊號；等幅目標 44,525 − 9,223"""
+    o, h, l, c = _path([40000, 47060, 37837, 44525])
+    h[-1] = 44525.0
+    piv = F.pivots(h, l, c)
+    st = F.setup_at(piv, h, l, len(c) - 1)
+    assert st and st["s"] == -1
+    assert round(st["A"]) == round(47060 * 1.001) and round(st["L"]) == round(37837 * 0.999) and round(st["B"]) == 44525
+    assert 0.7 < st["ratio"] < 0.75 and abs(st["target"] - (st["B"] - (st["A"] - st["L"]))) < 1
+    o2, h2, l2, c2 = _path([40000, 47060, 37837, 46900])            # 彈回超過 9 成＝多方變強，不是做空位置
+    assert F.setup_at(F.pivots(h2, l2, c2), h2, l2, len(c2) - 1) is None
+
+
+def test_signals():
+    o = np.array([100, 100, 100, 100.0]); h = np.array([101, 101, 101, 101.0]); l = np.array([99, 99, 99, 99.0]); c = np.array([100, 100, 100.5, 99.5])
+    o[3], h[3], l[3], c[3] = 98.0, 98.5, 96.0, 96.5                   # 開盤 98 < 前收 100.5 × 0.99＝跳空向下；收 96.5 跌破前一根實體、最低＝長黑
+    sg = F.signals(o, h, l, c, None, 3, -1)
+    assert "gap" in sg and "long" in sg and "long_x" in sg
+    o[3], h[3], l[3], c[3] = 100.5, 100.9, 97.0, 100.6                # 下影線 3.5、實體 0.1＝錘子（做多）
+    assert "hammer" in F.signals(o, h, l, c, None, 3, 1)
+    o[2], c[2], o[3], c[3], h[3], l[3] = 101.0, 99.0, 98.8, 101.5, 101.6, 98.7   # 前一根黑 K、今天紅 K 包住＝吞噬
+    assert "engulf" in F.signals(o, h, l, c, None, 3, 1)
+
+
+def test_neckline_target():
+    """破底翻：前高 45,000 → 前低 40,000 → 頸線 42,000 → 破底 38,000；第二目標＝42,000＋4,000；站上頸線＝翻成功"""
+    o, h, l, c = _path([43000, 45000, 40000, 42000, 38000, 42500])
+    h[-1] = c[-1] = 42500.0
+    piv = F.pivots(h, l, c)
+    nk = F.neckline_target(piv, h, l, len(c) - 1, 42500.0)
+    assert nk and nk["kind"] == "破底翻" and round(nk["neck"], -2) == 42000 and round(nk["extreme"], -2) == 38000
+    assert abs(nk["t2"] - (nk["neck"] + nk["neck"] - nk["extreme"])) < 1 and round(nk["t1"], -2) == 45000
+    assert nk["ok"] and "翻成功" in nk["state"]
+
+
+def test_service_force_json():
+    from wave import service as S
+    o, h, l, c = _path([30000, 40000, 37000, 47060, 37837, 44525, 40000])
+    dates = np.array([f"2026-{1 + i // 28:02d}-{1 + i % 28:02d}" for i in range(len(c))])
+    r = S._force(dates, o, h, l, c, float(c[-1]))
+    assert r and r["legs"] and r["bt"].startswith("B186") and {"who", "pts", "ratio", "d_from", "d_to"} <= set(r["legs"][-1])
+    json.dumps(r)
+
+
+def _rs_data():
+    import pandas as pd
+    o, h, l, c = _path([10000, 11000, 10000, 11200, 10100, 11500, 10600], n=10)
+    dates = pd.bdate_range("2026-01-05", periods=len(c)).strftime("%Y%m%d")
+    idx = pd.DataFrame({"date": dates, "o": o, "h": h, "l": l, "c": c})
+    r = np.r_[0, np.diff(np.log(c))]
+
+    def stock(up, dn, base=50.0):
+        sc = base * np.exp(np.cumsum(np.where(r > 0, up * r, dn * r)))
+        return pd.DataFrame({"date": dates, "open": sc, "high": sc * 1.002, "low": sc * 0.998, "close": sc, "volume": 1000.0})
+    return idx, {"STR": stock(1.4, 0.4), "WEK": stock(0.4, 1.5), "OPP": stock(-1.0, -1.0), "SAME": stock(1.0, 1.0)}
+
+
+def test_rs_scan_strong_weak():
+    import rs_scan as RS
+    idx, prices = _rs_data()
+    RS.set_index(idx)
+    try:
+        ix = RS._index()
+        legs = RS.index_legs(ix, prices["STR"].date.iloc[-1])
+        assert len(legs) == 4 and [g["d"] for g in legs] == [1, -1, 1, -1]  # 11,200→10,100→11,500→10,600 那幾段
+        assert RS.classify(RS.compare(prices["STR"], legs)) == "strong"
+        assert RS.classify(RS.compare(prices["WEK"], legs)) == "weak"
+        assert RS.classify(RS.compare(prices["OPP"], legs)) is None          # 大盤跌它大漲＝走勢不一樣，不列
+        assert RS.classify(RS.compare(prices["SAME"], legs)) is None         # 跟大盤一樣，不強也不弱
+        s = RS.screen_rs_strong(prices, {"STR": "強"}, {"min_vol_lots": 0})
+        w = RS.screen_rs_weak(prices, {}, {"min_vol_lots": 0})
+        assert [x["stock_id"] for x in s] == ["STR"] and [x["stock_id"] for x in w] == ["WEK"]
+        assert s[0]["excess"] > 0 and s[0]["beat"].endswith("/4") and "加權" in s[0]["note"]
+    finally:
+        RS.set_index(None)
+
+
+def test_price_levels_neck():
+    """觀察清單：compute_levels 多一個 neck（破底翻等幅測距），原本的目標價規則不動"""
+    import pandas as pd
+    from price_levels import compute_levels
+    o, h, l, c = _path([43, 45, 40, 42, 38, 42.5], n=10)
+    df = pd.DataFrame({"date": pd.bdate_range("2026-06-01", periods=len(c)).strftime("%Y%m%d"), "open": o, "high": h, "low": l, "close": c,
+                       "volume": 1000.0})
+    lv = compute_levels(df)
+    nk = lv["neck"]
+    assert nk and nk["kind"] == "破底翻" and abs(nk["t2"] - (nk["neck"] * 2 - nk["extreme"])) < 0.02 and len(nk["neck_date"]) == 8
+    assert "target" in lv and lv["target_kind"]                       # 原本的目標價還在

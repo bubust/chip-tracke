@@ -1330,6 +1330,34 @@ def _tiers_inputs(big: list, n60: dict, P: dict, sm: dict, a60: Optional[dict]):
             yield bg, pv[k:]
 
 
+FORCE_BT = ("B186 回測（加權 2000～2026 日 K）：照這套規則在 B 的位置看訊號進場，抱 5 天、20 天或到等幅目標，"
+            "都跟同一年隨便挑一天差不多（6 個檢定都 △）；「彈得少之後跌破前低」約七成，但打亂順序的假資料也有六成多（大部分是幾何）。只當參考。")
+
+
+def _force(dates, o, h, l, c, price: float) -> Optional[dict]:
+    """B186 力道分析（wave/force.py）：每段跟前一段比、B 的位置有沒有出訊號、等幅目標、破底翻／破頂翻"""
+    from . import force as FO
+    r = FO.describe(o, h, l, c, None)
+    if not r:
+        return None
+    ds = lambda i: str(dates[int(i)])                                  # noqa: E731
+    legs = [{"from": _f(x["a"]), "to": _f(x["b"]), "d": x["d"], "pts": _f(x["pts"], 0), "prev_pts": _f(x["prev_pts"], 0), "ratio": x["ratio"],
+             "who": x["who"], "d_from": ds(x["ia"]), "d_to": ds(x["ib"]), "done": bool(x["done"])} for x in r["legs"]]
+    st = r["setup"]
+    setup = None
+    if st:
+        setup = {"side": "做空" if st["s"] < 0 else "做多", "s": st["s"], "A": _f(st["A"]), "P": _f(st["L"]), "B": _f(st["B"]), "ratio": st["ratio"],
+                 "target": _f(st["target"]), "signals": [FO.SIG_NAME[k] for k in r["signals"] if k in FO.SIG_HERS + ("engulf", "star", "island", "keyrev")]}
+    nk = r["neck"]
+    neck = None
+    if nk:
+        neck = {"kind": nk["kind"], "s": nk["s"], "neck": _f(nk["neck"]), "extreme": _f(nk["extreme"]), "t1": _f(nk["t1"]), "t2": _f(nk["t2"]),
+                "state": nk["state"], "ok": bool(nk["ok"]), "failed": bool(nk["failed"]), "extreme_done": bool(nk["extreme_done"]),
+                "d_extreme": ds(nk["i_extreme"]), "d_neck": ds(nk["i_neck"])}
+    return {"legs": legs, "setup": setup, "neck": neck, "asof": str(dates[-1]), "price": _f(price), "bt": FORCE_BT,
+            "rule": "一段＝日 K 轉折到轉折（門檻約 3%）；每段跟前一段比點數：少於 9 成＝前一段那方強、多 1 成以上＝這段那方強、中間＝相等（盤整）"}
+
+
 def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Optional[float] = None) -> Optional[dict]:
     """B176 她 12/11：B-b 內部 a、b——60 分轉折（含暫定），規則跟引擎 R15 同一個（scenario.bb_sub_points）。
     B185 她 12/13：只低不到 0.3% 不算新低（B-b-a＝38,326）＋B-b-c 內部五段（scenario.bbc_five，引擎 R16 同一個）"""
@@ -1782,6 +1810,10 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
             snap["optoi"] = ow
     except Exception as e:     # noqa: BLE001
         log.info(f"[wave] 選擇權未平倉：{e}")
+    try:                                                   # B186 用戶 12/14「力道分析」（日 K 收完才判斷；回測 △）
+        snap["force"] = _force(dates, o, h, l, c, price)
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[wave] 力道分析失敗：{e}")
     snap["scenario"] = _scenario(an, lv, price, fc)
     # B79 她的「日線定位」寫法（母尺、防守區、鐵律底線、威脅版本）
     snap["positioning"] = {tf: NE.positioning(waves.get(dg, {}).get("primary"), waves.get(dg, {}).get("alternate"), price, nm)
