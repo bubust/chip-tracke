@@ -85,12 +85,15 @@ def _judge(g: float, s: float, want: str) -> str:
 
 
 def compare(stock: pd.DataFrame, legs: list) -> Optional[dict]:
-    """個股在加權每一段（同樣的轉折日前後 1 天）漲跌幾 %"""
-    if not legs:
-        return None
+    """個股在加權每一段（同樣的轉折日前後 1 天）漲跌幾 %（網站用；研究用 compare_arr 同一份）"""
     ds = np.array([str(x).replace("-", "")[:8] for x in stock["date"]])
     hi, lo, cl = (pd.to_numeric(stock[k], errors="coerce").to_numpy(float) for k in ("high", "low", "close"))
-    if ds[0] > legs[0]["d_from"]:
+    return compare_arr(ds, hi, lo, cl, legs)
+
+
+def compare_arr(ds, hi, lo, cl, legs: list) -> Optional[dict]:
+    """同上，直接吃陣列（ds＝YYYYMMDD 字串，已經截到評估那天為止）"""
+    if not legs or not len(ds) or ds[0] > legs[0]["d_from"]:
         return None
 
     def ext(d, kind):                                                 # 那天前後 1 天內的最高／最低（沒交易就用之前最近一天）
@@ -102,7 +105,8 @@ def compare(stock: pd.DataFrame, legs: list) -> Optional[dict]:
         v = v[np.isfinite(v) & (v > 0)]
         return float(v.max() if kind == "H" else v.min()) if len(v) else None
     k0 = max(0, int(np.searchsorted(ds, legs[0]["d_from"], side="left")) - 5)
-    ch = cl[k0:][1:] / cl[k0:][:-1] - 1
+    seg = cl[k0:]
+    ch = seg[1:] / seg[:-1] - 1
     split = bool(np.any(np.abs(ch[np.isfinite(ch)]) > SPLIT))
     rows = []
     for g in legs:
@@ -133,7 +137,12 @@ def classify(cmp: Optional[dict]) -> Optional[str]:
 def corr_index(ix: dict, stock: pd.DataFrame, n: int = CORR_N) -> Optional[float]:
     """近 n 個共同交易日，個股跟加權每天漲跌的相關係數（「很像」大盤）"""
     ds = np.array([str(x).replace("-", "")[:8] for x in stock["date"]])
-    sc = pd.Series(pd.to_numeric(stock["close"], errors="coerce").to_numpy(float), index=ds)
+    return corr_arr(ix, ds, pd.to_numeric(stock["close"], errors="coerce").to_numpy(float), n)
+
+
+def corr_arr(ix: dict, ds, cl, n: int = CORR_N) -> Optional[float]:
+    """同上，直接吃陣列（已經截到評估那天為止）"""
+    sc = pd.Series(cl[-(n + 40):], index=ds[-(n + 40):])
     ic = pd.Series(ix["c"], index=ix["dates"])
     j = pd.concat([sc.pct_change(), ic.pct_change()], axis=1, join="inner").dropna().tail(n)
     if len(j) < n // 2:
