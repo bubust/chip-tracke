@@ -1045,8 +1045,8 @@ details.guide[open]>summary::before{content:'▾ ';}
       <button class="btn ghost screen-strat-btn" data-s="S_XIANREN" onclick="viewStrategy('S_XIANREN')" title="盤整後上攻收長上影線（第一次出量）→ 繼續盤整 1～10 天不破低、沒過頂 → 今天第二次出量收紅；停損＝仙人指路那根的低點">🧙 仙人指路 <span class="strat-cnt" id="cnt-S_XIANREN"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_WARRANT_TOP" onclick="viewStrategy('S_WARRANT_TOP')">📈 認購前十大 <span class="strat-cnt" id="cnt-S_WARRANT_TOP"></span></button>
       <div class="strat-divider" style="flex-basis:100%;color:var(--muted)">💪 力道選股（跟加權最近 4 段逐段比；△ 還沒回測）</div>
-      <button class="btn ghost screen-strat-btn" data-s="S_RS_STRONG" onclick="viewStrategy('S_RS_STRONG')" title="加權最近 4 段（日 K 轉折到轉折）：大盤跌的段它跌得少、大盤漲的段它漲得多，4 段至少 3 段贏、沒有反向大漲大跌（走勢不一樣的不列）＝做多觀察">💪 比大盤稍強 <span class="strat-cnt" id="cnt-S_RS_STRONG"></span></button>
-      <button class="btn ghost screen-strat-btn" data-s="S_RS_WEAK" onclick="viewStrategy('S_RS_WEAK')" title="加權最近 4 段：大盤跌它跌更兇、大盤漲它漲得少，4 段至少 3 段輸＝之後做空的目標">🥀 比大盤稍弱 <span class="strat-cnt" id="cnt-S_RS_WEAK"></span></button>
+      <button class="btn ghost screen-strat-btn" data-s="S_RS_STRONG" onclick="viewStrategy('S_RS_STRONG')" title="加權最近 4 段（日 K 轉折的高低點）：大盤跌的段它跌得少（小跌、不太跌）、大盤漲的段它漲得多（最多多一倍）；4 段至少 3 段、漲段跌段各至少 1 段、最新那段一定要贏、平均也要贏；近 60 天跟加權相關 ≥ 0.5（很像大盤）；飆股、反向大動、ETF、分割減資不列＝做多觀察">💪 比大盤稍強 <span class="strat-cnt" id="cnt-S_RS_STRONG"></span></button>
+      <button class="btn ghost screen-strat-btn" data-s="S_RS_WEAK" onclick="viewStrategy('S_RS_WEAK')" title="加權最近 4 段：大盤跌它跌更兇（最多兇一倍）、大盤漲它漲得少；4 段至少 3 段、漲段跌段各至少 1 段、最新那段一定要輸、平均也要輸；近 60 天跟加權相關 ≥ 0.5＝之後做空的目標">🥀 比大盤稍弱 <span class="strat-cnt" id="cnt-S_RS_WEAK"></span></button>
       <div class="strat-divider" style="flex-basis:100%;color:var(--muted)">📚 上課筆記（做多 14 個、⛔ 做空／出場 7 個；籌碼類掃描最後另外算）</div>
       <button class="btn ghost screen-strat-btn" data-s="S_WMACD" onclick="viewStrategy('S_WMACD')" title="週 K、MACD(10,20,50)：大跌後重新站上 20 週線且週柱由綠翻紅；沒破 20 週線、MACD 沒翻綠就抱">📅 週MACD大波段 <span class="strat-cnt" id="cnt-S_WMACD"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_BIAS" onclick="viewStrategy('S_BIAS')" title="季線（60BIAS）負乖離 ≤ −20%；確認：定海神針（長下影不破低）或第一個向上跳空；分批或 10% 停損">🧲 負乖離抄底 <span class="strat-cnt" id="cnt-S_BIAS"></span></button>
@@ -5864,8 +5864,8 @@ const COURSE_COLS = {
   S_KDJ_LOW: [['K', 'k'], ['D', 'd'], ['J', 'j'], ['J開口', 'j_open'], ['量', 'big_vol'], ['停損(前波低)', 'stop'], ['今天低點', 'day_low']],
   S_BREAKBOTTOM: [['長黑跌幅', 'black_pct', _pctF], ['波段跌幅', 'drop_pct', v => v + '%'], ['停損(長黑低)', 'stop']],
   S_NBREAK: [['階段', 'stage'], ['頸線(停損)', 'neckline'], ['突破日', 'break_date', _dF], ['高於頸線', 'above_pct', _pctF]],
-  S_RS_STRONG: [['贏大盤段數', 'beat'], ['每段平均多賺', 'excess', v => (v > 0 ? '+' : '') + v + '%'], ['等幅測距', 'neck_kind'], ['頸線', 'neck'], ['第二目標', 't2']],
-  S_RS_WEAK: [['輸大盤段數', 'beat'], ['每段平均少賺', 'excess', v => (v > 0 ? '+' : '') + v + '%'], ['等幅測距', 'neck_kind'], ['頸線', 'neck'], ['第二目標', 't2']],
+  S_RS_STRONG: [['贏大盤段數', 'beat'], ['每段平均多賺', 'excess', v => (v > 0 ? '+' : '') + v + '%'], ['跟大盤相關', 'corr'], ['破底翻頸線', 'neck'], ['第二目標', 't2']],
+  S_RS_WEAK: [['輸大盤段數', 'beat'], ['每段平均少賺', 'excess', v => (v > 0 ? '+' : '') + v + '%'], ['跟大盤相關', 'corr'], ['破頂翻頸線', 'neck'], ['第二目標', 't2']],
   S_VOLROLL: [['季線', 'ma60'], ['量能倍數', 'vol_x', v => v + '倍'], ['爆量K低點', 'vol_low'], ['停損', 'stop']],
   S_KDJ_HIGH: [['K', 'k'], ['D', 'd'], ['J', 'j'], ['鈍化天數', 'dull_days'], ['5MA', 'ma5'], ['10MA', 'ma10'], ['月線', 'ma20']],
   S_KDJ_DIV: [['前波高點', 'prev_high'], ['前高日', 'prev_high_date', _dF], ['前波K', 'k_prev'], ['這次K', 'k_now']],
