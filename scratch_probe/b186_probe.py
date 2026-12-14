@@ -18,15 +18,15 @@ try:
         out.append(f"levels {k} target={v.get('target')} neck={json.dumps(v.get('neck'), ensure_ascii=False)} err={v.get('error')}")
 except Exception as e:      # noqa: BLE001
     out.append(f"levels ERR {e!r}"[:300])
-for sid in ("2330", "2317"):
+for sid in ("2330", "2317", "2454"):
     try:
         r = httpx.get(B + "/api/backtest/fbd", params={"stock_id": sid, "strategy": "S_RS_STRONG"}, timeout=300)
         j = r.json()
-        out.append(f"bt S_RS_STRONG {sid} status={r.status_code} keys={list(j)[:8] if isinstance(j, dict) else type(j).__name__} "
-                   f"n={(j.get('summary') or {}).get('n_trades') if isinstance(j, dict) else None} detail={str(j.get('detail'))[:120] if isinstance(j, dict) else ''}")
         if isinstance(j, dict):
-            sig = j.get("signals") or j.get("signal_dates") or []
-            out.append(f"   signals={len(sig) if hasattr(sig, '__len__') else sig} sample={json.dumps(sig[-3:] if isinstance(sig, list) else sig, ensure_ascii=False)[:200]}")
+            brief = {k: (v if not isinstance(v, (list, dict)) else f"{type(v).__name__}[{len(v)}]") for k, v in list(j.items())[:14]}
+            out.append(f"bt S_RS_STRONG {sid} status={r.status_code} {json.dumps(brief, ensure_ascii=False)[:600]}")
+        else:
+            out.append(f"bt {sid} status={r.status_code} {str(j)[:200]}")
     except Exception as e:      # noqa: BLE001
         out.append(f"bt {sid} ERR {e!r}"[:300])
 open("scratch_probe/b186_out.txt", "w").write("\n".join(out))
