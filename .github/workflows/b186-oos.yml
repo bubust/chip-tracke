@@ -1,0 +1,30 @@
+name: b186-oos
+on:
+  push:
+    branches: [claude/backtest-redesign-impl-516r4s]
+    paths: ["research/force/run_oos.py", "research/force/fetch_rs_old.py"]
+permissions:
+  contents: write
+jobs:
+  bt:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -q httpx pandas numpy
+      - uses: actions/cache@v4
+        with:
+          path: research/force/data/old
+          key: rs-old-v1
+      - run: test -f research/force/data/old/rs_stocks.csv.gz || python research/force/fetch_rs_old.py
+      - run: python research/force/run_oos.py
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f research/force/REPORT-oos.md research/force/results/oos_summary.json research/force/results/oos/sig6_stocks.json research/force/results/oos/sig6_stocks_trades.csv.gz
+          git commit -m "research: 第六版樣本外（2006～2015 股票）結果（B186）"
+          git pull --rebase origin claude/backtest-redesign-impl-516r4s
+          git push origin HEAD:claude/backtest-redesign-impl-516r4s
