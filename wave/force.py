@@ -1,7 +1,7 @@
 """B186 用戶 12/14「力道分析」（純函式；網站和 research/force 共用，規則見 research/force/PLAN.md）
 - 一段＝日 K 的轉折到下一個轉折（只用收完的 K 棒確認，wave.engine 的 ZigZag）。每一段都跟前一段比點數：
   後一段 < 前一段 9 成＝前一段那方強；> 1.1 倍＝後一段那方強；中間＝相等（盤整）。
-- 進場（用戶圖上的「3」）：一段下跌確認以後的反彈，彈回前一段跌幅的 38.2%～9 成（回漲的少＝空強），
+- 進場（用戶圖上的「3」）：一段下跌確認以後的反彈，彈回前一段跌幅的 3 成～9 成（回漲的少＝空強；用戶：3 成以下看盤整），
   在反彈最高點附近（當天最高離這段反彈的最高點 1% 以內）出現空方訊號＝隔天開盤做空；做多完全反過來。
 - 訊號：①跳空 ②長紅／長黑 ③錘子線（放寬）④候選：吞噬、晨星／夜星、島狀反轉、關鍵反轉日、爆量長紅／長黑。
 - 目標：等幅（C＝A：從 B 點量前一段的長度）；破底翻／破頂翻的頸線等幅測距（觀察清單用）。"""
@@ -15,7 +15,7 @@ from . import engine as E
 
 LEG = {"m": 1.5, "floor": 0.025}       # 一段的門檻（θ＝max(2.5%, 1.5 × ATR% 近 60 天中位數)）：依用戶 12/14 加權圖上 1～9 對齊（research/force/PLAN.md）
 WEAK, STRONG = 0.9, 1.1                 # 後一段 / 前一段：< 0.9＝前一段強、> 1.1＝後一段強、中間＝相等
-MIN_REB = 0.382                         # 反彈至少彈回前一段的 38.2% 才算「一段反彈」
+MIN_REB = 0.3                           # 反彈至少彈回前一段的 3 成才算（用戶 12/14：0.3 以下看盤整；B186 第一、二版研究固定用 0.382）
 NEAR = 0.01                             # 「B 的位置」：當天最高（做空）／最低（做多）離這段反彈的極值 1% 以內
 GAP = 0.01                              # 跳空：開盤比前一天收盤跳 1% 以上
 SIG_HERS = ("gap", "long", "hammer")    # 用戶的三個訊號
@@ -120,8 +120,8 @@ def hers_arr(o, h, l, c, s: int, gap: float = GAP) -> np.ndarray:
 
 
 # ── 進場位置（用戶圖上的「3」）──────────────────────────────────────────────
-def setup_at(piv: list, h, l, t: int, near: float = NEAR) -> Optional[dict]:
-    """第 t 天收盤後：剛確認一段下跌（H→L），反彈彈回 38.2%～9 成、而且今天在反彈最高點附近 → 等空方訊號（s＝-1）；
+def setup_at(piv: list, h, l, t: int, near: float = NEAR, lo: float = MIN_REB, hi: float = WEAK) -> Optional[dict]:
+    """第 t 天收盤後：剛確認一段下跌（H→L），反彈彈回 3 成～9 成、而且今天在反彈最高點附近 → 等空方訊號（s＝-1）；
     做多反過來。回 {s, A(前一段起點), L(前一段終點), B(這段反彈的極值), ratio, target(等幅 C＝A), ia, iL, iB}"""
     conf, tent = E.state_at(piv, h, l, t)
     if len(conf) < 2 or not tent:
@@ -135,7 +135,7 @@ def setup_at(piv: list, h, l, t: int, near: float = NEAR) -> Optional[dict]:
     if D <= 0:
         return None
     ratio = R / D
-    if not (MIN_REB <= ratio < WEAK):
+    if not (lo <= ratio < hi):                                       # B186 第三版回測：回檔無力＝lo=0、hi=0.5（用戶畫圖）
         return None
     if s < 0 and float(h[t]) < tent["p"] * (1 - near):
         return None
@@ -143,6 +143,54 @@ def setup_at(piv: list, h, l, t: int, near: float = NEAR) -> Optional[dict]:
         return None
     return {"s": s, "A": p1["p"], "L": p2["p"], "B": tent["p"], "ratio": round(ratio, 3), "target": round(tent["p"] + s * D, 2),
             "ia": p1["i"], "iL": p2["i"], "iB": tent["i"]}
+
+
+# ── 二次確認：低不破低（用戶 12/14 第五版）──────────────────────────────────
+def mirror(piv: list) -> list:
+    """做空用：把轉折上下顛倒（價格變負、H↔L），配 -l 當 h、-h 當 l，就能用做多的同一套判斷"""
+    return [{"i": p["i"], "p": -p["p"], "t": "L" if p["t"] == "H" else "H", "ci": p["ci"]} for p in piv]
+
+
+def _retest_long(piv: list, h, l, t: int, near: float, lo: float, hi: float, lo2: float) -> Optional[dict]:
+    conf, tent = E.state_at(piv, h, l, t)
+    if not tent or not conf:
+        return None
+    if conf[-1]["t"] == "L" and tent["t"] == "H" and len(conf) >= 3:   # 第二次回檔還不到一段：B1 確認了、H2 是還在走的高點
+        A, H1, B1, H2 = conf[-3], conf[-2], conf[-1], tent
+        if H2["i"] >= t:
+            return None
+        j = H2["i"] + 1 + int(np.argmin(np.asarray(l[H2["i"] + 1: t + 1], dtype=float)))
+        B2 = {"i": j, "p": float(l[j])}
+    elif conf[-1]["t"] == "H" and tent["t"] == "L" and len(conf) >= 4:  # 第二次回檔已經一段：H2 也確認了、B2 是還在走的低點
+        A, H1, B1, H2, B2 = conf[-4], conf[-3], conf[-2], conf[-1], tent
+    else:
+        return None
+    if not (A["t"] == "L" and H1["t"] == "H" and B1["t"] == "L"):
+        return None
+    up, bounce = H1["p"] - A["p"], H2["p"] - B1["p"]
+    if up <= 0 or bounce <= 0 or not (B2["p"] > B1["p"]):              # 低不破低
+        return None
+    r1, r2 = (H1["p"] - B1["p"]) / up, (H2["p"] - B2["p"]) / bounce
+    if not (lo <= r1 < hi) or r2 < lo2:
+        return None
+    if float(l[t]) - B2["p"] > abs(B2["p"]) * near:                     # 今天在第二個低點附近
+        return None
+    return {"A": A["p"], "H1": H1["p"], "B1": B1["p"], "H2": H2["p"], "B2": B2["p"], "r1": round(r1, 3), "r2": round(r2, 3),
+            "iA": A["i"], "iH1": H1["i"], "iB1": B1["i"], "iH2": H2["i"], "iB2": B2["i"]}
+
+
+def retest_at(piv: list, h, l, t: int, side: int, near: float = NEAR, lo: float = MIN_REB, hi: float = WEAK, lo2: float = MIN_REB,
+              mpiv: Optional[list] = None) -> Optional[dict]:
+    """第 t 天收盤後（做多；做空 side=-1 完全反過來）：A→H1 漲一段；第一次回檔到 B1＝漲幅的 lo～hi 倍、而且 B1 已確認（之後彈出一段）；
+    反彈到 H2；第二次回檔到 B2：**B2 比 B1 高（低不破低＝二次確認）**、回了反彈的 lo2 倍以上；今天最低離 B2 1% 以內 → 等多方訊號，
+    隔天最低不破訊號那天最低＝確認（呼叫端判斷）。回 {s, A, H1, B1, H2, B2, r1, r2, i…}（做空時 H1＝前低、B1／B2＝兩個反彈高點）"""
+    if side > 0:
+        r = _retest_long(piv, h, l, t, near, lo, hi, lo2)
+        return {**r, "s": 1} if r else None
+    r = _retest_long(mpiv if mpiv is not None else mirror(piv), -np.asarray(l, dtype=float), -np.asarray(h, dtype=float), t, near, lo, hi, lo2)
+    if not r:
+        return None
+    return {**r, **{k: -r[k] for k in ("A", "H1", "B1", "H2", "B2")}, "s": -1}
 
 
 # ── 破底翻／破頂翻 等幅測距（觀察清單用）─────────────────────────────────────

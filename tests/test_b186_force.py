@@ -163,3 +163,18 @@ def test_hers_arr_matches_signals():
         b = np.array([any(k in F.SIG_HERS for k in F.signals(o, h, l, c, None, t, s)) for t in range(n)])
         assert (a == b).all()
         assert 0.2 < a.mean() < 0.9
+
+
+def test_retest_low_not_break_low():
+    """用戶 12/14 第五版（二次確認：低不破低）：漲一段 → 第一次回檔 B1 → 反彈 → 第二次回檔 B2 比 B1 高、今天在 B2 附近＝做多的位置；破了 B1 就不算；做空反過來"""
+    o, h, l, c = _path([30000, 40000, 36000, 39000, 37000])           # 回檔 0.4 倍、B2 37,000 > B1 36,000、回了反彈的 0.67 倍
+    piv = F.pivots(h, l, c)
+    st = F.retest_at(piv, h, l, len(c) - 1, 1)
+    assert st and st["s"] == 1 and st["B2"] > st["B1"] and 0.35 < st["r1"] < 0.45 and 0.6 < st["r2"] < 0.75
+    assert F.retest_at(piv, h, l, len(c) - 1, -1) is None
+    o, h, l, c = _path([30000, 40000, 36000, 39000, 35500])           # 第二次回檔破了第一個低點＝不算
+    assert F.retest_at(F.pivots(h, l, c), h, l, len(c) - 1, 1) is None
+    o, h, l, c = _path([40000, 30000, 34000, 31000, 33000])           # 做空：跌一段 → 反彈 → 再跌 → 第二次反彈不過第一次（高不過高）
+    piv = F.pivots(h, l, c)
+    st = F.retest_at(piv, h, l, len(c) - 1, -1)
+    assert st and st["s"] == -1 and st["B2"] < st["B1"] and abs(st["B1"] - 34000) < 100 and abs(st["B2"] - 33000) < 100
