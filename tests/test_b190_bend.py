@@ -57,6 +57,8 @@ def test_back_below_wall_keeps_view_until_new_low():
     assert c["tiles"]["down"]["price"] == 35783 and c["tiles"]["down"]["name"] == "B-B 終點候選"
     v = SW.bb_tfs(fr, 35904, {"15m": _p([(36446, H), (36013, L), (36368, H), (35783, L), (36338, H), (35880, L)])})
     assert "反彈先看 B-c-1 36,523" in v["15m"]["plays"][0]["t"] and v["15m"]["tiles"]["stop"]["price"] == 35783
+    v2 = SW.bb_tfs(fr, 35904, {"15m": _p([(36446, H), (36013, L), (36368, H), (35783, L), (36338, H)])})
+    assert "跌破前低 35,783＝續弱，往 T2 35,617～35,475（跌破 35,783＝刺破失敗）" in v2["15m"]["plays"][1]["t"]
 
 
 def test_frame_15m_targets_bc1():
