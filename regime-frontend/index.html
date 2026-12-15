@@ -560,6 +560,13 @@
   <div id="wv-msg"></div>
   <!-- B165 頂部大標題（台指期有她的卡才有）：Apple 官網式 -->
   <div id="wv-hero"></div>
+  <!-- B158 問問題（B191 用戶 12/16「可以問問題的地方怎麼不見了」：從最下面收起來的列搬到最上面，一直看得到） -->
+  <div class="wv-ask wv-card" id="wv-ask" style="margin:8px 0 12px">
+      <div class="wv-ask-h">💬 問問題 <small>AI 用這一頁的資料回答、給建議（價位只用系統算好的；△ 只當參考）</small></div>
+      <form class="wv-ask-row" id="wv-ask-form"><input id="wv-ask-q" maxlength="300" placeholder="例：現在可以做多嗎？停損放哪？" autocomplete="off"><button type="submit" id="wv-ask-go">問</button></form>
+      <div class="wv-ask-chips"><button type="button" data-q="現在這個週期，可以做多還是做空？進場、停損放哪？">可以做多還是做空？</button><button type="button" data-q="她的看法跟引擎差在哪？我該聽哪個？">她跟引擎差在哪？</button><button type="button" data-q="手上有多單，要續抱還是先下車？">多單要不要續抱？</button></div>
+      <div id="wv-ask-out"></div>
+    </div>
   <!-- B178 用戶 12/11「顯示給我最直觀的東西就好，想想 Apple 設計的概念」：上面一眼看懂（hero），其他一列一件事、點開才看（Apple 設定頁的列表）。
        原本的分頁（圖表／劇本／籌碼／AI／總經）也併成列；點開的列會記住 -->
   <div class="ap-grp-h" id="wv-sum-h">這個週期</div>
@@ -619,17 +626,10 @@
     </div>
   </details>
 
-  <!-- 🤖 問 AI（B158 問問題）＋ AI 圓桌 -->
+  <!-- 🤖 AI 圓桌（問問題搬到最上面了） -->
   <details class="ap-row wv-pane" data-pane="ai" data-row="ai">
-    <summary><span class="ap-ri">💬</span><span class="ap-rt">問 AI・AI 圓桌</span><span class="ap-rv" id="wv-rv-ai"></span></summary>
+    <summary><span class="ap-ri">💬</span><span class="ap-rt">AI 圓桌</span><span class="ap-rv" id="wv-rv-ai"></span></summary>
     <div class="ap-rb">
-  <!-- B158 問問題 -->
-    <div class="wv-ask" id="wv-ask">
-      <div class="wv-ask-h">💬 問問題 <small>AI 用這一頁的資料回答、給建議（價位只用系統算好的；△ 只當參考）</small></div>
-      <form class="wv-ask-row" id="wv-ask-form"><input id="wv-ask-q" maxlength="300" placeholder="例：現在可以做多嗎？停損放哪？" autocomplete="off"><button type="submit" id="wv-ask-go">問</button></form>
-      <div class="wv-ask-chips"><button type="button" data-q="現在這個週期，可以做多還是做空？進場、停損放哪？">可以做多還是做空？</button><button type="button" data-q="她的看法跟引擎差在哪？我該聽哪個？">她跟引擎差在哪？</button><button type="button" data-q="手上有多單，要續抱還是先下車？">多單要不要續抱？</button></div>
-      <div id="wv-ask-out"></div>
-    </div>
     <div class="wv-card" id="wv-ai"><div class="wv-h3">🤖 AI 圓桌</div><div class="wv-dim">載入中…</div></div>
     </div>
   </details>
