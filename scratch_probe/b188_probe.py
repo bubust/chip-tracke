@@ -19,7 +19,8 @@ def dump():
 out["rss_start"] = rss()
 api = sj.Shioaji(simulation=False)
 def login():
-    accs = api.login(api_key=os.environ["SJ_KEY"], secret_key=os.environ["SJ_SEC"], fetch_contract=True, contracts_timeout=60000)
+    accs = api.login(api_key=os.environ["SJ_KEY"], secret_key=os.environ["SJ_SEC"], subscribe_trade=False)
+    api.fetch_contracts(contract_download=True) if "contract_download" in str(__import__("inspect").signature(api.fetch_contracts)) else None
     return {"n_accounts": len(accs or []), "types": sorted({str(getattr(a, "account_type", "")) for a in (accs or [])})}
 step("login", login)
 out["rss_after_login"] = rss()
@@ -87,8 +88,8 @@ def _t(exchange, tick):
 def _b(exchange, ba):
     got["bidask"] += 1
 def live():
-    api.quote.subscribe(txf, quote_type=sj.constant.QuoteType.Tick, version=sj.constant.QuoteVersion.v1)
-    api.quote.subscribe(txf, quote_type=sj.constant.QuoteType.BidAsk, version=sj.constant.QuoteVersion.v1)
+    api.subscribe(txf, quote_type=sj.constant.QuoteType.Tick, version=sj.constant.QuoteVersion.v1)
+    api.subscribe(txf, quote_type=sj.constant.QuoteType.BidAsk, version=sj.constant.QuoteVersion.v1)
     time.sleep(20)
     return dict(got)
 step("live_txf_20s", live)
