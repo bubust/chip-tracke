@@ -363,6 +363,16 @@ def fresh_quote(sym: str, get=None, now: Optional[float] = None, post=None) -> O
     成交時間在 3 分鐘內 → 用報價；否則加權改用證交所 MIS、台指期改用鉅亨 5 分 K 最後一根的收盤（基準 ref 照用報價的）。
     回 {price, ref, ts, src, stale_quote}；全部抓不到回 None"""
     now = now or time.time()
+    sq = None
+    if get is None and post is None:                                  # B189：永豐先（沒登入／流量不夠／舊了 → 往下走原本的）
+        try:
+            import sj_client as SJ
+            sq = SJ.quote(sym)
+        except Exception as e:     # noqa: BLE001
+            log.info(f"[wave] 永豐報價 {sym}：{e}")
+        if sq and -60 <= now - sq["ts"] <= QUOTE_STALE:
+            SJ.mark(f"quote_{sym}", "永豐")
+            return {**sq, "src": "永豐", "stale_quote": False}
     tq = None
     if sym == "TX" and (get is None or post is not None):
         try:
@@ -399,6 +409,14 @@ def fresh_quote(sym: str, get=None, now: Optional[float] = None, post=None) -> O
             log.info(f"[wave] 鉅亨 5 分 K {sym}：{e}")
     if tq and (not alt or tq["ts"] > alt["ts"]):
         alt = {**tq, "src": "期交所 MIS"}
+    if sq and (not alt or sq["ts"] > alt["ts"]):
+        alt = {**sq, "src": "永豐"}
+    try:
+        import sj_client as SJ
+        if SJ.enabled():
+            SJ.mark(f"quote_{sym}", (alt or {}).get("src") or "鉅亨報價", note="永豐沒有新的報價，用備用")
+    except Exception:     # noqa: BLE001
+        pass
     if alt and (not q or not q.get("ts") or alt["ts"] > q["ts"]):
         if q and q.get("ts"):
             log.info(f"[wave] {sym} 鉅亨報價卡在 {tw_dt(q['ts']):%H:%M:%S}，改用{alt['src']}")

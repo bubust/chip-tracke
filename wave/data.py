@@ -398,6 +398,17 @@ def is_tw_session(now: Optional[datetime] = None) -> bool:
 
 
 def live_taiex() -> Optional[dict]:
+    try:                                                              # B189：永豐先，抓不到／舊了用證交所 MIS
+        import sj_client as SJ
+        q = SJ.quote("TWII")
+        if q and abs(time.time() - q["ts"]) <= 180:
+            t = datetime.fromtimestamp(q["ts"], TW)
+            mark("sj", True)
+            SJ.mark("taiex_day", "永豐")
+            return {"date": t.strftime("%Y-%m-%d"), "o": q["open"] or q["price"], "h": q["high"] or q["price"], "l": q["low"] or q["price"],
+                    "c": q["price"], "y": q["ref"], "time": t.strftime("%H:%M:%S")}
+    except Exception as e:     # noqa: BLE001
+        log.info(f"[wave] 永豐加權：{e}")
     try:
         base = "https://mis.twse.com.tw"
         with httpx.Client(timeout=8, verify=False, follow_redirects=True, headers={**UA, "Accept-Language": "zh-TW"}) as c:

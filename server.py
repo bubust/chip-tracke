@@ -1231,7 +1231,18 @@ async def lifespan(app: FastAPI):
         threading.Thread(target=_startup_catchup, daemon=True, name="startup-catchup").start()
     except Exception as _cu_e:
         import logging; logging.getLogger(__name__).warning(f"[catchup] {_cu_e}")
+    try:                                                              # B189：永豐連線（背景登入，失敗就走原本的來源）
+        import sj_client as _sj
+        _sj.start()
+    except Exception as _sj_e:
+        import logging; logging.getLogger(__name__).warning(f"[sj] {_sj_e}")
     yield
+    try:
+        import sj_client as _sj
+        if _sj._ST.get("api") is not None:
+            _sj._ST["api"].logout()
+    except Exception:
+        pass
     stop_warrant_scheduler()
     if _scan_sched:
         try:
@@ -1663,6 +1674,13 @@ def api_watchlist_debug():
         "supabase": sb_rows,
         "price_daily_cached": [dict(r) for r in cached_stocks[:50]],
     }
+
+@app.get("/api/sj/status")
+def sj_status():
+    """B189 永豐連線狀態：有沒有登入、今天流量、每個功能這次用哪個來源（不含金鑰）"""
+    import sj_client as _sj
+    return _sj.status()
+
 
 @app.get("/api/server/time")
 def api_server_time():

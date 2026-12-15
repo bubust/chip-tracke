@@ -10,3 +10,4 @@ python-dotenv
 pytz
 tzdata
 ijson
+shioaji
