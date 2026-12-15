@@ -1422,6 +1422,50 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
             "w": w, "low": low, "state": st, "sub": sb, "status": f"日線雙軌：B-b 壓回反覆震盪（主軸）vs C-3 主跌；{now}", "lines": lines}
 
 
+def her_brief(fr: Optional[dict], price: float) -> Optional[dict]:
+    """B192 大盤解析最上面「她怎麼看」：她最新一篇（舊版照她寫的那份 bb_frame）濃縮成兩行＋方向（+1 試多／0 觀望／−1 空單）、日期、她的進場／停損／先出。
+    她的命名照用（這塊就是她的看法），系統那塊另外用白話自己算（wave/brief.py）"""
+    if not fr or fr.get("kind") != "bb":
+        return None
+    f = _fmt
+    T, H2, ext, w, st = fr["T"], fr["H2"], fr["ext"], fr["w"], fr["state"]
+    sb = fr.get("sub") or {}
+    fv = sb.get("five")
+    if fv and st != "relief":
+        if fv.get("bend"):
+            bd = fv["bend"]
+            L = bd["L"]
+            if bd.get("below"):
+                return {"date": "12/15 晚", "dir": 1, "E": H2, "S": L, "X": bd["bb382"],
+                        "t": f"B-B 可能在 {f(L)} 走完的看法還在（{f(L)} 不破）；現在回到多方大牆 {f(H2)}（她的多單成本）下面",
+                        "act": f"多單先保本；重新站回 {f(H2)} 再看；跌破 {f(L)}＝看錯"}
+            d5 = f"；日線站回 5T {f(fv['d5'])} 才更確認" if fv.get("d5") else ""
+            return {"date": "12/15 晚", "dir": 1, "E": H2, "S": L, "X": bd["bb382"],
+                    "t": f"B-B 可能在 {f(L)} 走完（跌破多方大牆 {f(H2)} 又站回），接著走 B-C 反彈",
+                    "act": f"在大牆 {f(H2)} 先試多、停損 {f(L)}{d5}；先看 {f(bd['bb382'])}，再看 {_rng(bd['L1'])}"}
+        D = fv["D"]
+        if fv["state"] == "c5":
+            return {"date": "12/15", "dir": 0, "t": f"B-B 第五段壓回中（已跌破 c-3 {f(D)}），可能是衰竭、不破底的失敗 c-5",
+                    "act": f"空單到 {f(D)}～{f(H2)} 先停利；沒磨破多方大牆 {f(H2)} 不追空；反彈撞牆轉弱再空"}
+        if fv["state"] == "c3":
+            return {"date": "12/13", "dir": -1, "t": f"B-b-c 第三段還在探底（最低 {f(D)}）",
+                    "act": f"空單抱著；彈起來＝第四段，先看第一關 {_rng(fv['g1'])}"}
+        if fv["state"] == "c4":
+            return {"date": "12/13", "dir": 0, "t": "B-b-c 第四段反彈中，彈完還有第五段壓回測底",
+                    "act": f"反彈到第一關 {_rng(fv['g1'])} 看轉弱；不追多"}
+        return {"date": "12/13", "dir": 1, "t": {"fake": "第五段跌破又站回（假破底），看能不能築 B-B 第二隻腳",
+                                                 "turned": f"站上轉浪線 {_rng(fv['turn'])}，B-b-c 可能走完",
+                                                 "bc": "連提前進 B-C 的線都站上"}.get(fv["state"], fr.get("status", "")),
+                "act": f"站穩轉浪線 {_rng(fv['turn'])}、回踩不破才確認"}
+    if sb.get("run") and st in ("core", "deep"):
+        return {"date": "12/11", "dir": -1, "t": f"B-b-c 進行中（已跌破 B-b-a 低點 {f(sb['a'])}）",
+                "act": f"空單續抱、看反彈停利；不接刀，等底線 {f(H2)} 附近明顯反彈"}
+    return {"date": "12/8", "dir": {"relief": 1, "break": -1}.get(st, 0),
+            "t": f"日線雙軌：{f(ext)} 起 B-b 壓回震盪（主軸）vs 破 {f(T)} 的 C-3 主跌",
+            "act": {"relief": f"站回 {f(w[0.382])}：空方威脅大降", "break": f"實破 {f(H2)}、反抽站不回 {f(fr['neck'])}＝C-3"}.get(
+                st, f"等核心區 {f(fr['z5'])}～{f(fr['z618'])} 止穩再說；不盲目摸底")}
+
+
 def bb_card(fr: dict, price: float) -> dict:
     """B163 她 12/8 的結論卡＋日 K 三段版面（其他週期沿用日 K）"""
     f = _fmt
