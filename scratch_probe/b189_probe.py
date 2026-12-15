@@ -11,6 +11,13 @@ for _ in range(120):
     time.sleep(1)
 out["status_login"] = SJ.status()
 api = SJ.get()
+if api:
+    try:
+        out["idx_tse"] = [(c.code, c.name) for c in list(api.Contracts.Indexs.TSE)[:8]]
+        out["idx_otc"] = [(c.code, c.name) for c in list(api.Contracts.Indexs.OTC)[:5]]
+    except Exception as e:
+        out["idx_err"] = repr(e)
+    out["picked"] = {k: str(getattr(SJ.contract(api, k), "code", None)) for k in ("TX", "TWII", "OTC", "2330")}
 for i in range(3):
     row = {"t": time.strftime("%H:%M:%S", time.gmtime(time.time() + 28800))}
     if api:

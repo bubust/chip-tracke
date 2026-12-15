@@ -147,16 +147,35 @@ def get():
 def contract(api, code: str):
     """'TX'＝台指期近月連續（TXFR1，換月自動跟）、'TWII'＝加權指數、'OTC'＝櫃買指數、其他＝股票代號"""
     C = api.Contracts
-    if code == "TX":
-        return C.Futures.TXF.TXFR1
-    if code == "TWII":
-        return C.Indexs.TSE.TSE001
-    if code == "OTC":
-        return C.Indexs.OTC.OTC101
-    try:
-        return C.Stocks[code]
-    except Exception:     # noqa: BLE001
+    if code in _IDX:
+        ex, names = _IDX[code]
+        for path in ((("Futures", "TXF"),) if code == "TX" else (("Indexs", ex),)):
+            grp = C
+            for k in path:
+                grp = _pick(grp, k)
+            for n in names:
+                x = _pick(grp, n)
+                if x is not None:
+                    return x
         return None
+    return _pick(C.Stocks, code)
+
+
+# 版本不同商品名稱寫法不一樣（1.8 沒有 Indexs.TSE.TSE001）→ 幾種都試
+_IDX = {"TX": (None, ("TXFR1",)), "TWII": ("TSE", ("TSE001", "001")), "OTC": ("OTC", ("OTC101", "101"))}
+
+
+def _pick(grp, k):
+    if grp is None:
+        return None
+    for fn in (lambda: getattr(grp, k), lambda: grp[k]):
+        try:
+            x = fn()
+            if x is not None:
+                return x
+        except Exception:     # noqa: BLE001
+            pass
+    return None
 
 
 def _f(v) -> Optional[float]:
