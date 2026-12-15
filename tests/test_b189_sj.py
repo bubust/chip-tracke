@@ -24,7 +24,7 @@ class FakeCats(dict):
 class FakeApi:
     def __init__(self, snaps=None, remaining=400_000_000):
         tx = NS(code="TXFR1")
-        self.Contracts = NS(Futures=NS(TXF=NS(TXFR1=tx)), Indexs=NS(TSE=NS(TSE001=NS(code="001")), OTC=NS(OTC101=NS(code="101"))),
+        self.Contracts = NS(Futures=NS(TXF=NS(TXFR1=tx)), Indexs=NS(TSE=NS(IX0001=NS(code="IX0001")), OTC=NS(IX0043=NS(code="IX0043"))),
                             Stocks=FakeCats({"2330": NS(code="2330")}))
         self._snaps = snaps or {}
         self.remaining = remaining
@@ -95,7 +95,7 @@ def test_login_fail_backs_off(monkeypatch):
 
 def test_quote_and_quota_guard(monkeypatch):
     now = time.time()
-    api = FakeApi({"TXFR1": _snap("TXFR1", 36280.0, 295.0, now - 5, h=36400, l=35900), "001": _snap("001", 27000.5, -100.5, now - 3)})
+    api = FakeApi({"TXFR1": _snap("TXFR1", 36280.0, 295.0, now - 5, h=36400, l=35900), "IX0001": _snap("IX0001", 27000.5, -100.5, now - 3)})
     _login(monkeypatch, api)
     q = SJ.quote("TX")
     assert q["price"] == 36280.0 and q["ref"] == 35985.0 and abs(q["ts"] - (now - 5)) < 1 and q["high"] == 36400

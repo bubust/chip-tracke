@@ -162,7 +162,7 @@ def contract(api, code: str):
 
 
 # 版本不同商品名稱寫法不一樣（1.8 沒有 Indexs.TSE.TSE001）→ 幾種都試
-_IDX = {"TX": (None, ("TXFR1",)), "TWII": ("TSE", ("TSE001", "001")), "OTC": ("OTC", ("OTC101", "101"))}
+_IDX = {"TX": (None, ("TXFR1",)), "TWII": ("TSE", ("IX0001", "TSE001", "001")), "OTC": ("OTC", ("IX0043", "OTC101", "101"))}   # 1.8.1 實測：加權 IX0001、櫃買 IX0043
 
 
 def _pick(grp, k):

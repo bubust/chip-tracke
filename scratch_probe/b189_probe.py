@@ -20,12 +20,17 @@ if api:
     except Exception as e:
         out["idx_err"] = repr(e)
     out["picked"] = {k: str(getattr(SJ.contract(api, k), "code", None)) for k in ("TX", "TWII", "OTC", "2330")}
-for i in range(1):
+for i in range(2):
     row = {"t": time.strftime("%H:%M:%S", time.gmtime(time.time() + 28800))}
     if api:
         sn = SJ.snapshots(["TX", "TWII", "OTC", "2330"], api)
         row["sj"] = {k: {x: v.get(x) for x in ("price", "ref", "chg", "pct", "high", "low", "vol", "ts")} for k, v in sn.items()}
         row["sj_age"] = {k: round(time.time() - v["ts"], 1) if v.get("ts") else None for k, v in sn.items()}
+    try:
+        from wave import data as D
+        row["live_taiex"] = D.live_taiex()
+    except Exception as e:
+        row["live_taiex"] = str(e)
     try:
         tq = FD.fetch_taifex_quote()
         row["taifex"] = {k: tq.get(k) for k in ("price", "ref", "ts", "month")}
