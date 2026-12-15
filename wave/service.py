@@ -1860,8 +1860,7 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         import stock_wave as SW
         from . import brief as BR
         if sym == "TX":
-            bbf = (((snap.get("nest") or {}).get("60m") or {}).get("tiers") or {}).get("bb")
-            her = SW.her_brief(bbf, price) or {"none": True, "t": "她最近一篇對不上現在的結構（看下面的舊版）"}
+            her = SW.her_brief(price, (snap.get("chart") or {}).get("i60") or [])
         else:
             her = {"none": True, "t": "她只寫台指期——切到「台指期」看她怎麼看"}
         w60 = waves.get("intra") or {}

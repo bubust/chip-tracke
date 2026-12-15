@@ -1422,48 +1422,39 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
             "w": w, "low": low, "state": st, "sub": sb, "status": f"日線雙軌：B-b 壓回反覆震盪（主軸）vs C-3 主跌；{now}", "lines": lines}
 
 
-def her_brief(fr: Optional[dict], price: float) -> Optional[dict]:
-    """B192 大盤解析最上面「她怎麼看」：她最新一篇（舊版照她寫的那份 bb_frame）濃縮成兩行＋方向（+1 試多／0 觀望／−1 空單）、日期、她的進場／停損／先出。
-    她的命名照用（這塊就是她的看法），系統那塊另外用白話自己算（wave/brief.py）"""
-    if not fr or fr.get("kind") != "bb":
-        return None
+# B192 大盤解析最上面「② 她怎麼看」＝她最新一篇照抄（日期、方向、她自己寫的價位、她說的看錯線）。
+# 這塊是引用她的話，所以價位照她寫的（35,783、38,382…），不用網站重算的；跟進她的新貼文時改這裡（follow-fanny）。
+# cut＝發文時間（台灣時間），之後價格碰到她的看錯線就另外標「事實」，不替她改看法
+HER_POST = {
+    "date": "12/15 晚", "cut": "2026-12-15T21:12", "dir": 1, "E": 35933.0, "fail": 35783.0,
+    "t": "B-B 有機會在 35,783 走完（刺破多方大牆 35,933 又站回），接著走 B-C 反彈",
+    "act": "大牆 35,933 先試多、防守拉回成本；先看 60 分 36,520、日線 5T 36,913、B-B 回撤 0.382 38,382；日線站回 5T 才更確認",
+    "fail_t": "跌破 35,783＝刺破失敗，往 T2 35,654～35,520",
+}
+
+
+def her_brief(price: float, bars60: Optional[list] = None, post: Optional[dict] = None) -> dict:
+    """B192「她怎麼看」：她最新一篇（HER_POST）＋發文後有沒有碰到她寫的看錯線（60 分 K 發文後的最低／最高）——只講事實，不替她改方向"""
+    from datetime import datetime, timedelta, timezone
+    h = dict(post or HER_POST)
+    fl, hd = h.get("fail"), int(h.get("dir") or 0)
+    if fl is None or not hd or not h.get("cut"):
+        return h
+    cut = datetime.fromisoformat(h["cut"]).replace(tzinfo=timezone(timedelta(hours=8))).timestamp()
+    after = [b for b in bars60 or [] if b.get("time") is not None and float(b["time"]) >= cut - 3600]   # 發文那一根 60 分 K 也算
+    if not after:
+        return h
+    price = float(price)
     f = _fmt
-    T, H2, ext, w, st = fr["T"], fr["H2"], fr["ext"], fr["w"], fr["state"]
-    sb = fr.get("sub") or {}
-    fv = sb.get("five")
-    if fv and st != "relief":
-        if fv.get("bend"):
-            bd = fv["bend"]
-            L = bd["L"]
-            if bd.get("below"):
-                return {"date": "12/15 晚", "dir": 1, "E": H2, "S": L, "X": bd["bb382"],
-                        "t": f"B-B 可能在 {f(L)} 走完的看法還在（{f(L)} 不破）；現在回到多方大牆 {f(H2)}（她的多單成本）下面",
-                        "act": f"多單先保本；重新站回 {f(H2)} 再看；跌破 {f(L)}＝看錯"}
-            d5 = f"；日線站回 5T {f(fv['d5'])} 才更確認" if fv.get("d5") else ""
-            return {"date": "12/15 晚", "dir": 1, "E": H2, "S": L, "X": bd["bb382"],
-                    "t": f"B-B 可能在 {f(L)} 走完（跌破多方大牆 {f(H2)} 又站回），接著走 B-C 反彈",
-                    "act": f"在大牆 {f(H2)} 先試多、停損 {f(L)}{d5}；先看 {f(bd['bb382'])}，再看 {_rng(bd['L1'])}"}
-        D = fv["D"]
-        if fv["state"] == "c5":
-            return {"date": "12/15", "dir": 0, "t": f"B-B 第五段壓回中（已跌破 c-3 {f(D)}），可能是衰竭、不破底的失敗 c-5",
-                    "act": f"空單到 {f(D)}～{f(H2)} 先停利；沒磨破多方大牆 {f(H2)} 不追空；反彈撞牆轉弱再空"}
-        if fv["state"] == "c3":
-            return {"date": "12/13", "dir": -1, "t": f"B-b-c 第三段還在探底（最低 {f(D)}）",
-                    "act": f"空單抱著；彈起來＝第四段，先看第一關 {_rng(fv['g1'])}"}
-        if fv["state"] == "c4":
-            return {"date": "12/13", "dir": 0, "t": "B-b-c 第四段反彈中，彈完還有第五段壓回測底",
-                    "act": f"反彈到第一關 {_rng(fv['g1'])} 看轉弱；不追多"}
-        return {"date": "12/13", "dir": 1, "t": {"fake": "第五段跌破又站回（假破底），看能不能築 B-B 第二隻腳",
-                                                 "turned": f"站上轉浪線 {_rng(fv['turn'])}，B-b-c 可能走完",
-                                                 "bc": "連提前進 B-C 的線都站上"}.get(fv["state"], fr.get("status", "")),
-                "act": f"站穩轉浪線 {_rng(fv['turn'])}、回踩不破才確認"}
-    if sb.get("run") and st in ("core", "deep"):
-        return {"date": "12/11", "dir": -1, "t": f"B-b-c 進行中（已跌破 B-b-a 低點 {f(sb['a'])}）",
-                "act": f"空單續抱、看反彈停利；不接刀，等底線 {f(H2)} 附近明顯反彈"}
-    return {"date": "12/8", "dir": {"relief": 1, "break": -1}.get(st, 0),
-            "t": f"日線雙軌：{f(ext)} 起 B-b 壓回震盪（主軸）vs 破 {f(T)} 的 C-3 主跌",
-            "act": {"relief": f"站回 {f(w[0.382])}：空方威脅大降", "break": f"實破 {f(H2)}、反抽站不回 {f(fr['neck'])}＝C-3"}.get(
-                st, f"等核心區 {f(fr['z5'])}～{f(fr['z618'])} 止穩再說；不盲目摸底")}
+    if hd > 0:
+        ext = min([float(b["low"]) for b in after] + [price])
+        if ext < fl:
+            h["warn"] = f"她發文後最低到 {f(ext)}，跌破她寫的看錯線 {f(fl)}" + (f"；現在 {f(price)} 又站回上面，她還沒有新貼文" if price > fl else "")
+    else:
+        ext = max([float(b["high"]) for b in after] + [price])
+        if ext > fl:
+            h["warn"] = f"她發文後最高到 {f(ext)}，站上她寫的看錯線 {f(fl)}" + (f"；現在 {f(price)} 又跌回下面，她還沒有新貼文" if price < fl else "")
+    return h
 
 
 def bb_card(fr: dict, price: float) -> dict:

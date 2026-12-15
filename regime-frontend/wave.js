@@ -201,7 +201,8 @@
     const chip = d => { const [t, c] = dw(d); return `<span class="bf-dir ${c}">${t}</span>`; };
     const h = b.her || {}, sy = b.sys, pl = b.plan, bg = b.badge;
     const her = h.none ? `<div class="bf-dim">${esc(h.t)}</div>`
-      : `<div class="bf-t">${esc(h.t)}</div><div class="bf-sub">${esc(h.act || '')}</div>`;
+      : `<div class="bf-t">${esc(h.t)}</div><div class="bf-sub">${esc(h.act || '')}</div>${h.fail_t ? `<div class="bf-dim">看錯線：${esc(h.fail_t)}</div>` : ''}`
+        + (h.warn ? `<div class="bf-warn">⚠ ${esc(h.warn)}</div>` : '');
     const KC = { '進場': 'st', '提早': 'st', '停損': 'dn', '出場': 'up', '不做': 'no' };
     el.innerHTML = `
       <div class="bf-card bf-pos"><div class="bf-k">① 現在位階 <small>不分週期・系統只看日 K 轉折自己算</small></div>
@@ -582,6 +583,11 @@
       ];
     }
     $('wv-sum').innerHTML = rows.filter(Boolean).join('');
+    if (S.brief && S.brief.ok) {                                       // B192 上面已經有「一套」做法：下面這些是細節、跟著週期換
+      $('wv-sum-h').textContent = `細節（點開才看、跟著週期換）・${S.sym === 'TX' ? '台指期' : '加權指數'} ${T.name}`;
+      const dr = $('wv-sum').querySelector('[data-row="do"] .ap-rt');
+      if (dr) dr.textContent = V ? '舊版：她的方法、各週期進出場' : '系統價位梯、持股建議';
+    }
     $('wv-root').classList.toggle('ap-on', !!V);                       // B165 台指期（有她的卡）：隱藏重複的價位梯
     $('wv-rt-chart').textContent = V ? '進階 K 線圖' : 'K 線圖與價位梯';
     $('wv-rt-plan').textContent = V ? '舊的劇本細節（11 月版本樹）' : '劇本：版本樹、如果…就…';

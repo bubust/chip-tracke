@@ -173,8 +173,10 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
         e_sys = next((r for r in rows if r["k"] == "進場" and r.get("p") is not None), None)
         if hd and her.get("E") is not None and e_sys and hd == s and od >= 0:
             act = "試多" if hd > 0 else "試空"
-            badge["diff"] = (f"差在進場：她在 {_f(her['E'])} 先{act}" + (f"（停損 {_f(her['S'])}）" if her.get("S") is not None else "")
+            badge["diff"] = (f"差在進場：她在 {_f(her['E'])} 先{act}" + (f"（看錯線 {_f(her['fail'])}）" if her.get("fail") is not None else "")
                              + f"；系統等 {_f(e_sys['p'])} 確認才進（停損 {f(low)}）")
+        if her.get("warn"):
+            badge["t"] += "（她的看錯線被碰過）"
     return {"ok": True, "d": d, "pos": pos, "sys": sys_, "plan": plan, "her": her, "badge": badge, "note": NOTE,
             "st": {"T": R(T), "L1": round(float(st["L1"]["p"]), 2), "H2": round(float(st["H2"]["p"]), 2), "X": R(X), "rb": R(rb),
                    "low": R(low), "ks": R(ks), "ma5": R(ma5), "e60": R(e60)}}
@@ -189,7 +191,8 @@ def text(b: Optional[dict]) -> list:
     if hr.get("none"):
         L.append(f"【她怎麼看】{hr.get('t', '')}")
     elif hr:
-        L.append(f"【她怎麼看（{hr.get('date', '')}）】{hr.get('t', '')}；{hr.get('act', '')}")
+        L.append(f"【她怎麼看（她 {hr.get('date', '')} 的貼文，價位是她寫的）】{hr.get('t', '')}；{hr.get('act', '')}"
+                 + (f"；看錯線：{hr['fail_t']}" if hr.get("fail_t") else "") + (f"；事實：{hr['warn']}" if hr.get("warn") else ""))
     sy = b["sys"]
     L.append(f"【系統怎麼看（只看轉折，△）】{sy['label']}；" + "；".join(("✓ " if x["ok"] else "✗ ") + x["t"] for x in sy["checks"]))
     if b.get("badge"):

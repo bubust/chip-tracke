@@ -67,17 +67,35 @@ def test_tx_plan_one_set_rules():
     assert "1,171" in b["plan"]["risk"]
 
 
-def test_her_brief_and_badge():
-    her = SW.her_brief(FX["bb"], FX["price"])
+def test_her_brief_is_her_post_not_recomputed():
+    her = SW.her_brief(FX["price"], FX["i60"])
     assert her["date"] == "12/15 晚" and her["dir"] == 1
-    assert her["E"] == 35933 and her["S"] == 35730
-    assert "35,730" in her["t"] and "35,933" in her["act"]
+    assert her["E"] == 35933 and her["fail"] == 35783                 # 她寫的數字（不是網站從夜盤新低 35,730 重算的）
+    assert "35,783" in her["t"] and "38,382" in her["act"] and "36,913" in her["act"]
+    assert "35,730" not in her["t"] + her["act"]
+    assert "35,730" in her["warn"] and "35,783" in her["warn"] and "又站回" in her["warn"]   # 發文後跌破她的看錯線：另外講事實
     b = _tx(her)
-    assert b["badge"]["k"] == "wait" and "她偏多" in b["badge"]["t"]   # 她已經試多、系統還在等
+    assert b["badge"]["k"] == "wait" and "她偏多" in b["badge"]["t"] and "看錯線" in b["badge"]["t"]
     assert "35,933" in b["badge"]["diff"] and "36,901" in b["badge"]["diff"]
     # 她的看法不會被系統拿來用：有沒有她，系統的結論、做法都一樣
     b0 = _tx(None)
     assert b0["sys"] == b["sys"] and b0["plan"] == b["plan"] and b0["badge"] is None
+
+
+def test_her_brief_after_another_new_low():
+    """再破新低（35,600、現價 35,650）：她那篇照樣顯示她寫的，事實那行講跌破、沒有站回"""
+    bars = [dict(b) for b in FX["i60"]]
+    bars[-1]["low"] = 35600.0
+    her = SW.her_brief(35650.0, bars)
+    assert "35,783" in her["t"] and her["dir"] == 1
+    assert "35,600" in her["warn"] and "又站回" not in her["warn"]
+    assert "T2 35,654～35,520" in her["fail_t"]
+
+
+def test_her_brief_before_break_has_no_warning():
+    bars = [b for b in FX["i60"] if b["low"] >= 35783]
+    her = SW.her_brief(36000.0, bars)
+    assert "warn" not in her
 
 
 def test_no_her_on_twii():
@@ -92,9 +110,9 @@ def test_up_structure_mirrors():
     assert b["d"] == 1 and "大漲" in b["pos"]["title"]
     R = _rows(b)
     price = float(c[-1])
-    if b["sys"]["dir"] < 0:                                           # 確認止漲＝偏空：出場在下面、停損在上面
-        assert R["停損"]["p"] > price and R["出場"]["p"] < price
-        assert R["不做"]["t"] == "不做多"
+    assert b["sys"]["dir"] == -1                                      # 確認止漲＝偏空：出場在下面、停損在上面
+    assert R["停損"]["p"] > price and R["出場"]["p"] < price
+    assert R["不做"]["t"] == "不做多"
     assert all("收回反彈" not in r["t"] for r in b["plan"]["rows"])
 
 
@@ -132,7 +150,7 @@ def test_short_data_returns_none():
 
 
 def test_ask_context_starts_with_brief():
-    b = _tx(SW.her_brief(FX["bb"], FX["price"]))
+    b = _tx(SW.her_brief(FX["price"], FX["i60"]))
     ctx = AK.build_context({"name": "台指期", "price": FX["price"], "brief": b}, "1d")
     first = ctx.splitlines()[1]
     assert first.startswith("【最上面：現在位階】")
