@@ -178,9 +178,52 @@
     }
   }
 
+  // B192 用戶 12/16「要知道現在在什麼位階、她怎麼看、系統怎麼看，然後要有問問題的地方……把邏輯做好」：最上面四塊（＋下面的問問題），不分週期
+  function briefBar(b) {
+    const B = b.pos.bar, lo = +B.lo, hi = +B.hi;
+    if (!(hi > lo)) return '';
+    const x = p => Math.max(0, Math.min(100, (p - lo) / (hi - lo) * 100));
+    const mk = k => (B.marks || []).find(m => m.k === k);
+    const low = mk('low'), rb = mk('rb');
+    const shade = low && rb ? `<i class="bf-pb" style="left:${Math.min(x(low.p), x(rb.p))}%;width:${Math.abs(x(rb.p) - x(low.p))}%"></i>` : '';
+    const lab = (m, cls) => m ? `<span class="bf-ml ${cls || ''}" style="left:${x(m.p)}%">${fmt(m.p)}<br><small>${esc(m.t)}</small></span>` : '';
+    const ends = (B.marks || []).filter(m => m.k === 'X' || m.k === 'T').sort((a, b) => a.p - b.p);
+    return `<div class="bf-bar"><div class="bf-track">${shade}${rb ? `<i class="bf-tick" style="left:${x(rb.p)}%"></i>` : ''}
+        <span class="bf-now" style="left:${x(B.price)}%"><b>現在 ${fmt(B.price)}</b></span></div>
+        <div class="bf-mls">${lab(ends[0], 'l')}${lab(rb)}${lab(ends[1], 'r')}</div></div>`;
+  }
+  function renderBrief() {
+    const el = $('wv-brief'), b = S && S.brief;
+    const hero = $('wv-hero');
+    if (!b || !b.ok) { el.innerHTML = ''; el.style.display = 'none'; hero.style.display = ''; return; }
+    el.style.display = ''; hero.style.display = 'none';
+    const dw = d => d > 0 ? ['偏多', 'up'] : d < 0 ? ['偏空', 'dn'] : ['等', 'wt'];
+    const chip = d => { const [t, c] = dw(d); return `<span class="bf-dir ${c}">${t}</span>`; };
+    const h = b.her || {}, sy = b.sys, pl = b.plan, bg = b.badge;
+    const her = h.none ? `<div class="bf-dim">${esc(h.t)}</div>`
+      : `<div class="bf-t">${esc(h.t)}</div><div class="bf-sub">${esc(h.act || '')}</div>${h.fail_t ? `<div class="bf-dim">看錯線：${esc(h.fail_t)}</div>` : ''}`
+        + (h.warn ? `<div class="bf-warn">⚠ ${esc(h.warn)}</div>` : '');
+    const KC = { '進場': 'st', '提早': 'st', '停損': 'dn', '出場': 'up', '不做': 'no' };
+    el.innerHTML = `
+      <div class="bf-card bf-pos"><div class="bf-k">① 現在位階 <small>不分週期・系統只看日 K 轉折自己算</small></div>
+        <div class="bf-title">${esc(b.pos.title)}</div>${briefBar(b)}
+        <div class="bf-lines">${b.pos.lines.map(t => `<div>${esc(t)}</div>`).join('')}</div></div>
+      <div class="bf-two">
+        <div class="bf-card bf-her"><div class="bf-k">② 她怎麼看 ${h.date ? `<small>${esc(h.date)}</small>` : ''}${h.none ? '' : chip(h.dir)}</div>${her}</div>
+        <div class="bf-card bf-sys"><div class="bf-k">③ 系統怎麼看 <small>△</small>${chip(sy.dir)}${bg ? `<span class="bf-badge ${esc(bg.k)}">${esc(bg.t)}</span>` : ''}</div>
+          <div class="bf-t">${esc(sy.label)}</div>
+          <ul class="bf-ck">${sy.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.t)}</li>`).join('')}</ul>
+          ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</div>
+      </div>
+      <div class="bf-card bf-plan"><div class="bf-k">④ 怎麼做 <small>只給一套・日 K 定方向、60 分只抓時機・△</small></div>
+        <div class="bf-rows">${pl.rows.map(r => `<div class="bf-row"><span class="bf-rk ${KC[r.k] || ''}">${esc(r.k)}</span>${r.p != null ? `<b class="bf-rp">${fmt(r.p)}</b>` : ''}<span class="bf-rt">${esc(r.t)}</span></div>`).join('')}</div>
+        ${pl.risk ? `<div class="bf-sub">${esc(pl.risk)}</div>` : ''}</div>`;
+  }
+
   function render() {
     if (!S || S.sym !== st.sym) return;          // 切商品後資料還沒回來：先不畫（不然會拿上一個商品的資料標成新的）
     renderHead();
+    renderBrief();
     renderSummary();
     renderLmap();
     renderVol();
@@ -540,6 +583,11 @@
       ];
     }
     $('wv-sum').innerHTML = rows.filter(Boolean).join('');
+    if (S.brief && S.brief.ok) {                                       // B192 上面已經有「一套」做法：下面這些是細節、跟著週期換
+      $('wv-sum-h').textContent = `細節（點開才看、跟著週期換）・${S.sym === 'TX' ? '台指期' : '加權指數'} ${T.name}`;
+      const dr = $('wv-sum').querySelector('[data-row="do"] .ap-rt');
+      if (dr) dr.textContent = V ? '舊版：她的方法、各週期進出場' : '系統價位梯、持股建議';
+    }
     $('wv-root').classList.toggle('ap-on', !!V);                       // B165 台指期（有她的卡）：隱藏重複的價位梯
     $('wv-rt-chart').textContent = V ? '進階 K 線圖' : 'K 線圖與價位梯';
     $('wv-rt-plan').textContent = V ? '舊的劇本細節（11 月版本樹）' : '劇本：版本樹、如果…就…';

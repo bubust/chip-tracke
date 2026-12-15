@@ -50,6 +50,11 @@ def build_context(snap: dict, tf: str) -> str:
     sess = (snap.get("sess") or {}).get("cur") or {}
     L.append(f"商品：{snap.get('name', '')}；資料時間 {snap.get('generated', '')}；現價 {_n(snap.get('price'))}"
              + (f"（{sess.get('label', '')} {sess.get('date', '')}，漲跌 {_n(sess.get('chg'))} 點、{sess.get('chg_pct', '—')}%）" if sess else ""))
+    try:                                                              # B192 用戶看到的最上面四塊放最前面：回答不能跟上面打架
+        from . import brief as BR
+        L += BR.text(snap.get("brief"))
+    except Exception:     # noqa: BLE001
+        pass
     if snap.get("ladder_text"):
         L.append(f"各週期方向：{snap['ladder_text']}")
     try:                                                              # B177 選擇權未平倉（她說的「破千口結算的地板」）
@@ -94,7 +99,7 @@ def build_prompt(ctx: str, q: str, tf: str, history: Optional[list] = None) -> s
 規則：
 1. 價位只准用【系統資料】裡出現的數字，不准自己算、不准編新的價位；資料沒有的就說「系統沒有算這個」。
 2. 繁體中文白話，少用術語；數字講清楚是點數還是 %。
-3. 分清楚「舊版＝她（@fanny55520）的看法」和「🤖 引擎＝系統只看轉折算的」，兩邊不一樣要講出來。
+3. 分清楚「她（@fanny55520）的看法」和「系統（只看轉折自己算的）」，兩邊不一樣要講出來；用戶畫面最上面是【現在位階】【她怎麼看】【系統怎麼看】【怎麼做】，回答以這幾塊為準、不要跟它們打架。
 4. 建議寫成條件：「如果…（哪個價位、怎麼收）→ 怎麼做」，有進場就要有停損／改判價位。
 5. 系統的判斷和劇本都還沒回測通過（△），不要說得很肯定；最後一行提醒「只是依網站資料整理，不是投資建議」。
 6. 3～10 行，先給結論。

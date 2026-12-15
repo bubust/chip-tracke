@@ -1422,6 +1422,41 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
             "w": w, "low": low, "state": st, "sub": sb, "status": f"日線雙軌：B-b 壓回反覆震盪（主軸）vs C-3 主跌；{now}", "lines": lines}
 
 
+# B192 大盤解析最上面「② 她怎麼看」＝她最新一篇照抄（日期、方向、她自己寫的價位、她說的看錯線）。
+# 這塊是引用她的話，所以價位照她寫的（35,783、38,382…），不用網站重算的；跟進她的新貼文時改這裡（follow-fanny）。
+# cut＝發文時間（台灣時間），之後價格碰到她的看錯線就另外標「事實」，不替她改看法
+HER_POST = {
+    "date": "12/15 晚", "cut": "2026-12-15T21:12", "dir": 1, "E": 35933.0, "fail": 35783.0,
+    "t": "B-B 有機會在 35,783 走完（刺破多方大牆 35,933 又站回），接著走 B-C 反彈",
+    "act": "大牆 35,933 先試多、防守拉回成本；先看 60 分 36,520、日線 5T 36,913、B-B 回撤 0.382 38,382；日線站回 5T 才更確認",
+    "fail_t": "跌破 35,783＝刺破失敗，往 T2 35,654～35,520",
+}
+
+
+def her_brief(price: float, bars60: Optional[list] = None, post: Optional[dict] = None) -> dict:
+    """B192「她怎麼看」：她最新一篇（HER_POST）＋發文後有沒有碰到她寫的看錯線（60 分 K 發文後的最低／最高）——只講事實，不替她改方向"""
+    from datetime import datetime, timedelta, timezone
+    h = dict(post or HER_POST)
+    fl, hd = h.get("fail"), int(h.get("dir") or 0)
+    if fl is None or not hd or not h.get("cut"):
+        return h
+    cut = datetime.fromisoformat(h["cut"]).replace(tzinfo=timezone(timedelta(hours=8))).timestamp()
+    after = [b for b in bars60 or [] if b.get("time") is not None and float(b["time"]) >= cut - 3600]   # 發文那一根 60 分 K 也算
+    if not after:
+        return h
+    price = float(price)
+    f = _fmt
+    if hd > 0:
+        ext = min([float(b["low"]) for b in after] + [price])
+        if ext < fl:
+            h["warn"] = f"她發文後最低到 {f(ext)}，跌破她寫的看錯線 {f(fl)}" + (f"；現在 {f(price)} 又站回上面，她還沒有新貼文" if price > fl else "")
+    else:
+        ext = max([float(b["high"]) for b in after] + [price])
+        if ext > fl:
+            h["warn"] = f"她發文後最高到 {f(ext)}，站上她寫的看錯線 {f(fl)}" + (f"；現在 {f(price)} 又跌回下面，她還沒有新貼文" if price < fl else "")
+    return h
+
+
 def bb_card(fr: dict, price: float) -> dict:
     """B163 她 12/8 的結論卡＋日 K 三段版面（其他週期沿用日 K）"""
     f = _fmt
