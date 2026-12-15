@@ -1201,7 +1201,7 @@ def _five_now(fv: dict, sb: dict, H2: float, w: dict, price: Optional[float] = N
 
 
 def _bend_now(fv: dict, H2: float) -> str:
-    """B188 她 12/15 晚：c-5 刺破多方大牆又站回＝B-B 有機會走完，卡位 B-C；先盯 B-c-1、日線站回 5T 才更確認"""
+    """B190 她 12/15 晚：c-5 刺破多方大牆又站回＝B-B 有機會走完，卡位 B-C；先盯 B-c-1、日線站回 5T 才更確認"""
     f = _fmt
     bd = fv["bend"]
     c1 = "、".join(x for x in (f"突破 60 分 {f(bd['h60'])} 一帶" if bd["h60"] else None,
@@ -1212,7 +1212,7 @@ def _bend_now(fv: dict, H2: float) -> str:
 
 
 def _bend_bc_line(fv: dict, T: float, ext: float) -> str:
-    """B188 她 12/15 晚：B-C＝日線反彈裡的向上推動五段，三層目標（只看轉折算）"""
+    """B190 她 12/15 晚：B-C＝日線反彈裡的向上推動五段，三層目標（只看轉折算）"""
     f = _fmt
     bd = fv["bend"]
     return (f"B-C（她 12/15 晚，日線反彈裡的向上推動五段）：B-A {f(T)}→{f(ext)}、B-B {f(ext)}→{f(bd['L'])}；"
@@ -1305,7 +1305,7 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
             f5 = sb["five"]
             f5["hc5"] = float(x5["hc5"]) if x5.get("hc5") is not None else None
             f5["d5"] = round(float(ma5), 2) if ma5 else None
-            if f5["c5"] is not None and float(f5["c5"]) < H2 <= price:    # B188 她 12/15 晚：c-5 刺破多方大牆又站回＝B-B 有機會走完
+            if f5["c5"] is not None and float(f5["c5"]) < H2 <= price:    # B190 她 12/15 晚：c-5 刺破多方大牆又站回＝B-B 有機會走完
                 lb = float(f5["c5"])
                 f5["bend"] = {"L": lb, "L1": (round(lb + 0.382 * span, 2), round(lb + 0.5 * span, 2)),
                               "L2": (round(lb + 0.786 * (ext - lb), 2), w[0.5]), "L3": (ext, w[0.618]),
@@ -1435,7 +1435,7 @@ def _five_card(fv: dict, sb: dict, fr: dict, price: float, tile) -> tuple:
                  {"k": "short", "tag": "提防 C-3", "t": f"不換手急跌、破短撐＝空方重啟主跌，c-5 往 {f(D)}、{f(H2)}、{f(hi5)}～{f(lo5)}；日線實破 {f(H2)} 且站不回 {f(neck)}＝C-3"},
                  {"k": "wait", "tag": "轉浪線", "t": f"第三關 {g3}（C-4 極限）、轉浪線 {tn}：60 分帶量站穩、回踩不破＝B-b-c 走完，轉 B-b-d 往 {f(fv['t5'])}～{f(b)}；"
                                                   f"{f(w[0.382])}～{f(fv['t618'])} 帶量站穩才提前進 B-C"}]
-    elif fv.get("bend"):                                              # B188 她 12/15 晚：刺破大牆又站回，卡位 B-C
+    elif fv.get("bend"):                                              # B190 她 12/15 晚：刺破大牆又站回，卡位 B-C
         bd = fv["bend"]
         d5 = f" {f(fv['d5'])}" if fv.get("d5") else ""
         plays = [{"k": "long", "tag": "卡位 B-C", "t": f"c-5 刺破多方大牆 {f(H2)} 到 {f(bd['L'])} 又站回：在大牆試多、提前卡位 B-C 反彈，防守拉回 {f(H2)}，先求不敗"},
@@ -1466,7 +1466,7 @@ def _five_card(fv: dict, sb: dict, fr: dict, price: float, tile) -> tuple:
              (fv["g2"][1], "第二關（0.5）", "看遇壓後的回檔方式"), (fv["g3"][1], "第三關（0.618 C-4 極限）", "再上去是轉浪線"),
              (fv["turn"][1], "轉浪線", "60 分站穩＝B-b-c 走完"), (fv["t5"], "B-b-d 目標（0.5）", "遇壓折返走 B-b-e"),
              (b, "前高套牢區", "B-b-d 上緣"), (fv["t618"], "提前進 B-C", "帶量站穩＝結束 B-B")]
-    if fv.get("bend"):                                                # B188 她 12/15 晚：上面先看 B-c-1 的關卡
+    if fv.get("bend"):                                                # B190 她 12/15 晚：上面先看 B-c-1 的關卡
         bd = fv["bend"]
         gates = [(bd["h60"], "60 分 0.382", "突破＝B-c-1 推升順利"), (fv.get("d5"), "日線 5T", "日線站回＝更確認 B-B 終點"),
                  (bd["bb382"], "B-B 回撤 0.382", "推到這裡＝B-c-1 完成"), (bd["L1"][0], "B-C 第一層", "前置檢驗帶")]

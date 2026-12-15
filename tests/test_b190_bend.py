@@ -1,5 +1,5 @@
-"""B188 她 12/15 晚「B-B 有機會在 35,783 走完、35,933 試多卡位 B-C」：舊版照她更新（刺破多方大牆又站回）＋B-C 三層目標
-python -m pytest tests/test_b188_bend.py -q（不連網）"""
+"""B190 她 12/15 晚「B-B 有機會在 35,783 走完、35,933 試多卡位 B-C」：舊版照她更新（刺破多方大牆又站回）＋B-C 三層目標
+python -m pytest tests/test_b190_bend.py -q（不連網）"""
 import os
 import sys
 
