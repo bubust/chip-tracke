@@ -1374,6 +1374,8 @@ def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Opti
         if w15.get("tentative"):
             p15.append({"p": float(w15["tentative"]["p"]), "t": w15["tentative"]["t"]})
         pt["wall"] = SC.wall618(p15, 1)
+        k_lo = min(range(len(p15)), key=lambda k: p15[k]["p"], default=None)   # B190：15 分最低點之後彈到哪（刺破大牆後有沒有站回過）
+        pt["reb5"] = max((q["p"] for q in p15[k_lo + 1:] if q["t"] == "H"), default=None) if k_lo is not None else None
     return pt
 
 
