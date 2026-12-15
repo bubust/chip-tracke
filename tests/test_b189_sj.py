@@ -196,3 +196,33 @@ def test_fetch_sj_items(monkeypatch):
     import preopen_live as PL
     assert PL.trial_price({**pre, "sjz": 2020.0}) == (2020.0, "永豐試撮")
     SJ._reset_for_tests()
+
+
+def test_stream_stale_and_quota_unsub(monkeypatch):
+    import tape_live as TL
+    now = time.time()
+    assert TL._stream_stale({"ts": now, "vol": 900}, {"ep": now - 200, "vol": 800})                # 快照新 3 分多鐘、量多 → 卡住
+    assert not TL._stream_stale({"ts": now, "vol": 800}, {"ep": now - 200, "vol": 800})            # 量一樣＝這檔真的沒成交
+    assert not TL._stream_stale({"ts": now, "vol": 900}, {"ep": now - 30, "vol": 800})
+    api = FakeApi({})
+    unsub = []
+    api.subscribe = lambda k, **kw: None
+    api.unsubscribe = lambda k, **kw: unsub.append(k.code)
+    api.set_on_tick_stk_v1_callback = lambda cb: None
+    _login(monkeypatch, api)
+    assert SJ.subscribe_ticks(["2330"]) == {"2330"}
+    api.remaining = 1
+    SJ._ST["usage_t"] = 0
+    assert SJ.get() is None and unsub == ["2330"] and SJ._SUB["codes"] == set()                   # 流量快用完 → 訂閱也停
+    SJ._reset_for_tests()
+
+
+def test_stream_dead_relogin_with_cooldown(monkeypatch):
+    api = FakeApi({})
+    _login(monkeypatch, api)
+    calls = []
+    monkeypatch.setattr(SJ, "start", lambda api_factory=None, relogin=False: calls.append(relogin))
+    assert SJ.stream_dead("test") is True and calls == [True]
+    assert SJ.stream_dead("again") is False and calls == [True]                                   # 15 分鐘內不會再重登
+    assert SJ.status()["stream_restarts"] == 1
+    SJ._reset_for_tests()

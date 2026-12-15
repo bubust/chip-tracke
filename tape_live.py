@@ -76,6 +76,7 @@ def parse_item(it: dict) -> Optional[dict]:
     return {"sid": sid, "name": it.get("n", ""), "price": _f(it.get("z")), "v": int(_f(it.get("v")) or 0), "tv": int(_f(it.get("tv")) or 0),
             "bid": bid, "ask": ask, "bid5": int(sum(g)), "ask5": int(sum(fv)),
             "bid1v": int(g[0]) if g else 0, "ask1v": int(fv[0]) if fv else 0,          # B149：成交價回「-」時用五檔變化推方向
+            "book_lv": 1 if it.get("src") == "sj" else 5,                              # B189：永豐快照只有最佳一檔
             "mid": round((bid + ask) / 2, 4) if bid and ask else (bid or ask),
             "up": _f(it.get("u")), "dn": _f(it.get("w")), "y": _f(it.get("y")),
             "sj": it.get("_sj")}                                       # B189：永豐逐筆累計（外盤、內盤、大單…），有就照它分
@@ -347,13 +348,16 @@ def _fetch_sj(codes: list, stream: bool = False, now: Optional[datetime] = None)
     if need:
         for c, q in SJ.snapshots(need, api).items():
             _SJ_SNAP[c] = (t, q)
-    items, miss = [], []
+    items, miss, stale = [], [], []
     for c in codes:
         sq = _SJ_SNAP.get(c)
         if not sq or (c not in subs and t - sq[0] > 5):
             miss.append(c)
             continue
         q, k, tk_c = sq[1], SJ.contract(api, c), tk.get(c)
+        if tk_c and tk_c["n"] and not pre and _stream_stale(q, tk_c):
+            stale.append(c)
+            tk_c = None                                               # 這檔逐筆落後快照 → 這一輪改用快照（舊的推算方法）
         it = {"c": c, "n": getattr(k, "name", "") or "", "y": getattr(k, "reference", None) or q["ref"],
               "u": getattr(k, "limit_up", None), "w": getattr(k, "limit_down", None),
               "b": q["bid"] or "-", "a": q["ask"] or "-", "g": q["bidv"] or 0, "f": q["askv"] or 0, "src": "sj"}
@@ -366,8 +370,29 @@ def _fetch_sj(codes: list, stream: bool = False, now: Optional[datetime] = None)
         else:
             it.update(z=q["price"] if q["price"] else "-", v=q["vol"] or 0, tv=q["tv"] or 0, o=q["open"], h=q["high"], l=q["low"])
         items.append(it)
-    SJ.mark("tape", "永豐" if not miss else f"永豐＋MIS {len(miss)} 檔", note=f"訂閱 {len(subs)} 檔")
+    hm = now.hour * 60 + now.minute
+    if stream and len(subs) >= 5 and 9 * 60 + 5 <= hm < POLL_END and len(stale) >= len(subs) * 0.5:
+        SJ.stream_dead(f"{len(stale)}/{len(subs)} 檔逐筆落後快照")     # 整個訂閱像是卡住 → 重新登入（這段時間走 MIS）
+    SJ.mark("tape", "永豐" if not miss else f"永豐＋MIS {len(miss)} 檔",
+            note=f"訂閱 {len(subs)} 檔" + (f"、{len(stale)} 檔逐筆落後改用快照" if stale else ""))
     return items, miss
+
+
+def sj_warmup(subscribe: bool = True, now: Optional[datetime] = None, watch_fn=None) -> dict:
+    """B189 開盤前暖機：08:10 先登入（每天換新的商品資料），08:28／08:55 先訂閱前 100 檔的逐筆（開盤集合競價那一筆才分得出來）"""
+    import sj_client as SJ
+    api = SJ.get()
+    if api is None or not subscribe:
+        return {"ok": api is not None, "state": SJ._ST["state"]}
+    now = now or datetime.now(TW)
+    ids = list((watch_fn or _watch_default)(now.strftime("%Y%m%d"))[0])
+    subs = SJ.subscribe_ticks(ids, api)
+    return {"ok": True, "subs": len(subs), "want": len(ids)}
+
+
+def _stream_stale(q: dict, tk_c: dict) -> bool:
+    """快照（一分鐘更新）比逐筆新超過 2 分鐘、而且成交量比逐筆多 → 這檔的逐筆卡住了"""
+    return bool(q.get("ts") and tk_c.get("ep") and q["ts"] - tk_c["ep"] > 120 and (q.get("vol") or 0) > (tk_c.get("vol") or 0))
 
 
 def _fetch(codes: list, mkt: dict, stream: bool = False) -> list:
@@ -782,7 +807,7 @@ def _row(sid: str, name: str, mine: bool, q: dict, bs: list, e: dict) -> dict:
             "chg": round(p / y - 1, 4) if p and y else None, "ratio": round(B / (B + S_), 3) if B + S_ else None, "buy": B, "sell": S_,
             "cov": round((B + S_) / tot, 3) if tot else None, "ok_ratio": B + S_ >= MIN_CLS and bool(tot) and (B + S_) / tot >= MIN_COV,
             "big_net": sum(b["bbuy"] - b["bsell"] for b in bs),
-            "bid5": q.get("bid5"), "ask5": q.get("ask5"), "rng": e.get("rng"), "macd": e.get("macd"),
+            "bid5": q.get("bid5"), "ask5": q.get("ask5"), "book_lv": q.get("book_lv"), "rng": e.get("rng"), "macd": e.get("macd"),
             "long": e.get("long") or no, "short": e.get("short") or no, "n_long": e.get("n_long", 0), "n_short": e.get("n_short", 0),
             "sig_long": e.get("sig_long", False), "sig_short": e.get("sig_short", False)}
 

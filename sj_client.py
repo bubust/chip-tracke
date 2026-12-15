@@ -136,6 +136,10 @@ def _quota_ok(api) -> bool:
     if u and u["remaining"] < LOW_BYTES:
         _ST["quota_day"] = day
         _ST["state"] = "quota"
+        try:
+            _unsub_all(api)                                           # 訂閱也停掉，不然流量還是一直用
+        except Exception:     # noqa: BLE001
+            pass
         log.warning(f"[sj] 今天流量只剩 {u['remaining'] / 1e6:.0f} MB → 停用到明天，改走原本的來源")
         return False
     return True
@@ -260,7 +264,7 @@ _SUB = {"day": None, "codes": set(), "cb": False}
 def _new_tk(day: str) -> dict:
     return {"day": day, "n": 0, "price": None, "t": None, "vol": 0, "tv": 0, "high": None, "low": None, "open": None,
             "out": 0, "in": 0, "bout": 0, "bin": 0, "unk": 0, "auc": 0, "post": 0, "close_px": None,
-            "sim": None, "sim_t": None, "sim_vol": None, "sim_n": 0}
+            "sim": None, "sim_t": None, "sim_vol": None, "sim_n": 0, "ep": None}
 
 
 def on_tick(*a) -> None:
@@ -285,7 +289,7 @@ def on_tick(*a) -> None:
             return
         first = s["n"] == 0
         s["n"] += 1
-        s["price"], s["t"], s["tv"] = px, dt.strftime("%H:%M:%S"), vol
+        s["price"], s["t"], s["tv"], s["ep"] = px, dt.strftime("%H:%M:%S"), vol, time.time()
         s["vol"] = tot if tot else s["vol"] + vol
         if hm >= 13 * 60 + 25:                                        # 收盤集合競價、盤後定價：不算外盤／內盤
             s["post"] += vol
@@ -323,7 +327,7 @@ def subscribe_ticks(codes: list, api=None) -> set:
             if _SUB["day"] != day:
                 for c in list(_SUB["codes"]):
                     try:
-                        api.unsubscribe(contract(api, c), quote_type=_qt())
+                        api.unsubscribe(contract(api, c), **_sub_kw())
                     except Exception:     # noqa: BLE001
                         pass
                 _SUB.update(day=day, codes=set())
@@ -335,7 +339,7 @@ def subscribe_ticks(codes: list, api=None) -> set:
                 k = contract(api, c)
                 if k is None:
                     continue
-                api.subscribe(k, quote_type=_qt())
+                api.subscribe(k, **_sub_kw())
                 _SUB["codes"].add(c)
         except Exception as e:     # noqa: BLE001
             log.warning(f"[sj] 訂閱：{type(e).__name__}: {str(e)[:150]}")
@@ -349,6 +353,45 @@ def _qt():
         return sj.constant.QuoteType.Tick
     except Exception:     # noqa: BLE001
         return "tick"
+
+
+def _qv():
+    try:
+        import shioaji as sj
+        return sj.constant.QuoteVersion.v1
+    except Exception:     # noqa: BLE001
+        return None
+
+
+def _sub_kw() -> dict:
+    v = _qv()
+    return {"quote_type": _qt(), **({"version": v} if v is not None else {})}
+
+
+def _unsub_all(api) -> None:
+    for c in list(_SUB["codes"]):
+        try:
+            api.unsubscribe(contract(api, c), **_sub_kw())
+        except Exception:     # noqa: BLE001
+            pass
+    _SUB["codes"] = set()
+    _ST["subs"] = set()
+
+
+STREAM_RESTART_GAP = 15 * 60        # 逐筆像是卡住 → 重新登入，最快 15 分鐘一次（每次約 30 MB）
+_STREAM = {"restart_t": 0.0, "restarts": 0}
+
+
+def stream_dead(note: str = "") -> bool:
+    """盤中訂閱的股票都沒有新的逐筆、快照卻一直有成交 → 重新登入（有冷卻時間）。回 True＝這次有重登"""
+    if time.time() - _STREAM["restart_t"] < STREAM_RESTART_GAP or _ST["api"] is None:
+        return False
+    _STREAM["restart_t"] = time.time()
+    _STREAM["restarts"] += 1
+    log.warning(f"[sj] 逐筆好像卡住了（{note}）→ 重新登入")
+    mark("stream", "重新登入", ok=False, note=note)
+    start(relogin=True)
+    return True
 
 
 def tick_state(codes: list) -> dict:
@@ -369,7 +412,8 @@ def status() -> dict:
     nt = _ST["next_try"]
     return {"enabled": enabled(), "state": _ST["state"], "err": _ST["err"], "login_at": _ST["login_at"], "login_sec": _ST["login_sec"],
             "fails": _ST["fails"], "next_try": datetime.fromtimestamp(nt, TW).strftime("%H:%M:%S") if nt > time.time() else None,
-            "usage": _ST["usage"], "subs": len(_ST["subs"]), "feeds": dict(_ST["last"]), "rss_peak_mb": rss}
+            "usage": _ST["usage"], "subs": len(_ST["subs"]), "feeds": dict(_ST["last"]), "rss_peak_mb": rss,
+            "stream_restarts": _STREAM["restarts"]}
 
 
 def _reset_for_tests() -> None:
@@ -377,5 +421,6 @@ def _reset_for_tests() -> None:
         _ST.update(api=None, state="off", err=None, login_at=None, next_try=0.0, fails=0, thread=None, usage=None, usage_t=0.0,
                    quota_day=None, last={}, subs=set(), login_sec=None, login_day=None)
         _SUB.update(day=None, codes=set(), cb=False)
+        _STREAM.update(restart_t=0.0, restarts=0)
     with _TLOCK:
         _TK.clear()
