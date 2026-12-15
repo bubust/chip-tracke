@@ -55,6 +55,8 @@ def test_old_version_follows_her_1215():
     c = SW.bb_card(fr, 36210)
     assert [p["tag"] for p in c["plays"]] == ["第一目標", "撞牆再空", "磨破大牆", "失敗 c-5"]
     assert round(c["tiles"]["up"]["price"]) == 36363 and c["tiles"]["up"]["name"] == "撞牆區"
+    assert c["tiles"]["down"]["price"] == 35933 and c["tiles"]["down"]["name"] == "多方大牆"
+    assert txt.count("第一目標（這一小段滿足區）") == 1                  # 現在那行講過，c-5（她 12/15）那行只補整段回撤
     c2 = SW.bb_card(_frame(35850, P1215[:-1] + _p([(35800, L)])), 35850)     # 連多方大牆 35,933 都跌破
     assert c2["plays"][0]["tag"] == "第二目標" and "35,617～35,475" in c2["plays"][0]["t"]
     assert "c-5" in SW.bb_tfs(fr, 36210, {"60m": [{"p": q["p"], "t": q["t"]} for q in P1215[-6:]]})["60m"]["where"]

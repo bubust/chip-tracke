@@ -1226,7 +1226,7 @@ def _five_lines(fv: dict, sb: dict, ext: float, H2: float, neck: float, w: dict)
     g2 = _rng(fv["g2"]) + (f"（＋日 5T {f(fv['ma5'])}；途中先過頸線 {f(neck)}）" if fv["ma5"] else f"（途中先過頸線 {f(neck)}）")
     top1 = max(fv["g1"][1], fv["wk"] or 0)
     c5t = f"跌破 {f(D)}、下測 {f(H2)} 甚至日線 {f(max(fv['r786'], fv['c100']))}～{f(min(fv['r786'], fv['c100']))}（B-A 0.786～B-b-c＝1 倍 B-b-a）"
-    c5x = ([f"c-5（她 12/15）：{_c5_now(fv, H2)}；整段 {f(ext)}→{f(fv['c5'])} 的 0.382／0.5／0.618＝"
+    c5x = ([f"c-5（她 12/15）：已跌破 c-3 {f(D)} 到 {f(fv['c5'])}；整段 {f(ext)}→{f(fv['c5'])} 的 0.382／0.5／0.618＝"
              f"{f(fv['tn'][0.382])}／{f(fv['tn'][0.5])}／{f(fv['tn'][0.618])}（她 60 分圖的黃金切割）"] if fv.get("c5") and fv.get("tn") and fv["state"] == "c5" else [])
     return c5x + [f"B-b 內部（她 12/13）：B-b-a {f(ext)}→{f(sb['a'])}、橫盤穿頭的 B-b-b →{f(b)}；B-b-c 內部五段 {path}（已跌破 B-b-a 低點 {f(sb['a'])}），{st}",
             f"c-4 三道關：第一關 0.382 基本修復區 {g1}；第二關 0.5 {g2}；第三關 0.618 C-4 極限區 {_rng(fv['g3'])}；"
@@ -1428,7 +1428,8 @@ def _five_card(fv: dict, sb: dict, fr: dict, price: float, tile) -> tuple:
         gates = [(fv["wall"][1], "撞牆區", "看當下轉弱條件再空")] + gates
     ups = sorted([z for z in gates if z[0] and z[0] > price], key=lambda z: z[0])
     tiles = {"up": tile(*ups[0]) if ups else None,
-             "down": tile(D, "c-3 低點" if fv["five"] else "B-b-c 低點", "跌破＝c-5 破底") if D < price else tile(H2, "B-b 底線", f"實破、站不回 {f(neck)}＝C-3"),
+             "down": (tile(H2, "多方大牆", "磨破才有機會升級（往 T2）；帶量下＝日線 C-3 分水嶺") if st == "c5" and fv.get("c5") and fv["c5"] > H2
+                      else tile(D, "c-3 低點" if fv["five"] else "B-b-c 低點", "跌破＝c-5 破底") if D < price else tile(H2, "B-b 底線", f"實破、站不回 {f(neck)}＝C-3")),
              "stop": tile(fv["turn"][1], "轉浪線", "60 分帶量站穩、回踩不破＝B-b-c 走完") if fv["turn"][1] > price
              else tile(fv["turn"][0], "轉浪線（回踩）", "回踩不破＝確認轉浪")}
     flip = (f"改判：60 分帶量站穩轉浪線 {tn} 且回踩不破＝B-b-c 走完（轉 B-b-d）；不換手急跌、日線實破 {f(H2)} 且站不回 {f(neck)}＝C-3 主跌（破 {f(T)}）")
