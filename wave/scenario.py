@@ -272,14 +272,17 @@ def abc_sub(ab: dict, piv: list, price: float, flat: bool = False) -> Optional[d
     return out
 
 
-def bbc_five(piv: list, X: float, s: int = 1, price: Optional[float] = None, relief: Optional[float] = None) -> Optional[dict]:
+def bbc_five(piv: list, X: float, s: int = 1, price: Optional[float] = None, relief: Optional[float] = None,
+             strict: bool = False) -> Optional[dict]:
     """B185 R16 B-b-c 內部五段（她 12/13；純函式，舊版 stock_wave 跟引擎共用）。piv＝60 分轉折（含暫定，舊→新），X＝反向段的頂，s＝1 往下壓回。
     a、b 用 bb_sub_points(flat)；B-b-c 已經穿過 a（再低 0.3% 以上）才算：
     c-1＝b 之後第一個低點；之後最深的低點 m，c-1 到 m 之間最高的高點＝c-2（要比 b 低）；m 之後出現反彈 ≥ 0.236 倍 c-2→m 的高點＝c-4 開始，
     m 就固定成 c-3（D）；之後再破 D 的低點＝c-5。沒有 c-1、c-2（一路跌下來）就只用 b→D。
     價位：X→D 整段的 0.382（轉浪線）／0.5（B-b-d 目標）／0.618（提前進 B-C）；b→D、c-2→D 的 0.382／0.5／0.618＝c-4 三道關；轉浪線另含 c-1 低點。
     state：c3＝還在低點附近；c4＝從 D 彈回 ≥ 0.236 倍（c-2 或 b）→D；c5＝c-4 高點之後回落 ≥ 0.382 倍（或破 D）；fake＝c-5 破 D 又站回 D（假破底）；
-    turned＝站上轉浪線上緣（B-b-c 走完、轉 B-b-d）；bc＝連 X→D 0.618 跟降溫線 relief 都站上（提前進 B-C）"""
+    turned＝站上轉浪線上緣（B-b-c 走完、轉 B-b-d）；bc＝連 X→D 0.618 跟降溫線 relief 都站上（提前進 B-C）
+    B187 她 12/15（v11）：tn＝c-5 破 D 的新低時，X→c-5 低點的 0.382／0.5／0.618（R17）；strict＝假破底要 c-5 低點被轉折確認（後面還有轉折）
+    而且回到 D 之上，不然還是 c5（她 12/15 破 36,180 到 36,013、彈回 36,2xx，還在空、看更低）"""
     tx, ta = ("H", "L") if s > 0 else ("L", "H")
     y = lambda p: s * p                                               # noqa: E731  往上為正（s＝1：壓回後的反彈往上）
     pt = bb_sub_points(piv, X, s, flat=True)
@@ -295,14 +298,14 @@ def bbc_five(piv: list, X: float, s: int = 1, price: Optional[float] = None, rel
         return None
     k1 = next(k for k, _, t_ in af if t_ == ta)
     c1v = next(p for k, p, t_ in af if k == k1)
-    m, km, D, c2, h4, c5 = None, None, None, None, None, None
+    m, km, D, c2, h4, c5, kc5 = None, None, None, None, None, None, None
     for k, p, t_ in af:
         if t_ == ta:
             if D is None:
                 if m is None or y(p) < y(m):
                     m, km = p, k
             elif y(p) < y(D) and (c5 is None or y(p) < y(c5)):
-                c5 = p
+                c5, kc5 = p, k
         elif D is None:
             if m is not None and km > k1:
                 hs = [p_ for k_, p_, t2 in af if k1 < k_ < km and t2 == tx and y(p_) < y(b)]
@@ -335,8 +338,10 @@ def bbc_five(piv: list, X: float, s: int = 1, price: Optional[float] = None, rel
             st = "bc"
         elif y(p) >= y(turn[-1]):
             st = "turned"
-        elif c5 is not None and up >= 0:
+        elif c5 is not None and up >= 0 and (not strict or kc5 < len(piv) - 1):
             st = "fake"
+        elif c5 is not None and up >= 0:
+            st = "c5"
         elif up < 0:
             st = "c5" if h4 is not None else "c3"
         elif h4 is not None and y(h4) - y(D) >= 0.236 * (y(ref) - y(D)) and y(h4) - y(p) >= 0.382 * (y(h4) - y(D)):
@@ -345,8 +350,32 @@ def bbc_five(piv: list, X: float, s: int = 1, price: Optional[float] = None, rel
             st = "c4"
         else:
             st = "c3"
+    tn = {k: round(c5 + k * (X - c5), 2) for k in R} if c5 is not None else None
     return {"a": a, "b": b, "D": D, "c1": c1, "c2": c2, "five": five, "t": t, "gc": gc, "g3": g3,
-            "turn": (turn[0], turn[-1]), "h4": h4, "c5": c5, "state": st}
+            "turn": (turn[0], turn[-1]), "h4": h4, "c5": c5, "tn": tn, "state": st}
+
+
+def wall618(piv: list, s: int = 1) -> Optional[dict]:
+    """B187 R18 撞牆區（她 12/15「36,285～36,365 撞牆，看當下轉弱條件再來空」；純函式，舊版 stock_wave 跟引擎共用）。
+    piv＝15 分轉折（含暫定，舊→新）。s＝1（往下走、看上方的牆）：最近一個低點 L 前面兩個一路降低的反彈高點 H1＞H2，
+    而且 L 是 H1 之後最低的 → L＋0.618×(H−L) 兩個；s＝-1 反過來（最近一個高點、前面兩個一路墊高的低點，各回 0.618）。
+    回 {L, H:(H1, H2), z:(低, 高)} 或 None"""
+    ta, tb = ("L", "H") if s > 0 else ("H", "L")
+    y = lambda p: s * p                                               # noqa: E731  s＝1：往下為「低」
+    kl = max((k for k, q in enumerate(piv) if q["t"] == ta), default=None)
+    if kl is None:
+        return None
+    L = float(piv[kl]["p"])
+    hs = [(k, float(q["p"])) for k, q in enumerate(piv[:kl]) if q["t"] == tb]
+    if len(hs) < 2:
+        return None
+    (k1, h1), (_, h2) = hs[-2], hs[-1]
+    if not (y(h1) > y(h2) > y(L)):
+        return None
+    if any(y(float(q["p"])) < y(L) for q in piv[k1:kl] if q["t"] == ta):
+        return None
+    z = sorted(round(L + 0.618 * (h - L), 2) for h in (h1, h2))
+    return {"L": L, "H": (h1, h2), "z": (z[0], z[1])}
 
 
 def five_text(fv: Optional[dict], price: float) -> str:
@@ -357,7 +386,8 @@ def five_text(fv: Optional[dict], price: float) -> str:
     lo = lambda k: (min(fv["g3"][k], fv["gc"][k]), max(fv["g3"][k], fv["gc"][k])) if fv["g3"] else (fv["gc"][k], fv["gc"][k])   # noqa: E731
     gt = "／".join(f"{f(lo(k)[0])}～{f(lo(k)[1])}" if lo(k)[0] != lo(k)[1] else f(lo(k)[0]) for k in (0.382, 0.5, 0.618))
     path = (f"c-1 {f(fv['b'])}→{f(fv['c1'])}、c-2 →{f(fv['c2'])}、c-3 →{f(fv['D'])}" if fv["five"] else f"c {f(fv['b'])}→{f(fv['D'])}")
-    now = {"c3": "還在低點附近", "c4": "c-4 反彈中（彈完還有 c-5）" if fv["five"] else "從低點反彈中", "c5": "c-4 彈完、c-5 壓回測底中",
+    now = {"c3": "還在低點附近", "c4": "c-4 反彈中（彈完還有 c-5）" if fv["five"] else "從低點反彈中", "c5": (f"c-5 壓回中：已跌破 c-3 {f(fv['D'])} 到 {f(fv['c5'])}（整段 0.382／0.5／0.618＝{f(fv['tn'][0.382])}／{f(fv['tn'][0.5])}／{f(fv['tn'][0.618])}；"
+                   f"要 60 分彈出一段、回到 {f(fv['D'])} 之上才算假破底）" if fv.get("c5") and fv.get("tn") else "c-4 彈完、c-5 壓回測底中"),
            "fake": f"c-5 破 {f(fv['D'])} 到 {f(fv['c5'] or fv['D'])} 又站回（假破底，看能不能築 B-B 第二隻腳）",
            "turned": "站上轉浪線（要 60 分站穩、回踩不破才算 B-b-c 走完）", "bc": "連提前進 B-C 的線都站上"}.get(fv["state"] or "", "")
     return (f"；B-b-c 內部：{path}，現在 {now}；三道關（0.382／0.5／0.618）{gt}；轉浪線 {f(fv['turn'][0])}～{f(fv['turn'][1])}（站穩＝B-b-c 走完、轉 B-b-d 往 "
@@ -480,6 +510,7 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
     v＝8：B163 R14 三段走完後的壓回（換組三段跟主結構反向、壓回 ≥ 0.236＝B-b vs C-3）；
     v＝9：B176 R15 B-b 內部 a-b-c（60 分轉折：X 之後第一個反向轉折＝a、再下一個＝b；B-b-c＝0.618／1 倍 a）。
     v＝10：B185 R15 只低不到 0.3% 不算新低（B-b-a 留在第一個低點）、R16 B-b-c 內部五段（X→最低點整段 0.382／0.5／0.618、c-4 三道關、c-1 轉浪線）。
+    v＝11：B187 R17 c-5 破 c-3 新低→X→新低整段 0.382／0.5／0.618、R18 15 分撞牆區（最近兩個反彈高點各回 0.618）、假破底要轉折確認。
     回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構, bms: 大中小, flats: 擴張平台}"""
     out = []
     bms = []
@@ -565,6 +596,12 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
             cf5, tn5 = E.state_at(p5, h5, l5, len(c5) - 1)
             for q in (cf5 + ([tn5] if tn5 else []))[-8:]:
                 add(q["p"], "R0", "15 分轉折")
+            if v >= 11:                                               # B187 R18 撞牆區（她 12/15）
+                for s_ in (1, -1):
+                    wl_ = wall618(cf5 + ([tn5] if tn5 else []), s_)
+                    if wl_:
+                        for z_ in wl_["z"]:
+                            add(z_, "R18", "15 分撞牆區（反彈高點回 0.618）" if s_ > 0 else "15 分回踩區（拉回低點回 0.618）")
         if st and dates60 is not None:
             dd = np.asarray(dates60)
             i_h2, i_x = st["H2"]["i"], st["X"]["i"]
@@ -690,7 +727,7 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                         add(sb_["c618"], "R15", "B-b-c＝0.618 倍 B-b-a")
                         add(sb_["c100"], "R15", "B-b-c＝1 倍 B-b-a")
             if v >= 10:                                               # B185 R16 B-b-c 內部五段（她 12/13）
-                fv_ = bbc_five(s6, ab_["X"], ab_["d"], float(price), ab_["relief"])
+                fv_ = bbc_five(s6, ab_["X"], ab_["d"], float(price), ab_["relief"], strict=v >= 11)
                 if fv_:
                     ab_["five"] = fv_
                     for k_, nm_ in ((0.382, "轉浪線"), (0.5, "B-b-d 目標"), (0.618, "提前進 B-C")):
@@ -701,6 +738,9 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                             add(fv_["g3"][k_], "R16", f"c-3 那段反彈 {k_:g}（c-4 關卡）")
                     if fv_["c1"] is not None:
                         add(fv_["c1"], "R16", "c-1 低點（c-4 站上＝轉浪）")
+                    if v >= 11 and fv_.get("tn"):                       # B187 R17 c-5 破 c-3 新低 → 整段重算（她 12/15 60 分圖）
+                        for k_ in (0.382, 0.5, 0.618):
+                            add(fv_["tn"][k_], "R17", f"c-5 新低後整段 {k_:g}")
             abcs.append(ab_)
     return {"levels": out, "st": st, "alt": alt, "m": m, "bms": bms, "flats": flats, "grps": grps, "abcs": abcs}
 

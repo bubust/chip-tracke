@@ -1087,7 +1087,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         return idx.get(nxt, len(dates) - 1)
     d60 = [di(b["time"]) for b in b60]
     b30_ = [b for b in ch.get("i30") or [] if not b.get("partial")]
-    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=10,
+    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=11,
                     b30=b30_ or None)
     lv = out["levels"]
     st, alt = out["st"], out.get("alt")
@@ -1368,7 +1368,12 @@ def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Opti
         p60.append({"p": float(w60["tentative"]["p"]), "t": w60["tentative"]["t"]})
     pt = SC.bb_sub_points(p60, ext, 1, flat=True)
     if pt:
-        pt["five"] = SC.bbc_five(p60, ext, 1, price, relief)
+        pt["five"] = SC.bbc_five(p60, ext, 1, price, relief, strict=True)   # B187 她 12/15：假破底要 c-5 低點被 60 分確認、回到 c-3 之上
+        w15 = waves.get("intra15") or {}                                    # B187 R18 撞牆區（15 分轉折）
+        p15 = [{"p": float(q["p"]), "t": q["t"]} for q in w15.get("pivots") or []]
+        if w15.get("tentative"):
+            p15.append({"p": float(w15["tentative"]["p"]), "t": w15["tentative"]["t"]})
+        pt["wall"] = SC.wall618(p15, 1)
     return pt
 
 

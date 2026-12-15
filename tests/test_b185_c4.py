@@ -96,7 +96,7 @@ def test_old_version_follows_her_1213():
 def test_old_version_other_states():
     assert "站上轉浪線" in _frame(38700)["status"]                    # 漲過 B-b-a 低點也還是用五段（之前會整個消失）
     c5 = _after([(38100, H), (35800, L)])
-    assert "c-5 壓回測底" in _frame(36000, c5)["status"]
+    assert "B-B 第五段（c-5）壓回中" in _frame(36000, c5)["status"]     # B187 她 12/15 起，c-5 破 c-3 改寫成「B-B 第五段壓回」
     assert "假破底" in _frame(36500, c5)["status"]
 
 
