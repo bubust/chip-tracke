@@ -62,6 +62,9 @@ def _first(s) -> Optional[float]:
 def trial_price(it: dict) -> tuple:
     """MIS 一筆 → (試撮價, 來源)。z 是數字用 z；否則 pz；否則買一＝賣一用它；否則買一；否則賣一；都沒有 (None, None)。
     ※ 盤前哪個欄位才是試撮價還沒親眼確認，所以先照這個順序猜，pre_snap 存全部原始欄位，上線第一天看 src_count 再校正"""
+    sz = _f(it.get("sjz"))                                          # B189 永豐：交易所標成「試撮」的那幾筆＝確定的試撮價
+    if sz is not None and sz > 0:
+        return sz, "永豐試撮"
     z = _f(it.get("z"))
     if z is not None and z > 0:
         return z, "z"
@@ -332,7 +335,7 @@ def _prepare(day: str, watch_fn=None, db_path: Optional[str] = None) -> None:
 
 
 _VOLATILE = ("t", "ts", "tlong", "d", "%")      # 只有時間在變的欄位，不算「有變」
-RAW_KEYS = ("c", "n", "z", "pz", "b", "a", "g", "f", "v", "tv", "ip", "ts", "t", "tlong", "y", "u", "w", "o", "h", "l", "d")
+RAW_KEYS = ("c", "n", "sjz", "sjt", "src", "z", "pz", "b", "a", "g", "f", "v", "tv", "ip", "ts", "t", "tlong", "y", "u", "w", "o", "h", "l", "d")
 
 
 def _ingest(items: list, sec: int, db_path: Optional[str] = None) -> int:
@@ -527,7 +530,7 @@ def tick(now: Optional[datetime] = None, fetch_fn=None, watch_fn=None, send_fn=N
                 _close(day, fetch_fn, db_path, tape_db)
             return {"close": _STATE["closed"]}
         from tape_live import _fetch
-        items = (fetch_fn or _fetch)(_STATE["watch"], _STATE["mkt"])
+        items = fetch_fn(_STATE["watch"], _STATE["mkt"]) if fetch_fn else _fetch(_STATE["watch"], _STATE["mkt"], stream=True)   # B189 永豐：08:30 起就訂閱逐筆（試撮＋開盤後給盤中掛單）
         n = _ingest(items, sec, db_path)
         _STATE.update(checked=now.strftime("%H:%M:%S"), error=None if items else "MIS 沒有回資料")
         hit = _save_flags(day, db_path) if sec >= T_850 else []

@@ -48,7 +48,7 @@ _CLIENT = {"c": None, "t": 0.0, "cookie": False}
 def _perf_reset() -> None:
     """B150：記這一天每一輪花多久、卡在哪（網站 /api/tape/status 的 perf）"""
     _STATE["perf"] = {"ticks": 0, "sum_sec": 0.0, "max_sec": 0.0, "slow": 0, "lock_wait": 0.0, "req": 0.0, "n_req": 0, "err": 0,
-                      "rebuild": 0, "cookie_fail": 0, "snaps": 0, "no_px": 0, "wide": 0.0, "eval": 0.0, "last": {}, "last_err": None}
+                      "rebuild": 0, "cookie_fail": 0, "snaps": 0, "no_px": 0, "sj": 0, "wide": 0.0, "eval": 0.0, "last": {}, "last_err": None}
 
 
 def _perf_add(k: str, v) -> None:
@@ -77,13 +77,25 @@ def parse_item(it: dict) -> Optional[dict]:
             "bid": bid, "ask": ask, "bid5": int(sum(g)), "ask5": int(sum(fv)),
             "bid1v": int(g[0]) if g else 0, "ask1v": int(fv[0]) if fv else 0,          # B149：成交價回「-」時用五檔變化推方向
             "mid": round((bid + ask) / 2, 4) if bid and ask else (bid or ask),
-            "up": _f(it.get("u")), "dn": _f(it.get("w")), "y": _f(it.get("y"))}
+            "up": _f(it.get("u")), "dn": _f(it.get("w")), "y": _f(it.get("y")),
+            "sj": it.get("_sj")}                                       # B189：永豐逐筆累計（外盤、內盤、大單…），有就照它分
 
 
 def classify(prev: Optional[dict], cur: dict, big_ntd: float = BIG_NTD) -> dict:
     """這 6 秒的量算外盤（主動買）還是內盤（主動賣）→ {buy, sell, bbuy, bsell, unk, side}（PLAN-B146 §2）"""
     out = {"buy": 0, "sell": 0, "bbuy": 0, "bsell": 0, "unk": 0, "side": (prev or {}).get("side", 0)}
     if not prev:
+        return out
+    if cur.get("sj") is not None:                                     # B189 永豐：每筆成交交易所就標好外盤／內盤 → 直接用累計差
+        if prev.get("sj") is None:                                    # 剛開始有永豐的（或剛從 MIS 換過來）：這一輪先當基準
+            return out
+        d = {k: cur["sj"].get(k, 0) - prev["sj"].get(k, 0) for k in ("out", "in", "bout", "bin", "unk", "auc")}
+        if any(v < 0 for v in d.values()):                            # 重新登入、換日 → 累計歸零，這一輪跳過
+            return out
+        out.update(buy=d["out"], sell=d["in"], bbuy=d["bout"], bsell=d["bin"], unk=d["unk"])
+        if d["auc"]:
+            out["auc"] = d["auc"]
+        out["side"] = 1 if d["out"] > d["in"] else -1 if d["in"] > d["out"] else out["side"]
         return out
     dv = cur["v"] - prev["v"]
     if dv <= 0:
@@ -315,7 +327,65 @@ def _client():
     return c
 
 
-def _fetch(codes: list, mkt: dict) -> list:
+SJ_SNAP_TTL = 60          # B189：有訂閱逐筆的股票，快照（買賣一檔、漲跌停）一分鐘更新一次就好（省流量）
+_SJ_SNAP: dict = {}
+
+
+def _fetch_sj(codes: list, stream: bool = False, now: Optional[datetime] = None) -> tuple:
+    """B189 永豐：回 (MIS 格式的 items, 永豐抓不到的代號)。沒登入／流量不夠 → (None, codes)
+    stream＝這批要訂閱逐筆（第一層、盤前）；第二層只用快照"""
+    import sj_client as SJ
+    api = SJ.get()
+    if api is None or not codes:
+        return None, list(codes)
+    now = now or datetime.now(TW)
+    pre = now.hour * 60 + now.minute < 9 * 60
+    subs = SJ.subscribe_ticks(codes, api) if stream else set()
+    tk = SJ.tick_state([c for c in codes if c in subs])
+    t = time.time()
+    need = [c for c in codes if c not in subs or c not in _SJ_SNAP or t - _SJ_SNAP[c][0] >= SJ_SNAP_TTL]
+    if need:
+        for c, q in SJ.snapshots(need, api).items():
+            _SJ_SNAP[c] = (t, q)
+    items, miss = [], []
+    for c in codes:
+        sq = _SJ_SNAP.get(c)
+        if not sq or (c not in subs and t - sq[0] > 5):
+            miss.append(c)
+            continue
+        q, k, tk_c = sq[1], SJ.contract(api, c), tk.get(c)
+        it = {"c": c, "n": getattr(k, "name", "") or "", "y": getattr(k, "reference", None) or q["ref"],
+              "u": getattr(k, "limit_up", None), "w": getattr(k, "limit_down", None),
+              "b": q["bid"] or "-", "a": q["ask"] or "-", "g": q["bidv"] or 0, "f": q["askv"] or 0, "src": "sj"}
+        if pre:                                                       # 盤前：只有試撮價（simtrade），沒有成交
+            sim = (tk_c or {}).get("sim")
+            it.update(z="-", v=0, tv=0, b="-", a="-", g=0, f=0, sjz=sim, sjt=(tk_c or {}).get("sim_t"))   # 盤前快照的買賣價是昨天的，不能當試撮價
+        elif tk_c and tk_c["n"]:
+            it.update(z=tk_c["price"], v=tk_c["vol"], tv=tk_c["tv"], o=tk_c["open"], h=tk_c["high"], l=tk_c["low"],
+                      _sj={x: tk_c[x] for x in ("out", "in", "bout", "bin", "unk", "auc")})
+        else:
+            it.update(z=q["price"] if q["price"] else "-", v=q["vol"] or 0, tv=q["tv"] or 0, o=q["open"], h=q["high"], l=q["low"])
+        items.append(it)
+    SJ.mark("tape", "永豐" if not miss else f"永豐＋MIS {len(miss)} 檔", note=f"訂閱 {len(subs)} 檔")
+    return items, miss
+
+
+def _fetch(codes: list, mkt: dict, stream: bool = False) -> list:
+    """B189：永豐先（逐筆外盤／內盤），抓不到的走 MIS（下面原本的做法＝備用）"""
+    try:
+        items, miss = _fetch_sj(codes, stream)
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[tape] 永豐：{type(e).__name__}: {e}")
+        items, miss = None, list(codes)
+    if items is None:
+        return _fetch_mis(codes, mkt)
+    if miss:
+        items += _fetch_mis(miss, mkt)
+    _perf_add("sj", len(items) - len(miss) if miss else len(items))
+    return items
+
+
+def _fetch_mis(codes: list, mkt: dict) -> list:
     """MIS 批次（每批最多 50），跟網站其他功能共用 warrant/mis_proxy 的送出間隔（每 0.5 秒一個）。
     B154：幾批同時送（優先拿名額，權證掃描先讓），一輪從 20 秒以上縮回幾秒內"""
     from concurrent.futures import ThreadPoolExecutor
@@ -667,7 +737,7 @@ def tick(now: Optional[datetime] = None, fetch_fn=None, watch_fn=None, send_fn=N
             return {"close": _STATE["closed"]}
         if m >= POLL_END:
             return {"skip": "收盤集合競價"}
-        items = (fetch_fn or _fetch)(_STATE["watch"], _STATE["mkt"])
+        items = fetch_fn(_STATE["watch"], _STATE["mkt"]) if fetch_fn else _fetch(_STATE["watch"], _STATE["mkt"], stream=True)
         t1 = time.time()
         _ingest(items, m)
         _STATE["n_items"] = len(items)

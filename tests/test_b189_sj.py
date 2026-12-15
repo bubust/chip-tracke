@@ -128,3 +128,71 @@ def test_live_taiex_sj_first(monkeypatch):
                                                             "low": 26990.0, "ts": int(now) - 5, "src": "永豐"} if sym == "TWII" else None)
     x = D.live_taiex()
     assert x["c"] == 27000.5 and x["y"] == 27101.0 and x["h"] == 27150.0 and len(x["time"]) == 8
+
+
+# ── 逐筆累計（盤中掛單、盤前試撮）──
+from datetime import datetime as _dt  # noqa: E402
+
+
+def _tk(code, hms, px, vol, tt, sim=False, tot=0, day="2026-12-16"):
+    return NS(code=code, datetime=_dt.strptime(f"{day} {hms}", "%Y-%m-%d %H:%M:%S"), close=px, volume=vol, tick_type=tt,
+              simtrade=sim, intraday_odd=False, total_volume=tot)
+
+
+def test_on_tick_excludes_auctions_and_after_hours():
+    SJ._reset_for_tests()
+    feed = [_tk("2330", "08:45:10", 2010.0, 0, 0, sim=True, tot=300), _tk("2330", "08:59:50", 2020.0, 0, 0, sim=True, tot=900),
+            _tk("2330", "09:00:02", 2000.0, 5673, 2, tot=5673),          # 開盤集合競價（永豐標內盤）
+            _tk("2330", "09:00:05", 2005.0, 10, 1, tot=5683),            # 外盤
+            _tk("2330", "09:01:00", 2000.0, 2, 2, tot=5685),             # 內盤（小）
+            _tk("2330", "09:02:00", 2000.0, 1600, 2, tot=7285),          # 內盤大單（2000×1600×1000 ≥ 300 萬）
+            _tk("2330", "09:03:00", 2001.0, 3, 0, tot=7288),             # 分不出來
+            _tk("2330", "13:30:00", 1995.0, 900, 2, tot=8188),           # 收盤集合競價
+            _tk("2330", "14:30:00", 1995.0, 31, 2, tot=8219)]            # 盤後定價
+    for t in feed:
+        SJ.on_tick(t)                                                    # 一個參數
+    SJ.on_tick("exchange", _tk("2330", "09:04:00", 2002.0, 1, 1, tot=8220))   # 兩個參數也可以（版本不同）
+    with SJ._TLOCK:
+        s = dict(SJ._TK["2330"])
+    assert (s["sim"], s["sim_t"], s["sim_vol"]) == (2020.0, "08:59:50", 900)
+    assert (s["auc"], s["out"], s["in"], s["bin"], s["bout"], s["unk"], s["post"]) == (5673, 11, 1602, 1602, 10, 3, 931)   # 大單＝單筆 ≥ 300 萬：台積電 2 張就算
+    assert s["close_px"] == 1995.0 and s["high"] == 2005.0 and s["open"] == 2000.0 and s["price"] == 2002.0
+    SJ._reset_for_tests()
+
+
+def test_classify_uses_sj_counters():
+    import tape_live as TL
+    prev = {"v": 100, "price": 10.0, "bid": 9.9, "ask": 10.0, "side": 0, "sj": {"out": 50, "in": 30, "bout": 0, "bin": 0, "unk": 0, "auc": 20}}
+    cur = {"v": 140, "price": 9.9, "tv": 5, "sj": {"out": 80, "in": 35, "bout": 10, "bin": 0, "unk": 5, "auc": 20}}
+    c = TL.classify(prev, cur)
+    assert (c["buy"], c["sell"], c["bbuy"], c["bsell"], c["unk"], c["side"]) == (30, 5, 10, 0, 5, 1)   # 價格往下但其實外盤多：照交易所標的
+    assert TL.classify({**prev, "sj": None}, cur)["buy"] == 0                                        # 剛換成永豐：先當基準
+    back = {**cur, "sj": {k: 0 for k in cur["sj"]}}
+    assert TL.classify(prev, back)["buy"] == 0                                                       # 累計歸零（重新登入）→ 跳過
+
+
+def test_fetch_sj_items(monkeypatch):
+    import tape_live as TL
+    now = time.time()
+    api = FakeApi({"2330": _snap("2330", 2005.0, -45.0, now - 1)})
+    api.Contracts.Stocks["2330"].reference, api.Contracts.Stocks["2330"].limit_up, api.Contracts.Stocks["2330"].limit_down = 2050.0, 2255.0, 1845.0
+    api.Contracts.Stocks["2330"].name = "台積電"
+    api.subscribe = lambda k, quote_type=None: None
+    api.set_on_tick_stk_v1_callback = lambda cb: None
+    _login(monkeypatch, api)
+    TL._SJ_SNAP.clear()
+    for t in (_tk("2330", "09:00:02", 2000.0, 5673, 2, tot=5673, day=time.strftime("%Y-%m-%d", time.gmtime(now + LOCAL))),
+              _tk("2330", "09:00:05", 2005.0, 10, 1, tot=5683, day=time.strftime("%Y-%m-%d", time.gmtime(now + LOCAL)))):
+        SJ.on_tick(t)
+    open_t = SJ.datetime.now(SJ.TW).replace(hour=9, minute=30)
+    items, miss = TL._fetch_sj(["2330", "9999"], stream=True, now=open_t)
+    assert miss == ["9999"] and len(items) == 1
+    it = items[0]
+    assert it["z"] == 2005.0 and it["v"] == 5683 and it["_sj"]["out"] == 10 and it["_sj"]["auc"] == 5673 and it["u"] == 2255.0
+    q = TL.parse_item(it)
+    assert q["price"] == 2005.0 and q["bid"] == 2004.0 and q["ask"] == 2006.0 and q["sj"]["out"] == 10 and q["y"] == 2050.0
+    pre = TL._fetch_sj(["2330"], stream=True, now=open_t.replace(hour=8, minute=50))[0][0]
+    assert pre["z"] == "-" and pre["b"] == "-" and pre["sjz"] is None                               # 盤前：沒有試撮價就不猜
+    import preopen_live as PL
+    assert PL.trial_price({**pre, "sjz": 2020.0}) == (2020.0, "永豐試撮")
+    SJ._reset_for_tests()

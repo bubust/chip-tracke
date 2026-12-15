@@ -25,7 +25,8 @@ SUB_MAX = 190                       # 即時訂閱最多幾檔（永豐每個連
 SRC = "永豐"
 
 _ST = {"api": None, "state": "off", "err": None, "login_at": None, "next_try": 0.0, "fails": 0, "thread": None,
-       "usage": None, "usage_t": 0.0, "quota_day": None, "last": {}, "subs": set(), "login_sec": None}
+       "usage": None, "usage_t": 0.0, "quota_day": None, "last": {}, "subs": set(), "login_sec": None, "login_day": None}
+RELOGIN_HM = 8 * 60 + 5             # 每天 08:05 以後重新登入一次：商品資料（參考價、漲跌停）是登入時抓的，隔天要換新的
 _LOCK = threading.Lock()
 
 
@@ -57,8 +58,13 @@ def mark(feed: str, src: str, ok: bool = True, note: str = "") -> None:
     _ST["last"][feed] = {"src": src, "ok": ok, "at": datetime.now(TW).strftime("%m/%d %H:%M:%S"), "note": note[:120]}
 
 
-def _login_worker(api_factory=None) -> None:
+def _login_worker(api_factory=None, old=None) -> None:
     t0 = time.time()
+    if old is not None:                                               # 每天換新：先登出舊的（連線數有上限）
+        try:
+            old.logout()
+        except Exception:     # noqa: BLE001
+            pass
     try:
         if api_factory is None:
             import shioaji as sj
@@ -76,7 +82,8 @@ def _login_worker(api_factory=None) -> None:
             pass
         with _LOCK:
             _ST.update(api=api, state="ok", err=None, login_at=datetime.now(TW).strftime("%m/%d %H:%M:%S"), fails=0,
-                       login_sec=round(time.time() - t0, 1), subs=set())
+                       login_sec=round(time.time() - t0, 1), subs=set(), login_day=datetime.now(TW).strftime("%Y%m%d"))
+            _SUB.update(day=None, codes=set(), cb=False)
         log.info(f"[sj] 永豐登入成功（{time.time() - t0:.1f} 秒）")
     except Exception as e:     # noqa: BLE001
         with _LOCK:
@@ -92,18 +99,20 @@ def _on_down(*a) -> None:
     log.warning("[sj] 永豐 session down，1 分鐘後重新登入")
     with _LOCK:
         _ST.update(api=None, state="down", err="session down", next_try=time.time() + 60, subs=set())
+        _SUB.update(day=None, codes=set(), cb=False)
 
 
-def start(api_factory=None) -> None:
-    """背景登入（已經在登入、還在等重試時間就不動）"""
+def start(api_factory=None, relogin: bool = False) -> None:
+    """背景登入（已經在登入、還在等重試時間就不動）；relogin＝把現在的登出、重新登入"""
     if not enabled():
         _ST["state"] = "off"
         return
     with _LOCK:
-        if _ST["api"] is not None or _ST["thread"] is not None or time.time() < _ST["next_try"]:
+        if _ST["thread"] is not None or time.time() < _ST["next_try"] or (_ST["api"] is not None and not relogin):
             return
-        _ST["state"] = "login"
-        th = threading.Thread(target=_login_worker, args=(api_factory,), name="sj-login", daemon=True)
+        old = _ST["api"] if relogin else None
+        _ST.update(api=None, state="login")
+        th = threading.Thread(target=_login_worker, args=(api_factory, old), name="sj-login", daemon=True)
         _ST["thread"] = th
     th.start()
 
@@ -139,6 +148,10 @@ def get():
     api = _ST["api"]
     if api is None:
         start()
+        return None
+    now = datetime.now(TW)
+    if _ST["login_day"] != now.strftime("%Y%m%d") and now.hour * 60 + now.minute >= RELOGIN_HM:
+        start(relogin=True)                                           # 每天一次換新的商品資料；換好之前走備用
         return None
     return api if _quota_ok(api) else None
 
@@ -235,6 +248,116 @@ def quote(sym: str, api=None) -> Optional[dict]:
             "vol": s["vol"], "ts": int(s["ts"]), "src": SRC}
 
 
+# ── 逐筆成交即時訂閱（盤中掛單、盤前試撮）────────────────────────────────
+# 永豐每一筆成交都標外盤（1）／內盤（2）。累計時扣掉：開盤集合競價那一筆（09:00 第一筆）、13:25 以後（收盤集合競價、盤後定價 14:30）、
+# 試撮（simtrade，另外記最新試撮價給盤前用）、零股。回呼在永豐自己的執行緒跑 → 只動 _TK（自己的鎖），網站每 6 秒來拿
+BIG_NTD = 3_000_000                 # 大單：單筆 ≥ 300 萬（跟 tape_live 一樣）
+_TK: dict = {}
+_TLOCK = threading.Lock()
+_SUB = {"day": None, "codes": set(), "cb": False}
+
+
+def _new_tk(day: str) -> dict:
+    return {"day": day, "n": 0, "price": None, "t": None, "vol": 0, "tv": 0, "high": None, "low": None, "open": None,
+            "out": 0, "in": 0, "bout": 0, "bin": 0, "unk": 0, "auc": 0, "post": 0, "close_px": None,
+            "sim": None, "sim_t": None, "sim_vol": None, "sim_n": 0}
+
+
+def on_tick(*a) -> None:
+    """永豐 TickSTKv1 回呼（參數個數各版本不同 → 取最後一個）"""
+    t = a[-1] if a else None
+    try:
+        if getattr(t, "intraday_odd", False):
+            return
+        code, dt = str(t.code), t.datetime
+        px, vol = float(t.close), int(t.volume)
+        tt, sim = int(getattr(t, "tick_type", 0) or 0), bool(getattr(t, "simtrade", False))
+        tot = int(getattr(t, "total_volume", 0) or 0)
+    except Exception:     # noqa: BLE001
+        return
+    day, hm = dt.strftime("%Y%m%d"), dt.hour * 60 + dt.minute
+    with _TLOCK:
+        s = _TK.get(code)
+        if s is None or s["day"] != day:
+            s = _TK[code] = _new_tk(day)
+        if sim:
+            s.update(sim=px, sim_t=dt.strftime("%H:%M:%S"), sim_vol=tot or vol, sim_n=s["sim_n"] + 1)
+            return
+        first = s["n"] == 0
+        s["n"] += 1
+        s["price"], s["t"], s["tv"] = px, dt.strftime("%H:%M:%S"), vol
+        s["vol"] = tot if tot else s["vol"] + vol
+        if hm >= 13 * 60 + 25:                                        # 收盤集合競價、盤後定價：不算外盤／內盤
+            s["post"] += vol
+            if hm < 14 * 60:
+                s["close_px"] = px
+            return
+        s["open"] = s["open"] if s["open"] is not None else px
+        s["high"] = px if s["high"] is None else max(s["high"], px)
+        s["low"] = px if s["low"] is None else min(s["low"], px)
+        if first and hm == 9 * 60:                                    # 開盤集合競價那一筆（2330 12/15：5,673 張被標成內盤）
+            s["auc"] += vol
+            return
+        big = px * vol * 1000 >= BIG_NTD
+        if tt == 1:
+            s["out"] += vol
+            s["bout"] += vol if big else 0
+        elif tt == 2:
+            s["in"] += vol
+            s["bin"] += vol if big else 0
+        else:
+            s["unk"] += vol
+
+
+def subscribe_ticks(codes: list, api=None) -> set:
+    """訂閱這些股票的逐筆成交（照順序，最多 SUB_MAX 檔；換日先全部退訂）→ 回現在有訂閱的代號"""
+    api = api or get()
+    if api is None:
+        return set()
+    day = datetime.now(TW).strftime("%Y%m%d")
+    with _LOCK:
+        try:
+            if not _SUB["cb"]:
+                api.set_on_tick_stk_v1_callback(on_tick)
+                _SUB["cb"] = True
+            if _SUB["day"] != day:
+                for c in list(_SUB["codes"]):
+                    try:
+                        api.unsubscribe(contract(api, c), quote_type=_qt())
+                    except Exception:     # noqa: BLE001
+                        pass
+                _SUB.update(day=day, codes=set())
+            for c in codes:
+                if c in _SUB["codes"]:
+                    continue
+                if len(_SUB["codes"]) >= SUB_MAX:
+                    break
+                k = contract(api, c)
+                if k is None:
+                    continue
+                api.subscribe(k, quote_type=_qt())
+                _SUB["codes"].add(c)
+        except Exception as e:     # noqa: BLE001
+            log.warning(f"[sj] 訂閱：{type(e).__name__}: {str(e)[:150]}")
+        _ST["subs"] = set(_SUB["codes"])
+        return set(_SUB["codes"])
+
+
+def _qt():
+    try:
+        import shioaji as sj
+        return sj.constant.QuoteType.Tick
+    except Exception:     # noqa: BLE001
+        return "tick"
+
+
+def tick_state(codes: list) -> dict:
+    """{代號: 今天累計（外盤、內盤、大單、開盤集合競價、最新試撮價…）} 的複本"""
+    day = datetime.now(TW).strftime("%Y%m%d")
+    with _TLOCK:
+        return {c: dict(_TK[c]) for c in codes if c in _TK and _TK[c]["day"] == day}
+
+
 def status() -> dict:
     """給 /api/sj/status：連線狀態、流量、各功能這次用哪個來源（不含金鑰）"""
     rss = None
@@ -252,4 +375,7 @@ def status() -> dict:
 def _reset_for_tests() -> None:
     with _LOCK:
         _ST.update(api=None, state="off", err=None, login_at=None, next_try=0.0, fails=0, thread=None, usage=None, usage_t=0.0,
-                   quota_day=None, last={}, subs=set(), login_sec=None)
+                   quota_day=None, last={}, subs=set(), login_sec=None, login_day=None)
+        _SUB.update(day=None, codes=set(), cb=False)
+    with _TLOCK:
+        _TK.clear()
