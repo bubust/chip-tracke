@@ -43,3 +43,23 @@ def test_pierce_then_back_below():
     """刺破底線又跌回下面：照 B187 的「已跌破多方大牆，往 T2」"""
     fr = _frame(35850)
     assert "已跌破 c-3 36,180 跟多方大牆 35,933 到 35,783" in fr["status"] and "B-B 有機會" not in fr["status"]
+
+
+def test_back_below_wall_keeps_view_until_new_low():
+    """12/15 23:48 跌回 35,904（她的成本 35,933 下面）：多單先保本，但 35,783 不破、B-B 終點的看法還在（不要在 35,933 上下來回翻）"""
+    sub = SC.bb_sub_points(PN, 42587, 1, flat=True)
+    sub["five"] = SC.bbc_five(PN, 42587, 1, 35904, REL, strict=True)
+    sub["reb5"] = 36338.0                                             # 35,783 之後彈到 36,338（站回過 35,933）
+    fr = SW.bb_frame(T12, 35904, 37694, sub=sub, mother=17015.0, ma5=36913.0)
+    assert "回到多方大牆 35,933 下面（她的多單成本）：多單先保本" in fr["status"] and "35,783 不破" in fr["status"]
+    c = SW.bb_card(fr, 35904)
+    assert c["plays"][0]["tag"] == "卡位 B-C" and "先保本" in c["plays"][0]["t"]
+    assert c["tiles"]["down"]["price"] == 35783 and c["tiles"]["down"]["name"] == "B-B 終點候選"
+    v = SW.bb_tfs(fr, 35904, {"15m": _p([(36446, H), (36013, L), (36368, H), (35783, L), (36338, H), (35880, L)])})
+    assert "反彈先看 B-c-1 36,523" in v["15m"]["plays"][0]["t"] and v["15m"]["tiles"]["stop"]["price"] == 35783
+
+
+def test_frame_15m_targets_bc1():
+    fr = _frame(36226)
+    v = SW.bb_tfs(fr, 36226, {"15m": _p([(36446, H), (36013, L), (36368, H), (35783, L), (36338, H)])})
+    assert "日線 B-B 有機會在 35,783 走完，反彈先看 B-c-1" in v["15m"]["plays"][0]["t"] and "37,538" not in v["15m"]["plays"][0]["t"]
