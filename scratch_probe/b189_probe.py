@@ -13,12 +13,14 @@ out["status_login"] = SJ.status()
 api = SJ.get()
 if api:
     try:
-        out["idx_tse"] = [(c.code, c.name) for c in list(api.Contracts.Indexs.TSE)[:8]]
-        out["idx_otc"] = [(c.code, c.name) for c in list(api.Contracts.Indexs.OTC)[:5]]
+        tse = list(api.Contracts.Indexs.TSE); otc = list(api.Contracts.Indexs.OTC)
+        out["idx_n"] = [len(tse), len(otc)]
+        out["idx_tse"] = [(c.code, c.name, getattr(c, "symbol", None)) for c in tse if "加權" in c.name or "發行量" in c.name or c.code.isdigit() or "TAIEX" in c.code][:20]
+        out["idx_otc"] = [(c.code, c.name, getattr(c, "symbol", None)) for c in otc if "櫃買指數" in c.name or "櫃檯" in c.name or c.code.isdigit()][:20]
     except Exception as e:
         out["idx_err"] = repr(e)
     out["picked"] = {k: str(getattr(SJ.contract(api, k), "code", None)) for k in ("TX", "TWII", "OTC", "2330")}
-for i in range(3):
+for i in range(1):
     row = {"t": time.strftime("%H:%M:%S", time.gmtime(time.time() + 28800))}
     if api:
         sn = SJ.snapshots(["TX", "TWII", "OTC", "2330"], api)
