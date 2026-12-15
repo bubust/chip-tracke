@@ -1024,6 +1024,19 @@ async def lifespan(app: FastAPI):
         _lg5.getLogger("apscheduler.scheduler").setLevel(_lg5.ERROR)             # 上一次還沒跑完被跳過也不用記
         _pos_watch.add_job(_tape_tick, "cron", day_of_week="mon-fri", hour="9-13", second="*/6",
                            id="tape_live_tick", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=5)
+        # B189 永豐暖機：08:10 登入（每天換新商品資料）、08:28／08:55 先訂閱前 100 檔逐筆
+        def _sj_warm(sub):
+            try:
+                import tape_live as _tl
+                _tl.sj_warmup(sub)
+            except Exception as _swe:
+                import logging as _lg7
+                _lg7.getLogger(__name__).warning(f"[sj] 暖機：{_swe}")
+        _pos_watch.add_job(lambda: _sj_warm(False), "cron", day_of_week="mon-fri", hour=8, minute=10,
+                           id="sj_warm_login", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=300)
+        for _swm in (28, 55):
+            _pos_watch.add_job(lambda: _sj_warm(True), "cron", day_of_week="mon-fri", hour=8, minute=_swm,
+                               id=f"sj_warm_sub{_swm}", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=120)
         # 🌅 盤前試撮（PLAN-B152）：08:30～08:59:50 每 10 秒抓 MIS 試撮價、09:00:20～09:01:50 記開盤價，13:36 記收盤（輕量，不用 jobs.heavy）
         def _preopen_tick():
             try:
@@ -1231,7 +1244,18 @@ async def lifespan(app: FastAPI):
         threading.Thread(target=_startup_catchup, daemon=True, name="startup-catchup").start()
     except Exception as _cu_e:
         import logging; logging.getLogger(__name__).warning(f"[catchup] {_cu_e}")
+    try:                                                              # B189：永豐連線（背景登入，失敗就走原本的來源）
+        import sj_client as _sj
+        _sj.start()
+    except Exception as _sj_e:
+        import logging; logging.getLogger(__name__).warning(f"[sj] {_sj_e}")
     yield
+    try:
+        import sj_client as _sj
+        if _sj._ST.get("api") is not None:
+            _sj._ST["api"].logout()
+    except Exception:
+        pass
     stop_warrant_scheduler()
     if _scan_sched:
         try:
@@ -1663,6 +1687,13 @@ def api_watchlist_debug():
         "supabase": sb_rows,
         "price_daily_cached": [dict(r) for r in cached_stocks[:50]],
     }
+
+@app.get("/api/sj/status")
+def sj_status():
+    """B189 永豐連線狀態：有沒有登入、今天流量、每個功能這次用哪個來源（不含金鑰）"""
+    import sj_client as _sj
+    return _sj.status()
+
 
 @app.get("/api/server/time")
 def api_server_time():

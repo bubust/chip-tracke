@@ -71,3 +71,7 @@ chip_data/scan_timestamp.txt
 # B184 Kronos 回測資料（GitHub Actions 抓，research/kronos/fetch_tx.py 可重抓）
 research/kronos/data/
 research/force/data/
+
+# B189 永豐 Shioaji 的紀錄檔
+chip_data/shioaji.log
+shioaji.log

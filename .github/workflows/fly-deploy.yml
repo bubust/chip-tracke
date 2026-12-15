@@ -20,10 +20,14 @@ jobs:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
+          SHIOAJI_API_KEY: ${{ secrets.SHIOAJI_API_KEY }}
+          SHIOAJI_SECRET_KEY: ${{ secrets.SHIOAJI_SECRET_KEY }}
         run: |
           set --
           if [ -n "$ADMIN_PASSWORD" ]; then set -- "$@" "ADMIN_PASSWORD=$ADMIN_PASSWORD"; fi
           if [ -n "$FINMIND_TOKEN" ]; then set -- "$@" "FINMIND_TOKEN=$FINMIND_TOKEN"; fi
+          if [ -n "$SHIOAJI_API_KEY" ]; then set -- "$@" "SHIOAJI_API_KEY=$SHIOAJI_API_KEY"; fi
+          if [ -n "$SHIOAJI_SECRET_KEY" ]; then set -- "$@" "SHIOAJI_SECRET_KEY=$SHIOAJI_SECRET_KEY"; fi
           if [ $# -gt 0 ]; then flyctl secrets set "$@" --stage; else echo "no secrets to sync"; fi
 
       - name: Deploy

@@ -398,6 +398,34 @@ def is_tw_session(now: Optional[datetime] = None) -> bool:
 
 
 def live_taiex() -> Optional[dict]:
+    """加權即時：證交所 MIS（官方）先；抓不到或超過 3 分鐘沒更新才用永豐（B189 用戶：官方能處理的就別改）"""
+    m = _mis_taiex()
+    if m and _age_ok(m):
+        return m
+    try:
+        import sj_client as SJ
+        q = SJ.quote("TWII")
+        if q and abs(time.time() - q["ts"]) <= 180:
+            t = datetime.fromtimestamp(q["ts"], TW)
+            mark("sj", True)
+            SJ.mark("taiex_day", "永豐", note="證交所 MIS 抓不到或沒更新")
+            return {"date": t.strftime("%Y-%m-%d"), "o": q["open"] or q["price"], "h": q["high"] or q["price"], "l": q["low"] or q["price"],
+                    "c": q["price"], "y": q["ref"], "time": t.strftime("%H:%M:%S"), "src": "永豐"}
+    except Exception as e:     # noqa: BLE001
+        log.info(f"[wave] 永豐加權：{e}")
+    return m
+
+
+def _age_ok(m: dict) -> bool:
+    try:
+        hh, mm, ss = (int(x) for x in str(m.get("time") or "").split(":"))
+        n = tw_now()
+        return abs((n - n.replace(hour=hh, minute=mm, second=ss, microsecond=0)).total_seconds()) <= 180
+    except Exception:     # noqa: BLE001
+        return False
+
+
+def _mis_taiex() -> Optional[dict]:
     try:
         base = "https://mis.twse.com.tw"
         with httpx.Client(timeout=8, verify=False, follow_redirects=True, headers={**UA, "Accept-Language": "zh-TW"}) as c:
@@ -410,7 +438,7 @@ def live_taiex() -> Optional[dict]:
         f = lambda k: float(it.get(k)) if it.get(k) not in (None, "-", "") else z
         mark("mis", True)
         return {"date": f"{d[:4]}-{d[4:6]}-{d[6:]}", "o": f("o"), "h": f("h"), "l": f("l"), "c": z,
-                "y": f("y"), "time": it.get("t") or ""}
+                "y": f("y"), "time": it.get("t") or "", "src": "證交所 MIS"}
     except Exception as e:     # noqa: BLE001
         mark("mis", False, repr(e))
         return None
