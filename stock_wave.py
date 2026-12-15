@@ -1233,9 +1233,10 @@ def _bend_plan(tf: str, price: float, fv: dict, H2: float, ps: Optional[list] = 
     bd = fv["bend"]
     L, h60, bb, d5 = bd["L"], bd["h60"], bd["bb382"], fv.get("d5")
     below = price < H2
+    nxt = lambda *vs: min((v for v in vs if v and v > price), default=bb)   # noqa: E731  出場要在現價上面（已經過的關卡跳下一個）
     if tf == "15m":
         E = (H2, "進場", "站回才進（她的進場點）")
-        X = (h60 or bb, "出場", "先減碼")
+        X = (nxt(h60, d5, bb), "出場", "先減碼")
         t = (f"等站回 {f(H2)} 再進多（不在低點接）" if below else f"站回 {f(H2)} 就進多") + f"｜停損 {f(L)} 下" + ("" if below else f"（跌回 {f(H2)} 先保本）") + f"｜出 {f(X[0])} 先減碼"
         return {"tag": "短線進場", "t": t, "E": E, "S": (L, "停損", "跌破就出"), "X": X}
     if tf == "30m":
@@ -1249,7 +1250,8 @@ def _bend_plan(tf: str, price: float, fv: dict, H2: float, ps: Optional[list] = 
         else:
             E = (H2, "進場", "回踩不破再轉強，加碼")
             t = f"回踩 {f(H2)} 不破、再轉強加碼"
-        X = (d5 or h60, "出場", "日線 5T" if d5 else "先減碼")
+        x30 = next((v for v in (d5, h60, bb) if v and v > price), bb)     # 30 分先看日線 5T
+        X = (x30, "出場", "日線 5T" if x30 == d5 else "先減碼")
         return {"tag": "確認加碼", "t": t + f"｜停損 {f(L)} 下｜出 {f(X[0])}", "E": E, "S": (L, "停損", "跌破就出"), "X": X}
     if tf == "60m":
         S = (H2, "停損", "跌回就出")

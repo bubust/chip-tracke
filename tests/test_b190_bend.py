@@ -79,3 +79,11 @@ def test_each_timeframe_has_its_own_job():
         assert (v[tf]["plays"][0]["tag"], v[tf]["plays"][0]["t"]) == (tag, t), tf
         assert v[tf]["tiles"]["lab"] == {"up": "出場", "down": "停損", "stop": "進場"} and "37,538" not in v[tf]["plays"][0]["t"]
     assert len({v[tf]["plays"][0]["t"] for tf in want}) == 4          # 每個週期不一樣
+
+
+def test_exit_always_above_price():
+    """正式站 12/16 00:20：新低 35,730、60 分 0.382 只有 36,004，現價 36,111 已經過了 → 15 分出場跳下一關（日線 5T），不能比現價低"""
+    fr = _frame(36111)
+    fr["sub"]["five"]["bend"]["h60"] = 36004.28
+    v = SW.bb_tfs(fr, 36111, {"15m": _p([(36446, H), (36013, L), (36368, H), (35783, L), (36338, H)])})
+    assert v["15m"]["tiles"]["up"]["price"] == 36913 and "出 36,913 先減碼" in v["15m"]["plays"][0]["t"]
