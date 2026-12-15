@@ -358,72 +358,90 @@ QUOTE_STALE = 180     # B155：報價成交時間超過幾秒＝當它卡住
 
 
 def fresh_quote(sym: str, get=None, now: Optional[float] = None, post=None) -> Optional[dict]:
-    """B155：鉅亨即時報價有時會卡住（12/4 09:45 起一直回同一個價、同一個時間，K 線卻正常）。
-    B156：台指期先用期交所 MIS（官方），3 分鐘內有成交就用；不行再走鉅亨報價 → 鉅亨 5 分 K。
-    成交時間在 3 分鐘內 → 用報價；否則加權改用證交所 MIS、台指期改用鉅亨 5 分 K 最後一根的收盤（基準 ref 照用報價的）。
+    """即時價（3 分鐘內有成交才算新的）。B189 用戶 12/15「期交所資料可以處理的就別改，不穩定的才用永豐」：
+    台指期：期交所 MIS（官方）→ 永豐 → 鉅亨報價；加權：證交所 MIS（官方）→ 永豐 → 鉅亨報價。
+    都不新：用最新的那個並標卡住（stale_quote）；最後還有鉅亨 5 分 K（B155：鉅亨報價會卡住）。
     回 {price, ref, ts, src, stale_quote}；全部抓不到回 None"""
     now = now or time.time()
-    sq = None
-    if get is None and post is None:                                  # B189：永豐先（沒登入／流量不夠／舊了 → 往下走原本的）
+    fresh = lambda x: bool(x and x.get("price") and x.get("ts") and -60 <= now - x["ts"] <= QUOTE_STALE)   # noqa: E731
+    cands = []
+    off = None                                                        # ① 官方
+    if sym == "TX" and (get is None or post is not None):
+        try:
+            off = fetch_taifex_quote(now, post)
+            if off:
+                off = {**off, "src": "期交所 MIS"}
+        except Exception as e:     # noqa: BLE001
+            log.info(f"[wave] 期交所 MIS：{e}")
+    elif sym == "TWII" and get is None:
+        off = _taiex_quote(now)
+    if off:
+        cands.append(off)
+        if fresh(off):
+            _mark(sym, off["src"])
+            return {**off, "stale_quote": False}
+    sq = None                                                         # ② 永豐（B189）
+    if get is None and post is None and not (off and off.get("src") == "永豐"):
         try:
             import sj_client as SJ
             sq = SJ.quote(sym)
         except Exception as e:     # noqa: BLE001
             log.info(f"[wave] 永豐報價 {sym}：{e}")
-        if sq and -60 <= now - sq["ts"] <= QUOTE_STALE:
-            SJ.mark(f"quote_{sym}", "永豐")
-            return {**sq, "src": "永豐", "stale_quote": False}
-    tq = None
-    if sym == "TX" and (get is None or post is not None):
-        try:
-            tq = fetch_taifex_quote(now, post)
-        except Exception as e:     # noqa: BLE001
-            log.info(f"[wave] 期交所 MIS：{e}")
-        if tq and -60 <= now - tq["ts"] <= QUOTE_STALE:
-            return {**tq, "src": "期交所 MIS", "stale_quote": False}
-    q = None
+        if sq:
+            sq = {**sq, "src": "永豐"}
+            cands.append(sq)
+            if fresh(sq):
+                _mark(sym, "永豐", "官方的沒有新報價")
+                return {**sq, "stale_quote": False}
+    q = None                                                          # ③ 鉅亨報價
     try:
         q = fetch_cnyes_quote(sym, get) if get else fetch_cnyes_quote(sym)
     except Exception as e:     # noqa: BLE001
         log.info(f"[wave] 鉅亨報價 {sym}：{e}")
     if q and q.get("price") and q.get("ts") and -60 <= now - q["ts"] <= QUOTE_STALE:
+        _mark(sym, "鉅亨報價", "官方、永豐都沒有新報價")
         return {**q, "src": "鉅亨報價", "stale_quote": False}
-    alt = None
-    if sym == "TWII" and get is None:
-        lt = D.live_taiex()
-        if lt and lt.get("c") and lt.get("time"):
-            try:
-                hh, mm, ss = (int(x) for x in str(lt["time"]).split(":"))
-                d = datetime.fromtimestamp(now, TW)
-                ts = int(d.replace(hour=hh, minute=mm, second=ss, microsecond=0).timestamp())
-                alt = {"price": float(lt["c"]), "ref": lt.get("y") or (q or {}).get("ref"), "ts": ts, "src": "證交所 MIS"}
-            except Exception:     # noqa: BLE001
-                alt = None
-    if alt is None:
+    if not cands:                                                     # ④ 鉅亨 5 分 K
         try:
             rows = fetch_cnyes(sym, "5", days=1, get=get)
             if rows:
                 ts, o, h, l, c, v = rows[-1]
-                alt = {"price": float(c), "ref": (q or {}).get("ref"), "ts": int(min(ts + 300, now)), "src": "鉅亨 5 分 K"}
+                cands.append({"price": float(c), "ref": (q or {}).get("ref"), "ts": int(min(ts + 300, now)), "src": "鉅亨 5 分 K"})
         except Exception as e:     # noqa: BLE001
             log.info(f"[wave] 鉅亨 5 分 K {sym}：{e}")
-    if tq and (not alt or tq["ts"] > alt["ts"]):
-        alt = {**tq, "src": "期交所 MIS"}
-    if sq and (not alt or sq["ts"] > alt["ts"]):
-        alt = {**sq, "src": "永豐"}
-    try:
-        import sj_client as SJ
-        if SJ.enabled():
-            SJ.mark(f"quote_{sym}", (alt or {}).get("src") or "鉅亨報價", note="永豐沒有新的報價，用備用")
-    except Exception:     # noqa: BLE001
-        pass
+    alt = max((x for x in cands if x.get("price") and x.get("ts")), key=lambda x: x["ts"], default=None)
     if alt and (not q or not q.get("ts") or alt["ts"] > q["ts"]):
         if q and q.get("ts"):
             log.info(f"[wave] {sym} 鉅亨報價卡在 {tw_dt(q['ts']):%H:%M:%S}，改用{alt['src']}")
-        return {**(q or {}), **alt, "stale_quote": True}
+        _mark(sym, alt["src"], "都不是 3 分鐘內的報價")
+        return {**(q or {}), **alt, "ref": alt.get("ref") or (q or {}).get("ref"), "stale_quote": True}
     if q and q.get("price"):
         return {**q, "src": "鉅亨報價", "stale_quote": True}
     return None
+
+
+def _taiex_quote(now: float) -> Optional[dict]:
+    """加權：證交所 MIS（data.live_taiex，抓不到它自己會改用永豐）→ fresh_quote 的格式"""
+    lt = D.live_taiex()
+    if not (lt and lt.get("c") and lt.get("time")):
+        return None
+    try:
+        hh, mm, ss = (int(x) for x in str(lt["time"]).split(":"))
+        d = datetime.fromtimestamp(now, TW)
+        ts = int(d.replace(hour=hh, minute=mm, second=ss, microsecond=0).timestamp())
+    except Exception:     # noqa: BLE001
+        return None
+    return {"price": float(lt["c"]), "ref": lt.get("y"), "high": lt.get("h"), "low": lt.get("l"), "open": lt.get("o"), "ts": ts,
+            "src": lt.get("src") or "證交所 MIS"}
+
+
+def _mark(sym: str, src: str, note: str = "") -> None:
+    try:
+        import sj_client as SJ
+        if SJ.enabled():
+            SJ.mark(f"quote_{sym}", src, note=note)
+    except Exception:     # noqa: BLE001
+        pass
 
 
 # ── 期交所逐筆檔 ─────────────────────────────────────────────────────────────

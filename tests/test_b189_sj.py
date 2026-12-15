@@ -108,26 +108,39 @@ def test_quote_and_quota_guard(monkeypatch):
     SJ._reset_for_tests()
 
 
-def test_fresh_quote_prefers_sj_then_falls_back(monkeypatch):
+def test_fresh_quote_official_first_then_sj(monkeypatch):
+    """B189 用戶：期交所能處理的就別改 → 期交所 → 永豐 → 鉅亨"""
     now = time.time()
-    monkeypatch.setattr(FD, "fetch_taifex_quote", lambda now=None, post=None: {"price": 36270.0, "ref": 35985.0, "ts": int(now) - 2})
+    tq = {"v": {"price": 36270.0, "ref": 35985.0, "ts": int(now) - 2}}
+    monkeypatch.setattr(FD, "fetch_taifex_quote", lambda now=None, post=None: tq["v"])
     monkeypatch.setattr(FD, "fetch_cnyes_quote", lambda sym, get=None: None)
     monkeypatch.setattr(SJ, "quote", lambda sym, api=None: {"price": 36280.0, "ref": 35985.0, "ts": int(now) - 4, "src": "永豐"})
     q = FD.fresh_quote("TX", now=now)
+    assert q["src"] == "期交所 MIS" and q["price"] == 36270.0 and not q["stale_quote"]
+    tq["v"] = {"price": 36000.0, "ref": 35985.0, "ts": int(now) - 900}             # 期交所卡住 → 永豐
+    q = FD.fresh_quote("TX", now=now)
     assert q["src"] == "永豐" and q["price"] == 36280.0 and not q["stale_quote"]
-    monkeypatch.setattr(SJ, "quote", lambda sym, api=None: {"price": 36000.0, "ref": 35985.0, "ts": int(now) - 900, "src": "永豐"})
-    q = FD.fresh_quote("TX", now=now)                   # 永豐的舊了 → 期交所
-    assert q["src"] == "期交所 MIS" and q["price"] == 36270.0
-    monkeypatch.setattr(SJ, "quote", lambda sym, api=None: None)
-    assert FD.fresh_quote("TX", now=now)["src"] == "期交所 MIS"
+    tq["v"] = None                                                                 # 期交所抓不到 → 永豐
+    assert FD.fresh_quote("TX", now=now)["src"] == "永豐"
+    monkeypatch.setattr(SJ, "quote", lambda sym, api=None: {"price": 36100.0, "ref": 35985.0, "ts": int(now) - 600, "src": "永豐"})
+    tq["v"] = {"price": 36000.0, "ref": 35985.0, "ts": int(now) - 900}             # 都舊 → 用比較新的、標卡住
+    q = FD.fresh_quote("TX", now=now)
+    assert q["src"] == "永豐" and q["price"] == 36100.0 and q["stale_quote"]
 
 
-def test_live_taiex_sj_first(monkeypatch):
+def test_live_taiex_mis_first_then_sj(monkeypatch):
     now = time.time()
+    t = SJ.datetime.fromtimestamp(now - 5, SJ.TW).strftime("%H:%M:%S")
+    mis = {"v": {"date": "2026-12-16", "o": 1, "h": 2, "l": 1, "c": 27001.0, "y": 27101.0, "time": t, "src": "證交所 MIS"}}
+    monkeypatch.setattr(D, "_mis_taiex", lambda: mis["v"])
     monkeypatch.setattr(SJ, "quote", lambda sym, api=None: {"price": 27000.5, "ref": 27101.0, "open": 27100.0, "high": 27150.0,
                                                             "low": 26990.0, "ts": int(now) - 5, "src": "永豐"} if sym == "TWII" else None)
+    assert D.live_taiex()["src"] == "證交所 MIS"
+    mis["v"] = None                                                                # 證交所抓不到 → 永豐
     x = D.live_taiex()
-    assert x["c"] == 27000.5 and x["y"] == 27101.0 and x["h"] == 27150.0 and len(x["time"]) == 8
+    assert x["src"] == "永豐" and x["c"] == 27000.5 and x["y"] == 27101.0 and x["h"] == 27150.0 and len(x["time"]) == 8
+    q = FD.fresh_quote("TWII", now=now)
+    assert q["src"] == "永豐" and q["price"] == 27000.5
 
 
 # ── 逐筆累計（盤中掛單、盤前試撮）──
