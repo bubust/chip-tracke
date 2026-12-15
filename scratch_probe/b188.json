@@ -1,0 +1,256 @@
+{
+ "version": "1.8.1",
+ "steps": {
+  "login": {
+   "ok": true,
+   "sec": 8.55,
+   "res": {
+    "n_accounts": 1,
+    "types": [
+     "S"
+    ]
+   }
+  },
+  "usage_start": {
+   "ok": true,
+   "sec": 0.17,
+   "res": "UsageOut(connections=1, bytes=31760221, limit_bytes=524288000, remaining_bytes=492527779)"
+  },
+  "n_contracts": {
+   "ok": true,
+   "sec": 0.08,
+   "res": {
+    "stocks": 2813
+   }
+  },
+  "snapshots": {
+   "ok": true,
+   "sec": 0.19,
+   "res": [
+    {
+     "code": "2330",
+     "ts": 1797345000000000000,
+     "close": 2000.0,
+     "change_rate": -2.43,
+     "total_volume": 32276,
+     "volume_ratio": 1.21,
+     "tick_type": "TickType.Sell",
+     "buy_price": 2000.0,
+     "sell_price": 2005.0
+    },
+    {
+     "code": "TXFL6",
+     "ts": 1797369385175000000,
+     "close": 36280.0,
+     "change_rate": 0.82,
+     "total_volume": 11082,
+     "volume_ratio": 0.46,
+     "tick_type": "TickType.Buy",
+     "buy_price": 36278.0,
+     "sell_price": 36282.0
+    }
+   ]
+  },
+  "ticks_2330": {
+   "ok": true,
+   "sec": 0.31,
+   "res": {
+    "date": "2026-12-15",
+    "n": 7979,
+    "tick_type_counts": {
+     "1": 4596,
+     "2": 3383
+    },
+    "first": [
+     1797325202487062000,
+     2000.0,
+     5673,
+     2
+    ],
+    "last": [
+     1797345000000000000,
+     2000.0,
+     31,
+     2
+    ],
+    "vol_out": 10178,
+    "vol_in": 22098
+   }
+  },
+  "ticks_2330_2024": {
+   "ok": true,
+   "sec": 0.4,
+   "res": {
+    "n": 7234
+   }
+  },
+  "kbars_txf_7d": {
+   "ok": true,
+   "sec": 0.45,
+   "res": {
+    "n": 6665,
+    "first": [
+     1796688000000000000,
+     38700.0
+    ],
+    "last": [
+     1797369420000000000,
+     36280.0
+    ]
+   }
+  },
+  "kbars_2330_2019": {
+   "ok": true,
+   "sec": 0.19,
+   "res": {
+    "n": 798,
+    "first": [
+     1546419660000000000,
+     226.0
+    ],
+    "last": [
+     1546608600000000000,
+     208.0
+    ]
+   }
+  },
+  "kbars_txfR1_2021": {
+   "ok": true,
+   "sec": 0.21,
+   "res": {
+    "n": 1969,
+    "first": [
+     1609749960000000000,
+     14646.0
+    ],
+    "last": [
+     1609891140000000000,
+     15001.0
+    ]
+   }
+  },
+  "scanner_change_pct": {
+   "ok": true,
+   "sec": 0.19,
+   "res": [
+    {
+     "code": "8045",
+     "name": "達運光電        ",
+     "close": 44.0,
+     "rank_value": 10.0,
+     "total_volume": 706
+    },
+    {
+     "code": "5212",
+     "name": "凌網            ",
+     "close": 56.2,
+     "rank_value": 9.98,
+     "total_volume": 974
+    },
+    {
+     "code": "6221",
+     "name": "晉泰            ",
+     "close": 50.1,
+     "rank_value": 9.98,
+     "total_volume": 8636
+    },
+    {
+     "code": "6697",
+     "name": "東捷資訊        ",
+     "close": 63.9,
+     "rank_value": 9.98,
+     "total_volume": 12744
+    },
+    {
+     "code": "6811",
+     "name": "宏碁資訊        ",
+     "close": 276.0,
+     "rank_value": 9.96,
+     "total_volume": 2964
+    }
+   ]
+  },
+  "punish": {
+   "ok": true,
+   "sec": 0.35,
+   "res": {
+    "n": 25,
+    "sample": [
+     "074198",
+     "1799",
+     "3051",
+     "3441",
+     "3529"
+    ]
+   }
+  },
+  "notice": {
+   "ok": true,
+   "sec": 0.17,
+   "res": {
+    "n": 37
+   }
+  },
+  "credit_2330": {
+   "ok": true,
+   "sec": 0.17,
+   "res": [
+    {
+     "update_time": "2026-12-15 13:16:32.768922",
+     "system": "ALL",
+     "stock_id": "2330",
+     "margin_unit": 433,
+     "short_unit": 0,
+     "margin_loan_ratio": 60,
+     "short_margin_ratio": 150
+    }
+   ]
+  },
+  "short_src_2330": {
+   "ok": true,
+   "sec": 0.17,
+   "res": [
+    {
+     "code": "2330",
+     "short_stock_source": 0,
+     "ts": 1797340592000000000
+    }
+   ]
+  },
+  "daily_quotes": {
+   "ok": true,
+   "sec": 0.46,
+   "res": {
+    "n": 1996,
+    "date": "2026-12-15"
+   }
+  },
+  "live_txf_20s": {
+   "ok": true,
+   "sec": 20.0,
+   "res": {
+    "tick": 13,
+    "bidask": 116,
+    "sample": {
+     "dt": "2026-12-15 21:16:34.395000",
+     "close": "36278",
+     "vol": 1,
+     "tick_type": 2,
+     "simtrade": false
+    }
+   }
+  },
+  "usage_end": {
+   "ok": true,
+   "sec": 0.17,
+   "res": "UsageOut(connections=1, bytes=44488505, limit_bytes=524288000, remaining_bytes=479799495)"
+  }
+ },
+ "rss_start": 28.5,
+ "rss_after_login": 120.8,
+ "txf": {
+  "code": "TXFL6",
+  "delivery": "2026-12-16"
+ },
+ "rss_end": 120.8
+}
