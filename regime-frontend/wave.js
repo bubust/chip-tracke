@@ -584,7 +584,7 @@
   // B143 用戶 12/02「想要看到 K 線圖，比較好對照位置」：① 的價位梯旁邊畫這個週期的 K 線，價位梯每一列畫成一條橫線
   // （上方紅、下方綠、改判橘；其他：舊＝橘虛線、新＝紫虛線、新舊都有＝青虛線）；離 K 線太遠的價位釘在上下邊緣標箭頭
   const CK_N = { '15m': 100, '30m': 90, '60m': 80, '1d': 80, '1wk': 60 };
-  const CK_TAG = { '上方': () => C.up, '下方': () => C.down, '改判': () => '#f59e0b' };
+  const CK_TAG = { '上方': () => C.up, '下方': () => C.down, '改判': () => '#f59e0b', '出場': () => C.up, '停損': () => C.down, '進場': () => '#f59e0b' };   // B190 進場／停損／出場
   function ckColor(r) {
     if (r.tag && CK_TAG[r.tag]) return CK_TAG[r.tag]();
     return r.o.length && r.n.length ? '#2dd4bf' : r.o.length ? '#f59e0b' : '#a78bfa';
@@ -776,7 +776,8 @@
     const near = (a, b) => Math.abs(a / b - 1) <= 0.0015;
     const rowsCmp = [];
     const rowAt = p => { let r = rowsCmp.find(x => near(x.p, p)); if (!r) { r = { p, o: [], n: [], tag: '', act: '' }; rowsCmp.push(r); } return r; };
-    [['up', '上方'], ['down', '下方'], ['stop', '改判']].forEach(([k, t]) => {
+    const LB = tl.lab || {};                                            // B190：刺破又站回時三格改叫 進場／停損／出場
+    [['up', LB.up || '上方'], ['down', LB.down || '下方'], ['stop', LB.stop || '改判']].forEach(([k, t]) => {
       const it = tl[k];
       if (!it || num(it.price) == null) return;
       const r = rowAt(+it.price);
@@ -805,7 +806,7 @@
     let keep = rowsCmp.filter(r => r.tag).concat(rowsCmp.filter(r => !r.tag).sort((a, b) => Math.abs(a.p - price) - Math.abs(b.p - price)));
     keep = keep.slice(0, 10).sort((a, b) => b.p - a.p);
     const dist = p => { const d = p - price; return `${d > 0 ? '+' : '−'}${fmt(Math.abs(d), 0)} 點・${(Math.abs(d) / price * 100).toFixed(1)}%`; };
-    const TAGC = { '上方': 'up', '下方': 'dn', '改判': 'st' };
+    const TAGC = { '上方': 'up', '下方': 'dn', '改判': 'st', '出場': 'up', '停損': 'dn', '進場': 'st' };
     let nowDone = false;
     const nowRow = `<tr class="cmp-now"><td colspan="4">▶ 現在 ${fmt(price, 0)}</td></tr>`;
     const slim = window.innerWidth < 720;                              // 手機：兩欄（價位＋距離｜舊／新上下排）
@@ -856,7 +857,7 @@
     const symName = S.sym === 'TX' ? '台指期' : '加權指數';
     const p0 = (V.plays || [])[0];
     const hero = heroHtml({ eyebrow: `${symName}・${T.name}・她的數法 vs 🤖 引擎`, title: m0.title || hc.shape || V.where || '', lead: V.where || '',
-      stats: [['上方', tl.up, 'up'], ['下方', tl.down, 'dn'], ['改判', tl.stop, 'st']],
+      stats: [[(tl.lab || {}).stop || '改判', tl.stop, 'st'], [(tl.lab || {}).down || '下方', tl.down, 'dn'], [(tl.lab || {}).up || '上方', tl.up, 'up']].sort((a, b) => !tl.lab ? ['上方', '下方', '改判'].indexOf(a[0]) - ['上方', '下方', '改判'].indexOf(b[0]) : 0),
       act: p0 ? `<span class="wv-pt ${esc(p0.k)}">${esc(p0.tag)}</span> ${esc(p0.t)}` : '', sig });
     const card = (v, eng) => `<div class="hv-sc${eng ? ' eng' : ''}${v.now ? ' now' : ''}">
         <div class="hv-sct">${esc(v.title)}${v.now ? ' <span class="mm-nowtag">現在</span>' : ''}</div>

@@ -34,8 +34,11 @@ def test_old_version_follows_her_1215_night():
         assert x in txt, x
     assert "做法（她 12/15）：" not in txt
     c = SW.bb_card(fr, 36226)
-    assert [p["tag"] for p in c["plays"]] == ["卡位 B-C", "B-c-1", "B-B 確認", "B-C 三層"]
-    assert round(c["tiles"]["up"]["price"]) == 36523 and c["tiles"]["down"]["price"] == 35933
+    assert [p["tag"] for p in c["plays"]] == ["確認 B-B 終點", "不空", "B-c-1", "B-C 三層"]
+    assert c["plays"][0]["t"] == "收盤站上 5T 36,913 再進（確認 35,783＝B-B 終點）｜停損 35,783 下｜出 39,171～40,217"
+    t = c["tiles"]                                                    # 三格＝進場／停損／出場
+    assert t["lab"] == {"up": "出場", "down": "停損", "stop": "進場"}
+    assert (t["stop"]["price"], t["down"]["price"], round(t["up"]["price"])) == (36913, 35783, 39171)
     assert "日線站回 5T 36,913 之上＝更確認 35,783 是 B-B 終點" in c["flip"]
 
 
@@ -53,15 +56,26 @@ def test_back_below_wall_keeps_view_until_new_low():
     fr = SW.bb_frame(T12, 35904, 37694, sub=sub, mother=17015.0, ma5=36913.0)
     assert "回到多方大牆 35,933 下面（她的多單成本）：多單先保本" in fr["status"] and "35,783 不破" in fr["status"]
     c = SW.bb_card(fr, 35904)
-    assert c["plays"][0]["tag"] == "卡位 B-C" and "先保本" in c["plays"][0]["t"]
-    assert c["tiles"]["down"]["price"] == 35783 and c["tiles"]["down"]["name"] == "B-B 終點候選"
+    assert "多單先保本" in c["plays"][2]["t"] and c["tiles"]["down"]["price"] == 35783
     v = SW.bb_tfs(fr, 35904, {"15m": _p([(36446, H), (36013, L), (36368, H), (35783, L), (36338, H), (35880, L)])})
-    assert "反彈先看 B-c-1 36,523" in v["15m"]["plays"][0]["t"] and v["15m"]["tiles"]["stop"]["price"] == 35783
-    v2 = SW.bb_tfs(fr, 35904, {"15m": _p([(36446, H), (36013, L), (36368, H), (35783, L), (36338, H)])})
-    assert "跌破前低 35,783＝續弱，往 T2 35,617～35,475（跌破 35,783＝刺破失敗）" in v2["15m"]["plays"][1]["t"]
+    assert v["15m"]["plays"][0]["t"] == "等站回 35,933 再進多（不在低點接）｜停損 35,783 下｜出 36,523 先減碼"
+    assert v["15m"]["tiles"]["stop"]["price"] == 35933 and v["15m"]["tiles"]["down"]["price"] == 35783
+    assert "跌破 35,783（刺破失敗）才反手" in v["15m"]["plays"][1]["t"] and "T2 35,617～35,475" in v["15m"]["plays"][1]["t"]
 
 
-def test_frame_15m_targets_bc1():
+def test_each_timeframe_has_its_own_job():
+    """用戶 12/15：「每個週期的看法怎麼會都一樣，說明要怎麼進出場、簡單扼要」——15 分進場、30 分加碼、60 分 B-c-1、週 K 波段，各自的進場／停損／出場"""
     fr = _frame(36226)
-    v = SW.bb_tfs(fr, 36226, {"15m": _p([(36446, H), (36013, L), (36368, H), (35783, L), (36338, H)])})
-    assert "日線 B-B 有機會在 35,783 走完，反彈先看 B-c-1" in v["15m"]["plays"][0]["t"] and "37,538" not in v["15m"]["plays"][0]["t"]
+    piv = {"15m": _p([(36446, H), (36013, L), (36368, H), (35783, L), (36338, H)]),
+           "30m": _p([(37719, H), (36593, L), (37093, H), (35783, L), (36338, H)]),
+           "60m": _p([(37829, H), (36987, L), (37719, H), (35783, L)]),
+           "1wk": _p([(33719, L), (40900, H), (35933, L), (42587, H), (35783, L)])}
+    v = SW.bb_tfs(fr, 36226, piv)
+    want = {"15m": ("短線進場", "站回 35,933 就進多｜停損 35,783 下（跌回 35,933 先保本）｜出 36,523 先減碼"),
+            "30m": ("確認加碼", "站上 36,338（低點後的第一個高點）再加碼｜停損 35,783 下｜出 36,913"),
+            "60m": ("B-c-1 突破", "突破 36,523 再進｜停損：跌回 35,933 下｜出 38,382（B-c-1 完成）"),
+            "1wk": ("波段", "35,783 不破就抱｜站上 39,171 確認 B-C｜出 41,131～41,992、42,587～43,944")}
+    for tf, (tag, t) in want.items():
+        assert (v[tf]["plays"][0]["tag"], v[tf]["plays"][0]["t"]) == (tag, t), tf
+        assert v[tf]["tiles"]["lab"] == {"up": "出場", "down": "停損", "stop": "進場"} and "37,538" not in v[tf]["plays"][0]["t"]
+    assert len({v[tf]["plays"][0]["t"] for tf in want}) == 4          # 每個週期不一樣
