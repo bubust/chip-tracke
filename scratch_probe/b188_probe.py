@@ -13,8 +13,14 @@ def step(name, fn):
         out["steps"][name] = {"ok": True, "sec": round(time.time() - t, 2), "res": r}
     except Exception as e:
         out["steps"][name] = {"ok": False, "sec": round(time.time() - t, 2), "err": f"{type(e).__name__}: {e}"[:400]}
+def _clean(x):
+    if type(x) in (int, float, bool) or x is None: return x
+    if type(x) is str: return x
+    if isinstance(x, dict): return {str(k): _clean(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)): return [_clean(v) for v in x]
+    return str(x)
 def dump():
-    json.dump(out, open("scratch_probe/b188.json", "w"), ensure_ascii=False, indent=1, default=str)
+    json.dump(_clean(out), open("scratch_probe/b188.json", "w"), ensure_ascii=False, indent=1)
 
 out["rss_start"] = rss()
 api = sj.Shioaji(simulation=False)
