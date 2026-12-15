@@ -351,8 +351,9 @@ def bbc_five(piv: list, X: float, s: int = 1, price: Optional[float] = None, rel
         else:
             st = "c3"
     tn = {k: round(c5 + k * (X - c5), 2) for k in R} if c5 is not None else None
+    hc5 = next((float(piv[j]["p"]) for j in range(kc5 - 1, -1, -1) if piv[j]["t"] == tx), None) if kc5 is not None else None   # B188：c-5 新低前一個高點
     return {"a": a, "b": b, "D": D, "c1": c1, "c2": c2, "five": five, "t": t, "gc": gc, "g3": g3,
-            "turn": (turn[0], turn[-1]), "h4": h4, "c5": c5, "tn": tn, "state": st}
+            "turn": (turn[0], turn[-1]), "h4": h4, "c5": c5, "tn": tn, "hc5": hc5, "state": st}
 
 
 def wall618(piv: list, s: int = 1) -> Optional[dict]:
@@ -511,6 +512,7 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
     v＝9：B176 R15 B-b 內部 a-b-c（60 分轉折：X 之後第一個反向轉折＝a、再下一個＝b；B-b-c＝0.618／1 倍 a）。
     v＝10：B185 R15 只低不到 0.3% 不算新低（B-b-a 留在第一個低點）、R16 B-b-c 內部五段（X→最低點整段 0.382／0.5／0.618、c-4 三道關、c-1 轉浪線）。
     v＝11：B187 R17 c-5 破 c-3 新低→X→新低整段 0.382／0.5／0.618、R18 15 分撞牆區（最近兩個反彈高點各回 0.618）、假破底要轉折確認。
+    v＝12：B188 R19 B-C 推動目標帶（c-5 新低＝B-B 終點候選：＋B-A × 0.382／0.5、B-B 回撤 0.786）。
     回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構, bms: 大中小, flats: 擴張平台}"""
     out = []
     bms = []
@@ -741,6 +743,11 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                     if v >= 11 and fv_.get("tn"):                       # B187 R17 c-5 破 c-3 新低 → 整段重算（她 12/15 60 分圖）
                         for k_ in (0.382, 0.5, 0.618):
                             add(fv_["tn"][k_], "R17", f"c-5 新低後整段 {k_:g}")
+                    if v >= 12 and fv_.get("c5") is not None:            # B188 R19 B-C 推動目標帶（她 12/15 晚）：c-5 新低＝B-B 終點候選
+                        lb_, ba_ = float(fv_["c5"]), abs(float(ab_["X"]) - float(ab_["T"]))
+                        for k_ in (0.382, 0.5):
+                            add(lb_ + ab_["d"] * k_ * ba_, "R19", f"B-C＝B-A × {k_:g}（第一層前置檢驗帶）")
+                        add(lb_ + 0.786 * (float(ab_["X"]) - lb_), "R19", "B-B 回撤 0.786（第二層保守滿足）")
             abcs.append(ab_)
     return {"levels": out, "st": st, "alt": alt, "m": m, "bms": bms, "flats": flats, "grps": grps, "abcs": abcs}
 

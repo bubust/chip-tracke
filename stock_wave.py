@@ -1200,6 +1200,27 @@ def _five_now(fv: dict, sb: dict, H2: float, w: dict, price: Optional[float] = N
             "bc": f"連 {f(w[0.382])}～{f(fv['t618'])} 都站上：帶量站穩＝提前結束 B-B 震盪、直接進日線 B-C"}[fv["state"]]
 
 
+def _bend_now(fv: dict, H2: float) -> str:
+    """B188 她 12/15 晚：c-5 刺破多方大牆又站回＝B-B 有機會走完，卡位 B-C；先盯 B-c-1、日線站回 5T 才更確認"""
+    f = _fmt
+    bd = fv["bend"]
+    c1 = "、".join(x for x in (f"突破 60 分 {f(bd['h60'])} 一帶" if bd["h60"] else None,
+                               f"收復日線 5T {f(fv['d5'])}" if fv.get("d5") else None) if x)
+    return (f"B-B 有機會在 {f(bd['L'])} 走完（c-5 刺破多方大牆 {f(H2)} 又站回）：在大牆提前卡位 B-C 反彈、防守拉回 {f(H2)}；"
+            f"先盯 B-c-1——{c1 + '，' if c1 else ''}甚至推到 B-B 回撤 0.382 {f(bd['bb382'])} 完成 B-c-1；"
+            f"日線站回 5T{' ' + f(fv['d5']) if fv.get('d5') else ''} 之上，才更確認 {f(bd['L'])}＝B-B 終點")
+
+
+def _bend_bc_line(fv: dict, T: float, ext: float) -> str:
+    """B188 她 12/15 晚：B-C＝日線反彈裡的向上推動五段，三層目標（只看轉折算）"""
+    f = _fmt
+    bd = fv["bend"]
+    return (f"B-C（她 12/15 晚，日線反彈裡的向上推動五段）：B-A {f(T)}→{f(ext)}、B-B {f(ext)}→{f(bd['L'])}；"
+            f"第一層｜確認 B-C 成型的前置檢驗帶 {_rng(bd['L1'])}（{f(bd['L'])}＋B-A 的 0.382～0.5 倍）；"
+            f"第二層｜保守滿足／弱 C 警戒帶 {_rng(bd['L2'])}（B-B 回撤 0.786～大結構 0.5）；"
+            f"第三層｜最合理核心目標帶（平台等高至微穿頭）{_rng(bd['L3'])}；一樣有漲跌節奏，不會直直噴")
+
+
 def _c5_now(fv: dict, H2: float) -> str:
     """B187 她 12/15：c-5（B-B 第五段）已跌破 c-3——預防大中小衰竭不破底、第一／第二目標、撞牆再空、磨破大牆＝C-3 分水嶺"""
     f = _fmt
@@ -1281,6 +1302,15 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                           "wk": wk if wk and abs(wk / G[0.382][1] - 1) <= 0.01 else None,
                           "ma5": round(float(ma5), 2) if ma5 and abs(float(ma5) / G[0.5][1] - 1) <= 0.015 else None,
                           "r786": round(ext - 0.786 * span, 2), "c100": sb["c100"]}
+            f5 = sb["five"]
+            f5["hc5"] = float(x5["hc5"]) if x5.get("hc5") is not None else None
+            f5["d5"] = round(float(ma5), 2) if ma5 else None
+            if f5["c5"] is not None and float(f5["c5"]) < H2 <= price:    # B188 她 12/15 晚：c-5 刺破多方大牆又站回＝B-B 有機會走完
+                lb = float(f5["c5"])
+                f5["bend"] = {"L": lb, "L1": (round(lb + 0.382 * span, 2), round(lb + 0.5 * span, 2)),
+                              "L2": (round(lb + 0.786 * (ext - lb), 2), w[0.5]), "L3": (ext, w[0.618]),
+                              "h60": round(lb + 0.382 * (f5["hc5"] - lb), 2) if f5["hc5"] and f5["hc5"] > lb else None,
+                              "bb382": round(lb + 0.382 * (ext - lb), 2)}
     zt = f"{f(z5)}～{f(z618)}" + (f"（含 {f(sup)} 支撐）" if sup else "")
     now = {"relief": f"重新站回 {f(w[0.382])}：空方主跌威脅大幅降溫，B-b 震盪架構續走",
            "first": f"日線第一腿（B-b-a）下壓還在走、還沒進核心區 {zt}；不必在日線止穩訊號出現前盲目摸底",
@@ -1294,7 +1324,7 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                else f"，跌破破位區 {dz}、進日線深水區（往底線 {f(H2)}）")
         now = f"B-b-c 進行中（已跌破 B-b-a 低點 {f(sb['a'])}）" + pos + "；空單續抱看反彈停利、下移防守，不接刀"
     if fv and st != "relief":
-        now = _five_now(fv, sb, H2, w, price)
+        now = _bend_now(fv, H2) if fv.get("bend") else _five_now(fv, sb, H2, w, price)
     lines = [f"日線雙軌（她 12/8）：① 主軸——{f(T)}→{f(L1)}→{f(H2)}→{f(ext)} 三段式 a-b-c＝完成第一段小 A 段（B-A），{f(ext)} 起日線 B-b 壓回，"
              f"內部 B-b-a 下壓→B-b-b 反彈→B-b-c 再壓回，三段磨足時間、完成 B-b 才接下一段回升 "
              f"② 空方——{f(full)}→{f(T)} 是更大級數的 C-1 初跌，{f(T)}→{f(ext)} 三段只是 C-2 反彈，{f(ext)} 起準備發動破 {f(T)} 的 C-3 主跌；短線急殺不等於直接定論 C-3",
@@ -1308,7 +1338,11 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
         lines = [x for x in lines if not x.startswith("做法（她 12/8）")]
         for i, x in enumerate(_five_lines(fv, sb, ext, H2, neck, w)):
             lines.insert(2 + i, x)
-        if fv["state"] == "c5" and fv.get("c5"):
+        if fv.get("bend"):
+            lines.insert(2, _bend_bc_line(fv, T, ext))
+            lines.append("做法（她 12/15 晚）：按照原先的規劃，B-B 有機會在這裡走完，先在多方大牆試多、提前卡位 B-C 反彈；"
+                         "防守拉回成本（大牆）、先求不敗，再看市場願意給多少")
+        elif fv["state"] == "c5" and fv.get("c5"):
             lines.append("做法（她 12/15）：嘗試 B-B 第五段壓回；到第一目標附近預防走大中小、衰竭不破底，空單先停利；反彈撞牆、看當下轉弱條件再空；"
                          "沒磨破多方大牆前不追空，真的破底再另外找位置空；帶量下就要見轉日線 C-3 的分水嶺，先看戲")
         else:
@@ -1401,6 +1435,14 @@ def _five_card(fv: dict, sb: dict, fr: dict, price: float, tile) -> tuple:
                  {"k": "short", "tag": "提防 C-3", "t": f"不換手急跌、破短撐＝空方重啟主跌，c-5 往 {f(D)}、{f(H2)}、{f(hi5)}～{f(lo5)}；日線實破 {f(H2)} 且站不回 {f(neck)}＝C-3"},
                  {"k": "wait", "tag": "轉浪線", "t": f"第三關 {g3}（C-4 極限）、轉浪線 {tn}：60 分帶量站穩、回踩不破＝B-b-c 走完，轉 B-b-d 往 {f(fv['t5'])}～{f(b)}；"
                                                   f"{f(w[0.382])}～{f(fv['t618'])} 帶量站穩才提前進 B-C"}]
+    elif fv.get("bend"):                                              # B188 她 12/15 晚：刺破大牆又站回，卡位 B-C
+        bd = fv["bend"]
+        d5 = f" {f(fv['d5'])}" if fv.get("d5") else ""
+        plays = [{"k": "long", "tag": "卡位 B-C", "t": f"c-5 刺破多方大牆 {f(H2)} 到 {f(bd['L'])} 又站回：在大牆試多、提前卡位 B-C 反彈，防守拉回 {f(H2)}，先求不敗"},
+                 {"k": "wait", "tag": "B-c-1", "t": (f"先看突破 60 分 {f(bd['h60'])} 一帶、" if bd["h60"] else "先看")
+                  + f"收復日線 5T{d5}，甚至推到 B-B 回撤 0.382 {f(bd['bb382'])} 完成 B-c-1"},
+                 {"k": "wait", "tag": "B-B 確認", "t": f"日線站回 5T{d5} 之上才更確認 {f(bd['L'])}＝B-B 終點；跌回 {f(H2)} 下面＝刺破失敗，往 T2 {f(hi5)}～{f(lo5)}"},
+                 {"k": "long", "tag": "B-C 三層", "t": f"第一層 {_rng(bd['L1'])}／第二層 {_rng(bd['L2'])}／第三層 {_rng(bd['L3'])}，一樣有漲跌節奏、不會直直噴"}]
     elif st == "c5" and fv.get("c5"):                                 # B187 她 12/15：c-5（B-B 第五段）已破 c-3
         wl = _rng(fv["wall"]) if fv.get("wall") else None
         plays = [({"k": "wait", "tag": "第一目標", "t": f"這一小段滿足區 {f(D)}～{f(H2)}（c-3 低點～多方大牆）已在門口：預防走大中小、衰竭不破底，空單先停利、不追空"}
@@ -1424,15 +1466,23 @@ def _five_card(fv: dict, sb: dict, fr: dict, price: float, tile) -> tuple:
              (fv["g2"][1], "第二關（0.5）", "看遇壓後的回檔方式"), (fv["g3"][1], "第三關（0.618 C-4 極限）", "再上去是轉浪線"),
              (fv["turn"][1], "轉浪線", "60 分站穩＝B-b-c 走完"), (fv["t5"], "B-b-d 目標（0.5）", "遇壓折返走 B-b-e"),
              (b, "前高套牢區", "B-b-d 上緣"), (fv["t618"], "提前進 B-C", "帶量站穩＝結束 B-B")]
-    if st == "c5" and fv.get("c5") and fv.get("wall") and fv["wall"][1] > price:   # B187 她 12/15：上面先看撞牆區
+    if fv.get("bend"):                                                # B188 她 12/15 晚：上面先看 B-c-1 的關卡
+        bd = fv["bend"]
+        gates = [(bd["h60"], "60 分 0.382", "突破＝B-c-1 推升順利"), (fv.get("d5"), "日線 5T", "日線站回＝更確認 B-B 終點"),
+                 (bd["bb382"], "B-B 回撤 0.382", "推到這裡＝B-c-1 完成"), (bd["L1"][0], "B-C 第一層", "前置檢驗帶")]
+    elif st == "c5" and fv.get("c5") and fv.get("wall") and fv["wall"][1] > price:   # B187 她 12/15：上面先看撞牆區
         gates = [(fv["wall"][1], "撞牆區", "看當下轉弱條件再空")] + gates
     ups = sorted([z for z in gates if z[0] and z[0] > price], key=lambda z: z[0])
     tiles = {"up": tile(*ups[0]) if ups else None,
-             "down": (tile(H2, "多方大牆", "磨破才有機會升級（往 T2）；帶量下＝日線 C-3 分水嶺") if st == "c5" and fv.get("c5") and fv["c5"] > H2
+             "down": (tile(H2, "多方大牆（防守拉回成本）", "跌回下面＝刺破失敗，往 T2") if fv.get("bend")
+                      else tile(H2, "多方大牆", "磨破才有機會升級（往 T2）；帶量下＝日線 C-3 分水嶺") if st == "c5" and fv.get("c5") and fv["c5"] > H2
                       else tile(D, "c-3 低點" if fv["five"] else "B-b-c 低點", "跌破＝c-5 破底") if D < price else tile(H2, "B-b 底線", f"實破、站不回 {f(neck)}＝C-3")),
              "stop": tile(fv["turn"][1], "轉浪線", "60 分帶量站穩、回踩不破＝B-b-c 走完") if fv["turn"][1] > price
              else tile(fv["turn"][0], "轉浪線（回踩）", "回踩不破＝確認轉浪")}
     flip = (f"改判：60 分帶量站穩轉浪線 {tn} 且回踩不破＝B-b-c 走完（轉 B-b-d）；不換手急跌、日線實破 {f(H2)} 且站不回 {f(neck)}＝C-3 主跌（破 {f(T)}）")
+    if fv.get("bend"):
+        flip = (f"改判：日線站回 5T{' ' + f(fv['d5']) if fv.get('d5') else ''} 之上＝更確認 {f(fv['bend']['L'])} 是 B-B 終點（B-C 起漲）；"
+                f"跌回多方大牆 {f(H2)} 下面＝刺破失敗，往 T2 {f(hi5)}～{f(lo5)}、帶量＝日線 C-3 分水嶺")
     scen = [{"title": "受阻轉弱｜弱勢 c-4 → c-5 破底", "tag": f"收不上 {f(fv['g1'][1])}～{f(top1)}、翻黑跌破短撐", "now": st in ("c3", "c4") and price < top1 or st == "c5" and price < D,
              "pts": [{"p": D, "label": "c-3"}, {"p": (fv["g1"][0] + fv["g1"][1]) / 2, "label": "c-4"}, {"p": lo5, "label": "c-5"}],
              "notes": [f"c-5 跌破 {f(D)}", f"下測 {f(H2)}、{f(hi5)}～{f(lo5)}"]},
@@ -1484,7 +1534,8 @@ def bb_tfs(fr: dict, price: float, piv: dict, ma5: Optional[dict] = None) -> dic
         daily = {"c3": f"日線 B-b-c 第三段還在探底（{f(fvd['D'])}），彈起來先看第一關 {_rng(fvd['g1'])}",
                  "c4": f"日線 B-b-c 第四段（c-4）反彈中（c-3 低點 {f(fvd['D'])}）：第一關 {_rng(fvd['g1'])}、第二關 {_rng(fvd['g2'])}、第三關 {_rng(fvd['g3'])}、"
                        f"轉浪線 {_rng(fvd['turn'])}；彈完還有 c-5",
-                 "c5": (f"日線 B-B 第五段（c-5）壓回中：已破 {f(fvd['D'])} 到 {f(fvd['c5'])}，看多方大牆 {f(H2)} 磨不磨得破" if fvd.get("c5")
+                 "c5": (f"日線 B-B 有機會在 {f(fvd['bend']['L'])} 走完（刺破多方大牆 {f(H2)} 又站回），卡位 B-C；日線站回 5T 才更確認" if fvd.get("bend")
+                        else f"日線 B-B 第五段（c-5）壓回中：已破 {f(fvd['D'])} 到 {f(fvd['c5'])}，看多方大牆 {f(H2)} 磨不磨得破" if fvd.get("c5")
                         else f"日線 c-5 壓回測底中：守不守 {f(fvd['D'])}（假破底／不破底＝失敗 c-5）"),
                  "fake": f"日線 c-5 假破底（破 {f(fvd['D'])} 又站回）：看能不能築 B-B 第二隻腳",
                  "turned": f"日線站上轉浪線 {_rng(fvd['turn'])}（站穩＝B-b-c 走完，B-b-d 往 {f(fvd['t5'])}～{f(sbd['b'])}）",
@@ -1519,7 +1570,8 @@ def bb_tfs(fr: dict, price: float, piv: dict, ma5: Optional[dict] = None) -> dic
             role = {"c3": "放在日線：B-b-c 第三段還在探底" if not rising else f"放在日線：c-3 低點 {f(fvd['D'])} 起的反彈＝c-4 的開始，先看第一關 {_rng(fvd['g1'])}",
                     "c4": (f"放在日線：B-b-c 第四段（c-4）反彈，先看第一關 {_rng(fvd['g1'])}、彈完還有 c-5" if rising
                            else "放在日線：c-4 反彈裡的回檔（不換手、急跌破短撐＝弱勢 c-4，接 c-5）"),
-                    "c5": (f"放在日線：B-B 第五段（c-5）已破 {f(fvd['D'])}，看多方大牆 {f(H2)}" if fvd.get("c5") and not rising
+                    "c5": (f"放在日線：B-B 有機會在 {f(fvd['bend']['L'])} 走完，這段反彈先當 B-c-1" if fvd.get("bend")
+                           else f"放在日線：B-B 第五段（c-5）已破 {f(fvd['D'])}，看多方大牆 {f(H2)}" if fvd.get("c5") and not rising
                            else f"放在日線：c-5 壓回測底（守不守 {f(fvd['D'])}）" if not rising else f"放在日線：c-5 裡的反彈，站穩轉浪線 {_rng(fvd['turn'])} 才算轉浪"),
                     "fake": f"放在日線：c-5 假破底站回 {f(fvd['D'])}，看能不能築 B-B 第二隻腳",
                     "turned": f"放在日線：站上轉浪線，站穩＝B-b-c 走完、B-b-d 往 {f(fvd['t5'])}～{f(sbd['b'])}",
