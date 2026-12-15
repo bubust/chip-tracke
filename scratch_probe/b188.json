@@ -1,0 +1,12 @@
+{
+ "version": "1.8.1",
+ "steps": {
+  "login": {
+   "ok": false,
+   "sec": 0.0,
+   "err": "TypeError: Shioaji.login() got an unexpected keyword argument 'fetch_contract'"
+  }
+ },
+ "rss_start": 28.3,
+ "rss_after_login": 35.7
+}
