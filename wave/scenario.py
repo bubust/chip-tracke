@@ -379,11 +379,14 @@ def wall618(piv: list, s: int = 1) -> Optional[dict]:
     return {"L": L, "H": (h1, h2), "z": (z[0], z[1])}
 
 
-def five_text(fv: Optional[dict], price: float) -> str:
-    """B185 R16 白話（引擎用）"""
+def five_text(fv: Optional[dict], price: float, ab: Optional[dict] = None) -> str:
+    """B185 R16 白話（引擎用）。B188：ab（R14）給了底線，c-5 刺破底線又站回＝B-B 有機會走完（她 12/15 晚），接 R19 的 B-C 目標帶"""
     if not fv:
         return ""
     f = lambda x: f"{x:,.0f}"                                         # noqa: E731
+    sd = ab["d"] if ab else 1
+    bend = (ab is not None and fv.get("c5") is not None and fv["state"] in ("c5", "fake")
+            and sd * float(fv["c5"]) < sd * float(ab["base"]) <= sd * float(price))
     lo = lambda k: (min(fv["g3"][k], fv["gc"][k]), max(fv["g3"][k], fv["gc"][k])) if fv["g3"] else (fv["gc"][k], fv["gc"][k])   # noqa: E731
     gt = "／".join(f"{f(lo(k)[0])}～{f(lo(k)[1])}" if lo(k)[0] != lo(k)[1] else f(lo(k)[0]) for k in (0.382, 0.5, 0.618))
     path = (f"c-1 {f(fv['b'])}→{f(fv['c1'])}、c-2 →{f(fv['c2'])}、c-3 →{f(fv['D'])}" if fv["five"] else f"c {f(fv['b'])}→{f(fv['D'])}")
@@ -391,6 +394,10 @@ def five_text(fv: Optional[dict], price: float) -> str:
                    f"要 60 分彈出一段、回到 {f(fv['D'])} 之上才算假破底）" if fv.get("c5") and fv.get("tn") else "c-4 彈完、c-5 壓回測底中"),
            "fake": f"c-5 破 {f(fv['D'])} 到 {f(fv['c5'] or fv['D'])} 又站回（假破底，看能不能築 B-B 第二隻腳）",
            "turned": "站上轉浪線（要 60 分站穩、回踩不破才算 B-b-c 走完）", "bc": "連提前進 B-C 的線都站上"}.get(fv["state"] or "", "")
+    if bend:                                                          # B188 R19
+        lb, ba, X = float(fv["c5"]), abs(float(ab["X"]) - float(ab["T"])), float(ab["X"])
+        now = (f"c-5 刺破底線 {f(ab['base'])} 到 {f(lb)} 又站回＝B-B 有機會在 {f(lb)} 走完（站穩才更確認）；B-C 第一層 {f(lb + sd * 0.382 * ba)}～{f(lb + sd * 0.5 * ba)}"
+               f"（B-A 的 0.382～0.5 倍）、第二層從 B-B 回撤 0.786 {f(lb + 0.786 * (X - lb))} 起（R19 △）")
     return (f"；B-b-c 內部：{path}，現在 {now}；三道關（0.382／0.5／0.618）{gt}；轉浪線 {f(fv['turn'][0])}～{f(fv['turn'][1])}（站穩＝B-b-c 走完、轉 B-b-d 往 "
             f"{f(fv['t'][0.5])}～{f(fv['b'])}），{f(fv['t'][0.618])} 以上才提前進 B-C（R16 △）")
 
@@ -410,7 +417,7 @@ def abc_text(ab: Optional[dict], price: float) -> str:
     return (f"{path} 三段走完＝小 A 段，{f(ab['X'])} 起當 B-b {dn}（a-b-c 反覆震盪），"
             f"另一種看法＝主結構的 C-3 往 {f(ab['c3'])}；核心區 {f(ab['z5'])}～{f(ab['z618'])}（頸線 {f(ab['neck'])}），"
             f"{brk}底線 {f(ab['base'])}＋{rec} {f(ab['neck'])}＝C-3，回到 {f(ab['relief'])}＝C-3 威脅大降；現在{now}（R14 △）" + _sub_text(ab, f)
-            + five_text(ab.get("five"), price))
+            + five_text(ab.get("five"), price, ab))
 
 
 def _sub_text(ab: dict, f) -> str:
