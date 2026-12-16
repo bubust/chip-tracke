@@ -24,8 +24,8 @@ PRICE = 36958.0
 D5 = 36692.0                                                          # 日線 5T（快照）
 
 
-def _frame(price=PRICE, ma5=D5, mon5=43329.0):
-    waves = {"intra": {"pivots": P60}, "intra15": {"pivots": P15}, "intra30": {"pivots": P30}}
+def _frame(price=PRICE, ma5=D5, mon5=43329.0, p15=P15):
+    waves = {"intra": {"pivots": P60}, "intra15": {"pivots": p15}, "intra30": {"pivots": P30}}
     sub = S._bb_sub(waves, 42587.0, price, REL)
     sub["ma60"] = (36125.0, 36570.0)
     sub["mon5"] = mon5
@@ -45,16 +45,32 @@ def test_her_levels_from_pivots():
     assert [round(on["c1"][k]) for k in (0.382, 0.5, 0.618)] == [37784, 38701, 39618]          # 她 60 分圖的 B-B 回撤
 
 
-def test_not_confirmed_below_daily_5t_keeps_1216_morning():
-    """還沒站上日線 5T：照舊是 12/16 早的寫法（沒有 on）"""
-    bd = _frame(price=36500.0)["sub"]["five"]["bend"]
+def test_confirmed_stays_when_dipping_below_daily_5t():
+    """落底確立只看轉折（低點後反彈 37,073 越過低點前的 60 分高點 36,448），盤中跌回日線 5T 下面不會翻回 12/16 早的寫法"""
+    fr = _frame(price=36500.0)
+    assert fr["sub"]["five"]["bend"]["on"]["hh"] == (36448.0, 37073.0)
+    assert "落底確立" in fr["status"] and "衰竭反攻目標" not in "\n".join(fr["lines"])
+    p = SW.bb_card(fr, 36500.0)["plays"][0]
+    assert p["t"].startswith("B-B 在 34,815 落底確立：日線收盤站上 5T 36,692 再加碼")
+
+
+def test_no_higher_high_keeps_1216_morning():
+    """低點後的反彈還沒越過低點前的 60 分高點 36,448：照舊是 12/16 早的寫法（沒有 on）"""
+    p15 = _p([(36262, H), (34815, L), (35781, H), (35453, L), (36231, H), (36015, L)])
+    bd = _frame(price=36100.0, p15=p15)["sub"]["five"]["bend"]
     assert not bd.get("on") and "T1" in bd
+
+
+def test_break_low_drops_confirmation():
+    """跌破 34,815：沒有 bend、也就沒有落底確立"""
+    fr = _frame(price=34700.0)
+    assert not (fr["sub"]["five"].get("bend") or {}).get("on")
 
 
 def test_old_version_follows_her_1216_pm():
     fr = _frame()
     st = fr["status"]
-    for x in ("日線 B-B 在 34,815 落底確立（站上日線 5T 36,692；低點守在 B-A 回撤 0.886 34,730 之上）", "先走 B-c-1（B-B 回撤 0.382／0.5／0.618 37,784／38,701／39,618）",
+    for x in ("日線 B-B 在 34,815 落底確立（她 12/16 午後；低點後反彈到 37,073、越過低點前的 60 分高點 36,448＝高點墊高，低點守在 B-A 回撤 0.886 34,730 之上）", "先走 B-c-1（B-B 回撤 0.382／0.5／0.618 37,784／38,701／39,618）",
               "第一落點 41,785～42,587", "第二落點 43,329～43,944", "月線 5T 43,329、B-A 等幅 43,683、日線母跌段 0.618 43,944 共振",
               "漲不回 46,095～46,724"):
         assert x in st, x
@@ -63,6 +79,7 @@ def test_old_version_follows_her_1216_pm():
     assert "衰竭反攻目標（她 12/16 早）" not in txt and "做法（她 12/16 午後）" in txt and "除非漲過 46,095～46,724" in txt
     c = SW.bb_card(fr, PRICE)
     assert [p["tag"] for p in c["plays"]] == ["B-C 起漲", "B-c-1", "兩個落點", "不空"]
+    assert c["plays"][0]["t"].startswith("B-B 在 34,815 落底確立、在日線 5T 上：續抱")
     assert (c["tiles"]["down"]["price"], round(c["tiles"]["up"]["price"])) == (34815, 41785)   # 停損 34,815、出第一落點
     assert "跌破 34,815＝B-B 沒走完" in c["flip"] and "週線升格第五波" in c["flip"]
 
@@ -76,6 +93,12 @@ def test_each_timeframe_1216_pm():
     for tf in ("15m", "30m", "60m", "1wk"):
         t = v[tf]["tiles"]
         assert t["down"]["price"] < PRICE < t["up"]["price"], tf      # 停損在下、出場在上
+
+
+def test_site_month_5t_differs_from_hers():
+    """網站自己算的月線 5T（約 43,5xx）不是她的 43,329：第二落點下緣變成等幅以下最低的那條"""
+    on = _frame(mon5=43562.2)["sub"]["five"]["bend"]["on"]
+    assert on["mon5"] == 43562.2 and on["Z2"] == (43562.2, 43944.43)
 
 
 def test_month_ma5():
