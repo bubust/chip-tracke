@@ -200,7 +200,7 @@ def abc_pull(st: Optional[dict], alt: Optional[dict], price: float, base: Option
     state = ("relief" if y(price) >= y(relief) else "first" if y(price) > y(z5) else "core" if y(price) >= y(min(z618, neck, key=y))
              else "deep" if y(price) >= y(B) else "break")
     return {"d": s, "T": T, "A": A, "B": B, "X": X, "z5": round(z5, 2), "z618": round(z618, 2), "neck": round(neck, 2), "base": B,
-            "relief": round(relief, 2), "c3": T, "back": round(back / span, 3), "state": state}
+            "relief": round(relief, 2), "c3": T, "back": round(back / span, 3), "state": state, "mT": mT, "mX": mX}
 
 
 def bb_sub_points(piv: list, X: float, s: int = 1, flat: bool = False) -> Optional[dict]:
@@ -534,6 +534,7 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
     v＝11：B187 R17 c-5 破 c-3 新低→X→新低整段 0.382／0.5／0.618、R18 15 分撞牆區（最近兩個反彈高點各回 0.618）、假破底要轉折確認。
     v＝12：B190 R19 B-C 推動目標帶（c-5 新低＝B-B 終點候選：＋B-A × 0.382／0.5、B-B 回撤 0.786）。
     v＝13：B193 R0 多級加 30 分轉折（最近 8 個，網站同一套門檻）。
+    v＝14：B194 R19 B-C 等幅投射（B-B 終點＋B-A × 0.786／1／1.272）、R14 B-B 極深回撤（B-A 的 0.886）、R14 母段回撤 0.786（她 12/16 午後）。
     回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構, bms: 大中小, flats: 擴張平台}"""
     out = []
     bms = []
@@ -747,6 +748,9 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
             add(ab_["z618"], "R14", "B-b 核心區 0.618")
             add(ab_["base"], "R14", "B-b 底線（破了＋站不回頸線＝C-3）")
             add(ab_["relief"], "R14", "C-3 降溫線")
+            if v >= 14:                                               # B194 她 12/16 午後：B-B 低點守在 B-A 回撤 0.886 之上；母段 0.786＝週線 B 波上限
+                add(ab_["X"] - ab_["d"] * 0.886 * abs(ab_["X"] - ab_["T"]), "R14", "B-A 回撤 0.886（B-B 極深）")
+                add(ab_["mX"] + 0.786 * (ab_["mT"] - ab_["mX"]), "R14", "母段回撤 0.786（週線 B 波上限）")
             if v >= 9:                                                # B176 R15 B-b 內部 a-b-c（她 12/11）；v10 起只低不到 0.3% 不算新低
                 sb_ = abc_sub(ab_, s6, float(price), flat=v >= 10)
                 if sb_:
@@ -775,6 +779,9 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                         for k_ in (0.382, 0.5):
                             add(lb_ + ab_["d"] * k_ * ba_, "R19", f"B-C＝B-A × {k_:g}（第一層前置檢驗帶）")
                         add(lb_ + 0.786 * (float(ab_["X"]) - lb_), "R19", "B-B 回撤 0.786（第二層保守滿足）")
+                        if v >= 14:                                   # B194 她 12/16 午後：B-C 以 B-A 漲幅等幅投射（一倍＝核心標準）
+                            for k_, nm_ in ((0.786, "第一落點下緣"), (1.0, "一倍滿足"), (1.272, "延伸")):
+                                add(lb_ + ab_["d"] * k_ * ba_, "R19", f"B-C＝B-A × {k_:g}（{nm_}）")
             abcs.append(ab_)
     return {"levels": out, "st": st, "alt": alt, "m": m, "bms": bms, "flats": flats, "grps": grps, "abcs": abcs}
 
