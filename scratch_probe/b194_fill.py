@@ -14,8 +14,9 @@ P = "research/b131/data/"
 d = pd.read_csv(P + "tx_d.csv")
 x = pd.read_csv(P + "tx_5m.csv")
 days = list(d.date.astype(str).str[:10])[-30:]
-have = pd.Series([datetime.fromtimestamp(t, TW).date().isoformat() for t in x.ts]).value_counts()
-miss = [s for s in days if have.get(s, 0) < 100]
+tt = [datetime.fromtimestamp(t, TW) for t in x.ts]                   # 第二次：看日盤（08:45～13:45）有沒有，夜盤是下一天的檔
+have = pd.Series([a.date().isoformat() for a in tt if 525 <= a.hour * 60 + a.minute < 825]).value_counts()
+miss = [s for s in days if have.get(s, 0) < 50]
 print("缺", miss)
 rows = []
 for s in miss:
