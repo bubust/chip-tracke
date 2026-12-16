@@ -1087,7 +1087,7 @@ def _engine(snap: dict, h, l, c, dates: list, price: float) -> Optional[dict]:
         return idx.get(nxt, len(dates) - 1)
     d60 = [di(b["time"]) for b in b60]
     b30_ = [b for b in ch.get("i30") or [] if not b.get("partial")]
-    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=11,
+    out = SC.levels(np.asarray(h, float), np.asarray(l, float), np.asarray(c, float), float(price), b60 or None, d60 or None, b15=b15 or None, v=12,
                     b30=b30_ or None)
     lv = out["levels"]
     st, alt = out["st"], out.get("alt")
@@ -1374,6 +1374,15 @@ def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Opti
         if w15.get("tentative"):
             p15.append({"p": float(w15["tentative"]["p"]), "t": w15["tentative"]["t"]})
         pt["wall"] = SC.wall618(p15, 1)
+        k_lo = min(range(len(p15)), key=lambda k: p15[k]["p"], default=None)   # B190：15 分最低點之後彈到哪（刺破大牆後有沒有站回過）
+        pt["reb5"] = max((q["p"] for q in p15[k_lo + 1:] if q["t"] == "H"), default=None) if k_lo is not None else None
+        w30 = waves.get("intra30") or {}                                    # B193 她 12/16 早 T3 上緣 37,093：30 分 K 最後一段跌之前的反彈高點
+        p30 = [{"p": float(q["p"]), "t": q["t"]} for q in w30.get("pivots") or []]
+        if w30.get("tentative"):
+            p30.append({"p": float(w30["tentative"]["p"]), "t": w30["tentative"]["t"]})
+        pt["h30"] = SC.h30_before_low(p30)
+        k6 = min(range(len(p60)), key=lambda k: p60[k]["p"], default=None)     # B193 她 12/16 早「收復失土」：最低點之前最低的那個低點
+        pt["lo_prev"] = min((q["p"] for q in p60[:k6] if q["t"] == "L"), default=None) if k6 is not None else None
     return pt
 
 
@@ -1486,8 +1495,13 @@ def _tiers(snap: dict, waves: dict, closes, price: float, a60: Optional[dict] = 
                 pl = [float(q["p"]) for q in (mid[:k] if k is not None else []) if q["t"] == "L"]
                 T_f = float(x.get("full") or 0)
                 rel = T_ + 0.382 * (T_f - T_) if T_f > T_ else None
-                bb = SW.bb_frame(x, price, pl[-1] if pl else None, sub=_bb_sub(waves, float(x["big"]["ext"]), price, rel),
-                                 mother=_mother_low(waves, T_f), ma5=x.get("ma5"))
+                sub_ = _bb_sub(waves, float(x["big"]["ext"]), price, rel)
+                if sub_ is not None:                                  # B193 她 12/16 早：60 分 5T／12T（收完的 60 分 K）
+                    c60 = [float(b["close"]) for b in ((snap.get("chart") or {}).get("i60") or []) if not b.get("partial") and b.get("close") is not None]
+                    sub_["ma60"] = (round(sum(c60[-5:]) / 5, 2), round(sum(c60[-12:]) / 12, 2)) if len(c60) >= 12 else None
+                    bars_ = (snap.get("chart") or {}).get("bars") or []   # 盤中最低（60 分轉折還沒更新時，新低用今天日 K 的最低）
+                    sub_["live_lo"] = float(bars_[-1]["low"]) if bars_ and bars_[-1].get("low") is not None else None
+                bb = SW.bb_frame(x, price, pl[-1] if pl else None, sub=sub_, mother=_mother_low(waves, T_f), ma5=x.get("ma5"))
             except Exception as e:     # noqa: BLE001
                 log.warning(f"[wave] B-b 雙軌失敗：{e}")
                 bb = None
@@ -1854,6 +1868,20 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
             snap["engine"] = _engine(snap, lv_h, lv_l, lv_c, [str(x) for x in lv_dates], price)
         except Exception as e:     # noqa: BLE001
             log.warning(f"[wave] 推演引擎失敗：{e}")
+    try:                                                   # B192 最上面五塊：位階、她怎麼看、系統怎麼看、怎麼做（系統只看日 K＋60 分轉折自己算）
+        import stock_wave as SW
+        from . import brief as BR
+        if sym == "TX":
+            her = SW.her_brief(price, (snap.get("chart") or {}).get("i60") or [])
+        else:
+            her = {"none": True, "t": "她只寫台指期——切到「台指期」看她怎麼看"}
+        w60 = waves.get("intra") or {}
+        p60 = [{"p": float(q["p"]), "t": q["t"]} for q in w60.get("pivots") or []]
+        if w60.get("tentative"):
+            p60.append({"p": float(w60["tentative"]["p"]), "t": w60["tentative"]["t"]})
+        snap["brief"] = BR.build(lv_h, lv_l, lv_c, price, p60, her)
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[wave] 最上面五塊失敗：{e}")
     # B80 價位梯＋如果…就…＋三條路（每個週期一份）
     vres = _vol_research(st)
     snap["research"] = {**(snap.get("research") or {}), "volume": vres}
