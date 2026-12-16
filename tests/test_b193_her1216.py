@@ -133,3 +133,17 @@ def test_live_new_low_before_pivots_update():
         t = v[tf]["tiles"]
         assert t["down"]["price"] <= px < t["stop"]["price"] < t["up"]["price"]   # 停損＝新低（現價就在低點）、進場是站回、出場在進場上面
         assert "37,538" not in str(v[tf]["plays"])
+
+
+def test_live_low_from_daily_bar():
+    """正式站 08:54：現價 35,587，但盤中最低 35,456（刺破 35,475）——新低、停損要用盤中最低，不是現價"""
+    px = 35587.0
+    sub = _sub(P60, px)
+    sub["live_lo"] = 35456.0
+    fr = SW.bb_frame(T12, px, 37694, sub=sub, mother=17015.0, ma5=36821.0)
+    fv = fr["sub"]["five"]
+    assert fv["lo_now"] == 35456 and fv["lost"] == 35730
+    assert "到 35,456" in fr["status"] and "盤中已刺破 35,475" in fr["status"]
+    v = SW.bb_tfs(fr, px, {"15m": P15})
+    assert "停損 35,456 下" in v["15m"]["plays"][0]["t"] and v["15m"]["tiles"]["down"]["price"] == 35456
+
