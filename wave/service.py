@@ -1499,6 +1499,8 @@ def _tiers(snap: dict, waves: dict, closes, price: float, a60: Optional[dict] = 
                 if sub_ is not None:                                  # B193 她 12/16 早：60 分 5T／12T（收完的 60 分 K）
                     c60 = [float(b["close"]) for b in ((snap.get("chart") or {}).get("i60") or []) if not b.get("partial") and b.get("close") is not None]
                     sub_["ma60"] = (round(sum(c60[-5:]) / 5, 2), round(sum(c60[-12:]) / 12, 2)) if len(c60) >= 12 else None
+                    bars_ = (snap.get("chart") or {}).get("bars") or []   # 盤中最低（60 分轉折還沒更新時，新低用今天日 K 的最低）
+                    sub_["live_lo"] = float(bars_[-1]["low"]) if bars_ and bars_[-1].get("low") is not None else None
                 bb = SW.bb_frame(x, price, pl[-1] if pl else None, sub=sub_, mother=_mother_low(waves, T_f), ma5=x.get("ma5"))
             except Exception as e:     # noqa: BLE001
                 log.warning(f"[wave] B-b 雙軌失敗：{e}")

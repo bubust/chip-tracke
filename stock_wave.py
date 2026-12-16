@@ -1354,7 +1354,8 @@ def _c5_now(fv: dict, H2: float) -> str:
         lp = fv.get("lo_prev")
         lost = fv.get("lost") or (lp if lp and fv["c5"] < lp < H2 else H2)   # 「失土」：剛被跌破的低點（沒有就用大牆）
         return (f"B-B 第五段（c-5）壓回中：c-4 在 {f(fv['h4'] or D)} 彈完、已跌破 c-3 {f(D)} 跟多方大牆 {f(H2)} 到 {f(lo)}——"
-                f"壓測雙尺重疊區 {f(hi5)}～{f(lo5)}，看空方還有沒有續殺力道；賣壓快速收斂、15 分 K 收腳並收復失土（站回 {f(lost)}）＝破底翻、建立第二隻腳；"
+                f"壓測雙尺重疊區 {f(hi5)}～{f(lo5)}" + (f"（盤中已刺破 {f(lo5)}：收得回來＝破底翻，放量收不回＝C-3）" if lo < lo5 else "")
+                + f"，看空方還有沒有續殺力道；賣壓快速收斂、15 分 K 收腳並收復失土（站回 {f(lost)}）＝破底翻、建立第二隻腳；"
                 f"{f(hi5)}～{f(lo5)} 被放量貫穿、日量回 13 萬口以上＝日線 C-3 主跌{wl}")
     return (f"B-B 第五段（c-5）壓回中：c-4 在 {f(fv['h4'] or D)} 彈完、已跌破 c-3 {f(D)} 到 {f(fv['c5'])}；預防走大中小、衰竭不破底——"
             f"第一目標（這一小段滿足區）{f(D)}～{f(H2)} 已在門口，多方大牆 {f(H2)} 沒磨破就可能是失敗 c-5；磨破才有機會升級、往第二目標（T2）{f(hi5)}～{f(lo5)}，"
@@ -1452,8 +1453,8 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
             if f5["c5"] is not None and not f5.get("bend"):            # B193 她 12/16 早①：跌破大牆、壓測雙尺重疊區＝看破底翻（盤中新低：60 分轉折還沒更新就用現價）
                 c5_ = float(f5["c5"])
                 lp = f5.get("lo_prev")
-                f5["lo_now"] = min(c5_, price)
-                f5["lost"] = c5_ if price < c5_ else (lp if lp and c5_ < lp < H2 else H2)   # 收復失土＝站回剛被跌破的低點
+                f5["lo_now"] = min([c5_, price] + ([float(sub["live_lo"])] if sub.get("live_lo") else []))   # 今天日 K 的最低也算
+                f5["lost"] = c5_ if f5["lo_now"] < c5_ else (lp if lp and c5_ < lp < H2 else H2)   # 收復失土＝站回剛被跌破的低點
                 f5["brk"] = f5["lo_now"] <= H2 and x5.get("state") == "c5"
     zt = f"{f(z5)}～{f(z618)}" + (f"（含 {f(sup)} 支撐）" if sup else "")
     now = {"relief": f"重新站回 {f(w[0.382])}：空方主跌威脅大幅降溫，B-b 震盪架構續走",
@@ -1640,7 +1641,8 @@ def _five_card(fv: dict, sb: dict, fr: dict, price: float, tile) -> tuple:
                      {"k": "long", "tag": "B-C 三層", "t": f"第一層 {_rng(bd['L1'])}／第二層 {_rng(bd['L2'])}／第三層 {_rng(bd['L3'])}，一樣有漲跌節奏、不會直直噴"}]
     elif fv.get("brk"):                                               # B193 她 12/16 早①：跌破大牆、壓測雙尺重疊區
         bp = _brk_plan("1d", price, fv, H2, T, ext)
-        plays = [{"k": "wait", "tag": "破底翻？", "t": f"跌破 {f(fv['lost'])} 到 {f(fv['lo_now'])}，壓測雙尺重疊區 {f(hi5)}～{f(lo5)}：看空方還有沒有續殺力道"},
+        plays = [{"k": "wait", "tag": "破底翻？", "t": f"跌破 {f(fv['lost'])} 到 {f(fv['lo_now'])}，壓測雙尺重疊區 {f(hi5)}～{f(lo5)}"
+                  + (f"（已刺破 {f(lo5)}：收得回來＝破底翻，放量收不回＝C-3）" if fv["lo_now"] < lo5 else "：看空方還有沒有續殺力道")},
                  {"k": "long", "tag": "收腳收復", "t": f"賣壓快速收斂、15 分 K 收腳並站回 {f(fv['lost'])}（收復失土）＝破底翻、建立第二隻腳；之後收復頸線 {f(H2)}＋60 分均線再看反攻目標"},
                  {"k": "long", "tag": bp["tag"], "t": bp["t"]},
                  {"k": "short", "tag": "C-3", "t": _brk_c3(fv, T)}]
