@@ -1297,6 +1297,45 @@ def _bend_plan(tf: str, price: float, fv: dict, H2: float, ps: Optional[list] = 
             "E": (d5 or H2, "進場", "已站上"), "S": (L, "停損", "跌破＝刺破失敗"), "X": X}
 
 
+def _brk_plan(tf: str, price: float, fv: dict, H2: float, T: float, ext: float, ps: Optional[list] = None) -> dict:
+    """B193 她 12/16 早①「破底翻，建立右腳」：跌破大牆、壓測雙尺重疊區時每個週期的進場／停損／出場。
+    進場一定是收腳站回（收復失土、頸線、5T），停損放新低下面，出場挑進場價上面的；不在低點接、也不追空（她維持空手）"""
+    f = _fmt
+    lo, lost, d5, hc = fv["lo_now"], fv["lost"], fv.get("d5"), fv.get("hc5")
+    S = (lo, "停損", "破新低就出")
+    up = lambda e, *vs: min((v for v in vs if v and v > max(price, e)), default=round(lo + 0.382 * (ext - lo), 2))   # noqa: E731
+    if tf == "15m":
+        E = (lost, "進場", "15 分 K 收腳、站回＝破底翻") if price < lost else (H2, "進場", "收復頸線（她②）")
+        X = (up(E[0], H2, hc, d5), "出場", "先減碼")
+        t = (f"15 分 K 收腳、站回 {f(lost)}（收復失土）＝破底翻才進" if price < lost else f"已站回 {f(lost)}：收復頸線 {f(H2)} 再進")
+        return {"tag": "破底翻", "t": t + f"（不在低點接）｜停損 {f(lo)} 下｜出 {f(X[0])} 先減碼", "E": E, "S": S, "X": X}
+    if tf == "30m":
+        e30 = None
+        if ps:                                                         # 低點之後第一個反彈高點（低不破低之後站上＝轉強）
+            k = min(range(len(ps)), key=lambda j: ps[j]["p"] if ps[j]["t"] == "L" else float("inf"))
+            e30 = max((q["p"] for q in ps[k + 1:] if q["t"] == "H"), default=None)
+        E = (e30, "進場", "站上＝低不破低後轉強") if e30 and e30 > price else (max(lost, price), "進場", "站回失土")
+        X = (up(E[0], H2, hc, d5), "出場", "先減碼")
+        return {"tag": "低不破低", "t": f"站上 {f(E[0])}（{E[2]}）再進｜停損 {f(lo)} 下｜出 {f(X[0])}", "E": E, "S": S, "X": X}
+    if tf == "60m":
+        E = (H2, "進場", "收復頸線（她②）")
+        X = (up(H2, hc, d5), "出場", "先減碼")
+        return {"tag": "收復頸線", "t": f"收復頸線 {f(H2)} 再進｜停損 {f(lo)} 下｜出 {f(X[0])}", "E": E, "S": S, "X": X}
+    dz_hi, dz_lo = max(fv["r786"], fv["c100"]), min(fv["r786"], fv["c100"])
+    E = (d5 or H2, "進場", "日線收盤站上才確認落底")
+    X = (up(E[0], round(lo + 0.382 * (ext - lo), 2)), "出場", "B-B 回撤 0.382")
+    if tf == "1wk":
+        return {"tag": "波段", "t": f"{f(dz_hi)}～{f(dz_lo)} 守住才是 B-B 末段（放量貫穿＝C-3，往 {f(T)}）｜日線站上 5T {f(E[0])} 再進｜停損 {f(lo)} 下",
+                "E": E, "S": S, "X": X}
+    return {"tag": "確認落底", "t": f"收盤站上 5T {f(E[0])} 才確認破底翻成功再進｜停損 {f(lo)} 下｜出 {f(X[0])}（B-B 回撤 0.382）", "E": E, "S": S, "X": X}
+
+
+def _brk_c3(fv: dict, T: float) -> str:
+    f = _fmt
+    return (f"{f(max(fv['r786'], fv['c100']))}～{f(min(fv['r786'], fv['c100']))} 被放量貫穿、日量回 13 萬口以上＝日線 C-3 主跌，往 {f(T)}"
+            "（她維持空手，沒說追空）")
+
+
 def _bend_noshort(fv: dict, T: Optional[float] = None) -> str:
     """B193 她 12/16 早：跌破 L 不是馬上翻空（先看雙尺重疊區會不會破底翻）；重疊區被放量貫穿才是 C-3"""
     f = _fmt
@@ -1310,10 +1349,11 @@ def _c5_now(fv: dict, H2: float) -> str:
     D = fv["D"]
     lo5, hi5 = min(fv["r786"], fv["c100"]), max(fv["r786"], fv["c100"])
     wl = f"；反彈到撞牆區 {_rng(fv['wall'])} 看當下轉弱條件再空" if fv.get("wall") else ""
-    if fv["c5"] <= H2:                                                # 連多方大牆都跌破了（B193 她 12/16 早①：壓測雙尺重疊區、看會不會破底翻）
+    lo = fv.get("lo_now") or fv["c5"]
+    if lo <= H2:                                                      # 連多方大牆都跌破了（B193 她 12/16 早①：壓測雙尺重疊區、看會不會破底翻）
         lp = fv.get("lo_prev")
-        lost = lp if lp and fv["c5"] < lp < H2 else H2                # 「失土」：被跌破的前低（沒有就用大牆）
-        return (f"B-B 第五段（c-5）壓回中：c-4 在 {f(fv['h4'] or D)} 彈完、已跌破 c-3 {f(D)} 跟多方大牆 {f(H2)} 到 {f(fv['c5'])}——"
+        lost = fv.get("lost") or (lp if lp and fv["c5"] < lp < H2 else H2)   # 「失土」：剛被跌破的低點（沒有就用大牆）
+        return (f"B-B 第五段（c-5）壓回中：c-4 在 {f(fv['h4'] or D)} 彈完、已跌破 c-3 {f(D)} 跟多方大牆 {f(H2)} 到 {f(lo)}——"
                 f"壓測雙尺重疊區 {f(hi5)}～{f(lo5)}，看空方還有沒有續殺力道；賣壓快速收斂、15 分 K 收腳並收復失土（站回 {f(lost)}）＝破底翻、建立第二隻腳；"
                 f"{f(hi5)}～{f(lo5)} 被放量貫穿、日量回 13 萬口以上＝日線 C-3 主跌{wl}")
     return (f"B-B 第五段（c-5）壓回中：c-4 在 {f(fv['h4'] or D)} 彈完、已跌破 c-3 {f(D)} 到 {f(fv['c5'])}；預防走大中小、衰竭不破底——"
@@ -1409,6 +1449,12 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                 bd["T1"] = tuple(sorted((m60[0], round(lb + 0.5 * (hc - lb), 2)))) if hc and m60 else None   # 60 分 5T～最後一段 60 分跌的 0.5
                 bd["T2"] = tuple(sorted((reb, hc))) if hc and reb is not None and reb > lb else None          # 低點後的反彈高～低點前的高
                 bd["T3"] = (tuple(sorted((f5["d5"], h30))) if f5["d5"] and h30 else (f5["d5"], f5["d5"]) if f5["d5"] else None)   # 日線 5T～30 分前高
+            if f5["c5"] is not None and not f5.get("bend"):            # B193 她 12/16 早①：跌破大牆、壓測雙尺重疊區＝看破底翻（盤中新低：60 分轉折還沒更新就用現價）
+                c5_ = float(f5["c5"])
+                lp = f5.get("lo_prev")
+                f5["lo_now"] = min(c5_, price)
+                f5["lost"] = c5_ if price < c5_ else (lp if lp and c5_ < lp < H2 else H2)   # 收復失土＝站回剛被跌破的低點
+                f5["brk"] = f5["lo_now"] <= H2 and x5.get("state") == "c5"
     zt = f"{f(z5)}～{f(z618)}" + (f"（含 {f(sup)} 支撐）" if sup else "")
     now = {"relief": f"重新站回 {f(w[0.382])}：空方主跌威脅大幅降溫，B-b 震盪架構續走",
            "first": f"日線第一腿（B-b-a）下壓還在走、還沒進核心區 {zt}；不必在日線止穩訊號出現前盲目摸底",
@@ -1443,6 +1489,9 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                 lines.insert(2, f"衰竭反攻目標（她 12/16 早）：{tg}")
             lines.append("做法（她 12/16 早，結算日）：維持空手（12/15 晚大牆的多單已經平倉）；仍視為 B-B 最後一段路，"
                          f"等 {f(fv['bend']['L'])} 攻防走出①破底翻或②收復均線再動作；今天下跌若出量＝警戒升級成日線 C-3")
+        elif fv.get("brk"):
+            lines.append(f"做法（她 12/16 早，結算日）：維持空手；跌破 {f(fv['lost'])} 先看雙尺重疊區 {f(max(fv['r786'], fv['c100']))}～{f(min(fv['r786'], fv['c100']))} "
+                         f"會不會破底翻（賣壓收斂、15 分 K 收腳並收復失土 {f(fv['lost'])}）；放量貫穿、日量回 13 萬口以上＝日線 C-3 主跌，往 {f(T)}")
         elif fv["state"] == "c5" and fv.get("c5"):
             lines.append("做法（她 12/15）：嘗試 B-B 第五段壓回；到第一目標附近預防走大中小、衰竭不破底，空單先停利；反彈撞牆、看當下轉弱條件再空；"
                          "沒磨破多方大牆前不追空，真的破底再另外找位置空；帶量下就要見轉日線 C-3 的分水嶺，先看戲")
@@ -1589,6 +1638,12 @@ def _five_card(fv: dict, sb: dict, fr: dict, price: float, tile) -> tuple:
                      {"k": "wait", "tag": "三個目標", "t": (f"衰竭反攻目標 {tg}" if tg else f"日線 5T{d5}、{f(bd['bb382'])}（B-B 回撤 0.382）")},
                      {"k": "short", "tag": "不空", "t": _bend_noshort(fv, T)},
                      {"k": "long", "tag": "B-C 三層", "t": f"第一層 {_rng(bd['L1'])}／第二層 {_rng(bd['L2'])}／第三層 {_rng(bd['L3'])}，一樣有漲跌節奏、不會直直噴"}]
+    elif fv.get("brk"):                                               # B193 她 12/16 早①：跌破大牆、壓測雙尺重疊區
+        bp = _brk_plan("1d", price, fv, H2, T, ext)
+        plays = [{"k": "wait", "tag": "破底翻？", "t": f"跌破 {f(fv['lost'])} 到 {f(fv['lo_now'])}，壓測雙尺重疊區 {f(hi5)}～{f(lo5)}：看空方還有沒有續殺力道"},
+                 {"k": "long", "tag": "收腳收復", "t": f"賣壓快速收斂、15 分 K 收腳並站回 {f(fv['lost'])}（收復失土）＝破底翻、建立第二隻腳；之後收復頸線 {f(H2)}＋60 分均線再看反攻目標"},
+                 {"k": "long", "tag": bp["tag"], "t": bp["t"]},
+                 {"k": "short", "tag": "C-3", "t": _brk_c3(fv, T)}]
     elif st == "c5" and fv.get("c5"):                                 # B187 她 12/15：c-5（B-B 第五段）已破 c-3
         wl = _rng(fv["wall"]) if fv.get("wall") else None
         plays = [({"k": "wait", "tag": "第一目標", "t": f"這一小段滿足區 {f(D)}～{f(H2)}（c-3 低點～多方大牆）已在門口：預防走大中小、衰竭不破底，空單先停利、不追空"}
@@ -1623,8 +1678,8 @@ def _five_card(fv: dict, sb: dict, fr: dict, price: float, tile) -> tuple:
     elif st == "c5" and fv.get("c5") and fv.get("wall") and fv["wall"][1] > price:   # B187 她 12/15：上面先看撞牆區
         gates = [(fv["wall"][1], "撞牆區", "看當下轉弱條件再空")] + gates
     ups = sorted([z for z in gates if z[0] and z[0] > price], key=lambda z: z[0])
-    if fv.get("bend"):                                                # B190：刺破又站回＝每個週期都用「進場／停損／出場」三格
-        bp = _bend_plan("1d", price, fv, H2)
+    if fv.get("bend") or fv.get("brk"):                               # B190：刺破又站回＝每個週期都用「進場／停損／出場」三格（B193 破底翻觀察也是）
+        bp = _bend_plan("1d", price, fv, H2) if fv.get("bend") else _brk_plan("1d", price, fv, H2, T, ext)
         tiles = {"up": tile(*bp["X"]), "down": tile(*bp["S"]), "stop": tile(*bp["E"]), "lab": {"up": "出場", "down": "停損", "stop": "進場"}}
     else:
       tiles = {"up": tile(*ups[0]) if ups else None,
@@ -1635,6 +1690,8 @@ def _five_card(fv: dict, sb: dict, fr: dict, price: float, tile) -> tuple:
              "stop": tile(fv["turn"][1], "轉浪線", "60 分帶量站穩、回踩不破＝B-b-c 走完") if fv["turn"][1] > price
              else tile(fv["turn"][0], "轉浪線（回踩）", "回踩不破＝確認轉浪")}
     flip = (f"改判：60 分帶量站穩轉浪線 {tn} 且回踩不破＝B-b-c 走完（轉 B-b-d）；不換手急跌、日線實破 {f(H2)} 且站不回 {f(neck)}＝C-3 主跌（破 {f(T)}）")
+    if fv.get("brk"):
+        flip = (f"改判：15 分 K 收腳、站回 {f(fv['lost'])}＝破底翻（第二隻腳）；日線收盤站上 5T{' ' + f(fv['d5']) if fv.get('d5') else ''} 才確認落底；{_brk_c3(fv, T)}")
     if fv.get("bend"):
         bd = fv["bend"]
         flip = (f"改判：日線站回 5T{' ' + f(fv['d5']) if fv.get('d5') else ''}" + (f"（T3 {_rng(bd['T3'])}）" if bd.get("T3") and bd["T3"][0] != bd["T3"][1] else "")
@@ -1691,6 +1748,8 @@ def bb_tfs(fr: dict, price: float, piv: dict, ma5: Optional[dict] = None) -> dic
                  "c4": f"日線 B-b-c 第四段（c-4）反彈中（c-3 低點 {f(fvd['D'])}）：第一關 {_rng(fvd['g1'])}、第二關 {_rng(fvd['g2'])}、第三關 {_rng(fvd['g3'])}、"
                        f"轉浪線 {_rng(fvd['turn'])}；彈完還有 c-5",
                  "c5": (f"日線 B-B 最後一段路：{f(fvd['bend']['L'])} 攻防（①破底翻 ②收復頸線 {f(H2)}＋60 分均線），日線站回 5T 才確認落底" if fvd.get("bend")
+                        else (f"日線 B-B 最後一段路：跌破 {f(fvd['lost'])} 到 {f(fvd['lo_now'])}，壓測雙尺重疊區 {f(max(fvd['r786'], fvd['c100']))}～{f(min(fvd['r786'], fvd['c100']))}"
+                              f"看會不會破底翻；放量貫穿＝C-3") if fvd.get("brk")
                         else f"日線 B-B 第五段（c-5）壓回中：已破 {f(fvd['D'])} 到 {f(fvd['c5'])}，看多方大牆 {f(H2)} 磨不磨得破" if fvd.get("c5")
                         else f"日線 c-5 壓回測底中：守不守 {f(fvd['D'])}（假破底／不破底＝失敗 c-5）"),
                  "fake": f"日線 c-5 假破底（破 {f(fvd['D'])} 又站回）：看能不能築 B-B 第二隻腳",
@@ -1727,6 +1786,7 @@ def bb_tfs(fr: dict, price: float, piv: dict, ma5: Optional[dict] = None) -> dic
                     "c4": (f"放在日線：B-b-c 第四段（c-4）反彈，先看第一關 {_rng(fvd['g1'])}、彈完還有 c-5" if rising
                            else "放在日線：c-4 反彈裡的回檔（不換手、急跌破短撐＝弱勢 c-4，接 c-5）"),
                     "c5": (f"放在日線：B-B 末段測底（{f(fvd['bend']['L'])} 攻防），這段反彈先看 T1／T2" if fvd.get("bend")
+                           else f"放在日線：跌破 {f(fvd['lost'])}、壓測雙尺重疊區，看收腳收復（破底翻）" if fvd.get("brk")
                            else f"放在日線：B-B 第五段（c-5）已破 {f(fvd['D'])}，看多方大牆 {f(H2)}" if fvd.get("c5") and not rising
                            else f"放在日線：c-5 壓回測底（守不守 {f(fvd['D'])}）" if not rising else f"放在日線：c-5 裡的反彈，站穩轉浪線 {_rng(fvd['turn'])} 才算轉浪"),
                     "fake": f"放在日線：c-5 假破底站回 {f(fvd['D'])}，看能不能築 B-B 第二隻腳",
@@ -1781,6 +1841,13 @@ def bb_tfs(fr: dict, price: float, piv: dict, ma5: Optional[dict] = None) -> dic
                            tiles={"up": tile(*bp["X"]), "down": tile(*bp["S"]), "stop": tile(*bp["E"]), "lab": {"up": "出場", "down": "停損", "stop": "進場"}},
                            where=f"{nm}：{path}，現在 {f(price)} {now}。{nm}管「{bp['tag']}」：{bp['t']}",
                            flip=f"改判：跌破 {f(bdd['L'])} 先看 {f(hi5)}～{f(lo5)} 會不會破底翻；{_bend_c3(bdd, T)}")
+        elif fvd and fvd.get("brk"):                                  # B193 她 12/16 早①：破底翻觀察，每個週期各管一件事
+            bp = _brk_plan(tf, price, fvd, H2, T, ext, ps)
+            out[tf].update(plays=[{"k": "long", "tag": bp["tag"], "t": bp["t"]}, {"k": "short", "tag": "C-3", "t": _brk_c3(fvd, T)},
+                                  {"k": "wait", "tag": "大方向", "t": daily}],
+                           tiles={"up": tile(*bp["X"]), "down": tile(*bp["S"]), "stop": tile(*bp["E"]), "lab": {"up": "出場", "down": "停損", "stop": "進場"}},
+                           where=f"{nm}：{path}，現在 {f(price)} {now}。{nm}管「{bp['tag']}」：{bp['t']}",
+                           flip=f"改判：收腳站回 {f(fvd['lost'])}＝破底翻；{_brk_c3(fvd, T)}")
     return out
 
 
