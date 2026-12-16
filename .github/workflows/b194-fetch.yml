@@ -8,17 +8,17 @@ permissions:
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install -q httpx pandas numpy
-      - run: python research/b131/fetch.py
+      - run: python -u scratch_probe/b194_probe.py
+      - run: python -u research/b131/fetch.py
         env:
           FINMIND_TOKEN: ${{ secrets.FINMIND_TOKEN }}
-      - run: python scratch_probe/b194_probe.py
       - run: |
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
