@@ -97,8 +97,8 @@ def test_old_version_other_states():
     assert "站上轉浪線" in _frame(38700)["status"]                    # 漲過 B-b-a 低點也還是用五段（之前會整個消失）
     c5 = _after([(38100, H), (35800, L)])
     assert "B-B 第五段（c-5）壓回中" in _frame(35850, c5)["status"]     # B187 她 12/15 起，c-5 破 c-3 改寫成「B-B 第五段壓回」
-    assert "B-B 有機會在 35,800 走完" in _frame(36000, c5)["status"]   # B190 她 12/15 晚：刺破底線 35,933 又站回
-    assert "B-B 有機會在 35,800 走完" in _frame(36500, c5)["status"]   # 刺破底線又站回（B190 起取代「假破底」那句）
+    assert "35,800 是 B-B 末段的低點" in _frame(36000, c5)["status"]   # B190 她 12/15 晚：刺破底線 35,933 又站回（B193 起照她 12/16 早的寫法）
+    assert "35,800 是 B-B 末段的低點" in _frame(36500, c5)["status"]   # 刺破底線又站回（B190 起取代「假破底」那句）
     assert "假破底" in _frame(36500, _after([(38100, H), (36050, L)]))["status"]   # 只破 c-3、沒碰底線：照舊是假破底
 
 

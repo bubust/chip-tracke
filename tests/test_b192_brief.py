@@ -67,8 +67,17 @@ def test_tx_plan_one_set_rules():
     assert "1,171" in b["plan"]["risk"]
 
 
+# 她 12/15 晚那篇（B192 上線時的 HER_POST）：發文後跌破看錯線的機制用它測
+POST_1215 = {
+    "date": "12/15 晚", "cut": "2026-12-15T21:12", "dir": 1, "E": 35933.0, "fail": 35783.0,
+    "t": "B-B 有機會在 35,783 走完（刺破多方大牆 35,933 又站回），接著走 B-C 反彈",
+    "act": "大牆 35,933 先試多、防守拉回成本；先看 60 分 36,520、日線 5T 36,913、B-B 回撤 0.382 38,382；日線站回 5T 才更確認",
+    "fail_t": "跌破 35,783＝刺破失敗，往 T2 35,654～35,520",
+}
+
+
 def test_her_brief_is_her_post_not_recomputed():
-    her = SW.her_brief(FX["price"], FX["i60"])
+    her = SW.her_brief(FX["price"], FX["i60"], POST_1215)
     assert her["date"] == "12/15 晚" and her["dir"] == 1
     assert her["E"] == 35933 and her["fail"] == 35783                 # 她寫的數字（不是網站從夜盤新低 35,730 重算的）
     assert "35,783" in her["t"] and "38,382" in her["act"] and "36,913" in her["act"]
@@ -86,7 +95,7 @@ def test_her_brief_after_another_new_low():
     """再破新低（35,600、現價 35,650）：她那篇照樣顯示她寫的，事實那行講跌破、沒有站回"""
     bars = [dict(b) for b in FX["i60"]]
     bars[-1]["low"] = 35600.0
-    her = SW.her_brief(35650.0, bars)
+    her = SW.her_brief(35650.0, bars, POST_1215)
     assert "35,783" in her["t"] and her["dir"] == 1
     assert "35,600" in her["warn"] and "又站回" not in her["warn"]
     assert "T2 35,654～35,520" in her["fail_t"]
@@ -94,7 +103,7 @@ def test_her_brief_after_another_new_low():
 
 def test_her_brief_before_break_has_no_warning():
     bars = [b for b in FX["i60"] if b["low"] >= 35783]
-    her = SW.her_brief(36000.0, bars)
+    her = SW.her_brief(36000.0, bars, POST_1215)
     assert "warn" not in her
 
 
@@ -150,7 +159,7 @@ def test_short_data_returns_none():
 
 
 def test_ask_context_starts_with_brief():
-    b = _tx(SW.her_brief(FX["price"], FX["i60"]))
+    b = _tx(SW.her_brief(FX["price"], FX["i60"], POST_1215))
     ctx = AK.build_context({"name": "台指期", "price": FX["price"], "brief": b}, "1d")
     first = ctx.splitlines()[1]
     assert first.startswith("【最上面：現在位階】")

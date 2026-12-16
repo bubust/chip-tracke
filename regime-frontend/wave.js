@@ -201,7 +201,7 @@
     const chip = d => { const [t, c] = dw(d); return `<span class="bf-dir ${c}">${t}</span>`; };
     const h = b.her || {}, sy = b.sys, pl = b.plan, bg = b.badge;
     const her = h.none ? `<div class="bf-dim">${esc(h.t)}</div>`
-      : `<div class="bf-t">${esc(h.t)}</div><div class="bf-sub">${esc(h.act || '')}</div>${h.fail_t ? `<div class="bf-dim">看錯線：${esc(h.fail_t)}</div>` : ''}`
+      : `<div class="bf-t">${esc(h.t)}</div><div class="bf-sub">${esc(h.act || '')}</div>${h.fail_t ? `<div class="bf-dim">${esc(h.fail_k || '看錯線')}：${esc(h.fail_t)}</div>` : ''}`
         + (h.warn ? `<div class="bf-warn">⚠ ${esc(h.warn)}</div>` : '');
     const KC = { '進場': 'st', '提早': 'st', '停損': 'dn', '出場': 'up', '不做': 'no' };
     el.innerHTML = `
