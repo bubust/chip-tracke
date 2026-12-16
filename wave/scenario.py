@@ -505,6 +505,19 @@ def big_mid_small(fine: list, a_p: float, b1: float, c1: float, sgn: int, ref_le
             "cap": seq[end]["p"] if end != kt else None}
 
 
+def h30_before_low(piv: list) -> Optional[float]:
+    """B193 她 12/16 早 T3 上緣（37,093）：30 分轉折裡最低點之前、比「緊貼低點的那個反彈高點」還高的最後一個反彈高點
+    （30 分 37,719→36,593→37,093→35,783→36,448→35,730：緊貼的是 36,448，再往前第一個比它高的是 37,093）"""
+    ps = [q for q in piv or [] if q.get("p") is not None]
+    if not ps:
+        return None
+    k = min(range(len(ps)), key=lambda j: ps[j]["p"])
+    hs = [float(q["p"]) for q in ps[:k] if q["t"] == "H"]
+    if len(hs) < 2:
+        return None
+    return next((x for x in reversed(hs[:-1]) if x > hs[-1]), None)
+
+
 def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Optional[list] = None,
            big: Optional[tuple] = None, b15: Optional[list] = None, v: int = 7, b30: Optional[list] = None) -> dict:
     """R0～R8 的價位。d_h／d_l／d_c＝日 K（最後一根可以是進行中的）；b60＝60 分 K [{time, high, low, close, volume}]（舊→新，只放收完的）；
@@ -520,6 +533,7 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
     v＝10：B185 R15 只低不到 0.3% 不算新低（B-b-a 留在第一個低點）、R16 B-b-c 內部五段（X→最低點整段 0.382／0.5／0.618、c-4 三道關、c-1 轉浪線）。
     v＝11：B187 R17 c-5 破 c-3 新低→X→新低整段 0.382／0.5／0.618、R18 15 分撞牆區（最近兩個反彈高點各回 0.618）、假破底要轉折確認。
     v＝12：B190 R19 B-C 推動目標帶（c-5 新低＝B-B 終點候選：＋B-A × 0.382／0.5、B-B 回撤 0.786）。
+    v＝13：B193 R0 多級加 30 分轉折（最近 8 個，網站同一套門檻）。
     回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構, bms: 大中小, flats: 擴張平台}"""
     out = []
     bms = []
@@ -611,6 +625,12 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
                     if wl_:
                         for z_ in wl_["z"]:
                             add(z_, "R18", "15 分撞牆區（反彈高點回 0.618）" if s_ > 0 else "15 分回踩區（拉回低點回 0.618）")
+        if v >= 13 and b30 and len(b30) >= 30:                        # B193 R0 多級：30 分轉折（她 12/16 早 T3 上緣 37,093＝30 分 K 跌破前最後一個反彈高點）
+            h3x, l3x, c3x = (np.array([b[k] for b in b30], dtype=float) for k in ("high", "low", "close"))
+            p3x = E.zigzag(h3x, l3x, I.theta(h3x, l3x, c3x, E.deg_cfg("intra30")))
+            cf3x, tn3x = E.state_at(p3x, h3x, l3x, len(c3x) - 1)
+            for q in (cf3x + ([tn3x] if tn3x else []))[-8:]:
+                add(q["p"], "R0", "30 分轉折")
         if st and dates60 is not None:
             dd = np.asarray(dates60)
             i_h2, i_x = st["H2"]["i"], st["X"]["i"]
