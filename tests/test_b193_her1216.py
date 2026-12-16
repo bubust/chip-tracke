@@ -112,3 +112,24 @@ def test_engine_v13_30m_pivots_only_from_v13():
     n12 = [x for x in SC.levels(*args, v=12, b15=bars, b30=bars)["levels"] if x["note"] == "30 分轉折"]
     n13 = [x for x in SC.levels(*args, v=13, b15=bars, b30=bars)["levels"] if x["note"] == "30 分轉折"]
     assert not n12 and 0 < len(n13) <= 8
+
+
+def test_live_new_low_before_pivots_update():
+    """正式站 12/16 08:48：開盤跌到 35,509（60 分轉折還停在 35,730）——新低用現價、失土＝35,730；
+    各週期改成破底翻的進場／停損／出場，不能退回「反彈先看 37,538」那種 12/13 的舊關卡"""
+    px = 35509.0
+    fr = SW.bb_frame(T12, px, 37694, sub=_sub(P60, px), mother=17015.0, ma5=36800.0)
+    fv = fr["sub"]["five"]
+    assert fv["brk"] and fv["lo_now"] == px and fv["lost"] == 35730 and not fv.get("bend")
+    assert "到 35,509" in fr["status"] and "收復失土（站回 35,730）＝破底翻" in fr["status"]
+    assert "做法（她 12/16 早，結算日）：維持空手；跌破 35,730" in "\n".join(fr["lines"])
+    c = SW.bb_card(fr, px)
+    assert [p["tag"] for p in c["plays"]] == ["破底翻？", "收腳收復", "確認落底", "C-3"]
+    assert "磨破多方大牆" not in str(c["plays"]) and "35,933 守住不破" not in str(c["plays"])
+    v = SW.bb_tfs(fr, px, {"15m": P15, "30m": P30, "60m": P60[-6:]})
+    assert v["15m"]["plays"][0]["t"] == "15 分 K 收腳、站回 35,730（收復失土）＝破底翻才進（不在低點接）｜停損 35,509 下｜出 35,933 先減碼"
+    assert v["60m"]["plays"][0]["t"] == "收復頸線 35,933 再進｜停損 35,509 下｜出 36,448"
+    for tf in ("15m", "30m", "60m"):
+        t = v[tf]["tiles"]
+        assert t["down"]["price"] <= px < t["stop"]["price"] < t["up"]["price"]   # 停損＝新低（現價就在低點）、進場是站回、出場在進場上面
+        assert "37,538" not in str(v[tf]["plays"])
