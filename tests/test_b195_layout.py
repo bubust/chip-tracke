@@ -17,8 +17,8 @@ def test_false_break_is_not_continuation():
     assert "延續" not in b["pos"]["title"] and "超過起點" in b["pos"]["title"]
     assert b["sys"]["state"] == "ok" and b["sys"]["dir"] == 1 and all(c["ok"] for c in b["sys"]["checks"])
     R = {r["k"]: r for r in b["plan"]["rows"]}
-    assert R["不做"]["t"] == "不做空" and R["觀察"]["p"] < FX["price"]       # B198：日線回踩 5 日線停損太遠（不到 1:3）→ 只當觀察
-    assert b["plan"]["risk"].startswith(f"從 {R['觀察']['p']:,.0f} 進") and "不到 1:3" in b["plan"]["risk"]
+    assert R["不做"]["t"] == "不做空" and R["停損"]["p"] < FX["price"] < R["出場"]["p"]   # B199（1:2）：回踩 5 日線 37,016、停損 34,848、目標 42,655＝1:2.6
+    assert b["plan"]["risk"].startswith(f"從 {R['進場']['p']:,.0f} 進") and "1:2.6" in b["plan"]["risk"]
 
 
 def test_desktop_grid_css_and_version():
@@ -29,4 +29,4 @@ def test_desktop_grid_css_and_version():
         assert f".{c} {{ grid-column:" in html and f'class="bf-card {c}"' in js
     assert 'class="bf-grid"' in js and "bf-two" not in js                 # 四塊放同一個格子（電腦版 2×2、手機一欄）
     assert '<b class="bf-rp">${r.p != null ? fmt(r.p) : \'\'}</b>' in js     # 沒有價位的那列也留一格，文字才會對齊
-    assert "wave.js?v=20261217b198" in html
+    assert "wave.js?v=20261218b199" in html
