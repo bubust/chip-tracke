@@ -190,7 +190,7 @@ def test_fetch_sj_items(monkeypatch):
     api = FakeApi({"2330": _snap("2330", 2005.0, -45.0, now - 1)})
     api.Contracts.Stocks["2330"].reference, api.Contracts.Stocks["2330"].limit_up, api.Contracts.Stocks["2330"].limit_down = 2050.0, 2255.0, 1845.0
     api.Contracts.Stocks["2330"].name = "台積電"
-    api.subscribe = lambda k, quote_type=None: None
+    api.subscribe = lambda k, **kw: None  # 真的 shioaji 在時會多傳 version=
     api.set_on_tick_stk_v1_callback = lambda cb: None
     _login(monkeypatch, api)
     TL._SJ_SNAP.clear()
