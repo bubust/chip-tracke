@@ -188,9 +188,14 @@
     const shade = low && rb ? `<i class="bf-pb" style="left:${Math.min(x(low.p), x(rb.p))}%;width:${Math.abs(x(rb.p) - x(low.p))}%"></i>` : '';
     const lab = (m, cls) => m ? `<span class="bf-ml ${cls || ''}" style="left:${x(m.p)}%">${fmt(m.p)}<br><small>${esc(m.t)}</small></span>` : '';
     const ends = (B.marks || []).filter(m => m.k === 'X' || m.k === 'T').sort((a, b) => a.p - b.p);
-    return `<div class="bf-bar"><div class="bf-track">${shade}${rb ? `<i class="bf-tick" style="left:${x(rb.p)}%"></i>` : ''}
-        <span class="bf-now" style="left:${x(B.price)}%"><b>現在 ${fmt(B.price)}</b></span></div>
-        <div class="bf-mls">${lab(ends[0], 'l')}${lab(rb)}${lab(ends[1], 'r')}</div></div>`;
+    // B195：中間那個（反向段終點）離兩端太近會跟端點的字疊在一起 → 跟「現在」不撞就放到條上面，不然把太近的端點字拿掉（下面四行有寫）
+    const xr = rb ? x(rb.p) : null, xp = x(B.price);
+    const rbTop = rb && Math.abs(xr - xp) >= 24;
+    const hideEnd = e => rb && !rbTop && Math.abs(x(e.p) - xr) < 18;
+    const topLab = rbTop ? `<span class="bf-ml top" style="left:${xr}%">${esc(rb.t)} ${fmt(rb.p)}</span>` : '';
+    return `<div class="bf-bar"><div class="bf-track">${shade}${rb ? `<i class="bf-tick" style="left:${xr}%"></i>` : ''}${topLab}
+        <span class="bf-now" style="left:${xp}%"><b>現在 ${fmt(B.price)}</b></span></div>
+        <div class="bf-mls">${ends[0] && !hideEnd(ends[0]) ? lab(ends[0], 'l') : ''}${rbTop ? '' : lab(rb)}${ends[1] && !hideEnd(ends[1]) ? lab(ends[1], 'r') : ''}</div></div>`;
   }
   function renderBrief() {
     const el = $('wv-brief'), b = S && S.brief;
@@ -204,20 +209,19 @@
       : `<div class="bf-t">${esc(h.t)}</div><div class="bf-sub">${esc(h.act || '')}</div>${h.fail_t ? `<div class="bf-dim">${esc(h.fail_k || '看錯線')}：${esc(h.fail_t)}</div>` : ''}`
         + (h.warn ? `<div class="bf-warn">⚠ ${esc(h.warn)}</div>` : '');
     const KC = { '進場': 'st', '提早': 'st', '停損': 'dn', '出場': 'up', '不做': 'no' };
-    el.innerHTML = `
+    // B195 用戶 12/17「電腦版格式有問題」：電腦版排成 2×2（① ② 上、③ ④ 下），手機照舊一欄
+    el.innerHTML = `<div class="bf-grid">
       <div class="bf-card bf-pos"><div class="bf-k">① 現在位階 <small>不分週期・系統只看日 K 轉折自己算</small></div>
         <div class="bf-title">${esc(b.pos.title)}</div>${briefBar(b)}
         <div class="bf-lines">${b.pos.lines.map(t => `<div>${esc(t)}</div>`).join('')}</div></div>
-      <div class="bf-two">
         <div class="bf-card bf-her"><div class="bf-k">② 她怎麼看 ${h.date ? `<small>${esc(h.date)}</small>` : ''}${h.none ? '' : chip(h.dir)}</div>${her}</div>
         <div class="bf-card bf-sys"><div class="bf-k">③ 系統怎麼看 <small>△</small>${chip(sy.dir)}${bg ? `<span class="bf-badge ${esc(bg.k)}">${esc(bg.t)}</span>` : ''}</div>
           <div class="bf-t">${esc(sy.label)}</div>
           <ul class="bf-ck">${sy.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.t)}</li>`).join('')}</ul>
           ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</div>
-      </div>
       <div class="bf-card bf-plan"><div class="bf-k">④ 怎麼做 <small>只給一套・日 K 定方向、60 分只抓時機・△</small></div>
-        <div class="bf-rows">${pl.rows.map(r => `<div class="bf-row"><span class="bf-rk ${KC[r.k] || ''}">${esc(r.k)}</span>${r.p != null ? `<b class="bf-rp">${fmt(r.p)}</b>` : ''}<span class="bf-rt">${esc(r.t)}</span></div>`).join('')}</div>
-        ${pl.risk ? `<div class="bf-sub">${esc(pl.risk)}</div>` : ''}</div>`;
+        <div class="bf-rows">${pl.rows.map(r => `<div class="bf-row${r.p != null ? '' : ' np'}"><span class="bf-rk ${KC[r.k] || ''}">${esc(r.k)}</span><b class="bf-rp">${r.p != null ? fmt(r.p) : ''}</b><span class="bf-rt">${esc(r.t)}</span></div>`).join('')}</div>
+        ${pl.risk ? `<div class="bf-risk">${esc(pl.risk)}</div>` : ''}</div></div>`;
   }
 
   function render() {
