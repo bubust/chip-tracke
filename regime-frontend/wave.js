@@ -231,7 +231,7 @@
           <div class="bf-t">${esc(sy.label)}</div>
           <ul class="bf-ck">${sy.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.t)}</li>`).join('')}</ul>
           ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</div>
-      <div class="bf-card bf-plan"><div class="bf-k">④ 怎麼做 <small>只給一套・日 K 定方向、60 分／15 分找近的進場・風報比至少 1:2・△</small></div>
+      <div class="bf-card bf-plan"><div class="bf-k">④ 怎麼做 <small>只給一套・日 K 定方向、60 分／15 分找近的進場・風報比至少 1:2・回測勝率 23%（要 33% 才不賠）△</small></div>
         <div class="bf-rows">${pl.rows.map(r => `<div class="bf-row${r.p != null ? '' : ' np'}"><span class="bf-rk ${KC[r.k] || ''}">${esc(r.k)}</span><b class="bf-rp">${r.p != null ? fmt(r.p) : ''}</b><span class="bf-rt">${esc(r.t)}</span></div>`).join('')}</div>
         ${pl.risk ? `<div class="bf-risk">${esc(pl.risk)}</div>` : ''}</div></div>${tfStrip()}`;
   }
