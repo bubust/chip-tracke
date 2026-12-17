@@ -29,4 +29,4 @@ def test_desktop_grid_css_and_version():
         assert f".{c} {{ grid-column:" in html and f'class="bf-card {c}"' in js
     assert 'class="bf-grid"' in js and "bf-two" not in js                 # 四塊放同一個格子（電腦版 2×2、手機一欄）
     assert '<b class="bf-rp">${r.p != null ? fmt(r.p) : \'\'}</b>' in js     # 沒有價位的那列也留一格，文字才會對齊
-    assert "wave.js?v=20261218b199" in html
+    assert "wave.js?v=20261218b200" in html
