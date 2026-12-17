@@ -1358,7 +1358,7 @@ def _force(dates, o, h, l, c, price: float, v=None) -> Optional[dict]:
             "rule": "一段＝日 K 轉折到轉折（門檻約 3%）；每段跟前一段比點數：少於 9 成＝前一段那方強、多 1 成以上＝這段那方強、中間＝相等（盤整）"}
 
 
-def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Optional[float] = None) -> Optional[dict]:
+def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Optional[float] = None, a60: Optional[dict] = None) -> Optional[dict]:
     """B176 她 12/11：B-b 內部 a、b——60 分轉折（含暫定），規則跟引擎 R15 同一個（scenario.bb_sub_points）。
     B185 她 12/13：只低不到 0.3% 不算新低（B-b-a＝38,326）＋B-b-c 內部五段（scenario.bbc_five，引擎 R16 同一個）"""
     from . import scenario as SC
@@ -1366,8 +1366,17 @@ def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Opti
     p60 = [{"p": float(q["p"]), "t": q["t"]} for q in w60.get("pivots") or []]
     if w60.get("tentative"):
         p60.append({"p": float(w60["tentative"]["p"]), "t": w60["tentative"]["t"]})
+    has_ext = lambda ps: any(q["t"] == "H" and abs(q["p"] / ext - 1) < 1e-6 for q in ps)   # noqa: E731
+    an = ((a60 or {}).get("an") or {}) if (a60 or {}).get("ok") else {}
+    if not has_ext(p60) and an.get("pivots"):                          # B201：近 40 天的 60 分轉折已經看不到 ext（42,587，12/04）→ 用看得比較久的那份
+        lp = [{"p": float(q["p"]), "t": q["t"]} for q in an["pivots"]]
+        if an.get("tentative"):
+            lp.append({"p": float(an["tentative"]["p"]), "t": an["tentative"]["t"]})
+        if has_ext(lp):
+            p60 = lp
     pt = SC.bb_sub_points(p60, ext, 1, flat=True)
     if pt:
+        pt["p60"] = p60                                                     # B201 她 12/17 晚：B-c-1 內部（低點之後的 60 分轉折）
         pt["five"] = SC.bbc_five(p60, ext, 1, price, relief, strict=True)   # B187 她 12/15：假破底要 c-5 低點被 60 分確認、回到 c-3 之上
         w15 = waves.get("intra15") or {}                                    # B187 R18 撞牆區（15 分轉折）
         p15 = [{"p": float(q["p"]), "t": q["t"]} for q in w15.get("pivots") or []]
@@ -1495,7 +1504,7 @@ def _tiers(snap: dict, waves: dict, closes, price: float, a60: Optional[dict] = 
                 pl = [float(q["p"]) for q in (mid[:k] if k is not None else []) if q["t"] == "L"]
                 T_f = float(x.get("full") or 0)
                 rel = T_ + 0.382 * (T_f - T_) if T_f > T_ else None
-                sub_ = _bb_sub(waves, float(x["big"]["ext"]), price, rel)
+                sub_ = _bb_sub(waves, float(x["big"]["ext"]), price, rel, a60)
                 if sub_ is not None:                                  # B193 她 12/16 早：60 分 5T／12T（收完的 60 分 K）
                     c60 = [float(b["close"]) for b in ((snap.get("chart") or {}).get("i60") or []) if not b.get("partial") and b.get("close") is not None]
                     sub_["ma60"] = (round(sum(c60[-5:]) / 5, 2), round(sum(c60[-12:]) / 12, 2)) if len(c60) >= 12 else None

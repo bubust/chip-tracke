@@ -1538,6 +1538,14 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                                 "eq": round(lb + ba, 2), "w618": w[0.618], "w786": w786,
                                 "Z1": (round(lb + 0.786 * ba, 2), ext), "Z2": (min(z2), max(z2)), "Z3": (round(lb + 1.272 * ba, 2), w786),
                                 "c1": {k: round(lb + k * (ext - lb), 2) for k in (0.382, 0.5, 0.618)}}
+                    ps_ = sub.get("p60") or []                        # B201 她 12/17 晚：B-c-1 內部第 3 段（3 浪）＋後段三層
+                    kl = max((j for j, q in enumerate(ps_) if q["t"] == "L" and abs(q["p"] - lb) < 1e-6), default=None)
+                    ke = next((j for j, q in enumerate(ps_) if q["t"] == "H" and abs(q["p"] / ext - 1) < 1e-6), None)
+                    a1 = next((float(q["p"]) for q in ps_[ke + 1:] if q["t"] == "L"), None) if ke is not None else None   # B-b 第一段的低點（40,408）
+                    aft = ps_[kl + 1:] if kl is not None else []
+                    if len(aft) >= 2 and aft[0]["t"] == "H" and aft[1]["t"] == "L" and lb < float(aft[1]["p"]) < float(aft[0]["p"]):
+                        H1, L2 = float(aft[0]["p"]), float(aft[1]["p"])
+                        bd["on"]["w3"] = {"H1": H1, "L2": L2, "t3": round(L2 + (H1 - lb), 2), "near": float(sb["b"]), "a1": a1}
             if f5["c5"] is not None and not f5.get("bend"):            # B193 她 12/16 早①：跌破大牆、壓測雙尺重疊區＝看破底翻（盤中新低：60 分轉折還沒更新就用現價）
                 c5_ = float(f5["c5"])
                 lp = f5.get("lo_prev")
@@ -1577,7 +1585,15 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
             on = fv["bend"].get("on")
             if tg and not on:
                 lines.insert(2, f"衰竭反攻目標（她 12/16 早）：{tg}")
-            if on:                                                    # B194 她 12/16 午後
+            if on and on.get("w3"):                                   # B201 她 12/17 晚：B-c-1 內部、後段三層
+                w3 = on["w3"]
+                lines.insert(2, f"B-c-1 內部（她 12/17 晚）：{f(fv['bend']['L'])}→{f(w3['H1'])} 第 1 段、→{f(w3['L2'])} 第 2 段，第 3 段（3 浪）還在走，"
+                                f"等幅 1 倍 {f(w3['t3'])}；後段三層：第一層近端停靠站到前高 {f(w3['near'])}"
+                                + (f"、第二層首波推動的終極滿足大牆看 {f(w3['a1'])} 一帶（B-b 第一段的低點）" if w3.get("a1") else "")
+                                + f"、第三層母級 B-C 遠端 {_rng(on['Z2'])}（走完完整五段才看，不是一口氣到）；結束要看結構有沒有失效，不是點位到了就結束")
+                lines.append("做法（她 12/17 晚）：37,664 的多單已在 38,330～38,888 分批下車；後段的單防守跟著往上移（她寫防守 39,300、波段防守 39,100），"
+                             "沒換手繼續漲就不追")
+            elif on:                                                  # B194 她 12/16 午後
                 lines.append(f"做法（她 12/16 午後）：只做 B-C 的短線套利（她買 0050），一關一關看 B-C 發展；"
                              f"推到 {_rng(on['Z1'])} 出現量縮失速、上攻斜率鈍化，或穿頭後站不住、隨即被吞回＝提防 B-C 提前封頂；"
                              f"B-C 結束以後接 C 波下跌，除非漲過 {_rng(on['Z3'])}（週線升格第五波）")
@@ -1611,11 +1627,10 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
 # 這塊是引用她的話，所以價位照她寫的（35,783、38,382…），不用網站重算的；跟進她的新貼文時改這裡（follow-fanny）。
 # cut＝發文時間（台灣時間），之後價格碰到她的看錯線就另外標「事實」，不替她改看法
 HER_POST = {
-    "date": "12/16 午後", "cut": "2026-12-16T14:59", "dir": 1, "fail": 34815.0, "side": -1, "fail_k": "B-B 低點",
-    "t": "34,815 確立為日線 B-B 終點；B-C 以 B-A 漲幅 8,868 點等幅投射（一倍 43,683），整組日線偏大區間震盪修復",
-    "act": "只做 B-C 短線套利（買 0050）、一關一關看：第一落點 41,785～42,587（前高壓力／雙頂考驗）、"
-           "第二落點 43,311～43,944（月線 5T 43,329、B-A 等幅 43,683、母跌段 0.618 43,944）；先等 B-c-1 走完再看 B-C-2 回多深",
-    "fail_t": "B-C 結束後接 C 波下跌，除非漲過 46,000；漲不回 46,095～46,724＝週線仍是 B 波反彈",
+    "date": "12/17 晚", "cut": "2026-12-17T23:34", "dir": 1, "E": 37664.0, "fail": 39100.0, "side": -1, "fail_k": "波段防守",
+    "t": "37,664 多單 38,888 下車；34,815 起漲的第三段（3 浪）還在走，向上 39,281～39,536，要換手才到得了",
+    "act": "後段三層：近端停靠站 39,536～39,736、首波推動終極滿足大牆 39,988～40,432、母級 B-C 遠端 43,311～43,944（走完五段才看）；防守升級 39,300",
+    "fail_t": "波段防守 39,100；結束要看結構有沒有失效，不是點位到了就結束",
 }
 
 
