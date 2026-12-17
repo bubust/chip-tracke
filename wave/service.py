@@ -1358,12 +1358,20 @@ def _force(dates, o, h, l, c, price: float, v=None) -> Optional[dict]:
             "rule": "一段＝日 K 轉折到轉折（門檻約 3%）；每段跟前一段比點數：少於 9 成＝前一段那方強、多 1 成以上＝這段那方強、中間＝相等（盤整）"}
 
 
-def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Optional[float] = None) -> Optional[dict]:
+def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Optional[float] = None,
+            long60: Optional[list] = None) -> Optional[dict]:
     """B176 她 12/11：B-b 內部 a、b——60 分轉折（含暫定），規則跟引擎 R15 同一個（scenario.bb_sub_points）。
-    B185 她 12/13：只低不到 0.3% 不算新低（B-b-a＝38,326）＋B-b-c 內部五段（scenario.bbc_five，引擎 R16 同一個）"""
+    B185 她 12/13：只低不到 0.3% 不算新低（B-b-a＝38,326）＋B-b-c 內部五段（scenario.bbc_five，引擎 R16 同一個）
+    B194：平常的 60 分轉折只看近 40 天，12/17 起 B-b 的頂 42,587 滑出去 → 整組 B-b 不見、舊版退回最早的寫法。
+    這時改用 long60（_a60_long 接起來的長轉折），只取「頂 ext 那一點起」的部分（更早的 33,719 不能算進最低點）"""
     from . import scenario as SC
     w60 = waves.get("intra") or {}
     p60 = [{"p": float(q["p"]), "t": q["t"]} for q in w60.get("pivots") or []]
+    hit = lambda ps: [k for k, q in enumerate(ps) if q["t"] == "H" and abs(q["p"] - ext) <= 0.0005 * abs(ext)]   # noqa: E731
+    if long60 and not hit(p60):
+        lp = [{"p": float(q["p"]), "t": q["t"]} for q in long60]
+        if hit(lp):
+            p60 = lp[hit(lp)[-1]:]
     if w60.get("tentative"):
         p60.append({"p": float(w60["tentative"]["p"]), "t": w60["tentative"]["t"]})
     pt = SC.bb_sub_points(p60, ext, 1, flat=True)
@@ -1495,7 +1503,7 @@ def _tiers(snap: dict, waves: dict, closes, price: float, a60: Optional[dict] = 
                 pl = [float(q["p"]) for q in (mid[:k] if k is not None else []) if q["t"] == "L"]
                 T_f = float(x.get("full") or 0)
                 rel = T_ + 0.382 * (T_f - T_) if T_f > T_ else None
-                sub_ = _bb_sub(waves, float(x["big"]["ext"]), price, rel)
+                sub_ = _bb_sub(waves, float(x["big"]["ext"]), price, rel, ((a60 or {}).get("an") or {}).get("pivots"))
                 if sub_ is not None:                                  # B193 她 12/16 早：60 分 5T／12T（收完的 60 分 K）
                     c60 = [float(b["close"]) for b in ((snap.get("chart") or {}).get("i60") or []) if not b.get("partial") and b.get("close") is not None]
                     sub_["ma60"] = (round(sum(c60[-5:]) / 5, 2), round(sum(c60[-12:]) / 12, 2)) if len(c60) >= 12 else None
