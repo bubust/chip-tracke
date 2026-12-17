@@ -22,18 +22,20 @@ def test_swing_entry():
     assert BR.swing_entry([{"p": 99, "t": "L"}, {"p": 120, "t": "H"}], 100, 110, 1.0) is None   # 分 K 低點比日線低點還低：不算
 
 
-def test_twii_1217_no_entry_says_what_qualifies():
+def test_twii_1217_no_entry_says_what_qualifies(monkeypatch):
+    monkeypatch.setattr(BR, "RR", 3.0)                                # 1:3 時的情況（B199 起網站用 1:2）
     """加權 12/17：日線回踩 5 日線 37,016、停損 34,848 → 1:0.8；15 分前低也是 34,848 → 沒有 1:3。
     告訴你怎樣才有：15 分拉回不破 36,997 做出低點、再站上 38,411（目標 42,655）"""
     b = BR.build(FX["h"], FX["l"], FX["c"], FX["price"], FX["p60"], None, FX["p60"])
     R = _rows(b)
-    assert R["進場"]["p"] is None and "沒有風報比 1:3" in R["進場"]["t"]
+    assert R["進場"]["p"] is None and "沒有風報比 1:" in R["進場"]["t"]
     assert "停損" not in R and "出場" not in R
     assert round(R["等"]["p"]) == 38411 and "拉回不破 36,997" in R["等"]["t"]
     assert (42655 - 38411.45) >= 3 * (38411.45 - 36997) - 1
 
 
-def test_intraday_entry_used_when_daily_too_far():
+def test_intraday_entry_used_when_daily_too_far(monkeypatch):
+    monkeypatch.setattr(BR, "RR", 3.0)
     """加權 12/17 的日線（5 日線進、停損 34,848＝1:0.8）＋假設 15 分拉回 37,900 做出低點：
     用 15 分站上前高 38,411 當進場、37,900 當停損（511 點），目標反彈高點 42,655＝1:8.3"""
     p15 = [{"p": 34847.88, "t": "L"}, {"p": 38411.45, "t": "H"}, {"p": 37900.0, "t": "L"}]
@@ -43,3 +45,8 @@ def test_intraday_entry_used_when_daily_too_far():
     assert "15 分" in R["進場"]["t"] and (round(E), round(S), round(X)) == (38411, 37900, 42655)
     assert X - E >= 3 * (E - S) and E > FX["price"] > S
     assert "風報比 1:8.3" in b["plan"]["risk"]
+
+
+def test_rr_is_1_to_2():
+    """B199 用戶：「1:2」"""
+    assert BR.RR == 2.0

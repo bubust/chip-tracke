@@ -44,7 +44,7 @@ def _e60(p60: Optional[list], low: float) -> Optional[float]:
     return float(hs[-1]) if hs and hs[-1] > low else None
 
 
-RR = 3.0              # B198 用戶 12/17：風報比至少 1:3
+RR = 2.0              # B198 用戶 12/17：風報比至少 1:3 → B199 改 1:2
 MIN_RISK = 0.003      # 分 K 停損至少留現價的 0.3%（約 110 點），太近會被正常波動洗掉
 
 
@@ -151,8 +151,8 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
     n_ok = sum(1 for x in checks if x["ok"])
     sys_ = {"dir": sdir, "state": state, "label": label, "checks": checks, "n_ok": n_ok}
 
-    # ③ 怎麼做（一套）——B198 用戶 12/17「改成用 60 分或 15 分找比較近的進場點，要符合風報比 1:3」：
-    # 先看日線進場（站上 5 日線、停損在回頭段極值）有沒有 1:3；沒有就用 60 分、再用 15 分的「低不破低後站上前高」當進場、前低當停損；都不到 1:3 就不進場
+    # ③ 怎麼做（一套）——B198 用戶 12/17「改成用 60 分或 15 分找比較近的進場點，要符合風報比 1:3」（B199 改 1:2）：
+    # 先看日線進場（站上 5 日線、停損在回頭段極值）有沒有 1:2；沒有就用 60 分、再用 15 分的「低不破低後站上前高」當進場、前低當停損；都不到 1:2 就不進場
     tg = [(low + r * C, f"{W['tgv']}{W['pb']}段的 {r}") for r in (0.382, 0.5, 0.618)] + [(rb, W["rbn"])]
     rows, risk = [], None
     if od >= 0:
@@ -173,42 +173,42 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
                 "t": (f"不做{W['back']}" if od > 0 else
                       f"不在 {f(low)} 附近先接；不追{W['back']}" + (f"（已經{W['pbv']}{W['ctr']}的 {pr * 100:.0f}%，離{W['Xn']} {f(X)} 只剩 {_f(far)} 點）" if pr >= 0.618 else ""))}
         rr = lambda e, st_, t: f"從 {f(e)} 進：停損 {_f(e - st_)} 點、目標 +{_f(t - e)} 點＝風報比 1:{(t - e) / (e - st_):.1f}"   # noqa: E731
-        if d_t:                                                        # 日線進場就有 1:3
+        if d_t:                                                        # 日線進場就有 1:2
             if od == 0:
                 rows.append({"k": "進場", "p": R(ent), "t": f"日線收盤{W['up']} 5 日線才進{W['go']}（確認了才進，不在{'低點' if s > 0 else '高點'}接）"})
             else:
                 rows.append({"k": "進場", "p": R(ent), "t": f"已確認：有單續抱；沒單等{W['retest'].format(f(ent))}再進"})
             rows.append({"k": "停損", "p": R(low), "t": f"{W['dn']}{W['lown']}就出（{W['pb']}還沒走完）"})
-            rows.append({"k": "出場", "p": R(d_t[0]), "t": f"{d_t[1]}（至少 1:3 才出）"})
+            rows.append({"k": "出場", "p": R(d_t[0]), "t": f"{d_t[1]}（至少 1:{RR:g} 才出）"})
             rows.append(nodo)
             risk = rr(ent, low, d_t[0])
         elif intra:                                                    # 日線太遠 → 60 分／15 分的轉折找近的進場
             nm, E_, S_, t_ = intra
             now_ = E_ <= P
-            rows.append({"k": "進場", "p": R(E_), "t": (f"{nm}已{W['up']}前高：回踩不破就進{W['go']}" if now_
-                                                       else f"{nm}{W['up']}前高才進{W['go']}（{'低不破低' if s > 0 else '高不過高'}之後轉{'強' if s > 0 else '弱'}；比日線早、停損近）")})
+            rows.append({"k": "進場", "p": R(E_), "t": (f"{nm}已{W['up']}前{'高' if s > 0 else '低'}：{'回踩' if s > 0 else '反彈'}不破就進{W['go']}" if now_
+                                                       else f"{nm}{W['up']}前{'高' if s > 0 else '低'}才進{W['go']}（{'低不破低' if s > 0 else '高不過高'}之後轉{'強' if s > 0 else '弱'}；比日線早、停損近）")})
             rows.append({"k": "停損", "p": R(S_), "t": f"{W['dn']} {nm}前{'低' if s > 0 else '高'}就出（至少留 {MIN_RISK * 100:.1f}% 空間）"})
-            rows.append({"k": "出場", "p": R(t_[0]), "t": f"{t_[1]}（1:3 以上）"})
+            rows.append({"k": "出場", "p": R(t_[0]), "t": f"{t_[1]}（1:{RR:g} 以上）"})
             if od == 0 and ma5 is not None:
                 rows.append({"k": "加碼", "p": R(ma5), "t": f"日線收盤{W['up']} 5 日線＝方向確認，再加碼、停損移到進場價"})
             rows.append(nodo)
             risk = rr(E_, S_, t_[0])
-        else:                                                          # 都不到 1:3：不進場
+        else:                                                          # 都不到 1:2：不進場
             xs = [(v, n) for v, n in tg if v > max(P, ent)]
-            rows.append({"k": "進場", "p": None, "t": f"現在沒有風報比 1:3 的進場點：等 60 分／15 分走出{'低不破低' if s > 0 else '高不過高'}、或拉回更近再看"})
-            for nm, ps in (("15 分", pv15), ("60 分", pv)):           # 告訴你怎樣才會有 1:3：前高站上（目標看到反向段終點）時，停損最遠只能放多少
+            rows.append({"k": "進場", "p": None, "t": f"現在沒有風報比 1:{RR:g} 的進場點：等 60 分／15 分走出{'低不破低' if s > 0 else '高不過高'}、或拉回更近再看"})
+            for nm, ps in (("15 分", pv15), ("60 分", pv)):           # 告訴你怎樣才會有 1:2：前高站上（目標看到反向段終點）時，停損最遠只能放多少
                 cd = swing_entry(ps, low, P, 0.0)
                 if cd and cd[0] > P and rb > cd[0]:
                     need = cd[0] - (rb - cd[0]) / RR
                     if need > low:
                         rows.append({"k": "等", "p": R(cd[0]), "t": f"{nm}{'拉回不破' if s > 0 else '反彈不過'} {f(need)} 做出{'低' if s > 0 else '高'}點、"
-                                                                    f"再{W['up']} {f(cd[0])} 就有 1:3（停損放那個{'低' if s > 0 else '高'}點、目標 {f(rb)}）"})
+                                                                    f"再{W['up']} {f(cd[0])} 就有 1:{RR:g}（停損放那個{'低' if s > 0 else '高'}點、目標 {f(rb)}）"})
                         break
             if ma5 is not None:
                 rows.append({"k": "觀察", "p": R(ma5), "t": f"日線收盤{W['up']} 5 日線＝方向確認（但停損 {f(low)} 太遠）"})
             rows.append(nodo)
             if xs and ent > low:
-                risk = rr(ent, low, xs[0][0]) + "，不到 1:3"
+                risk = rr(ent, low, xs[0][0]) + f"，不到 1:{RR:g}"
     else:
         rows.append({"k": "進場", "p": None, "t": f"不進場：{W['big']}還在走，不逆勢做{W['go']}；也不在{'低點' if s > 0 else '高點'}追{W['back']}"})
         rows.append({"k": "不做", "p": None, "t": f"不做{W['go']}；等{W['ctr']}走出來、再看這裡的三個條件"})
@@ -254,7 +254,7 @@ def text(b: Optional[dict]) -> list:
     L.append(f"【系統怎麼看（只看轉折，△）】{sy['label']}；" + "；".join(("✓ " if x["ok"] else "✗ ") + x["t"] for x in sy["checks"]))
     if b.get("badge"):
         L.append(f"【她 vs 系統】{b['badge']['t']}" + (f"；{b['badge']['diff']}" if b["badge"].get("diff") else ""))
-    L.append("【怎麼做（一套，日 K 定方向、60 分／15 分找近的進場，風報比至少 1:3，△）】" + "；".join(f"{r['k']}" + (f" {_f(r['p'])}" if r.get("p") is not None else "") + f"：{r['t']}"
+    L.append(f"【怎麼做（一套，日 K 定方向、60 分／15 分找近的進場，風報比至少 1:{RR:g}，△）】" + "；".join(f"{r['k']}" + (f" {_f(r['p'])}" if r.get("p") is not None else "") + f"：{r['t']}"
                                                         for r in b["plan"]["rows"])
              + (f"；{b['plan']['risk']}" if b["plan"].get("risk") else ""))
     return L
