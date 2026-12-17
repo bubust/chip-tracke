@@ -13,7 +13,7 @@
 html, body { background: var(--bg); }
 body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang TC", "Noto Sans TC", "Helvetica Neue", "Microsoft JhengHei", sans-serif;
        letter-spacing: 0; -webkit-font-smoothing: antialiased; }
-.wv { line-height: 1.5; max-width: 1080px; margin-left: auto; margin-right: auto; }
+.wv { line-height: 1.5; max-width: none; margin-left: auto; margin-right: auto; }   /* B196 用戶 12/17「電腦版面用滿」：不再限 1080px，跟著頁面寬（body 最寬 1920px） */
 .wv a { color: var(--accent); text-decoration: none; cursor: pointer; }
 .wv a:hover { text-decoration: underline; }
 
