@@ -89,12 +89,22 @@ def test_new_low_below_35730_is_bottom_reversal_watch():
     assert SW.bb_card(fr, 35620)["plays"][0]["tag"] == "破底翻？"
 
 
+# 她 12/16 早那篇（B193 上線時的 HER_POST；B194 換成 12/16 午後，這裡留一份原文測機制）
+POST_1216 = {
+    "date": "12/16 早", "cut": "2026-12-16T08:01", "dir": 0, "fail": 35475.0, "side": -1, "fail_k": "C-3 線",
+    "t": "維持空手；仍視為 B-B 最後一段路（下跌動能末段鈍化、有衰竭跡象），結算日早盤看 35,730 攻防",
+    "act": "①跌破 35,730 測 35,617～35,475、15 分 K 收腳收復＝破底翻 ②守住拉升、收復頸線 35,933＋60 分 5T／12T 35,970～36,001＝確認支撐；"
+           "目標 T1 35,970～36,089、T2 36,262～36,448、T3 36,873～37,093（才確認 B-B 落底）",
+    "fail_t": "35,617～35,475 被放量貫穿、日量回 13 萬口以上＝日線 C-3 主跌，指向 33,719",
+}
+
+
 def test_her_post_1216_and_badge():
-    her = SW.her_brief(PRICE, [])
+    her = SW.her_brief(PRICE, [], POST_1216)
     assert her["date"] == "12/16 早" and her["dir"] == 0 and "35,730 攻防" in her["t"]
     assert "36,873～37,093" in her["act"] and her["fail_k"] == "C-3 線" and "warn" not in her
     cut = datetime(2026, 12, 16, 9, 0, tzinfo=timezone(timedelta(hours=8))).timestamp()
-    her2 = SW.her_brief(35500.0, [{"time": cut, "high": 35800, "low": 35400, "close": 35500}])
+    her2 = SW.her_brief(35500.0, [{"time": cut, "high": 35800, "low": 35400, "close": 35500}], POST_1216)
     assert "跌破她寫的C-3 線 35,475" in her2["warn"] and "又站回" in her2["warn"]
     fx = json.loads((Path(__file__).parent / "fixtures" / "b192_tx_1216.json").read_text(encoding="utf-8"))
     b = BR.build(fx["h"], fx["l"], fx["c"], fx["price"], fx["p60"], her)

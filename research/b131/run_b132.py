@@ -25,7 +25,7 @@ def main():
         from wave import intraday as I
         I.set_params(json.load(open(os.path.join(HERE, "..", "..", "wave", "stats.json"), encoding="utf-8")))
     d, b60 = R.load()
-    rows5 = R.rows5()
+    rows5 = R.ROWS if R.ROWS is not None else R.rows5()
     b15 = R.FD.agg_bars(rows5, "TX", 15)
     b30 = R.FD.agg_bars(rows5, "TX", 30)
     tdays = list(d.date)

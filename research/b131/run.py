@@ -21,12 +21,17 @@ TW = timezone(timedelta(hours=8))
 TOL = 0.001
 N_RAND, N_BOOT, SEED = 2000, 2000, 131
 rng = np.random.default_rng(SEED)
+ROWS = None
 
 
 def load():
     d = pd.read_csv(os.path.join(HERE, "data", "tx_d.csv"))
     d["date"] = d.date.astype(str).str[:10]
-    b60 = FD.agg_bars(rows5(), "TX", 60)
+    rows = rows5()
+    d, rows = settle_fix(d, rows)
+    global ROWS
+    ROWS = rows                                                       # 換過結算日的 5 分 K（run_b132 的 15／30 分 K 也用這份）
+    b60 = FD.agg_bars(rows, "TX", 60)
     return d, b60
 
 
@@ -39,6 +44,35 @@ def rows5() -> list:
         r15 = pd.read_csv(lp)
         rows += [tuple(x) for x in r15[["ts", "o", "h", "l", "c", "v"]].itertuples(index=False) if x[0] >= rows[-1][0] + 300]
     return rows
+
+
+def settle_fix(d: pd.DataFrame, rows: list):
+    """B194 結算日用近月（她看「台指近全」：結算日 13:30 前還是到期那個月）。
+    FinMind 跟期交所逐筆檔都挑「量最大的月份」，結算日（換月那天）會挑到下個月 → 12/16 低點 34,982（1 月）而不是她的 34,815（12 月）。
+    有正式站快照的 15 分 K（data/tx_live15.csv，網站盤中用近月）而且蓋得到那天，就用它換掉那天整份逐筆檔的時段（前一晚 15:00～當天 13:45）
+    跟那天的日 K（開＝夜盤開、高低＝兩盤、收＝日盤最後一根）。沒有快照就不動（照舊挑量大的月份）。"""
+    lp = os.path.join(HERE, "data", "tx_live15.csv")
+    if "contract" not in d.columns or not os.path.exists(lp) or len(d) < 2:
+        return d, rows
+    r15 = pd.read_csv(lp)
+    con = d.contract.astype(str).tolist()
+    for i in range(1, len(d)):
+        if con[i] == con[i - 1]:
+            continue
+        day = datetime.fromisoformat(d.date.iloc[i]).replace(tzinfo=TW)
+        prev = d.date.iloc[i - 1]                                    # 前一個交易日（週末、假日：夜盤從前一個交易日 15:00 起）
+        a = datetime.fromisoformat(prev).replace(tzinfo=TW, hour=15).timestamp()
+        b = day.replace(hour=13, minute=45).timestamp()
+        q = r15[(r15.ts >= a) & (r15.ts < b)]
+        if q.empty or q.ts.min() > a + 900 or q.ts.max() < b - 1800:  # 快照沒有完整蓋到那天就不換
+            continue
+        rows = [x for x in rows if not (a <= x[0] < b)] + [tuple(x) for x in q[["ts", "o", "h", "l", "c", "v"]].itertuples(index=False)]
+        rows.sort(key=lambda x: x[0])
+        d = d.copy()
+        d.loc[d.index[i], ["o", "h", "l", "c"]] = [float(q.o.iloc[0]), float(q.h.max()), float(q.l.min()), float(q.c.iloc[-1])]
+        d.loc[d.index[i], "contract"] = type(d.contract.iloc[i - 1])(d.contract.iloc[i - 1])
+        print(f"結算日 {d.date.iloc[i]} 用近月 {con[i - 1]}（正式站快照）：低 {q.l.min():,.0f}、高 {q.h.max():,.0f}")
+    return d, rows
 
 
 def trade_date_of(ts: float, tdays: list) -> str:
