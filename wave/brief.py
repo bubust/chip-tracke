@@ -75,7 +75,7 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
     rr = B / A if A > 0 else 0.0
     pr = C / B if B > 0 else 0.0
     trend = B <= 0 or rr < 0.236
-    brk = (not trend) and low < X
+    brk = (not trend) and low < X and P < X                           # B195：跌破起點後又站回起點上面＝假跌破，不算延續（加權 12/17：34,848 破 35,442 後回到 38,267）
 
     # ① 現在位階
     pos_lines = [f"{W['big']} {f(T)}→{f(X)}（{'跌' if s > 0 else '漲'} {_f(A)} 點）"]
@@ -131,7 +131,7 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
     tg = [(low + r * C, f"{W['tgv']}{W['pb']}段的 {r}") for r in (0.382, 0.5, 0.618)] + [(rb, W["rbn"])]
     rows, risk = [], None
     if od >= 0:
-        ent = ma5 if (ma5 is not None and ma5 > P) else P
+        ent = ma5 if ma5 is not None else P                            # 沒單的進場價：等站上（或回踩）5 日線
         xs = [(v, n) for v, n in tg if v > max(P, ent)][:2]           # 出場一定在現價、進場價上面
         if od == 0 and ma5 is not None:
             rows.append({"k": "進場", "p": R(ma5), "t": f"日線收盤{W['up']} 5 日線才進{W['go']}（確認了才進，不在{'低點' if s > 0 else '高點'}接）"})

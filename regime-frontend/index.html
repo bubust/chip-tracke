@@ -529,8 +529,13 @@
   .bf-dim { color: var(--muted); font-size: .8rem; line-height: 1.5; margin-top: 4px; }
   .bf-warn { color: var(--warn); font-size: .85rem; line-height: 1.5; margin-top: 6px; }
   .bf-lines { font-size: .88rem; line-height: 1.7; color: var(--muted); } .bf-lines div:last-child { color: var(--text); font-weight: 600; }
-  .bf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .bf-two .bf-card { margin-bottom: 10px; }
-  @media (max-width: 720px) { .bf-two { grid-template-columns: 1fr; gap: 0; } }
+  /* B195 電腦版 2×2：① 位階｜② 她，③ 系統｜④ 怎麼做（同一列等高）；手機一欄 */
+  .bf-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
+  .bf-grid .bf-card { margin: 0; min-width: 0; }
+  @media (min-width: 900px) {                                        /* 上排 1:1、下排 ③ 短 ④ 長 → 4:6，兩排都差不多高 */
+    .bf-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+    .bf-pos { grid-column: 1 / 6; } .bf-her { grid-column: 6 / 11; } .bf-sys { grid-column: 1 / 5; } .bf-plan { grid-column: 5 / 11; }
+  }
   .bf-dir { font-size: .75rem; font-weight: 700; border-radius: 999px; padding: 1px 9px; }
   .bf-dir.up { background: rgba(255,69,58,.18); color: var(--up); } .bf-dir.dn { background: rgba(48,209,88,.18); color: var(--down); }
   .bf-dir.wt { background: rgba(134,134,139,.2); color: var(--muted); }
@@ -539,20 +544,23 @@
   .bf-ck { list-style: none; padding: 0; margin: 6px 0 0; font-size: .88rem; line-height: 1.6; }
   .bf-ck li.ok { color: var(--text); } .bf-ck li.no { color: var(--muted); }
   .bf-rows { display: flex; flex-direction: column; gap: 6px; }
-  .bf-row { display: grid; grid-template-columns: auto auto 1fr; gap: 8px; align-items: baseline; font-size: .9rem; line-height: 1.5; }
+  .bf-row { display: grid; grid-template-columns: max-content 4.4em minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: .9rem; line-height: 1.5; }
+  .bf-risk { color: var(--muted); font-size: .82rem; line-height: 1.55; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--card2); }
   .bf-rk { font-size: .75rem; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: var(--card2); white-space: nowrap; }
   .bf-rk.st { color: var(--accent); } .bf-rk.dn { color: var(--down); } .bf-rk.up { color: var(--up); } .bf-rk.no { color: var(--muted); }
   .bf-rp { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  @media (max-width: 720px) { .bf-row { grid-template-columns: auto 1fr; } .bf-rt { grid-column: 1 / -1; } }
+  @media (max-width: 720px) { .bf-row { grid-template-columns: max-content minmax(0, 1fr); } .bf-rt { grid-column: 1 / -1; }
+    .bf-row.np .bf-rp { display: none; } .bf-row.np .bf-rt { grid-column: 2; } }
   .bf-bar { margin: 26px 4px 6px; }
   .bf-track { position: relative; height: 8px; border-radius: 4px; background: var(--card2); }
   .bf-pb { position: absolute; top: 0; height: 100%; background: rgba(255,159,10,.45); border-radius: 4px; }
   .bf-tick { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--muted); }
   .bf-now { position: absolute; top: -24px; transform: translateX(-50%); font-size: .75rem; white-space: nowrap; color: var(--accent); }
   .bf-now::after { content: ""; position: absolute; left: 50%; top: 17px; transform: translateX(-50%); border: 5px solid transparent; border-top-color: var(--accent); }
-  .bf-mls { position: relative; height: 34px; margin-top: 4px; font-size: .72rem; color: var(--muted); }
+  .bf-mls { position: relative; height: 36px; margin-top: 4px; font-size: .75rem; color: var(--muted); }
   .bf-ml { position: absolute; transform: translateX(-50%); text-align: center; line-height: 1.25; white-space: nowrap; }
   .bf-ml.l { transform: none; text-align: left; } .bf-ml.r { transform: translateX(-100%); text-align: right; }
+  .bf-ml.top { top: -22px; font-size: .72rem; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -1367,6 +1375,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261216b193"></script>
+<script src="/regime/static/wave.js?v=20261217b195"></script>
 </body>
 </html>
