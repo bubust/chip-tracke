@@ -42,3 +42,15 @@ def test_her_post_1217():
     her = SW.her_brief(39745.0, [])
     assert her["date"] == "12/17 晚" and her["dir"] == 1 and her["fail"] == 39100
     assert "39,281～39,536" in her["t"] and "39,988～40,432" in her["act"] and "43,311～43,944" in her["act"]
+
+
+def test_third_layer_uses_her_numbers():
+    """B202 用戶 12/18「第三層改成照她的 43,311～43,944」（我們算的月線 5T 是 44,132，對不上她的 43,311）"""
+    sub = _sub()
+    sub["ma60"] = (39400.0, 39100.0)
+    sub["mon5"] = 44132.0
+    fr = SW.bb_frame(T12, 39745.0, 37694, sub=sub, mother=17015.0, ma5=37920.0)
+    on = fr["sub"]["five"]["bend"]["on"]
+    assert on["Z2"] == (43311.0, 43944.0)
+    txt = "\n".join(fr["lines"])
+    assert "第三層母級 B-C 遠端 43,311～43,944" in txt and "第二落點 43,311～43,944" in txt and "44,132" not in txt

@@ -1214,8 +1214,9 @@ def _bend_c3(bd: dict, T: Optional[float] = None) -> str:
 def _bc_zones(on: dict) -> str:
     """B194 她 12/16 午後：B-C 兩個落點區＋週線上限"""
     f = _fmt
-    z2 = "、".join(x for x in (f"月線 5T {f(on['mon5'])}" if on.get("mon5") else None, f"B-A 等幅 {f(on['eq'])}",
-                                f"日線母跌段 0.618 {f(on['w618'])}") if x)
+    z2 = ("她寫的月線 5T～日線母跌段 0.618" if on.get("z2_her") else
+          "、".join(x for x in (f"月線 5T {f(on['mon5'])}" if on.get("mon5") else None, f"B-A 等幅 {f(on['eq'])}",
+                                f"日線母跌段 0.618 {f(on['w618'])}") if x))
     return (f"第一落點 {_rng(on['Z1'])}（前高壓力／雙頂考驗：B-A 的 0.786 倍～前高）、第二落點 {_rng(on['Z2'])}（標準滿足的核心主目標：{z2} 共振）；"
             f"漲不回 {_rng(on['Z3'])}（B-A 的 1.272 倍～母跌段 0.786）＝週線仍是 B 波反彈，無法升格第五波")
 
@@ -1538,6 +1539,10 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                                 "eq": round(lb + ba, 2), "w618": w[0.618], "w786": w786,
                                 "Z1": (round(lb + 0.786 * ba, 2), ext), "Z2": (min(z2), max(z2)), "Z3": (round(lb + 1.272 * ba, 2), w786),
                                 "c1": {k: round(lb + k * (ext - lb), 2) for k in (0.382, 0.5, 0.618)}}
+                    hz = HER_POST.get("z_far")                        # B202 用戶 12/18「第三層改成照她的 43,311～43,944」：她寫了就用她的
+                    if hz and abs(float(HER_POST.get("z_low") or lb) - lb) < 1e-6:
+                        bd["on"]["Z2"] = (float(hz[0]), float(hz[1]))
+                        bd["on"]["z2_her"] = True
                     ps_ = sub.get("p60") or []                        # B201 她 12/17 晚：B-c-1 內部第 3 段（3 浪）＋後段三層
                     kl = max((j for j, q in enumerate(ps_) if q["t"] == "L" and abs(q["p"] - lb) < 1e-6), default=None)
                     ke = next((j for j, q in enumerate(ps_) if q["t"] == "H" and abs(q["p"] / ext - 1) < 1e-6), None)
@@ -1628,6 +1633,7 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
 # cut＝發文時間（台灣時間），之後價格碰到她的看錯線就另外標「事實」，不替她改看法
 HER_POST = {
     "date": "12/17 晚", "cut": "2026-12-17T23:34", "dir": 1, "E": 37664.0, "fail": 39100.0, "side": -1, "fail_k": "波段防守",
+    "z_far": (43311.0, 43944.0), "z_low": 34815.0,                     # B202 第三層（母級 B-C 遠端）照她寫的；z_low＝她這組的 B-B 低點，結構換了就不用
     "t": "37,664 多單 38,888 下車；34,815 起漲的第三段（3 浪）還在走，向上 39,281～39,536，要換手才到得了",
     "act": "後段三層：近端停靠站 39,536～39,736、首波推動終極滿足大牆 39,988～40,432、母級 B-C 遠端 43,311～43,944（走完五段才看）；防守升級 39,300",
     "fail_t": "波段防守 39,100；結束要看結構有沒有失效，不是點位到了就結束",
