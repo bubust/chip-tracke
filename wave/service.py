@@ -1880,7 +1880,11 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         p60 = [{"p": float(q["p"]), "t": q["t"]} for q in w60.get("pivots") or []]
         if w60.get("tentative"):
             p60.append({"p": float(w60["tentative"]["p"]), "t": w60["tentative"]["t"]})
-        snap["brief"] = BR.build(lv_h, lv_l, lv_c, price, p60, her)
+        w15 = waves.get("intra15") or {}                           # B198 15 分轉折：找近的進場（風報比 1:3）
+        p15 = [{"p": float(q["p"]), "t": q["t"]} for q in w15.get("pivots") or []]
+        if w15.get("tentative"):
+            p15.append({"p": float(w15["tentative"]["p"]), "t": w15["tentative"]["t"]})
+        snap["brief"] = BR.build(lv_h, lv_l, lv_c, price, p60, her, p15)
     except Exception as e:     # noqa: BLE001
         log.warning(f"[wave] 最上面五塊失敗：{e}")
     # B80 價位梯＋如果…就…＋三條路（每個週期一份）

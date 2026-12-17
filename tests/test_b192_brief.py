@@ -55,16 +55,16 @@ def test_tx_system_view_and_checks():
 
 
 def test_tx_plan_one_set_rules():
+    """B198 起：出場挑第一個達到風報比 1:3 的目標（12/16 夜盤：從 36,901 進、停損 35,730 → 目標反彈高點 42,587＝1:4.9）"""
     b = _tx()
     R = _rows(b)
     price, low = FX["price"], 35730
     assert R["進場"]["p"] == 36901 and R["進場"]["p"] > price          # 確認單：站上才進，不在低點接
-    assert R["提早"]["p"] == 36448 and R["提早"]["p"] > price           # 60 分只抓時機（小量）
     assert R["停損"]["p"] == low and R["停損"]["p"] < price             # 停損在回檔低點下
-    assert R["出場"]["p"] > R["進場"]["p"] > price                      # 出場在進場價上面
-    assert abs(R["出場"]["p"] - (low + 0.382 * (42587 - low))) < 1      # 收回回檔段 0.382＝38,349
+    assert R["出場"]["p"] == 42587                                     # 第一個 ≥ 3 倍風險的目標
+    assert (R["出場"]["p"] - R["進場"]["p"]) >= 3 * (R["進場"]["p"] - R["停損"]["p"])
     assert "空" not in R["進場"]["t"] and "不追空" in R["不做"]["t"]   # 方向不是偏空就不列空單
-    assert "1,171" in b["plan"]["risk"]
+    assert "1,171" in b["plan"]["risk"] and "1:4.9" in b["plan"]["risk"]
 
 
 # 她 12/15 晚那篇（B192 上線時的 HER_POST）：發文後跌破看錯線的機制用它測

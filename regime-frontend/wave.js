@@ -220,7 +220,7 @@
     const her = h.none ? `<div class="bf-dim">${esc(h.t)}</div>`
       : `<div class="bf-t">${esc(h.t)}</div><div class="bf-sub">${esc(h.act || '')}</div>${h.fail_t ? `<div class="bf-dim">${esc(h.fail_k || '看錯線')}：${esc(h.fail_t)}</div>` : ''}`
         + (h.warn ? `<div class="bf-warn">⚠ ${esc(h.warn)}</div>` : '');
-    const KC = { '進場': 'st', '提早': 'st', '停損': 'dn', '出場': 'up', '不做': 'no' };
+    const KC = { '進場': 'st', '提早': 'st', '加碼': 'st', '等': 'st', '停損': 'dn', '出場': 'up', '觀察': 'no', '不做': 'no' };
     // B195 用戶 12/17「電腦版格式有問題」：電腦版排成 2×2（① ② 上、③ ④ 下），手機照舊一欄
     el.innerHTML = `<div class="bf-grid">
       <div class="bf-card bf-pos"><div class="bf-k">① 現在位階 <small>不分週期・系統只看日 K 轉折自己算</small></div>
@@ -231,7 +231,7 @@
           <div class="bf-t">${esc(sy.label)}</div>
           <ul class="bf-ck">${sy.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.t)}</li>`).join('')}</ul>
           ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</div>
-      <div class="bf-card bf-plan"><div class="bf-k">④ 怎麼做 <small>只給一套・日 K 定方向、60 分只抓時機・△</small></div>
+      <div class="bf-card bf-plan"><div class="bf-k">④ 怎麼做 <small>只給一套・日 K 定方向、60 分／15 分找近的進場・風報比至少 1:3・△</small></div>
         <div class="bf-rows">${pl.rows.map(r => `<div class="bf-row${r.p != null ? '' : ' np'}"><span class="bf-rk ${KC[r.k] || ''}">${esc(r.k)}</span><b class="bf-rp">${r.p != null ? fmt(r.p) : ''}</b><span class="bf-rt">${esc(r.t)}</span></div>`).join('')}</div>
         ${pl.risk ? `<div class="bf-risk">${esc(pl.risk)}</div>` : ''}</div></div>${tfStrip()}`;
   }
