@@ -175,9 +175,9 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
         rr = lambda e, st_, t: f"從 {f(e)} 進：停損 {_f(e - st_)} 點、目標 +{_f(t - e)} 點＝風報比 1:{(t - e) / (e - st_):.1f}"   # noqa: E731
         if d_t:                                                        # 日線進場就有 1:2
             if od == 0:
-                rows.append({"k": "進場", "p": R(ent), "t": f"日線收盤{W['up']} 5 日線才進{W['go']}（確認了才進，不在{'低點' if s > 0 else '高點'}接）"})
+                rows.append({"k": "進場", "p": R(ent), "how": "close", "t": f"日線收盤{W['up']} 5 日線才進{W['go']}（確認了才進，不在{'低點' if s > 0 else '高點'}接）"})
             else:
-                rows.append({"k": "進場", "p": R(ent), "t": f"已確認：有單續抱；沒單等{W['retest'].format(f(ent))}再進"})
+                rows.append({"k": "進場", "p": R(ent), "how": "limit", "t": f"已確認：有單續抱；沒單等{W['retest'].format(f(ent))}再進"})
             rows.append({"k": "停損", "p": R(low), "t": f"{W['dn']}{W['lown']}就出（{W['pb']}還沒走完）"})
             rows.append({"k": "出場", "p": R(d_t[0]), "t": f"{d_t[1]}（至少 1:{RR:g} 才出）"})
             rows.append(nodo)
@@ -185,7 +185,7 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
         elif intra:                                                    # 日線太遠 → 60 分／15 分的轉折找近的進場
             nm, E_, S_, t_ = intra
             now_ = E_ <= P
-            rows.append({"k": "進場", "p": R(E_), "t": (f"{nm}已{W['up']}前{'高' if s > 0 else '低'}：{'回踩' if s > 0 else '反彈'}不破就進{W['go']}" if now_
+            rows.append({"k": "進場", "p": R(E_), "how": "limit" if now_ else "stop", "tf": nm, "t": (f"{nm}已{W['up']}前{'高' if s > 0 else '低'}：{'回踩' if s > 0 else '反彈'}不破就進{W['go']}" if now_
                                                        else f"{nm}{W['up']}前{'高' if s > 0 else '低'}才進{W['go']}（{'低不破低' if s > 0 else '高不過高'}之後轉{'強' if s > 0 else '弱'}；比日線早、停損近）")})
             rows.append({"k": "停損", "p": R(S_), "t": f"{W['dn']} {nm}前{'低' if s > 0 else '高'}就出（至少留 {MIN_RISK * 100:.1f}% 空間）"})
             rows.append({"k": "出場", "p": R(t_[0]), "t": f"{t_[1]}（1:{RR:g} 以上）"})
@@ -212,7 +212,7 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
     else:
         rows.append({"k": "進場", "p": None, "t": f"不進場：{W['big']}還在走，不逆勢做{W['go']}；也不在{'低點' if s > 0 else '高點'}追{W['back']}"})
         rows.append({"k": "不做", "p": None, "t": f"不做{W['go']}；等{W['ctr']}走出來、再看這裡的三個條件"})
-    plan = {"dir": sdir, "rows": rows, "risk": risk}
+    plan = {"dir": sdir, "rows": rows, "risk": risk, "side": s}       # side：進場的方向（+1 做多、−1 做空；B200 回測用）
 
     # ④ 跟她比
     badge = None

@@ -107,12 +107,22 @@ def test_month_ma5():
     assert SW.month_ma5(bars[:4], 36915.0) is None
 
 
+POST_1216PM = {
+    "date": "12/16 午後", "cut": "2026-12-16T14:59", "dir": 1, "fail": 34815.0, "side": -1, "fail_k": "B-B 低點",
+    "t": "34,815 確立為日線 B-B 終點；B-C 以 B-A 漲幅 8,868 點等幅投射（一倍 43,683），整組日線偏大區間震盪修復",
+    "act": "只做 B-C 短線套利（買 0050）、一關一關看：第一落點 41,785～42,587（前高壓力／雙頂考驗）、"
+           "第二落點 43,311～43,944（月線 5T 43,329、B-A 等幅 43,683、母跌段 0.618 43,944）；先等 B-c-1 走完再看 B-C-2 回多深",
+    "fail_t": "B-C 結束後接 C 波下跌，除非漲過 46,000；漲不回 46,095～46,724＝週線仍是 B 波反彈",
+}
+
+
 def test_her_post_1216_pm():
-    her = SW.her_brief(PRICE, [])
+    """她 12/16 午後那篇（B201 起 HER_POST 換成 12/17 晚，這裡照抄當時那篇測機制）"""
+    her = SW.her_brief(PRICE, [], POST_1216PM)
     assert her["date"] == "12/16 午後" and her["dir"] == 1 and her["fail"] == 34815 and "warn" not in her
     assert "41,785～42,587" in her["act"] and "46,000" in her["fail_t"]
     cut = datetime(2026, 12, 16, 15, 0, tzinfo=timezone(timedelta(hours=8))).timestamp()
-    her2 = SW.her_brief(34900.0, [{"time": cut, "high": 35300, "low": 34700, "close": 34900}])
+    her2 = SW.her_brief(34900.0, [{"time": cut, "high": 35300, "low": 34700, "close": 34900}], POST_1216PM)
     assert "跌破她寫的B-B 低點 34,815" in her2["warn"] and "又站回" in her2["warn"]
 
 
