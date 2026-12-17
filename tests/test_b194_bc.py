@@ -67,7 +67,8 @@ def test_break_low_drops_confirmation():
     assert not (fr["sub"]["five"].get("bend") or {}).get("on")
 
 
-def test_old_version_follows_her_1216_pm():
+def test_old_version_follows_her_1216_pm(monkeypatch):
+    monkeypatch.setitem(SW.HER_POST, "z_far", None)                     # 測自己算的第二落點（B202 起網站照她寫的）
     fr = _frame()
     st = fr["status"]
     for x in ("日線 B-B 在 34,815 落底確立（她 12/16 午後；低點後反彈到 37,073、越過低點前的 60 分高點 36,448＝高點墊高，低點守在 B-A 回撤 0.886 34,730 之上）", "先走 B-c-1（B-B 回撤 0.382／0.5／0.618 37,784／38,701／39,618）",
@@ -95,7 +96,8 @@ def test_each_timeframe_1216_pm():
         assert t["down"]["price"] < PRICE < t["up"]["price"], tf      # 停損在下、出場在上
 
 
-def test_site_month_5t_differs_from_hers():
+def test_site_month_5t_differs_from_hers(monkeypatch):
+    monkeypatch.setitem(SW.HER_POST, "z_far", None)                     # 測自己算的第二落點（B202 起網站照她寫的）
     """網站自己算的月線 5T（約 43,5xx）不是她的 43,329：第二落點下緣變成等幅以下最低的那條"""
     on = _frame(mon5=43562.2)["sub"]["five"]["bend"]["on"]
     assert on["mon5"] == 43562.2 and on["Z2"] == (43562.2, 43944.43)
