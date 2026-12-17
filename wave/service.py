@@ -1501,6 +1501,7 @@ def _tiers(snap: dict, waves: dict, closes, price: float, a60: Optional[dict] = 
                     sub_["ma60"] = (round(sum(c60[-5:]) / 5, 2), round(sum(c60[-12:]) / 12, 2)) if len(c60) >= 12 else None
                     bars_ = (snap.get("chart") or {}).get("bars") or []   # 盤中最低（60 分轉折還沒更新時，新低用今天日 K 的最低）
                     sub_["live_lo"] = float(bars_[-1]["low"]) if bars_ and bars_[-1].get("low") is not None else None
+                    sub_["mon5"] = SW.month_ma5(bars_, price)           # B194 她 12/16 午後：月線 5T（第二落點共振）
                 bb = SW.bb_frame(x, price, pl[-1] if pl else None, sub=sub_, mother=_mother_low(waves, T_f), ma5=x.get("ma5"))
             except Exception as e:     # noqa: BLE001
                 log.warning(f"[wave] B-b 雙軌失敗：{e}")
