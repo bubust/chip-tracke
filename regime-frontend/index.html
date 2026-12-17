@@ -545,6 +545,9 @@
   .bf-ck li.ok { color: var(--text); } .bf-ck li.no { color: var(--muted); }
   .bf-rows { display: flex; flex-direction: column; gap: 6px; }
   .bf-row { display: grid; grid-template-columns: max-content 4.4em minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: .9rem; line-height: 1.5; }
+  .bf-tf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 10px; border: 1px solid var(--accent-soft); }
+  .bf-tfn { font-weight: 700; } .bf-tft { font-weight: 600; } .bf-tfb { font-size: .9rem; } .bf-tf .bf-dim { flex-basis: 100%; margin-top: 0; }
+  .bf-tfd { font-size: .85rem; } .bf-tfd.up { color: var(--up); } .bf-tfd.dn { color: var(--down); }
   .bf-risk { color: var(--muted); font-size: .82rem; line-height: 1.55; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--card2); }
   .bf-rk { font-size: .75rem; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: var(--card2); white-space: nowrap; }
   .bf-rk.st { color: var(--accent); } .bf-rk.dn { color: var(--down); } .bf-rk.up { color: var(--up); } .bf-rk.no { color: var(--muted); }
@@ -1375,6 +1378,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261217b195"></script>
+<script src="/regime/static/wave.js?v=20261217b197"></script>
 </body>
 </html>

@@ -197,6 +197,18 @@
         <span class="bf-now" style="left:${xp}%"><b>現在 ${fmt(B.price)}</b></span></div>
         <div class="bf-mls">${ends[0] && !hideEnd(ends[0]) ? lab(ends[0], 'l') : ''}${rbTop ? '' : lab(rb)}${ends[1] && !hideEnd(ends[1]) ? lab(ends[1], 'r') : ''}</div></div>`;
   }
+  // B197 用戶 12/17「週期按下去好像沒有哪邊有改變」：上面四塊不分週期，所以這裡加一條「你選的週期」，按週期就換
+  function tfStrip() {
+    const r = ((Array.isArray(S.ladder) ? S.ladder : []).find(x => x && x.tf === st.tf)) || null;
+    const T = T_();
+    if (!r) return '';
+    const arrow = r.dir > 0 ? '<b class="bf-tfd up">↑ 往上</b>' : r.dir < 0 ? '<b class="bf-tfd dn">↓ 往下</b>' : '<b class="bf-tfd">→ 盤整</b>';
+    const k = r.key || {}, s1 = r.s1 || {}, r1 = r.r1 || {};
+    const bits = [k.price != null ? `${k.side === 'below' ? '跌破' : '站上'} <b>${fmt(k.price)}</b> ${esc(k.kind || '')}` : '',
+                  r1.price != null ? `上方 <b>${fmt(r1.price)}</b>` : '', s1.price != null ? `下方 <b>${fmt(s1.price)}</b>` : ''].filter(Boolean);
+    return `<div class="bf-card bf-tf"><span class="bf-tfn">🔍 你選的週期：${esc(T.name)}</span>${arrow}<span class="bf-tft">${esc(r.title || '')}</span>
+      <span class="bf-tfb">${bits.join('｜')}</span><span class="bf-dim">上面四塊看日 K、不分週期；這條跟著週期換（細節在下面的列表）</span></div>`;
+  }
   function renderBrief() {
     const el = $('wv-brief'), b = S && S.brief;
     const hero = $('wv-hero');
@@ -221,7 +233,7 @@
           ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</div>
       <div class="bf-card bf-plan"><div class="bf-k">④ 怎麼做 <small>只給一套・日 K 定方向、60 分只抓時機・△</small></div>
         <div class="bf-rows">${pl.rows.map(r => `<div class="bf-row${r.p != null ? '' : ' np'}"><span class="bf-rk ${KC[r.k] || ''}">${esc(r.k)}</span><b class="bf-rp">${r.p != null ? fmt(r.p) : ''}</b><span class="bf-rt">${esc(r.t)}</span></div>`).join('')}</div>
-        ${pl.risk ? `<div class="bf-risk">${esc(pl.risk)}</div>` : ''}</div></div>`;
+        ${pl.risk ? `<div class="bf-risk">${esc(pl.risk)}</div>` : ''}</div></div>${tfStrip()}`;
   }
 
   function render() {
