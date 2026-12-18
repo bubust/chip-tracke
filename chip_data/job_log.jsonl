@@ -1,0 +1,3 @@
+{"t": "2026-12-18 05:16:07", "kind": "boot", "interrupted": []}
+{"t": "2026-12-18 05:16:07", "kind": "start", "name": "warrant_ingest", "rss": 103, "waited": 0.0}
+{"t": "2026-12-18 05:16:08", "kind": "end", "name": "warrant_ingest", "sec": 1.1, "ok": true, "rss_before": 103, "rss_peak": 150, "rss_after": 130, "waited": 0.0}
