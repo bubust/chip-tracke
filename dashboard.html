@@ -1435,6 +1435,7 @@ details.guide .guide-grid { gap: 8px 24px; }
   .asp-in input { width:84px; text-align:right; background:var(--bg); border:1px solid var(--border); border-radius:8px; color:var(--text); padding:5px 8px; font-size:.88rem; }
   .asp-res { font-size:.8rem; margin-top:6px; } .asp-res:empty { display:none; }
   .asp-sum { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+  .asp-diag { color:var(--muted); font-size:.72rem; margin-bottom:4px; line-height:1.5; }
   .asp-list { display:flex; flex-wrap:wrap; gap:4px 10px; max-height:140px; overflow:auto; } .asp-list a { color:var(--accent); cursor:pointer; white-space:nowrap; }
   @media (max-width:600px) { .asp-grid { grid-template-columns:1fr; } }
   #tab-market .mkt-order-m { display:none; align-items:center; gap:4px; }
@@ -9408,8 +9409,11 @@ async function testOneStrat(key) {
     if (s.error) { el.innerHTML = `<span style="color:var(--red)">掃描失敗：${_esc(s.error)}</span>`; return; }
     const xs = s.results || [], sec = s.t0 && s.t1 ? Math.round(s.t1 - s.t0) : null;
     _aspLast[s.key] = xs;
-    el.innerHTML = `<div class="asp-sum">找到 <b>${xs.length}</b> 檔${s.data_date ? `（${_esc(String(s.data_date).slice(4, 6))}/${_esc(String(s.data_date).slice(6, 8))} 收盤）` : ''}${sec != null ? `・${sec} 秒` : ''}
+    const dg = s.diag || {};
+    const dgTxt = s.diag ? `讀到 ${dg.loaded} 檔${dg.short ? `・資料不到 30 天 ${dg.short}` : ''}${dg.empty ? `・沒資料 ${dg.empty}` : ''}${dg.stale ? `・不是最新一天 ${dg.stale}` : ''}${dg.err ? `・<span style="color:var(--red)">出錯 ${dg.err}</span>` : ''}${dg.last_scan != null ? `｜上次全市場掃描 ${dg.last_scan} 檔` : ''}` : '';
+    el.innerHTML = `<div class="asp-sum"><span>找到 <b>${xs.length}</b> 檔${s.data_date ? `（${_esc(String(s.data_date).slice(4, 6))}/${_esc(String(s.data_date).slice(6, 8))} 收盤）` : ''}${sec != null ? `・${sec} 秒` : ''}</span>
         ${xs.length ? `<button class="btn sm ghost" onclick="aspOpenScreen('${s.key}')">在選股頁看 →</button>` : ''}</div>
+      ${dgTxt ? `<div class="asp-diag">${dgTxt}${dg.err_msg ? `<br>第一個錯誤：${_esc(dg.err_msg)}` : ''}</div>` : ''}
       <div class="asp-list">${xs.slice(0, 40).map(x => `<a onclick="openChartExternal('${_esc(x.stock_id)}', '${_esc(x.name || '')}', [], '參數測試')">${_esc(x.stock_id)} ${_esc(x.name || '')}</a>`).join('')}${xs.length > 40 ? `<span class="muted">…還有 ${xs.length - 40} 檔</span>` : ''}</div>`;
   }, 2000);
 }

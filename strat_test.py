@@ -13,7 +13,7 @@ import time
 
 log = logging.getLogger(__name__)
 _st: dict = {"running": False, "key": None, "done": 0, "total": 0, "results": None, "error": None, "t0": None, "t1": None,
-             "params": None, "data_date": None}
+             "params": None, "data_date": None, "diag": None}
 _lk = threading.Lock()
 
 
@@ -29,7 +29,7 @@ def start(key: str, params: dict) -> dict:
     with _lk:
         if _st["running"]:
             return {"ok": False, "error": f"{_st['key']} 還在掃（{_st['done']}/{_st['total']}），等它跑完", "busy": True}
-        _st.update(running=True, key=key, done=0, total=0, results=None, error=None, t0=time.time(), t1=None, params=params, data_date=None)
+        _st.update(running=True, key=key, done=0, total=0, results=None, error=None, t0=time.time(), t1=None, params=params, data_date=None, diag=None)
     threading.Thread(target=_run, args=(key, params), daemon=True, name="strat_test").start()
     return {"ok": True}
 
@@ -58,21 +58,43 @@ def _scan(key: str, params: dict) -> None:
     with _lk:
         _st["total"] = len(ids)
     out, last = [], ""
+    dg = {"loaded": 0, "short": 0, "empty": 0, "stale": 0, "err": 0, "err_msg": "", "last_scan": _last_scan_count(key)}
+    rows = {}
     for n, sid in enumerate(ids, 1):
         try:
             df = get_stock_ohlcv(sid, days=520)
-            if len(df) >= 30:
-                last = max(last, str(df.iloc[-1]["date"]))
+            if df.empty:
+                dg["empty"] += 1
+            elif len(df) < 30:
+                dg["short"] += 1
+            else:
+                dg["loaded"] += 1
+                rows[sid] = str(df.iloc[-1]["date"])
+                last = max(last, rows[sid])
                 r = fn({sid: df}, {sid: names.get(sid, "")}, params=dict(params))
                 if r:
                     x = dict(r[0])
                     x.pop("broke_low", None)
-                    x["last_date"] = str(df.iloc[-1]["date"])
+                    x["last_date"] = rows[sid]
                     out.append(x)
-        except Exception as e:  # noqa: BLE001  一檔出錯不拖累整個掃描
+        except Exception as e:  # noqa: BLE001  一檔出錯不拖累整個掃描，但要記下來（B213 補：正式站全部 0 檔查不出原因）
+            dg["err"] += 1
+            if not dg["err_msg"]:
+                dg["err_msg"] = f"{sid} {type(e).__name__}: {e}"[:200]
             log.debug("[strat_test] %s %s %s", key, sid, e)
         if n % 50 == 0:
             with _lk:
                 _st["done"] = n
+    dg["stale"] = sum(1 for d in rows.values() if d < last)     # 最後一根不是最新那天的（停牌或快取沒更新）
     with _lk:
-        _st.update(done=len(ids), results=out, data_date=last)
+        _st.update(done=len(ids), results=out, data_date=last, diag=dg)
+
+
+def _last_scan_count(key: str):
+    """上次全市場掃描這個策略找到幾檔（對照用；沒掃過＝None）"""
+    try:
+        from yahoo_price import get_scan_results
+        r = get_scan_results()
+        return len(r[key]) if r and key in r and r[key] is not None else None
+    except Exception:   # noqa: BLE001
+        return None
