@@ -376,14 +376,15 @@ def screen_s1(prices: dict, names: dict = None, params: dict = None) -> list:
             continue
         if float(today['close']) < float(closes.iloc[-(close_lookback+1):-1].min()):
             continue
-        if low_days > 0 and broke_prior_low(df['high'].values, df['low'].values, float(today['close']), low_days):
+        brk = low_days > 0 and broke_prior_low(df['high'].values, df['low'].values, float(today['close']), low_days)
+        if brk and not p.get("_keep_broken"):
             continue
         results.append({"stock_id": sid, "name": _name(sid, names),
                         "close": round(float(today['close']), 2),
                         "change_pct": _change_pct(df),
                         "volume": round(float(today.get('volume', 0) or 0)),
                         "bb_score": calc_bb_score(df),
-                        "strategy": "S1"})
+                        "strategy": "S1", **({"broke_low": True} if brk else {})})
     return results
 
 def screen_s1_short(prices: dict, names: dict = None, params: dict = None) -> list:
@@ -1119,8 +1120,13 @@ def scan_one_stock(df: pd.DataFrame, sid: str, name: str = "",
     out = {}
     for key, fn in PRICE_STRATEGY_FNS.items():
         p = strategy_params.get(key, {}) if strategy_params else None
+        if key == "S1":                                               # B209：被「破前低」刷掉的另外記 S1_LOWBRK（網站 S1 下面列出來，不算 S1）
+            p = dict(p or {}, _keep_broken=True)
         results = fn(prices_single, names_single, params=p)
         result = results[0] if results else None
+        if key == "S1" and result and result.get("broke_low"):
+            out["S1_LOWBRK"] = dict(result, strategy="S1_LOWBRK", last_date=last_date)
+            result = None
         if result:
             if last_date:
                 result['last_date'] = last_date  # YYYYMMDD，讓 UI 顯示資料日期
