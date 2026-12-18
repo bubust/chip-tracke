@@ -1,15 +1,16 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
+<script src="/theme.js?v=20261218b208"></script>
 <script src="/auth-shim.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>市場籌碼定位 V1</title>
   <style>
     :root {
-      --bg: #0d1117; --card: #161b22; --border: #30363d;
-      --text: #c9d1d9; --muted: #8b949e; --green: #3fb950;
-      --red: #f85149; --yellow: #d29922; --blue: #58a6ff;
+      --bg: var(--inset); --card: var(--inset); --border: var(--line);
+      
+      
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', monospace; padding: 12px 16px; }
@@ -21,7 +22,7 @@
     .topbar .btns { margin-left: auto; display: flex; gap: 6px; }
     .btn { padding: 6px 14px; border-radius: 6px; border: none; cursor: pointer; font-size: .82rem; font-weight: 600; }
     .btn-primary { background: var(--blue); color: #fff; }
-    .btn-sm { background: #21262d; color: var(--text); border: 1px solid var(--border); padding: 5px 10px; font-size: .78rem; }
+    .btn-sm { background: var(--line); color: var(--text); border: 1px solid var(--border); padding: 5px 10px; font-size: .78rem; }
     .btn:hover { opacity: .85; }
 
     /* ── 今日速覽條 ── */
@@ -45,22 +46,22 @@
       border-bottom: 1px solid var(--border);
     }
     .tbl-hdr span { font-size: .82rem; color: var(--muted); font-weight: 600; letter-spacing: .5px; }
-    select { background: #21262d; color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px; font-size: .78rem; }
+    select { background: var(--line); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 3px 8px; font-size: .78rem; }
     .tbl-scroll { overflow-x: auto; }
 
     table { width: 100%; border-collapse: collapse; font-size: .78rem; min-width: 860px; }
-    thead tr { background: #1c2128; }
+    thead tr { background: var(--inset); }
     th {
       padding: 7px 10px; text-align: right; font-weight: 500;
       color: var(--muted); border-bottom: 1px solid var(--border);
-      white-space: nowrap; position: sticky; top: 0; background: #1c2128;
+      white-space: nowrap; position: sticky; top: 0; background: var(--inset);
     }
     th:first-child { text-align: left; }
-    td { padding: 6px 10px; border-bottom: 1px solid #1c2128; text-align: right; }
+    td { padding: 6px 10px; border-bottom: 1px solid var(--inset); text-align: right; }
     td:first-child { text-align: left; color: var(--muted); white-space: nowrap; }
-    tr:hover td { background: #1c2128; }
+    tr:hover td { background: var(--inset); }
     tr:nth-child(even) td { background: rgba(28,33,40,.5); }
-    tr:nth-child(even):hover td { background: #1c2128; }
+    tr:nth-child(even):hover td { background: var(--inset); }
 
     .pos { color: var(--green); }
     .neg { color: var(--red); }
@@ -68,12 +69,13 @@
     .bold { font-weight: 700; }
 
     /* 欄位顏色提示 */
-    .col-cash { color: #79c0ff; }
-    .col-fut  { color: #d2a679; }
-    .col-opt  { color: #a5d6ff; }
+    .col-cash { color: var(--blue); }
+    .col-fut  { color: var(--yellow); }
+    .col-opt  { color: var(--blue); }
 
-    .note { font-size: .7rem; color: #484f58; text-align: center; padding: 8px; }
+    .note { font-size: .7rem; color: var(--faint); text-align: center; padding: 8px; }
   </style>
+  <link rel="stylesheet" href="/theme.css?v=20261218b208">   <!-- B208 全站同一套顏色 -->
 </head>
 <body>
 
@@ -148,14 +150,14 @@ function _pcr(v) {
   if (v == null) return '<span class="neu">—</span>';
   // TAIFEX 以百分比存 (e.g. 83.6 = 83.6%)，統一轉成比值顯示
   const ratio = v > 2 ? v / 100 : v;
-  const color = ratio > 1.1 ? '#f85149' : ratio < 0.85 ? '#3fb950' : '#8b949e';
+  const color = ratio > 1.1 ? 'var(--red)' : ratio < 0.85 ? 'var(--green)' : 'var(--muted)';
   return `<span style="color:${color};font-weight:700">${ratio.toFixed(2)}</span>`;
 }
 
 function _retail(v) {
   if (v == null) return '<span class="neu">—</span>';
   // 正 = 散戶偏多（偏紅警示）；負 = 散戶偏空（偏綠）
-  const color = v > 20 ? '#f85149' : v > 5 ? '#d2a679' : v < -20 ? '#3fb950' : '#8b949e';
+  const color = v > 20 ? 'var(--red)' : v > 5 ? 'var(--yellow)' : v < -20 ? 'var(--green)' : 'var(--muted)';
   const sign = v > 0 ? '+' : '';
   return `<span style="color:${color};font-weight:700">${sign}${v.toFixed(1)}%</span>`;
 }
@@ -176,7 +178,7 @@ async function loadHistory() {
       const volCell = d.market_volume_bn != null
         ? d.market_volume_bn.toFixed(0)+'億'
         : (d.observation_date === todayStr
-            ? '<span style="color:#484f58;font-size:.72rem">盤中</span>'
+            ? '<span style="color:var(--faint);font-size:.72rem">盤中</span>'
             : '—');
       return `<tr>
       <td>${d.observation_date}</td>
@@ -214,7 +216,7 @@ async function loadHistory() {
   } catch(e) {
     document.getElementById('update-date').textContent = '載入失敗';
     document.getElementById('hist-body').innerHTML =
-      `<tr><td colspan="12" style="text-align:center;color:#f85149;padding:20px">載入失敗：${e.message}，請重新整理頁面或點擊「更新資料」</td></tr>`;
+      `<tr><td colspan="12" style="text-align:center;color:var(--red);padding:20px">載入失敗：${e.message}，請重新整理頁面或點擊「更新資料」</td></tr>`;
   }
 }
 

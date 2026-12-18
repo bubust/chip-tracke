@@ -1349,6 +1349,13 @@ def theme_css():
     return FileResponse(str(BASE_DIR / "theme.css"), media_type="text/css")
 
 
+@app.get("/theme.js", include_in_schema=False)
+def theme_js():
+    """B208 主題切換（白底／黑底）＋ K 線圖、canvas 吃 CSS 變數；每一頁 <head> 最前面載入"""
+    from fastapi.responses import FileResponse
+    return FileResponse(str(BASE_DIR / "theme.js"), media_type="application/javascript")
+
+
 @app.get("/regime/", include_in_schema=False)
 def regime_index():
     from fastapi.responses import FileResponse

@@ -10,13 +10,13 @@ let _tailNgAll = false;
 const _tailSort = { watch: { col: 'entry_date', dir: -1 }, stop: { col: 'stop_date', dir: -1 } };
 const _tE = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const _tN = (v, dp = 2) => v == null ? '—' : Number(v).toLocaleString('zh-TW', { maximumFractionDigits: dp, minimumFractionDigits: dp });
-const _tP = v => v == null ? '—' : `<span style="color:${v > 0 ? '#ef4444' : v < 0 ? '#22c55e' : 'var(--muted)'}">${v > 0 ? '+' : ''}${Number(v).toFixed(2)}%</span>`;
+const _tP = v => v == null ? '—' : `<span style="color:${v > 0 ? 'var(--red)' : v < 0 ? 'var(--green)' : 'var(--muted)'}">${v > 0 ? '+' : ''}${Number(v).toFixed(2)}%</span>`;
 const _tD = d => d ? String(d).slice(5).replace('-', '/') : '—';
 const _tPct = v => v == null ? '—' : Math.round(v * 100) + '%';
 const _tMean = v => v == null ? '—' : _tP(v * 100);
 // 計入＝13:15 日線結構合格（還沒算的先算計入、標「計算中」）
 const _tailIn = r => r.struct_ok !== 0;
-const _TAIL_MK = { good: ['✅', '#ef4444'], bad: ['⚠', '#f59e0b'], neutral: ['—', 'var(--muted)'], nodata: ['缺', 'var(--muted)'] };
+const _TAIL_MK = { good: ['✅', 'var(--red)'], bad: ['⚠', 'var(--orange)'], neutral: ['—', 'var(--muted)'], nodata: ['缺', 'var(--muted)'] };
 const _tailPassed = () => (_tailRes.rules || []).filter(r => r.pass);
 
 function tailOnShow() {
@@ -87,24 +87,24 @@ function _preSvg(x) {
   let seg = '';
   for (let i = 1; i < p.length; i++) {
     const m = (p[i][1] + p[i - 1][1]) / 2;
-    seg += `<line x1="${X(p[i - 1][0]).toFixed(1)}" y1="${Y(p[i - 1][1]).toFixed(1)}" x2="${X(p[i][0]).toFixed(1)}" y2="${Y(p[i][1]).toFixed(1)}" stroke="${m < y ? '#22c55e' : '#ef4444'}" stroke-width="1.5"/>`;
+    seg += `<line x1="${X(p[i - 1][0]).toFixed(1)}" y1="${Y(p[i - 1][1]).toFixed(1)}" x2="${X(p[i][0]).toFixed(1)}" y2="${Y(p[i][1]).toFixed(1)}" stroke="${m < y ? 'var(--green)' : 'var(--red)'}" stroke-width="1.5"/>`;
   }
-  return `<svg class="pre-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="vertical-align:middle;background:rgba(255,255,255,.03)"><line x1="${W * 2 / 3}" y1="0" x2="${W * 2 / 3}" y2="${H}" stroke="#8b949e" stroke-opacity=".35"/><line x1="0" y1="${Y(y).toFixed(1)}" x2="${W}" y2="${Y(y).toFixed(1)}" stroke="#8b949e" stroke-dasharray="3 2"/>${seg}</svg>`;
+  return `<svg class="pre-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="vertical-align:middle;background:var(--hover)"><line x1="${W * 2 / 3}" y1="0" x2="${W * 2 / 3}" y2="${H}" stroke="var(--muted)" stroke-opacity=".35"/><line x1="0" y1="${Y(y).toFixed(1)}" x2="${W}" y2="${Y(y).toFixed(1)}" stroke="var(--muted)" stroke-dasharray="3 2"/>${seg}</svg>`;
 }
 function _preDraw() {
   _tapePreDraw();                                                  // B204 盤中掛單 ② 盤前標到的
   const box = document.getElementById('pre-box'), r = _preLast;
   if (!box || !r) return;
   const pct = (v, y) => v == null || !y ? '—' : _tP((v / y - 1) * 100);
-  const lab = { limit_flip: ['⭐', '跌停翻平', '#f59e0b'], surge: ['🚀', '低開急拉', '#ef4444'], green_flip: ['🔥', '壓綠翻平', '#f97316'] };
+  const lab = { limit_flip: ['⭐', '跌停翻平', 'var(--orange)'], surge: ['🚀', '低開急拉', 'var(--red)'], green_flip: ['🔥', '壓綠翻平', 'var(--orange)'] };
   const all = r.rows || [], rows = _preAll ? all : all.filter(x => (x.flags || []).length);
   const nm = x => `<a style="cursor:pointer;color:var(--accent);font-weight:700" onclick="openChartExternal('${_tE(x.sid)}', '${_tE(x.name)}', [], '盤前試撮')">${_tE(x.sid)}</a> <span class="tp-nm">${_tE(x.name)}</span>`;
-  const flagH = x => (x.flags || []).map(f => lab[f] ? `<span style="color:${lab[f][2]};white-space:nowrap">${lab[f][0]}<span class="pre-ft"> ${lab[f][1]}</span></span>` : (r.live ? '<span style="color:#f59e0b;white-space:nowrap">⏳<span class="pre-ft"> 壓低中</span></span>' : '<span class="muted" style="white-space:nowrap" title="壓低沒拉起">…<span class="pre-ft">壓低沒拉起</span></span>')).join('<br>');
+  const flagH = x => (x.flags || []).map(f => lab[f] ? `<span style="color:${lab[f][2]};white-space:nowrap">${lab[f][0]}<span class="pre-ft"> ${lab[f][1]}</span></span>` : (r.live ? '<span style="color:var(--orange);white-space:nowrap">⏳<span class="pre-ft"> 壓低中</span></span>' : '<span class="muted" style="white-space:nowrap" title="壓低沒拉起">…<span class="pre-ft">壓低沒拉起</span></span>')).join('<br>');
   const nowH = x => { const v = x.close ?? x.px ?? x.last, t = x.tape;
     return pct(v, x.y) + (t && t.ratio != null ? `<br><span style="font-size:.72rem;color:var(--muted)" title="開盤後外盤 ${t.buy.toLocaleString()} 張／內盤 ${t.sell.toLocaleString()} 張${t.ok_ratio ? '' : '（分得出的量不夠，比例僅供參考）'}">外盤 ${Math.round(t.ratio * 100)}%</span>` : '')
-      + (t && t.good ? '<br><span style="font-size:.72rem;color:#22c55e;white-space:nowrap" title="開盤後外盤 ≥ 75%（內:外 ≈ 1:3），△ 還沒回測">＋1:3 ✅</span>' : ''); };
-  const head = !r.day ? '' : `${r.live ? '<b style="color:#ef4444">● 盤前</b>' : `<b style="color:var(--text)">📼 ${_tapeMD(r.day)} 盤前</b>`}　錄到 ${_tE(r.checked || '—')}　·　盯 ${r.n_watch} 檔　·　標到 <b style="color:var(--text)">${all.filter(x => (x.flags || []).some(f => lab[f])).length}</b> 檔`
-    + (r.error ? `　<span style="color:#f59e0b">⚠ ${_tE(r.error)}</span>` : '');
+      + (t && t.good ? '<br><span style="font-size:.72rem;color:var(--green);white-space:nowrap" title="開盤後外盤 ≥ 75%（內:外 ≈ 1:3），△ 還沒回測">＋1:3 ✅</span>' : ''); };
+  const head = !r.day ? '' : `${r.live ? '<b style="color:var(--red)">● 盤前</b>' : `<b style="color:var(--text)">📼 ${_tapeMD(r.day)} 盤前</b>`}　錄到 ${_tE(r.checked || '—')}　·　盯 ${r.n_watch} 檔　·　標到 <b style="color:var(--text)">${all.filter(x => (x.flags || []).some(f => lab[f])).length}</b> 檔`
+    + (r.error ? `　<span style="color:var(--orange)">⚠ ${_tE(r.error)}</span>` : '');
   const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:420px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th><th class="pre-why">為什麼盯</th><th title="虛線＝昨收；淡直線＝08:50；線在昨收下面是綠、上面是紅">試撮走勢 08:30→09:00</th><th class="num pre-xs" title="08:30～08:50 試撮最低比昨收跌幾 %">試撮最低</th><th class="num pre-xs" title="從試撮最低拉回幾 %（到 08:59 最後一筆）">拉回</th><th class="pre-xs" title="試撮價回到昨收（平盤）以上的時間">回到平盤</th><th class="num pre-xs" title="9 點真正開盤比昨收">開盤</th><th class="num" title="現在漲跌（收盤後＝收盤）；下面一行＝開盤後外盤（主動買）佔幾成">現在／收盤</th><th>標記</th></tr></thead><tbody>
     ${rows.map(x => `<tr><td>${nm(x)}</td><td class="pre-why muted" style="font-size:.74rem">${_tE(x.why)}</td><td>${_preSvg(x)}</td><td class="num pre-xs">${x.low_pct == null ? '—' : _tP(x.low_pct * 100)}</td><td class="num pre-xs">${x.rise == null ? '—' : _tP(x.rise * 100)}</td><td class="pre-xs">${_tE((x.flip || '').slice(0, 8) || '—')}</td><td class="num pre-xs">${pct(x.open, x.y)}</td><td class="num">${nowH(x)}</td><td>${flagH(x)}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="muted" style="font-size:.84rem;margin-top:8px">${!r.day ? '交易日 08:30 起錄' : all.length ? '今天盤前沒有符合的（按「全部」看每一檔）' : '今天盤前沒有符合的'}</div>`;
@@ -115,7 +115,7 @@ function _preDraw() {
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px"><span class="muted" style="font-size:.82rem">${head}</span>
       <button class="btn sm${_preAll ? '' : ' ghost'}" style="margin-left:auto" onclick="preAll()">${_preAll ? '只看標到的' : '全部'}</button></div>
     ${tbl}
-    <div style="font-size:.78rem;margin-top:6px;color:#f59e0b">${_PRE_BT}</div>
+    <div style="font-size:.78rem;margin-top:6px;color:var(--orange)">${_PRE_BT}</div>
     <details class="guide" style="margin-top:6px"><summary>📖 怎麼看</summary><div class="guide-body"><ul>
       <li>盤前（08:30～09:00）證交所每 5 秒揭示一次「如果現在開盤會成交在哪」的試撮價，我們每 10 秒記一次。盯：最近 3 天漲停或 5 天漲 15% 以上的強勢股（最多 300 檔）＋成交值前 100 ＋你自己加的。</li>
       <li><b>走勢圖</b>：虛線＝昨收；淡直線＝08:50；線在昨收下面是綠、上面是紅。</li>
@@ -149,7 +149,7 @@ function _tapeShell() {
   <details class="tp-more" id="tp-more"><summary id="tp-more-sum">📋 全部明細</summary>
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px">${b('near', '外盤 1:2 以上')}${b('promo', '⬆ 升級的')}${b('mine', '我加的')}${b('all', '全部')}
       <span style="margin-left:auto;display:flex;gap:6px;align-items:center">
-        <input id="tape-add" placeholder="加代號" style="width:80px;font-size:16px;background:#21262d;color:var(--text);border:1px solid #30363d;border-radius:4px;padding:3px 6px" onkeydown="if(event.key==='Enter')tapeAdd()">
+        <input id="tape-add" placeholder="加代號" style="width:80px;font-size:16px;background:var(--line);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:3px 6px" onkeydown="if(event.key==='Enter')tapeAdd()">
         <button class="btn sm ghost" onclick="tapeAdd()">＋ 盯</button></span></div>
     <div id="tape-msg" class="muted" style="font-size:.78rem"></div><div id="tape-body"></div></details>
   <details class="guide" style="margin-top:8px"><summary>📖 四個條件怎麼算</summary><div class="guide-body"><ul>
@@ -198,7 +198,7 @@ function _tapePerf(r, live) {                                     // B150：抓�
   if (p.avg_sec > 6) w.push(`每輪平均 ${p.avg_sec} 秒（應該 6 秒內）`);
   if (!w.length) return '';
   const tip = `沒有成交價的快照 ${p.no_px_pct == null ? '—' : Math.round(p.no_px_pct * 100) + '%'}（改用五檔變化推）；每輪：抓 ${p.last ? p.last.fetch : '—'} 秒、第二層 ${p.last ? p.last.wide : '—'} 秒、判條件 ${p.last ? p.last.eval : '—'} 秒；排隊等 MIS 平均 ${p.avg_lock_wait ?? '—'} 秒、一次請求平均 ${p.avg_req ?? '—'} 秒；MIS 錯 ${p.err} 次、重連 ${p.rebuild} 次、cookie 失敗 ${p.cookie_fail} 次${p.last_err ? '；最後錯誤 ' + p.last_err : ''}`;
-  return `　<span style="color:#f59e0b;cursor:pointer" title="${_tE(tip)}" onclick="toast(this.title)">⚠ ${_tE(w.join('、'))}：抓太慢，內外盤比例會不準</span>`;
+  return `　<span style="color:var(--orange);cursor:pointer" title="${_tE(tip)}" onclick="toast(this.title)">⚠ ${_tE(w.join('、'))}：抓太慢，內外盤比例會不準</span>`;
 }
 function _tapeHtml(r) {
   const today = !!r.day;                                             // 有錄過就顯示（今天或最後一盤）
@@ -209,19 +209,19 @@ function _tapeHtml(r) {
   const rows = _tapeSort(_tapeView === 'mine' ? all.filter(x => x.mine) : _tapeView === 'promo' ? all.filter(x => x.promo) : _tapeView === 'near' ? all.filter(_tape12) : all);
   const sigs = today ? r.sigs || [] : [];
   const thin = x => `<span style="color:var(--muted);font-size:.76rem;cursor:pointer" title="分得出外盤／內盤的只有 ${((x.buy || 0) + (x.sell || 0)).toLocaleString()} 張、佔總量 ${pc(x.cov)}（至少 200 張、5 成才算比例）" onclick="toast(this.title)">資料不足</span>`;
-  const bar = x => x.ratio == null ? '—' : x.ok_ratio === false ? thin(x) : `<span class="tp-bar" style="display:inline-block;width:46px;height:7px;background:#22c55e;border-radius:2px;vertical-align:middle;position:relative"><span style="position:absolute;right:0;top:0;bottom:0;width:${Math.round(x.ratio * 100)}%;background:#ef4444;border-radius:2px"></span></span> ${pc(x.ratio)}`;
-  const book = x => !(x.bid5 || x.ask5) ? '—' : `<span style="color:#ef4444">${(x.bid5 || 0).toLocaleString()}</span><span style="color:var(--muted)">:</span><span style="color:#22c55e">${(x.ask5 || 0).toLocaleString()}</span>`
+  const bar = x => x.ratio == null ? '—' : x.ok_ratio === false ? thin(x) : `<span class="tp-bar" style="display:inline-block;width:46px;height:7px;background:var(--green);border-radius:2px;vertical-align:middle;position:relative"><span style="position:absolute;right:0;top:0;bottom:0;width:${Math.round(x.ratio * 100)}%;background:var(--red);border-radius:2px"></span></span> ${pc(x.ratio)}`;
+  const book = x => !(x.bid5 || x.ask5) ? '—' : `<span style="color:var(--red)">${(x.bid5 || 0).toLocaleString()}</span><span style="color:var(--muted)">:</span><span style="color:var(--green)">${(x.ask5 || 0).toLocaleString()}</span>`
     + (x.book_lv === 1 ? '<span title="永豐的快照只有最佳一檔（一分鐘更新），不是五檔加總" style="color:var(--muted);font-size:.75em"> 一檔</span>' : '');   // B189
-  const dots = x => { const L = x.n_long >= x.n_short, c = L ? x.long : x.short, col = L ? '#ef4444' : '#22c55e';
-    return `<span title="${L ? '多' : '空'}：① 1:3 ${c.c1 ? '✓' : '✗'}　② 大單增 ${c.c2 ? '✓' : '✗'}　③ 持續 ${c.c3 ? '✓' : '✗'}　④ 壓著 ${c.c4 ? '✓' : '✗'}（30 分高低差 ${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}）" style="letter-spacing:1px;color:${col}">${['c1', 'c2', 'c3', 'c4'].map(k => c[k] ? '●' : '<span style="color:#30363d">●</span>').join('')}</span>`; };
+  const dots = x => { const L = x.n_long >= x.n_short, c = L ? x.long : x.short, col = L ? 'var(--red)' : 'var(--green)';
+    return `<span title="${L ? '多' : '空'}：① 1:3 ${c.c1 ? '✓' : '✗'}　② 大單增 ${c.c2 ? '✓' : '✗'}　③ 持續 ${c.c3 ? '✓' : '✗'}　④ 壓著 ${c.c4 ? '✓' : '✗'}（30 分高低差 ${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}）" style="letter-spacing:1px;color:${col}">${['c1', 'c2', 'c3', 'c4'].map(k => c[k] ? '●' : '<span style="color:var(--line)">●</span>').join('')}</span>`; };
   const sth = (k, lab, cls, tip) => `<th${cls ? ` class="${cls}"` : ''} style="cursor:pointer;white-space:nowrap;${_tapeKey === k ? 'color:var(--accent)' : ''}" title="${_tE(tip || '點一下排序，再點一次反過來')}" onclick="tapeSortBy('${k}')">${lab}${_tapeKey === k ? (_tapeDir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
   const near = all.filter(_tape12).length, c3 = all.filter(x => Math.max(x.n_long || 0, x.n_short || 0) === 3).length;
   const tile = (k, v, m) => `<div class="tp-t"><div class="k">${k}</div><div class="v">${v}</div>${m ? `<div class="m">${m}</div>` : ''}</div>`;
   const head = !today ? '<div class="muted">還沒有錄過任何一盤：交易日 09:00 起每 6 秒錄，收盤後這裡會留著那一盤。</div>'
-    : `<div class="tp-big">${live ? `<b style="color:#ef4444">● 盤中</b> ${_tE(r.checked)}` : `📼 最後一盤 ${_tapeMD(r.day)}`}<small>${live ? '每 6 秒更新' : `錄到 ${_tE(r.checked)}${r.closed ? '、價格＝收盤價' : ''}`}</small></div>
+    : `<div class="tp-big">${live ? `<b style="color:var(--red)">● 盤中</b> ${_tE(r.checked)}` : `📼 最後一盤 ${_tapeMD(r.day)}`}<small>${live ? '每 6 秒更新' : `錄到 ${_tE(r.checked)}${r.closed ? '、價格＝收盤價' : ''}`}</small></div>
       <div class="tp-tiles">${tile('第一層', `${r.n_watch} 檔`, '每 6 秒')}${tile('第二層', r.n_wide ? `${r.n_wide} 檔` : '—', r.n_wide ? '每 1 分鐘' : '')}${tile('升上來', `${r.n_promo || 0} 檔`, '量突然放大')}
         ${tile('外盤 1:2 以上', `${near} 檔`, '外盤 ≥ 2/3')}${tile('差一點', `${c3} 檔`, '四個條件中 3 個')}${tile('訊號', `${sigs.length} 個`, '')}</div>`
-      + _tapePerf(r, live) + (r.error ? `<div style="color:#f59e0b;font-size:.82rem">⚠ ${_tE(r.error)}</div>` : '');
+      + _tapePerf(r, live) + (r.error ? `<div style="color:var(--orange);font-size:.82rem">⚠ ${_tE(r.error)}</div>` : '');
   const bySid = {}; all.forEach(x => { bySid[x.sid] = x; });
   const lots = v => v == null ? '—' : Math.round(v).toLocaleString();
   // B207 用戶 12/18「要把內外盤（張數）列出來、顯示 20 檔」
@@ -254,7 +254,7 @@ function _tapeHtml(r) {
       ${sth('book', '委買／委賣 張', 'num tp-g tp-xs', '五檔委買總張數／委賣總張數（跟券商 App 五檔下面的（買）（賣）同一個）；下面一行＝最佳買價／賣價')}<th class="num tp-xs" title="最佳一檔：委買張數／委賣張數">一檔</th>
       ${sth('big', '大單淨買', 'num tp-g')}${sth('cond', '條件', '', '①～④ 四個條件，亮幾顆＝中幾個；紅＝偏多、綠＝偏空。點一下：偏多條件多的排前面（一樣多比外盤比例）')}${sth('macd', 'MACD')}</tr></thead><tbody>
     ${rows.map(x => { const sg = x.sig_long || x.sig_short, up = (x.chg || 0) > 0 ? 'u' : (x.chg || 0) < 0 ? 'd' : '';
-      return `<tr${sg ? ' class="tp-sig"' : ''}><td class="tp-name">${nm(x)}${x.promo ? ` <span style="font-size:.72rem;color:#f97316;cursor:pointer" title="${_tE(x.promo.time)} 從第二層升上來：最近 10 分鐘量是前面平均的 ${x.promo.vx} 倍、30 分鐘高低差 ${(x.promo.rng * 100).toFixed(1)}%" onclick="toast(this.title)">⬆</span>` : ''}${x.pre ? ' <span title="盤前試撮標到的（🌅）：看開盤後外盤是否 1:3" style="font-size:.78rem">🌅</span>' : ''}${x.mine ? ` <a style="cursor:pointer;color:var(--muted)" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td>
+      return `<tr${sg ? ' class="tp-sig"' : ''}><td class="tp-name">${nm(x)}${x.promo ? ` <span style="font-size:.72rem;color:var(--orange);cursor:pointer" title="${_tE(x.promo.time)} 從第二層升上來：最近 10 分鐘量是前面平均的 ${x.promo.vx} 倍、30 分鐘高低差 ${(x.promo.rng * 100).toFixed(1)}%" onclick="toast(this.title)">⬆</span>` : ''}${x.pre ? ' <span title="盤前試撮標到的（🌅）：看開盤後外盤是否 1:3" style="font-size:.78rem">🌅</span>' : ''}${x.mine ? ` <a style="cursor:pointer;color:var(--muted)" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td>
         <td class="num"><b class="${up}">${px(x.price)}</b><small>${x.chg == null ? '' : _tP(x.chg * 100)}</small></td>
         <td class="num tp-xs">${lots(x.vol)}<small>${x.tv == null ? '' : `最新 ${lots(x.tv)} 張`}</small></td>
         <td class="num tp-g">${io(x)}</td><td>${bar(x)}</td>
@@ -312,7 +312,7 @@ function _tailSub(r) {
     : `<span style="color:${col}" title="${_tE(m.desc || '')}${m.src === '補算' ? '（補算）' : ''}">大盤 ${_tE(chg)} ${_tE(m.M2 || '')} ${ic}</span>`;
   let tag = '';
   if (r.struct_ok == null) tag = '・<span title="日線結構還在算">結構計算中</span>';
-  else if (r.struct_ok === 1 && r.struct_eod === 0) tag = '・<span style="color:#f59e0b" title="13:15 合格，收盤前低點又跌破前低（研究用收盤算，這種會被算成不合格）">收盤後跌破前低</span>';
+  else if (r.struct_ok === 1 && r.struct_eod === 0) tag = '・<span style="color:var(--orange)" title="13:15 合格，收盤前低點又跌破前低（研究用收盤算，這種會被算成不合格）">收盤後跌破前低</span>';
   return `<span style="font-size:.72rem;color:var(--muted)">${_tE(String(r.source || '').replace(' 假跌破', ''))}・${mk}${tag}</span>`;
 }
 
@@ -329,7 +329,7 @@ function _tailAct(r) {
 
 function _tailRow(zone, r) {
   const ma = r.ma10_now == null ? '—'
-    : `${_tN(r.ma10_now)}<br><span style="font-size:.72rem;color:${r.above_ma10 ? '#ef4444' : '#22c55e'}">${r.above_ma10 ? '站上' : '跌破'}</span>`;
+    : `${_tN(r.ma10_now)}<br><span style="font-size:.72rem;color:${r.above_ma10 ? 'var(--red)' : 'var(--green)'}">${r.above_ma10 ? '站上' : '跌破'}</span>`;
   const px = r.price == null ? '—' : `${_tN(r.price)}<br><span style="font-size:.72rem;color:var(--muted)">${_tD(r.price_date)}</span>`;
   const note = `<span style="white-space:normal;display:inline-block;max-width:160px;text-align:left">${_tE(r.note || '')}</span>`;
   if (zone === 'watch') {
@@ -411,7 +411,7 @@ function _tailNg(rows) {
   rows = [...rows].sort((a, b) => (b.entry_date || '').localeCompare(a.entry_date || '') || a.stock_id.localeCompare(b.stock_id));
   const show = _tailNgAll ? rows : rows.slice(0, 30);
   const tr = show.map(r => `<tr><td class="l">${_tailName(r)}</td><td><b>${_tP(_tailReal(r))}</b></td>
-      <td>${r.zone === 'stop' ? '<span style="color:#22c55e">停損</span>' : '觀察'}</td><td>${_tN(r.entry_price)}</td><td>${_tD(r.entry_date)}</td>
+      <td>${r.zone === 'stop' ? '<span style="color:var(--green)">停損</span>' : '觀察'}</td><td>${_tN(r.entry_price)}</td><td>${_tD(r.entry_date)}</td>
       <td class="l" style="white-space:normal;max-width:220px">${_tE((r.struct && r.struct.reason) || '')}</td><td>${_tailAct(r)}</td></tr>`).join('');
   document.getElementById('tail-ng-body').innerHTML = rows.length ? `<div class="tbl-wrap" style="overflow-x:auto"><table class="tail-tbl mc"><thead><tr>
       <th>股票</th><th title="停損的用停損價算">報酬</th><th>狀態</th><th>進場價</th><th>加入日</th><th>為什麼不計入</th><th></th></tr></thead><tbody>${tr}</tbody></table></div>` +
@@ -440,7 +440,7 @@ function _tailResearch() {
       return `<td class="l">${_tE(b)}${mark}</td><td>${o.n || 0}</td><td>${_tPct(o.win)}</td><td>${_tMean(o.mean)}</td><td class="muted">${_tPct((x.rand_oos || {}).win)}</td>`;
     });
     // 不用 rowspan：tail-tbl 第一欄是固定在左邊的，合併儲存格會讓下一列錯位
-    return cells.map((c, i) => `<tr${i === 0 ? ' style="border-top:2px solid #30363d"' : ''}><td class="l">${i === 0 ? `<b>${_tE(f.name)}</b>` : ''}</td>${c}</tr>`).join('');
+    return cells.map((c, i) => `<tr${i === 0 ? ' style="border-top:2px solid var(--line)"' : ''}><td class="l">${i === 0 ? `<b>${_tE(f.name)}</b>` : ''}</td>${c}</tr>`).join('');
   }).join('');
   const notes = (R.notes || []).map(n => `<li>${_tE(n)}</li>`).join('');
   const eod = R.eod_check ? `<li>${_tE(R.eod_check)}</li>` : '';
@@ -512,7 +512,7 @@ function tailEdit(id) {
     </div>
     <div class="muted" style="font-size:.72rem;margin-top:6px">改進場價／日期會重新判斷停損（手動移過區的不動）；改日期會重算日線結構</div>
     <div style="display:flex;justify-content:space-between;gap:8px;margin-top:12px;flex-wrap:wrap">
-      <button class="btn sm ghost" data-move style="color:${other === 'stop' ? '#22c55e' : 'var(--accent)'}">${other === 'stop' ? '🛑 移到停損區' : '👀 移回觀察區'}</button>
+      <button class="btn sm ghost" data-move style="color:${other === 'stop' ? 'var(--green)' : 'var(--accent)'}">${other === 'stop' ? '🛑 移到停損區' : '👀 移回觀察區'}</button>
       <span style="display:flex;gap:8px"><button class="btn sm ghost" data-x>取消</button><button class="btn sm" data-ok>儲存</button></span></div>`);
   m.querySelector('[data-x]').onclick = () => m.remove();
   m.querySelector('[data-move]').onclick = async () => {
@@ -537,7 +537,7 @@ function tailImport() {
   const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
   const m = _tailModal(`<b>📋 貼上 Telegram 訊息匯入</b>
     <div class="muted" style="font-size:.76rem;margin:6px 0">把「⏰ 假跌破＋日線多頭：13:15 還成立」整段訊息複製貼上；只會抓「• 代號 名稱 價格（漲跌）」那幾行，價格當進場價（日線結構、大盤會自動補算）。</div>
-    <textarea id="ti-text" rows="8" style="width:100%;box-sizing:border-box;font-size:14px;background:#0d1117;color:var(--text);border:1px solid #30363d;border-radius:6px;padding:8px"></textarea>
+    <textarea id="ti-text" rows="8" style="width:100%;box-sizing:border-box;font-size:14px;background:var(--inset);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px"></textarea>
     <div style="margin-top:8px">${_tailField('ti-date', '進場日（訊息那天）', today, 'date')}</div>
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
       <button class="btn sm ghost" data-x>取消</button><button class="btn sm" data-ok>匯入</button></div>`);

@@ -11,6 +11,12 @@
   --up: #ff453a; --down: #30d158; --red: #ff453a; --green: #30d158; --warn: #ff9f0a; --orange: #ff9f0a; --yellow: #ffd60a;
   --radius: 16px; --shadow: none;
   --ap-fill: rgba(118,118,128,.24); --ap-fill2: rgba(118,118,128,.14);
+  /* B208 改版：原本寫死在各頁的顏色都換成下面這些變數（黑底數值＝原本的樣子），白底在 [data-theme="light"] */
+  --inset: #121214; --line: rgba(255,255,255,.09); --line2: rgba(255,255,255,.16); --hover: rgba(255,255,255,.04);
+  --cyan: #38bdf8; --purple: #a78bfa; --on-accent: #fff;
+  --tint-red: rgba(255,69,58,.14); --tint-green: rgba(48,209,88,.14); --tint-orange: rgba(255,159,10,.14); --tint-yellow: rgba(255,214,10,.12); --tint-blue: rgba(10,132,255,.16);
+  --chart-bg: #131722; --chart-text: #9598a1; --chart-grid: rgba(42,46,57,.6); --chart-cross: rgba(255,255,255,.45);
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 html, body { background: var(--bg); color: var(--text); }

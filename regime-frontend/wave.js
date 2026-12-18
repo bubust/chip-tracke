@@ -708,7 +708,7 @@
       const lx = xr + 10;
       const lead = Math.abs(a.ly - a.y) > 1 ? `<polyline points="${xr},${a.y.toFixed(1)} ${xr + 6},${a.ly.toFixed(1)} ${lx},${a.ly.toFixed(1)}" fill="none" stroke="${a.col}" stroke-width="1" opacity=".5"/>` : '';
       g += `<g class="lv-g${a.key ? '' : ' minor'}" data-p="${a.p}">${lead}`
-        + (a.key ? `<rect x="${lx}" y="${(a.ly - 8).toFixed(1)}" width="${R - 12}" height="16" rx="4" style="fill:${a.now ? a.col : 'var(--card, #0f172a)'}" stroke="${a.col}" stroke-width="1"/>` : '')
+        + (a.key ? `<rect x="${lx}" y="${(a.ly - 8).toFixed(1)}" width="${R - 12}" height="16" rx="4" style="fill:${a.now ? a.col : 'var(--card, var(--inset))'}" stroke="${a.col}" stroke-width="1"/>` : '')
         + `<text x="${lx + (a.key ? 5 : 2)}" y="${(a.ly + 4).toFixed(1)}" class="ck-l${a.key ? '' : ' m'}" fill="${a.now ? '#fff' : a.col}">${esc(a.txt)}</text></g>`;
     });
     return `<svg class="ck-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(TF[st.tf].name)} K 線和價位梯的價位">${g}</svg>`;
@@ -897,7 +897,7 @@
     ckPending = ck ? { src: ckSrc, rows: keep, price, tf: st.tf, sym: S.sym } : null;
     const kName = /K$/.test(T.name) ? T.name : T.name + ' K';
     const ckBox = ck ? `<div class="ck-box"><div class="ck-h">${esc(kName)} 線＋價位梯<span class="wv-dim">　${window.innerWidth < 720 ? '兩指縮放、拖曳移動，點表格' : '滾輪縮放、拖曳移動、雙擊回到預設；滑過表格'}會標出那條線</span></div><div class="ck-lwc" id="ck-lwc">${ck}</div><div class="ck-off" id="ck-off"></div>
-      <div class="ck-leg"><span style="--c:${C.up}">上方</span><span style="--c:${C.down}">下方</span><span style="--c:#f59e0b">改判</span><span class="s">其他價位只標在右邊價格軸（橘舊、紫新、青都有）</span></div></div>` : '';
+      <div class="ck-leg"><span style="--c:${C.up}">上方</span><span style="--c:${C.down}">下方</span><span style="--c:var(--orange)">改判</span><span class="s">其他價位只標在右邊價格軸（橘舊、紫新、青都有）</span></div></div>` : '';
     const gp = G && G.plans ? G.plans[st.tf] : null;                  // B134 引擎自己列的劇本（這個週期的轉折）
     const lineTxt = (x, nm) => x ? `<div class="hv-scl"><span>${nm}</span><b>${fmt(x[0], 0)}</b> ${esc(x[1] || '')}</div>` : '';
     const engPlan = !gp ? '' : `<div class="hv-sub-h eng">🤖 引擎（新）：${esc(gp.state || '')}<span class="wv-dim">　只看轉折自己列；「現在」＝價位站在哪一邊，不是預測 △</span></div>
@@ -1141,7 +1141,7 @@
       return v;
     }, -1e9);
     (lines || []).forEach((l, k) => {
-      const c = l.kind === 'eng' ? 'var(--mm-eng, #a78bfa)' : l.kind === 'up' || l.kind === 'up2' ? 'var(--mm-up)' : 'var(--mm-dn)';
+      const c = l.kind === 'eng' ? 'var(--mm-eng, var(--purple))' : l.kind === 'up' || l.kind === 'up2' ? 'var(--mm-up)' : 'var(--mm-dn)';
       const y = Y(l.p).toFixed(1);
       out += `<line x1="${left}" x2="${W - right + fs * 0.4}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${l.kind === 'eng' ? 1 : 1.2}" stroke-dasharray="${l.kind === 'eng' ? '1 3' : l.kind.endsWith('2') ? '2 4' : '6 4'}" opacity="${l.kind === 'eng' ? '.9' : '.75'}"/>`
         + (opt.inline ? ''
@@ -1156,7 +1156,7 @@
       const isHi = (prev ? q.p >= prev.p : true) && (next ? q.p >= next.p : !prev || q.p >= prev.p);
       const x = X(i), y = Y(q.p);
       const c = q.now ? 'var(--mm-now)' : 'var(--mm-pt)';
-      out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${fs * (q.now ? 0.42 : 0.3)}" fill="var(--bg, #0b0f17)" stroke="${c}" stroke-width="${fs * 0.16}"/>`;
+      out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${fs * (q.now ? 0.42 : 0.3)}" fill="var(--bg, var(--inset))" stroke="${c}" stroke-width="${fs * 0.16}"/>`;
       if (opt.noPrice && !q.label) return;
       const t1 = opt.noPrice ? q.label : fmt(q.p), t2 = opt.noPrice ? '' : q.label;
       const anc = i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle';
@@ -1632,7 +1632,7 @@
       <div>低於 130% 的 <b>${fmt(cr.below, 0)} 戶</b>${num(cr.mult) != null ? `<span class="wv-dim">（前 20 天平均的 ${cr.mult} 倍）</span>` : ''}、
         當天通知補繳 <b>${fmt(cr.call_yi, 2)} 億</b>、處分（斷頭）<b style="color:${(cr.exe || 0) >= 150 ? '#ef4444' : 'inherit'}">${fmt(cr.exe, 0)} 戶 ${fmt(cr.exe_yi, 2)} 億</b></div>
       <table class="wv-tbl" style="margin-top:4px"><tr><th>日期</th><th>整戶維持率</th><th>低於 130%（戶）</th><th>補繳（億）</th><th>處分（戶／億）</th></tr>
-        ${ser.map(r => `<tr${hot(r) ? ' style="color:#f97316"' : ''}><td>${esc(md(r.date))}</td><td class="n" style="color:${col(r.keep)}">${fmt(r.keep, 2)}%</td>
+        ${ser.map(r => `<tr${hot(r) ? ' style="color:var(--orange)"' : ''}><td>${esc(md(r.date))}</td><td class="n" style="color:${col(r.keep)}">${fmt(r.keep, 2)}%</td>
           <td class="n">${fmt(r.below, 0)}</td><td class="n">${fmt(r.call_yi, 2)}</td><td class="n">${fmt(r.exe, 0)}／${fmt(r.exe_yi, 2)}</td></tr>`).join('')}</table>
       <div class="wv-what">證交所「台股儀表板」每天公布：全市場融資＋融券合併算（上市＋上櫃），所以比上面只算融資的維持率高。
         低於 130% 的戶數突然暴增、處分戶數上百＝斷頭潮（例：11/05、11/06）。只當描述、沒有回測。</div></div>`;
@@ -1968,11 +1968,11 @@
     const span = intra ? (st.tf === '15m' ? 200 : st.tf === '30m' ? 160 : 120) : weekly ? 110 : (deg() === 'small' ? 90 : deg() === 'mid' ? 170 : 280);
     chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - span), to: n + (intra || weekly ? 3 : (st.show.cone ? 22 : 4)) });
     const partial = src.length && src[src.length - 1].partial;
-    $('wv-legend').innerHTML = `${intra ? '' : '<span><b style="color:#facc15">━</b> 月線</span><span><b style="color:#38bdf8">━</b> 季線</span>'}
-      <span><b style="color:#93aaff">━</b> 波浪轉折（${DEG_NAME[deg()] || ''}；${useNest ? `多層浪名 ${esc(nc ? nc.path : '')}，${st.alt ? '備選' : '主要'}數法` : `數字＝第幾段，${st.alt ? '替代' : '主要'}劇本`}）</span>
-      ${useNest && nz.trendline ? '<span><b style="color:#fbbf24">━</b> 趨勢線、┅ 關卡</span>' : ''}
+    $('wv-legend').innerHTML = `${intra ? '' : '<span><b style="color:var(--yellow)">━</b> 月線</span><span><b style="color:var(--cyan)">━</b> 季線</span>'}
+      <span><b style="color:var(--blue)">━</b> 波浪轉折（${DEG_NAME[deg()] || ''}；${useNest ? `多層浪名 ${esc(nc ? nc.path : '')}，${st.alt ? '備選' : '主要'}數法` : `數字＝第幾段，${st.alt ? '替代' : '主要'}劇本`}）</span>
+      ${useNest && nz.trendline ? '<span><b style="color:var(--yellow)">━</b> 趨勢線、┅ 關卡</span>' : ''}
       <span><b style="color:${C.down}">┅</b> 下方價位</span><span><b style="color:${C.up}">┅</b> 上方價位</span><span><b style="color:${C.warn}">━</b> ${esc(k ? k.kind : '轉折點')}</span>
-      <span>${nv ? `▮ 成交量（${esc(S.vol_unit || '')}；<b style="color:#facc15">━</b> 5 均量 <b style="color:#38bdf8">━</b> 10 均量）` : '這段沒有量的資料'}</span>
+      <span>${nv ? `▮ 成交量（${esc(S.vol_unit || '')}；<b style="color:var(--yellow)">━</b> 5 均量 <b style="color:var(--cyan)">━</b> 10 均量）` : '這段沒有量的資料'}</span>
       ${intra && S.sym === 'TX' ? '<span>夜盤、日盤接在一起畫</span>' : ''}${partial ? '<span>最後一根還沒收完</span>' : ''}`;
     window.__wvState = { sym: S.sym, tf: st.tf, candles: n, vols: nv, volsExpected: src.filter(b => num(b.volume) != null).length };
   }
