@@ -156,3 +156,26 @@ def test_settle_fix_uses_expiring_month(tmp_path, monkeypatch):
     d2, rows2 = R.settle_fix(d, rows)
     assert d2.l.iloc[-1] == 34815 and d2.contract.iloc[-1] == 202612
     assert min(r[3] for r in rows2) == 34815
+
+
+def test_top_slid_out_of_short_window_uses_long_60m():
+    """B194 上線後 12/17 正式站：平常的 60 分轉折只看近 40 天，42,587 滑出去（只剩 41,176 起 20 個轉折）→ sub 變 None、
+    舊版退回「B-b-a 下壓還在走」。改從長轉折（_a60_long，B201 也改了）只取 42,587 起的部分；更早的 33,719 不能拿來當最低點"""
+    k = max(i for i, q in enumerate(PN) if q["t"] == "H" and q["p"] == 42587)
+    tail = PN[k:] + _p([(36448, H), (34815, L), (37538, H), (36779, L)])
+    short = tail[tail.index(next(q for q in tail if q["p"] == 41176)):]      # 12/17 正式站：42,587 已經不在
+    long60 = _p([(33719, L), (40900, H), (35933, L)]) + tail                  # 長轉折：前面還有 33,719（比 34,815 低）
+    tent = {"p": 38500.0, "t": "H"}
+    p15 = _p([(36262, H), (34815, L), (35781, H), (35453, L), (36831, H), (36515, L), (37538, H), (37036, L), (37311, H),
+              (36779, L), (38250, H), (37939, L), (38399, H), (38053, L)])
+    waves = {"intra": {"pivots": short, "tentative": tent}, "intra15": {"pivots": p15, "tentative": tent},
+             "intra30": {"pivots": P30[:-1] + _p([(37538, H), (36779, L)]), "tentative": tent}}
+    assert S._bb_sub(waves, 42587.0, 38430.0, REL) is None                   # 沒有長轉折＝上線時的樣子
+    sub = S._bb_sub(waves, 42587.0, 38430.0, REL, {"ok": True, "an": {"pivots": long60, "tentative": tent}})
+    assert (sub["a"], sub["b"], sub["lo_prev"]) == (38326.0, 39736.0, 35783.0)
+    assert sub["five"]["c5"] == 34815.0 and sub["reb5"] == 38500.0
+    assert min(q["p"] for q in sub["p60"]) == 34815.0                       # 33,719 沒被拿進來
+    sub["ma60"], sub["mon5"] = (37500.0, 37000.0), 43329.0
+    fr = SW.bb_frame(T12, 38430.0, 37694, sub=sub, mother=17015.0, ma5=37000.0)
+    assert fr["sub"]["five"]["bend"]["L"] == 34815 and fr["sub"]["five"]["bend"]["on"]
+    assert "落底確立" in fr["status"] and "下壓還在走" not in fr["status"]

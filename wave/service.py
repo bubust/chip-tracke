@@ -1360,7 +1360,9 @@ def _force(dates, o, h, l, c, price: float, v=None) -> Optional[dict]:
 
 def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Optional[float] = None, a60: Optional[dict] = None) -> Optional[dict]:
     """B176 她 12/11：B-b 內部 a、b——60 分轉折（含暫定），規則跟引擎 R15 同一個（scenario.bb_sub_points）。
-    B185 她 12/13：只低不到 0.3% 不算新低（B-b-a＝38,326）＋B-b-c 內部五段（scenario.bbc_five，引擎 R16 同一個）"""
+    B185 她 12/13：只低不到 0.3% 不算新低（B-b-a＝38,326）＋B-b-c 內部五段（scenario.bbc_five，引擎 R16 同一個）
+    B194／B201：平常的 60 分轉折只看近 40 天，12/17 起 B-b 的頂 42,587 滑出去 → 改用 a60（_a60_long 接起來的長轉折），
+    只取「頂 ext 那一點起」的部分（更早的 33,719 比 34,815 低，不能算進「最低點之前的低點」lo_prev）"""
     from . import scenario as SC
     w60 = waves.get("intra") or {}
     p60 = [{"p": float(q["p"]), "t": q["t"]} for q in w60.get("pivots") or []]
@@ -1373,7 +1375,7 @@ def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Opti
         if an.get("tentative"):
             lp.append({"p": float(an["tentative"]["p"]), "t": an["tentative"]["t"]})
         if has_ext(lp):
-            p60 = lp
+            p60 = lp[max(k for k, q in enumerate(lp) if q["t"] == "H" and abs(q["p"] / ext - 1) < 1e-6):]
     pt = SC.bb_sub_points(p60, ext, 1, flat=True)
     if pt:
         pt["p60"] = p60                                                     # B201 她 12/17 晚：B-c-1 內部（低點之後的 60 分轉折）
