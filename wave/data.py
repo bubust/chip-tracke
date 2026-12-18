@@ -26,8 +26,8 @@ log = logging.getLogger(__name__)
 DB_PATH = Path(__file__).resolve().parent.parent / "chip_data" / "wave.db"
 TW = timezone(timedelta(hours=8))
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
-SYMS = {"TWII": "^TWII", "SOX": "^SOX", "IXIC": "^IXIC", "GSPC": "^GSPC", "N225": "^N225", "KS11": "^KS11", "TWD": "TWD=X"}
-SYM_NAME = {"TWII": "加權指數", "SOX": "費城半導體", "IXIC": "那斯達克", "GSPC": "S&P 500", "N225": "日經 225",
+SYMS = {"TWII": "^TWII", "TWOII": "^TWOII", "SOX": "^SOX", "IXIC": "^IXIC", "GSPC": "^GSPC", "N225": "^N225", "KS11": "^KS11", "TWD": "TWD=X"}
+SYM_NAME = {"TWII": "加權指數", "TWOII": "櫃買指數", "SOX": "費城半導體", "IXIC": "那斯達克", "GSPC": "S&P 500", "N225": "日經 225",
             "KS11": "韓國 KOSPI", "TWD": "美元/台幣"}
 BACKFILL_START = 946684800      # 2000-01-01
 _lock = threading.Lock()

@@ -319,6 +319,28 @@ def api_sectors_history(
 # GET /api/sector/{sector_id}/stocks  — 產業內個股近況
 # ─────────────────────────────────────────────────────────────────────────────
 
+@router.get("/api/rs")
+def api_rs(refresh: int = Query(0)):
+    """B211 類股強弱（力道：跟大盤最近 4 段比）：上市跟加權、上櫃跟櫃買；只回類股，不含個股"""
+    from . import rs as RSX
+    d = RSX.get(bool(refresh))
+    if not d.get("ok"):
+        return d
+    return {"ok": True, "markets": d["markets"]}
+
+
+@router.get("/api/rs/{sector_id}")
+def api_rs_sector(sector_id: str, market: str = Query("twse")):
+    """B211 點進類股：裡面每一檔跟大盤比，分稍強／稍弱／其他"""
+    from . import rs as RSX
+    d = RSX.get()
+    if not d.get("ok"):
+        return d
+    rows = ((d.get("stocks") or {}).get(market) or {}).get(sector_id) or []
+    mk = (d.get("markets") or {}).get(market) or {}
+    return {"ok": True, "market": market, "label": mk.get("label"), "date": mk.get("date"), "legs": mk.get("legs"), "rows": rows}
+
+
 @router.get("/api/sector/{sector_id}/stocks")
 def api_sector_stocks(sector_id: str):
     """回傳產業內各股近況：股號、股名、現價、成交量（張）、近20日漲幅"""

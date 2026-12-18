@@ -101,6 +101,7 @@ function switchSortTab(tab, el) {
     document.getElementById("events-panel").style.display = "none";
     document.getElementById("bubble-panel").style.display = "";
     renderBubbleChart(_sectors.length > 0 ? _sectors : null);
+    if (!_rs) loadRs();
   } else {
     document.getElementById("events-panel").style.display = "none";
     document.getElementById("detail-panel").style.display = "none";
@@ -1235,3 +1236,66 @@ async function addToWatchlist(stockId, name) {
 
 // ── 啟動 ────────────────────────────────────────────────────────────────────
 init();
+
+// ── B211 類股強弱（力道：跟大盤最近 4 段比；上市比加權、上櫃比櫃買；點進去個股也分稍強／稍弱）──
+var _rs = null, _rsMkt = 'twse', _rsSec = null;
+async function loadRs(refresh) {
+  const el = document.getElementById('rs-panel');
+  if (!el) return;
+  try {
+    const r = await fetch('/sector/api/rs' + (refresh ? '?refresh=1' : ''), { credentials: 'same-origin' }).then(x => x.json());
+    if (!r.ok) { el.innerHTML = `<div class="sdp-placeholder" style="padding:0">類股強弱：${escHtml(r.error || '讀不到')}</div>`; return; }
+    _rs = r; renderRs();
+  } catch (e) { el.innerHTML = `<div class="sdp-placeholder" style="padding:0">類股強弱讀不到（${escHtml(e.message || e)}）</div>`; }
+}
+function rsSetMkt(m) { _rsMkt = m; _rsSec = null; renderRs(); }
+const _rsPct = v => v == null ? '—' : `<span class="${v > 0 ? 'rs-up' : v < 0 ? 'rs-dn' : ''}">${v > 0 ? '+' : ''}${v.toFixed(2)}%</span>`;
+function _rsLegs(m) {
+  const lg = (m && m.legs) || [];
+  return lg.length ? `${escHtml(m.label)}最近 ${lg.length} 段：` + lg.map(g => `${g.from.slice(4, 6)}/${g.from.slice(6)}→${g.to.slice(4, 6)}/${g.to.slice(6)} ${g.d > 0 ? '漲' : '跌'} ${Math.abs(g.pct).toFixed(1)}%`).join('、') : '';
+}
+function _rsTip(x) {
+  return (x.legs || []).map(g => `${g.from.slice(4, 6)}/${g.from.slice(6)}→${g.to.slice(4, 6)}/${g.to.slice(6)} 大盤${g.d > 0 ? '漲' : '跌'} ${Math.abs(g.idx).toFixed(1)}%、它${g.me >= 0 ? '漲' : '跌'} ${Math.abs(g.me).toFixed(1)}%`).join('\n')
+    + (x.corr != null ? `\n跟大盤相關 ${x.corr}` : '') + (x.why ? `\n${x.why}` : '');
+}
+function renderRs() {
+  const el = document.getElementById('rs-panel');
+  if (!el || !_rs) return;
+  const m = (_rs.markets || {})[_rsMkt] || {};
+  const seg = `<span class="rs-seg"><button class="${_rsMkt === 'twse' ? 'on' : ''}" onclick="rsSetMkt('twse')">上市・比加權</button><button class="${_rsMkt === 'tpex' ? 'on' : ''}" onclick="rsSetMkt('tpex')">上櫃・比櫃買</button></span>`;
+  if (_rsSec) return renderRsSector(el, m, seg);
+  const rows = m.rows || [];
+  const grp = (cls, t, c) => { const xs = rows.filter(x => x.cls === cls);
+    return `<div class="rs-grp"><div class="rs-gt ${c}">${t}（${xs.length}）</div>${xs.length ? xs.map(_rsSecRow).join('') : '<div class="rs-none">沒有</div>'}</div>`; };
+  const other = rows.filter(x => !x.cls);
+  el.innerHTML = `<div class="rs-head"><b>💪 類股強弱 <small style="color:var(--muted);font-weight:400">△ 力道邏輯</small></b>${seg}</div>
+    <div class="rs-legs">${m.error ? escHtml(m.error) : _rsLegs(m) + '。每個類股＝同市場成份股等權重；4 段至少 3 段贏（輸）大盤、漲段跌段都有、最新那段一定要、平均也要，走勢跟大盤像（相關 ≥ 0.5）。點類股看裡面個股。'}</div>
+    ${grp('strong', '💪 比大盤稍強', 's')}${grp('weak', '🥀 比大盤稍弱', 'w')}
+    <details class="rs-grp"><summary class="rs-gt" style="cursor:pointer">其他（跟大盤差不多或走勢不像，${other.length}）</summary>${other.map(_rsSecRow).join('')}</details>`;
+}
+function _rsSecRow(x) {
+  return `<div class="rs-row" title="${escHtml(_rsTip(x))}" onclick="rsOpen('${escHtml(x.sector_id)}')"><span>${escHtml(x.name)} <small>${x.n} 檔・強 ${x.n_s}／弱 ${x.n_w}</small></span>
+    <span class="rs-num"><small>每段平均比大盤</small> ${_rsPct(x.excess)}</span><span class="rs-num"><small>5 日</small> ${_rsPct(x.ret5)}</span></div>`;
+}
+function rsOpen(sid) { _rsSec = sid; renderRs(); }
+async function renderRsSector(el, m, seg) {
+  const sec = (m.rows || []).find(x => x.sector_id === _rsSec) || { name: _rsSec };
+  el.innerHTML = `<div class="rs-head"><b>${escHtml(sec.name)} <small style="color:var(--muted);font-weight:400">個股跟${escHtml(m.label || '大盤')}比</small></b>${seg}</div><div class="rs-none">載入中…</div>`;
+  let r;
+  try { r = await fetch(`/sector/api/rs/${encodeURIComponent(_rsSec)}?market=${_rsMkt}`, { credentials: 'same-origin' }).then(x => x.json()); }
+  catch (e) { r = { ok: false, error: e.message }; }
+  if (!_rsSec) return;
+  const rows = (r && r.rows) || [];
+  const row = x => `<div class="rs-row" title="${escHtml(_rsTip(x))}" data-sid="${escHtml(x.stock_id)}" data-name="${escHtml(x.name)}" onclick="openMainChart('${escHtml(x.stock_id)}', '${escHtml(x.name)}', this)">
+      <span><b>${escHtml(x.stock_id)}</b> ${escHtml(x.name)} <small>${x.close == null ? '' : x.close}${x.vol == null ? '' : `・${x.vol.toLocaleString()} 張`}</small></span>
+      <span class="rs-num"><small>今天</small> ${_rsPct(x.chg)}</span><span class="rs-num"><small>每段平均比大盤</small> ${_rsPct(x.excess)}</span></div>`;
+  const by = c => rows.filter(x => x.cls === c).sort((a, b) => (c === 'weak' ? 1 : -1) * ((a.excess ?? 0) - (b.excess ?? 0)));
+  const other = rows.filter(x => !x.cls).sort((a, b) => (b.excess ?? -999) - (a.excess ?? -999));
+  el.innerHTML = `<div class="rs-head"><b>${escHtml(sec.name)} <small style="color:var(--muted);font-weight:400">個股跟${escHtml(m.label || '大盤')}比</small></b>
+      <span>${seg} <button class="btn" style="padding:4px 8px;font-size:.75rem" onclick="_rsSec=null;renderRs()">← 類股</button></span></div>
+    <div class="rs-legs">${_rsLegs(m)}</div>
+    ${r && r.ok === false ? `<div class="rs-none">${escHtml(r.error || '讀不到')}</div>` : ''}
+    <div class="rs-grp"><div class="rs-gt s">💪 比大盤稍強（${by('strong').length}）</div>${by('strong').map(row).join('') || '<div class="rs-none">沒有</div>'}</div>
+    <div class="rs-grp"><div class="rs-gt w">🥀 比大盤稍弱（${by('weak').length}）</div>${by('weak').map(row).join('') || '<div class="rs-none">沒有</div>'}</div>
+    <details class="rs-grp"><summary class="rs-gt" style="cursor:pointer">其他（${other.length}）</summary>${other.map(row).join('')}</details>`;
+}
