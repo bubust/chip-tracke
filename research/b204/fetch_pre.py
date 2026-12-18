@@ -1,4 +1,5 @@
 """B204 抓正式站「盤前試撮」每天的結果（/api/preopen/days，pre_day 全部）＋ Yahoo 日 K（隔天收盤）。在 GitHub Actions 跑。
+# 觸發用：B204 上線後抓
 輸出 research/b204/data/pre_day.json、daily_pre.json"""
 import json
 import os
