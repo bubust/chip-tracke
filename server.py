@@ -4411,7 +4411,12 @@ def api_global_brief(wave: int = 0):
 def api_tape_status():
     """🔥 盤中掛單（PLAN-B146）：今天盯幾檔、最後抓的時間、外盤／內盤分類比例、每檔四個條件、今天的訊號（△ 還沒回測）"""
     import tape_live
-    return tape_live.live_status()
+    out = tape_live.live_status()
+    try:
+        out["hist"] = tape_live.sig_hist()                            # B204 ④ 累積成績
+    except Exception as e:     # noqa: BLE001
+        out["hist"] = {"error": str(e)}
+    return out
 
 
 @app.get("/api/preopen/status")
@@ -4419,6 +4424,13 @@ def api_preopen_status():
     """🌅 盤前試撮（PLAN-B152）：強勢股 08:30～09:00 的試撮走勢、低開急拉／壓綠翻平標記、開盤後外盤比例（△ 還沒回測）"""
     import preopen_live
     return preopen_live.status()
+
+
+@app.get("/api/preopen/days")
+def api_preopen_days():
+    """🌅 盤前試撮：每天的結果（pre_day 全部），給研究下載（B204 回測）"""
+    import preopen_live
+    return preopen_live.days_export()
 
 
 @app.post("/api/tape/watch")

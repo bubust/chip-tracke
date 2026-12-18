@@ -944,6 +944,21 @@ def live_status(db_path: Optional[str] = None) -> dict:
             "extra": sorted(ext), **_META}
 
 
+def sig_hist(db_path: Optional[str] = None, cost: float = 0.0002) -> dict:
+    """B204 ④ 怎麼做的「累積成績」：有收盤價的訊號，訊號價 → 當天收盤（做空反過來、扣來回 0.02%）。只是紀錄，不是回測"""
+    c = _db(db_path)
+    try:
+        rows = [dict(r) for r in c.execute("SELECT day, side, price, close FROM tape_sig WHERE close IS NOT NULL AND price > 0")]
+    finally:
+        c.close()
+    out = {"days": len({r["day"] for r in rows})}
+    for k, side in (("long", 1), ("short", -1)):
+        rs = [side * (r["close"] / r["price"] - 1) - cost for r in rows if r["side"] == side]
+        out[k] = {"n": len(rs), "win": round(sum(x > 0 for x in rs) / len(rs), 3) if rs else None,
+                  "mean": round(sum(rs) / len(rs), 5) if rs else None}
+    return out
+
+
 def bars_export(day: str, db_path: Optional[str] = None) -> dict:
     """給研究下載：那一天全部 1 分 K＋訊號＋收盤"""
     c = _db(db_path)
