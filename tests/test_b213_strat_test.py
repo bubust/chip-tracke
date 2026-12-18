@@ -30,3 +30,24 @@ def test_scan_one_strategy_with_given_params(monkeypatch):
 def test_non_price_strategy_rejected():
     r = T.start("S_TRUST5", {})
     assert not r["ok"] and "全市場掃描" in r["error"]
+
+
+def test_scan_diag_counts_errors_and_short(monkeypatch):
+    import price_cache
+    import scanner
+    import yahoo_price
+    monkeypatch.setattr(yahoo_price, "get_stock_list", lambda: pd.DataFrame({"stock_id": ["1", "2", "3", "4"], "stock_name": ["a", "b", "c", "d"], "type": ["twse"] * 4}))
+    full = pd.DataFrame({"date": [f"2026{d:04d}" for d in range(1001, 1041)], "open": 10.0, "high": 11.0, "low": 9.0, "close": 10.0, "volume": 1000.0})
+    old = full.iloc[:-1]
+    data = {"1": full, "2": old, "3": full.head(5), "4": pd.DataFrame()}
+    monkeypatch.setattr(price_cache, "get_stock_ohlcv", lambda sid, days=60: data[sid])
+
+    def boom(prices, names, params=None):
+        if "2" in prices:
+            raise ValueError("壞掉")
+        return []
+    monkeypatch.setitem(scanner.PRICE_STRATEGY_FNS, "S_FAKE2", boom)
+    T._scan("S_FAKE2", {})
+    dg = T.status()["diag"]
+    assert (dg["loaded"], dg["short"], dg["empty"], dg["err"], dg["stale"]) == (2, 1, 1, 1, 1)
+    assert "壞掉" in dg["err_msg"]
