@@ -1377,14 +1377,14 @@ details.guide[open]>summary::before{content:'▾ ';}
 <div id="tab-lab" class="tab">
   <div class="card">
     <div class="section-title">🧪 實驗室：回測沒通過、或還沒回測的東西</div>
-    <div class="muted" style="font-size:.85rem;line-height:1.6;margin-bottom:10px">主畫面只放回測過、比隨便挑好的（✅）；下面這些先收在這裡，資料照常更新、隨時可以看，回測通過再搬回去。
+    <div class="muted" style="font-size:.85rem;line-height:1.6;margin-bottom:10px">這裡是回測成績單：下面這些回測沒通過或還沒回測，功能照常在原本的位置使用（B208 用戶要求放回），只是看的時候記得它們只當參考。
       ✗＝回測過、跟隨便挑差不多或更差；△＝還沒回測、或樣本太少只當參考。</div>
     <div class="lab-list">
       <div class="lab-it"><span class="lab-v x">✗／△</span><div><b>📊 策略篩選裡沒通過的策略</b><div class="lab-d">力道選股、講義大部分策略（週 MACD、布林、天量缺口、各種做空／出場）…收在策略篩選最下面「🧪 實驗中」；第一排的雙 MACD、站上均線、假跌破、平地一聲雷、仙人指路、認購前十大照用戶要求留在原位，只標 ✗／△／沒回測。依據：策略篩選的「📊 回測總表」（5 年、停損 8%／停利 25%）沒贏隨機進場、或沒有回測；贏的（W 底、漲停、負乖離、RSI6、KDJ 低檔金叉、破底翻、強勢股、黃金切割…）留在上面標 ✅。</div>
         <button class="btn sm ghost" onclick="switchTab('screen');setTimeout(()=>{const d=document.getElementById('scr-lab');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'});}},400)">打開 →</button></div></div>
-      <div class="lab-it"><span class="lab-v x">✗</span><div><b>🎯 尾盤追蹤（13:15 假跌破清單）</b><div class="lab-d">假跌破買進：5 年回測沒贏隨機（research/b73）；加大盤盤勢條件也沒找到明顯比較好的（B91）。</div>
+      <div class="lab-it"><span class="lab-v x">✗</span><div><b>🎯 尾盤追蹤（13:15 假跌破清單）</b><div class="lab-d">假跌破買進：5 年回測沒贏隨機（research/b73）；加大盤盤勢條件也沒找到明顯比較好的（B91）。在 🔥 盤中 → 尾盤追蹤。</div>
         <button class="btn sm ghost" onclick="switchTab('tail')">打開 →</button></div></div>
-      <div class="lab-it"><span class="lab-v x">✗</span><div><b>🔄 產業輪動四象限</b><div class="lab-d">沒有一條規則贏過隨便挑產業（B151）。泡泡圖當資訊看可以，不要拿來選產業。</div>
+      <div class="lab-it"><span class="lab-v x">✗</span><div><b>🔄 產業輪動四象限</b><div class="lab-d">沒有一條規則贏過隨便挑產業（B151）。泡泡圖當資訊看可以，不要拿來選產業。在 📚 研究 → 產業輪動。</div>
         <button class="btn sm ghost" onclick="switchTab('sector')">打開 →</button></div></div>
       <div class="lab-it"><span class="lab-v m">△</span><div><b>🌅 盤前試撮、🔥 盤中掛單</b><div class="lab-d">群組說法寫成的規則，正式站自己錄的資料只有 2～3 週（B204 初步回測，見盤中掛單 ④）；留在盤前／盤中繼續錄，滿 4 週再正式回測，沒通過就搬來這裡。</div>
         <button class="btn sm ghost" onclick="switchTab('tape')">打開 →</button></div></div>
@@ -2955,13 +2955,14 @@ function _lazyFrame(id) {
 }
 
 // B179 分組（電腦上面一列、手機底下一排）；每組記住上次看的頁
-const _NAV = [   // B204 用戶 12/18「分成盤前、盤中、盤後、選股…沒用的東西都存在單獨的頁面」：照什麼時候用分組；△／✗ 的搬到 🧪 實驗室
+const _NAV = [   // B204 照什麼時候用分組；B208 用戶 12/18「圖一這些功能放回來、觀察清單放在盤前的前面」：尾盤追蹤回盤中、產業輪動回研究，實驗室只留回測結論
+  { k: 'watch', ic: '👀', t: '觀察清單', items: [['watchlist', '觀察清單', '清單']] },
   { k: 'pre', ic: '🌅', t: '盤前', items: [['regime', '大盤解析', '大盤'], ['preopen', '盤前試撮', '試撮']] },
-  { k: 'live', ic: '🔥', t: '盤中', items: [['tape', '盤中掛單', '掛單'], ['regime', '大盤解析', '大盤'], ['watchlist', '觀察清單', '清單']] },
+  { k: 'live', ic: '🔥', t: '盤中', items: [['tape', '盤中掛單', '掛單'], ['regime', '大盤解析', '大盤'], ['tail', '尾盤追蹤', '尾盤']] },
   { k: 'post', ic: '🌙', t: '盤後', items: [['market', '全市場排行', '排行'], ['link', '連動／處置', '連動'], ['treasury', '庫藏股', '庫藏股'], ['mna', '收購併購', '併購'], ['cb', '可轉債', '可轉債']] },
   { k: 'pick', ic: '🔍', t: '選股', items: [['screen', '策略篩選', '篩選'], ['warrant', '權證股期', '權證']] },
-  { k: 'study', ic: '📚', t: '研究', items: [['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論'], ['relationship', '市場關聯', '關聯']] },
-  { k: 'lab', ic: '🧪', t: '實驗室', items: [['lab', '沒通過的', '清單'], ['tail', '尾盤追蹤', '尾盤'], ['sector', '產業輪動', '產業']] },
+  { k: 'study', ic: '📚', t: '研究', items: [['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論'], ['sector', '產業輪動', '產業'], ['relationship', '市場關聯', '關聯']] },
+  { k: 'lab', ic: '🧪', t: '實驗室', items: [['lab', '回測沒通過的', '清單']] },
 ];
 let _navCur = 'watchlist';
 let _navGrpCur = null;                                              // B204 大盤解析同時在盤前、盤中：照使用者點的那組亮
