@@ -44,6 +44,29 @@ def _e60(p60: Optional[list], low: float) -> Optional[float]:
     return float(hs[-1]) if hs and hs[-1] > low else None
 
 
+FLIP = 0.786          # B209 用戶 12/18：反向段走掉大段的 0.786 倍以上＝原本的大段被吃掉，改拿反向段當大段（None＝舊版，回測對照用）
+
+
+def flip(st: dict, h, l, price: float) -> dict:
+    """B209：反向段 X→rb 走掉大段 T→X 的 FLIP 倍以上 → 大段改成 X→rb，新的反向段終點＝rb 之後往回走最遠的價位（含現價）"""
+    A, B = abs(st["X"]["p"] - st["T"]["p"]), abs(st["rb"] - st["X"]["p"])
+    if FLIP is None or A <= 0 or B < FLIP * A:
+        return st
+    d = -int(st["d"])                                                 # 新大段的方向
+    i0 = int(st.get("rb_i") if st.get("rb_i") is not None else st["X"]["i"])
+    seg = (np.asarray(h, dtype=float) if d < 0 else -np.asarray(l, dtype=float))[i0 + 1:]   # 新反向段往 -d 走：大段往下時找最高
+    if len(seg):
+        k = int(np.argmax(seg))
+        rb_i = i0 + 1 + k
+        rb = float(np.asarray(h if d < 0 else l, dtype=float)[rb_i])
+    else:
+        rb, rb_i = float(price), i0
+    if (price - rb) * (-d) > 0:                                       # 現價比它更遠（盤中延伸）
+        rb = float(price)
+    newX = {"p": float(st["rb"]), "i": i0, "t": "L" if d < 0 else "H"}
+    return dict(st, T=st["X"], X=newX, d=d, rb=rb, rb_i=rb_i, flip=True)
+
+
 RR = 2.0              # B198 用戶 12/17：風報比至少 1:3 → B199 改 1:2
 MIN_RISK = 0.003      # 分 K 停損至少留現價的 0.3%（約 110 點），太近會被正常波動洗掉
 
@@ -76,6 +99,7 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
     st, m = SC.struct_of(h, l, c, price, "small")
     if not st:
         return None
+    st = flip(st, h, l, price)
     d = int(st["d"])
     s = -d                                                            # 反向段的方向：+1＝反彈（找多）、−1＝回檔（找空）
     W = WORDS[s]
@@ -234,7 +258,7 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
                              + f"；系統等 {_f(e_sys['p'])} 確認才進（停損 {f(low)}）")
         if her.get("warn"):
             badge["t"] += f"（她的{her.get('fail_k', '看錯線')}被碰過）"
-    return {"ok": True, "d": d, "pos": pos, "sys": sys_, "plan": plan, "her": her, "badge": badge, "note": NOTE,
+    return {"ok": True, "d": d, "flip": bool(st.get("flip")), "pos": pos, "sys": sys_, "plan": plan, "her": her, "badge": badge, "note": NOTE,
             "st": {"T": R(T), "L1": round(float(st["L1"]["p"]), 2), "H2": round(float(st["H2"]["p"]), 2), "X": R(X), "rb": R(rb),
                    "low": R(low), "ks": R(ks), "ma5": R(ma5), "e60": R(e60)}}
 

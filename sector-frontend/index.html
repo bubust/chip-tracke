@@ -321,6 +321,23 @@
     border-radius: 10px;
     padding: 16px 20px 20px;
   }
+  .bubble-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .rs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  .rs-head b { font-size: .98rem; }
+  .rs-seg { display: inline-flex; background: var(--bg); border-radius: 999px; padding: 3px; }
+  .rs-seg button { border: 0; background: none; color: var(--muted); font: inherit; font-size: .78rem; padding: 5px 12px; border-radius: 999px; cursor: pointer; min-height: 30px; }
+  .rs-seg button.on { background: var(--surface); color: var(--text); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .rs-legs { color: var(--muted); font-size: .74rem; line-height: 1.6; margin-bottom: 8px; }
+  .rs-grp { margin-top: 10px; }
+  .rs-gt { font-size: .82rem; font-weight: 700; margin-bottom: 4px; }
+  .rs-gt.s { color: var(--up, #e5484d); } .rs-gt.w { color: var(--down, #30a46c); }
+  .rs-row { display: grid; grid-template-columns: minmax(0,1.4fr) auto auto; gap: 10px; align-items: baseline; padding: 7px 4px; border-bottom: 1px solid var(--border); font-size: .84rem; cursor: pointer; }
+  .rs-row:hover { background: var(--bg); }
+  .rs-row small { color: var(--muted); font-size: .74rem; }
+  .rs-num { text-align: right; white-space: nowrap; }
+  .rs-up { color: var(--up, #e5484d); } .rs-dn { color: var(--down, #30a46c); }
+  @media (max-width: 600px) { .rs-row { grid-template-columns: 1fr 1fr; gap: 2px 10px; } .rs-row > span:first-child { grid-column: 1 / -1; } .rs-row > span:nth-child(2) { text-align: left; } }
+  .rs-none { color: var(--muted); font-size: .8rem; padding: 4px 0; }
   .sdp-placeholder {
     color: var(--muted);
     font-size: .85rem;
@@ -499,6 +516,7 @@
       <div class="bubble-left" id="bubble-left">
         <div class="loading"><div class="spinner"></div> 載入中...</div>
       </div>
+      <div class="bubble-right">
       <div class="sector-detail-panel" id="sector-detail-panel">
         <div class="sdp-placeholder" id="sdp-placeholder" style="padding:0">載入中...</div>
         <div id="sdp-main" style="display:none">
@@ -510,6 +528,9 @@
           <div class="sdp-metrics" id="sdp-metrics"></div>
           <div id="sdp-stocks"></div>
         </div>
+      </div>
+      <!-- B211 用戶 12/18「右下角把類股的強弱列出來，用力道的邏輯，去跟大盤對比」 -->
+      <div class="sector-detail-panel rs-panel" id="rs-panel"><div class="sdp-placeholder" style="padding:0">類股強弱載入中…</div></div>
       </div>
     </div>
   </div>
@@ -558,6 +579,6 @@
 </div>
 
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
-<script src="/sector/static/app.js?v=20261218b208"></script>
+<script src="/sector/static/app.js?v=20261218b211"></script>
 </body>
 </html>

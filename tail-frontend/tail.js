@@ -137,7 +137,7 @@ async function tapeDel(sid) { await api('DELETE', `/api/tape/watch/${sid}`); tap
 // B204 用戶 12/18「用大盤解析的方式去做」：① 現在狀態 ② 盤前標到的 ③ 盤中訊號 ④ 怎麼做；全部明細收在最下面
 // 回測結果（research/b204，資料只有正式站自己錄的 2～3 週，樣本很少，一律 △）：跑完回測後更新這兩行
 const _TAPE_BT = '△ 初步回測（12/4～12/18，11 天、13 個訊號，research/b204）：訊號價 → 收盤平均 −4.5%，同一天隨便挑 −1.7%，分不出來；樣本太少，錄滿 4 週再測。';
-const _PRE_BT = '△ 初步回測（12/7～12/17，9 天）：三種標記、開盤後外盤 ≥ 60%／2/3／75% 都跟隨便挑差不多（research/b204）；錄滿 4 週再測。';
+const _PRE_BT = '△ 初步回測（12/7～12/18，10 天，research/b209 REPORT-pre）：三種標記不管開盤進、09:30 進、看外盤再進、抱 1／2／3／5 天，都跟同一天沒被標到的股票差不多，分不出哪種比較好；🚀 低開急拉 09:30 進、抱到隔天收盤最好（+3.5%，對照 +2.5%）但還不顯著。錄滿 4 週再測。';
 function _tapeShell() {
   const b = (v, t) => `<button class="btn sm tape-v${_tapeView === v ? '' : ' ghost'}" data-v="${v}" onclick="tapeView('${v}')">${t}</button>`;
   return `<div class="tp-grid">
@@ -174,6 +174,11 @@ function _tapeDraw() {
   body.innerHTML = h.tbl;
   _tapePreDraw();
 }
+// B209 用戶 12/18「盤中這個，要把現價跟成交量、漲幅加進去」：②③ 的清單多一欄「現價／漲幅／成交量」
+function _tpPx(price, chg, vol) {
+  const up = (chg || 0) > 0 ? 'u' : (chg || 0) < 0 ? 'd' : '';
+  return `<span class="tp-nowpx"><b class="${up}">${price == null ? '—' : _tN(price)}</b> ${chg == null ? '' : _tP(chg * 100)}<small>${vol == null ? '' : `量 ${Math.round(vol).toLocaleString()} 張`}</small></span>`;
+}
 // ② 盤前標到的：只留「股票｜標記｜開盤後外盤｜現在」，試撮小圖在 🌅 盤前試撮那頁
 function _tapePreDraw() {
   const el = document.getElementById('tp-pre'), r = _preLast;
@@ -183,12 +188,14 @@ function _tapePreDraw() {
   if (!r.day) { el.innerHTML = '<div class="muted">交易日 08:30 起錄</div>'; return; }
   const day = r.live ? '今天盤前' : `${_tapeMD(r.day)} 盤前`;
   if (!hit.length) { el.innerHTML = `<div class="muted">${day}盯 ${r.n_watch} 檔，沒有標到的</div>`; return; }
-  const pct = (v, y) => v == null || !y ? '—' : _tP((v / y - 1) * 100);
+  const tp = {}; ((_tapeLast && _tapeLast.day === r.day && _tapeLast.rows) || []).forEach(x => { tp[x.sid] = x; });   // 盤中掛單有盯到的：現價、成交量用它的
   el.innerHTML = `<div class="tp-sub">${day}盯 ${r.n_watch} 檔、標到 <b>${hit.length}</b> 檔</div>
-    <div class="tp-list">${hit.slice(0, 8).map(x => { const t = x.tape;
-      return `<div class="tp-li"><span><a class="tp-a" onclick="openChartExternal('${_tE(x.sid)}', '${_tE(x.name)}', [], '盤前試撮')">${_tE(x.sid)}</a> ${_tE(x.name)}</span>
+    <div class="tp-list"><div class="tp-li tp-li4 tp-lh"><span>股票</span><span>標記</span><span class="tp-r">現價／漲幅・量</span><span class="tp-r">開盤後外盤</span></div>${hit.slice(0, 8).map(x => { const t = x.tape, q = tp[x.sid] || {};
+      const now = q.price ?? x.close ?? x.px ?? x.last, chg = q.chg ?? (now != null && x.y ? now / x.y - 1 : null);
+      return `<div class="tp-li tp-li4"><span><a class="tp-a" onclick="openChartExternal('${_tE(x.sid)}', '${_tE(x.name)}', [], '盤前試撮')">${_tE(x.sid)}</a> ${_tE(x.name)}</span>
         <span class="tp-tag">${(x.flags || []).filter(f => lab[f]).map(f => lab[f][0] + ' ' + lab[f][1]).join('、')}</span>
-        <span class="tp-r">${pct(x.close ?? x.px ?? x.last, x.y)}${t && t.ratio != null ? `<small> 外盤 ${Math.round(t.ratio * 100)}%${t.good ? ' ✅' : ''}</small>` : ''}</span></div>`; }).join('')}</div>
+        <span class="tp-r">${_tpPx(now, chg, q.vol)}</span>
+        <span class="tp-r">${t && t.ratio != null ? `外盤 ${Math.round(t.ratio * 100)}%${t.good ? ' ✅' : ''}` : '—'}</span></div>`; }).join('')}</div>
     ${hit.length > 8 ? `<div class="muted" style="font-size:.78rem">還有 ${hit.length - 8} 檔，按右上「看試撮走勢」</div>` : ''}`;
 }
 function _tapePerf(r, live) {                                     // B150：抓得太慢／沒有成交價太多 → 提醒數字不準
@@ -229,13 +236,13 @@ function _tapeHtml(r) {
   const sigSet = new Set(sigs.map(sg => sg.sid));
   const almost = all.filter(x => !x.sig_long && !x.sig_short && !sigSet.has(x.sid) && Math.max(x.n_long || 0, x.n_short || 0) >= 3)
     .sort((a, b) => Math.max(b.n_long, b.n_short) - Math.max(a.n_long, a.n_short) || _tapeRank(b) - _tapeRank(a)).slice(0, 20);
-  const ioHead = '<div class="tp-li tp-lh"><span>股票</span><span>訊號／條件</span><span class="tp-r">外盤／內盤（張）</span></div>';
+  const ioHead = '<div class="tp-li tp-li4 tp-lh"><span>股票</span><span>訊號／條件</span><span class="tp-r">現價／漲幅・量</span><span class="tp-r">外盤／內盤（張）</span></div>';
   const sigT = (sigs.length ? `<div class="tp-list">${ioHead}${sigs.map(sg => { const x = bySid[sg.sid] || {}, now = sg.close ?? x.price, ret = sg.ret ?? (now && sg.price ? now / sg.price - 1 : null);
-      return `<div class="tp-li"><span>${_tE(sg.time)}　${nm(sg)}</span><span class="tp-tag">${sg.side > 0 ? '🔥 多' : '🧊 空'}　訊號價 ${_tN(sg.price)}　${sg.close != null ? '收盤' : '現在'} ${_tN(now)} ${ret == null ? '' : _tP(ret * 100 * sg.side)}</span>
-        <span class="tp-r">${x.sid ? io(x) : '—'}${x.ratio != null && x.ok_ratio !== false ? `<small> 外 ${pc(x.ratio)}</small>` : ''}</span></div>`; }).join('')}</div>`
+      return `<div class="tp-li tp-li4"><span>${_tE(sg.time)}　${nm(sg)}</span><span class="tp-tag">${sg.side > 0 ? '🔥 多' : '🧊 空'}　訊號價 ${_tN(sg.price)}　到${sg.close != null ? '收盤' : '現在'} ${ret == null ? '—' : _tP(ret * 100 * sg.side)}</span>
+        <span class="tp-r">${_tpPx(now, x.chg, x.vol)}</span><span class="tp-r">${x.sid ? io(x) : '—'}${x.ratio != null && x.ok_ratio !== false ? `<small> 外 ${pc(x.ratio)}</small>` : ''}</span></div>`; }).join('')}</div>`
       : `<div class="muted">${!today ? '' : live ? '今天還沒有（09:30～13:10 每分鐘判一次）' : '這一盤沒有訊號'}</div>`)
     + (almost.length ? `<div class="tp-sub" style="margin-top:10px">差一點（四個條件中 3 個，最多 20 檔）：</div><div class="tp-list">${ioHead}${almost.map(x => { const L = x.n_long >= x.n_short;
-        return `<div class="tp-li"><span>${nm(x)}</span><span class="tp-tag">${L ? '偏多' : '偏空'} ${dots(x)} ${x.chg == null ? '' : _tP(x.chg * 100)}</span><span class="tp-r">${io(x)}${x.ratio != null && x.ok_ratio !== false ? `<small> 外 ${pc(x.ratio)}</small>` : ''}</span></div>`; }).join('')}</div>` : '');
+        return `<div class="tp-li tp-li4"><span>${nm(x)}</span><span class="tp-tag">${L ? '偏多' : '偏空'} ${dots(x)}</span><span class="tp-r">${_tpPx(x.price, x.chg, x.vol)}</span><span class="tp-r">${io(x)}${x.ratio != null && x.ok_ratio !== false ? `<small> 外 ${pc(x.ratio)}</small>` : ''}</span></div>`; }).join('')}</div>` : '');
   const hs = r.hist || {}, hl = hs.long || {}, hsh = hs.short || {};
   const hrow = (t, o) => o && o.n ? `${t} ${o.n} 次、賺錢 ${pc(o.win)}、平均 ${_tP(o.mean * 100)}` : `${t} 還沒有`;
   const prow = (k, cls, t) => `<div class="tp-row"><span class="tp-rk ${cls}">${k}</span><span>${t}</span></div>`;

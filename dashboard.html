@@ -1052,6 +1052,7 @@ details.guide .guide-grid { gap: 8px 24px; }
       <label>看 <select id="mkt-measure" onchange="scanMarket(0)"><option value="lots">當天張數</option><option value="sum5">5 日合計</option><option value="ratio">占成交量%</option></select></label>
       <label>市場 <select id="mkt-market" onchange="scanMarket(0)"><option value="all">全部</option><option value="twse">上市</option><option value="tpex">上櫃</option></select></label>
       <label title="ETF（00 開頭）常因申購贖回排在前面，預設不顯示"><input type="checkbox" id="mkt-etf" onchange="scanMarket(0)"> 含 ETF</label>
+      <label class="mkt-order-m">排序 <select id="mkt-order-sel" onchange="mktSortSel(this.value)"><option value="">原本排行</option><option value="chg:-1">漲跌% 大→小</option><option value="total:-1">三大合計 大→小</option><option value="foreign:-1">外資 大→小</option><option value="trust:-1">投信 大→小</option><option value="dealer:-1">自營商 大→小</option><option value="sum5:-1">5 日合計 大→小</option><option value="ratio:-1">占量 大→小</option><option value="sig:-1">訊號 強→弱</option></select></label>
       <span id="mkt-count" class="muted" style="font-size:.82rem;margin-left:auto"></span>
     </div>
   </div>
@@ -1059,7 +1060,7 @@ details.guide .guide-grid { gap: 8px 24px; }
     <div class="tbl-wrap">
       <table>
         <thead>
-          <tr><th>#</th><th>股票</th><th>股價</th><th id="mth-total" title="外資＋投信＋自營商（張）">三大合計</th><th id="mth-foreign" title="外資（張）；小字＝連續買／賣天數">外資</th><th id="mth-trust" title="投信（張）；小字＝連續買／賣天數">投信</th><th id="mth-dealer" title="自營商（張，含自行買賣＋避險）；小字＝連續買／賣天數">自營商</th><th id="mth-sum5" title="最近 5 個交易日合計（張），跟著上面選的排行榜">5 日合計</th><th id="mth-ratio" title="買賣超 ÷ 當天成交量，跟著上面選的排行榜">占量</th><th>訊號</th><th>操作</th></tr>
+          <tr><th>#</th><th>股票</th><th class="mth-s" data-k="chg" onclick="mktSortBy('chg')" title="點一下排序（依漲跌%），再點一次反過來">股價</th><th id="mth-total" class="mth-s" data-k="total" onclick="mktSortBy('total')" title="外資＋投信＋自營商（張）；點一下排序，再點一次反過來">三大合計</th><th id="mth-foreign" class="mth-s" data-k="foreign" onclick="mktSortBy('foreign')" title="外資（張）；小字＝連續買／賣天數；點一下排序">外資</th><th id="mth-trust" class="mth-s" data-k="trust" onclick="mktSortBy('trust')" title="投信（張）；小字＝連續買／賣天數；點一下排序">投信</th><th id="mth-dealer" class="mth-s" data-k="dealer" onclick="mktSortBy('dealer')" title="自營商（張，含自行買賣＋避險）；小字＝連續買／賣天數；點一下排序">自營商</th><th id="mth-sum5" class="mth-s" data-k="sum5" onclick="mktSortBy('sum5')" title="最近 5 個交易日合計（張），跟著上面選的排行榜；點一下排序">5 日合計</th><th id="mth-ratio" class="mth-s" data-k="ratio" onclick="mktSortBy('ratio')" title="買賣超 ÷ 當天成交量，跟著上面選的排行榜；點一下排序">占量</th><th class="mth-s" data-k="sig" onclick="mktSortBy('sig')" title="依訊號強弱排序">訊號</th><th>操作</th></tr>
         </thead>
         <tbody id="mkt-tbody">
           <tr><td colspan="11" class="empty">載入中…</td></tr>
@@ -1110,7 +1111,7 @@ details.guide .guide-grid { gap: 8px 24px; }
       <button class="btn ghost screen-strat-btn" data-s="S_THUNDER" onclick="viewStrategy('S_THUNDER')" title="合併版：①盤整 90 天（區間 ≤15%）後帶量 2.5 倍突破（回檔 ≤0.618 時目標價＝第一段高點−突破點＋回檔低點）②底部量滾量（跌深後站上季線＋連續爆量）">⚡ 平地一聲雷 <span class="strat-cnt" id="cnt-S_THUNDER"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_XIANREN" onclick="viewStrategy('S_XIANREN')" title="盤整後上攻收長上影線（第一次出量）→ 繼續盤整 1～10 天不破低、沒過頂 → 今天第二次出量收紅；停損＝仙人指路那根的低點">🧙 仙人指路 <span class="strat-cnt" id="cnt-S_XIANREN"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_WARRANT_TOP" onclick="viewStrategy('S_WARRANT_TOP')">📈 認購前十大 <span class="strat-cnt" id="cnt-S_WARRANT_TOP"></span></button>
-      <div class="strat-divider" style="flex-basis:100%;color:var(--muted)">💪 力道選股（跟加權最近 4 段逐段比；△ 回測 2016～2026：抱 20 天、或在 B 的位置出訊號進場（含隔天確認、二次確認低不破低）＋反彈（下跌）出一段後出反向訊號才出場，都跟同一天、同波動的股票隨便挑差不多）</div>
+      <div class="strat-divider" data-g="rs" style="flex-basis:100%;color:var(--muted)">💪 力道選股（跟加權最近 4 段逐段比；△ 回測 2016～2026：抱 20 天、或在 B 的位置出訊號進場（含隔天確認、二次確認低不破低）＋反彈（下跌）出一段後出反向訊號才出場，都跟同一天、同波動的股票隨便挑差不多）</div>
       <button class="btn ghost screen-strat-btn" data-s="S_RS_STRONG" onclick="viewStrategy('S_RS_STRONG')" title="加權最近 4 段（日 K 轉折的高低點）：大盤跌的段它跌得少（小跌、不太跌）、大盤漲的段它漲得多（最多多一倍）；4 段至少 3 段、漲段跌段各至少 1 段、最新那段一定要贏、平均也要贏；近 60 天跟加權相關 ≥ 0.5（很像大盤）；飆股、反向大動、ETF、分割減資不列＝做多觀察">💪 比大盤稍強 <span class="strat-cnt" id="cnt-S_RS_STRONG"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S_RS_WEAK" onclick="viewStrategy('S_RS_WEAK')" title="加權最近 4 段：大盤跌它跌更兇（最多兇一倍）、大盤漲它漲得少；4 段至少 3 段、漲段跌段各至少 1 段、最新那段一定要輸、平均也要輸；近 60 天跟加權相關 ≥ 0.5＝之後做空的目標">🥀 比大盤稍弱 <span class="strat-cnt" id="cnt-S_RS_WEAK"></span></button>
       <div class="strat-divider" style="flex-basis:100%;color:var(--muted)">📚 上課筆記（做多 14 個、⛔ 做空／出場 7 個；籌碼類掃描最後另外算）</div>
@@ -1162,6 +1163,7 @@ details.guide .guide-grid { gap: 8px 24px; }
     <div id="best-explain" style="display:none;margin-bottom:14px"></div>
     <div id="best-near" style="display:none;margin-bottom:14px"></div>
     <div id="fbd-live" style="display:none;margin-bottom:12px"></div>
+    <div id="s1-lowbrk" style="display:none;margin-bottom:12px;font-size:.84rem;line-height:1.7"></div>
     <div id="strat-research" style="display:none;margin-bottom:12px"></div>
     <div class="tbl-wrap">
       <table class="mc" id="screen-table">
@@ -1422,6 +1424,11 @@ details.guide .guide-grid { gap: 8px 24px; }
   .tp-tbl .u, .tp-io .u { color:var(--up); } .tp-tbl .d, .tp-io .d { color:var(--down); }
   .tp-name { white-space:nowrap; }
   .tp-io { white-space:nowrap; font-variant-numeric:tabular-nums; } .tp-io b { font-weight:600; } .tp-io i { font-style:normal; color:var(--muted); margin:0 2px; }
+  #tab-market .mkt-order-m { display:none; align-items:center; gap:4px; }
+  #tab-market th.mth-s { cursor:pointer; user-select:none; white-space:nowrap; } #tab-market th.mth-s:hover, #tab-market th.mth-sorted { color:var(--accent); }
+  .tp-li4 { grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr); }   /* B209 多一欄現價／漲幅・量 */
+  .tp-nowpx small { display:block; color:var(--muted); font-size:.74rem; } .tp-nowpx b.u { color:var(--up); } .tp-nowpx b.d { color:var(--down); }
+  @media (max-width:600px) { .tp-li4 { grid-template-columns:minmax(0,1fr) auto; } .tp-li4 > span:nth-child(2) { grid-column:1; order:3; } .tp-li4 > span:nth-child(4) { grid-column:2; order:4; } .tp-li4.tp-lh { display:none; } }
   .tp-lh { font-size:.72rem !important; color:var(--muted); padding:2px 0 !important; }
   @media (max-width:700px) { #tab-tape .tp-xs, #tab-tape .tp-gh { display:none; } #tab-tape .tp-tbl thead tr + tr th { top:0; } }
   .tp-explain { font-size:.86rem; line-height:1.65; background:var(--card2); border-radius:12px; padding:9px 12px; }
@@ -1448,7 +1455,7 @@ details.guide .guide-grid { gap: 8px 24px; }
     <article class="ap-tile wide">
       <span class="ap-badge x">✗／△ 回測沒過</span>
       <h3>📊 策略篩選裡沒通過的策略</h3>
-      <p>力道選股、講義大部分策略（週 MACD、布林、天量缺口、各種做空／出場）…收在策略篩選最下面「🧪 實驗中」；第一排的雙 MACD、站上均線、假跌破、平地一聲雷、仙人指路、認購前十大照用戶要求留在原位，只標 ✗／△／沒回測。依據：策略篩選的「📊 回測總表」（5 年、停損 8%／停利 25%）沒贏隨機進場、或沒有回測；贏的（W 底、漲停、負乖離、RSI6、KDJ 低檔金叉、破底翻、強勢股、黃金切割…）留在上面標 ✅。</p>
+      <p>講義大部分策略（週 MACD、布林、天量缺口、各種做空／出場）…收在策略篩選最下面「🧪 實驗中」；第一排的雙 MACD、站上均線、假跌破、平地一聲雷、仙人指路、認購前十大照用戶要求留在原位，只標 ✗／△／沒回測。依據：策略篩選的「📊 回測總表」（5 年、停損 8%／停利 25%）沒贏隨機進場、或沒有回測；贏的（W 底、漲停、負乖離、RSI6、KDJ 低檔金叉、破底翻、強勢股、黃金切割…）留在上面標 ✅。</p>
       <button class="btn ap-pill" onclick="switchTab('screen');setTimeout(()=>{const d=document.getElementById('scr-lab');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'});}},400)">打開 →</button>
     </article>
     <article class="ap-tile">
@@ -2036,6 +2043,7 @@ async function loadHealth() {
     /* 全市場排行：卡片 */
     #tab-market table { min-width: 0 !important; width: 100%; }
     #tab-market thead { display: none; }
+    #tab-market .mkt-order-m { display: inline-flex !important; }
     #tab-market table, #mkt-tbody { display: block; }
     #mkt-tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; padding: 10px 6px; border-bottom: 1px solid var(--border); }
     #mkt-tbody tr > td { display: block; padding: 0 !important; border: none !important; white-space: normal !important; min-width: 0; }
@@ -5542,8 +5550,40 @@ function setView(v) {
   renderMarket();
 }
 
+// B209 用戶 12/18「這個統計，要可以讓排序」：點表頭排序（再點一次反過來，第三次回到原本排行）；只排目前這 50 檔
+let _mktSort = { k: null, dir: -1 };
+function mktSortBy(k) {
+  if (_mktSort.k !== k) _mktSort = { k, dir: -1 };
+  else if (_mktSort.dir < 0) _mktSort.dir = 1;
+  else _mktSort = { k: null, dir: -1 };
+  renderMarket();
+}
+function mktSortSel(v) {                                            // 手機看不到表頭：用下拉選
+  const [k, d] = (v || '').split(':');
+  _mktSort = k ? { k, dir: Number(d) || -1 } : { k: null, dir: -1 };
+  renderMarket();
+}
+function _mktSortVal(r, k, who) {
+  const v = { chg: r.change_pct, total: r.total_lots, foreign: r.foreign_lots, trust: r.trust_lots, dealer: r.dealer_lots,
+    sum5: r[who === 'total' ? 'sum5_total' : `sum5_${who}`] ?? r.sum5_total,
+    ratio: r[who === 'total' ? 'vol_ratio_pct' : `${who}_ratio_pct`] ?? (who === 'total' ? r.vol_ratio_pct : null), sig: r.signal_level }[k];
+  return v == null || isNaN(v) ? null : Number(v);
+}
+function _mktSortUI() {
+  document.querySelectorAll('#tab-market th.mth-s').forEach(th => {
+    const lab = th.textContent.replace(/ [▲▼]$/, ''), on = th.dataset.k === _mktSort.k;
+    th.textContent = lab + (on ? (_mktSort.dir < 0 ? ' ▼' : ' ▲') : '');
+    th.classList.toggle('mth-sorted', on);
+  });
+  const sel = document.getElementById('mkt-order-sel');
+  if (sel) { const v = _mktSort.k ? `${_mktSort.k}:${_mktSort.dir}` : ''; sel.value = [...sel.options].some(o => o.value === v) ? v : ''; }
+}
 function renderMarket() {
-  const data  = _mkt[_mktView] || [];
+  const who0 = _MKT_WHO[_mkt.who] ? _mkt.who : 'total';
+  let data  = (_mkt[_mktView] || []).map((r, i) => Object.assign({}, r, { _rank: i + 1 }));
+  if (_mktSort.k) data.sort((a, b) => { const x = _mktSortVal(a, _mktSort.k, who0), y = _mktSortVal(b, _mktSort.k, who0);
+    return x == null ? (y == null ? 0 : 1) : y == null ? -1 : _mktSort.dir * (x - y); });
+  _mktSortUI();
   const tbody = document.getElementById('mkt-tbody');
   const who = _MKT_WHO[_mkt.who] ? _mkt.who : 'total';
   const msr = { lots: '當天', sum5: '5 日合計', ratio: '占量' }[(document.getElementById('mkt-measure') || {}).value || 'lots'];
@@ -5565,7 +5605,7 @@ function renderMarket() {
     const rv = r[rk] !== undefined ? r[rk] : (who === 'total' ? r.vol_ratio_pct : null);
     const ratio = rv != null ? `<span class="${rv >= 0 ? 'pos' : 'neg'}">${rv > 0 ? '+' : ''}${rv}%</span>` : '<span class="muted">—</span>';
     return `<tr>
-      <td class="muted">${i + 1}</td>
+      <td class="muted">${r._rank || i + 1}</td>
       <td style="white-space:nowrap"><b class="link" onclick="openMktChart('${sid}')" style="cursor:pointer;color:var(--accent)">${sid}</b> ${nm}${r.is_etf ? ' <span class="muted" style="font-size:.72rem">ETF</span>' : ''}${_dpBtn(r.stock_id, r.name)}</td>
       <td style="white-space:nowrap">${px}</td>
       <td${on('total')}>${num(r.total_lots)}</td>
@@ -7069,6 +7109,7 @@ async function _scrLabSplit() {
   lab.style.cssText = 'border:1px dashed var(--border2);border-radius:12px;padding:8px 10px;margin-top:8px';
   const box = document.createElement('div');
   box.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';
+  const KEEP = new Set(['S_RS_STRONG', 'S_RS_WEAK']);              // B209 用戶 12/18「這兩個也要把他放回去」：力道選股留在上面
   let n = 0, top = true;                                            // 用戶 12/18「這幾個放回原本位置」：第一排（分組標題前）的照舊留在上面，只標 ✅／✗／△
   [...bar.children].forEach(el => {
     if (el.classList.contains('strat-divider')) top = false;
@@ -7076,9 +7117,9 @@ async function _scrLabSplit() {
       const k = el.dataset.s;
       if (ok(k)) { el.insertAdjacentHTML('beforeend', ' <span style="color:var(--down);font-size:.75em">✅</span>'); return; }
       el.insertAdjacentHTML('beforeend', ` <span style="color:var(--muted);font-size:.75em">${tag(k)}</span>`);
-      if (top) return;
+      if (top || KEEP.has(k)) return;
       box.appendChild(el); n++;
-    } else if (el.classList.contains('strat-divider')) box.appendChild(el);
+    } else if (el.classList.contains('strat-divider') && el.dataset.g !== 'rs') box.appendChild(el);
   });
   lab.innerHTML = `<summary style="cursor:pointer;color:var(--muted);font-size:.86rem">🧪 實驗中 ${n} 個（5 年回測沒贏隨機進場、或還沒回測；點開照樣能用）</summary>`;
   lab.appendChild(box);
@@ -7497,6 +7538,16 @@ function renderScreenTable(strategy, data) {
   if (_fl) { _fl.style.display = strategy === 'S_FBD' ? 'block' : 'none'; if (strategy === 'S_FBD') _renderFbdLive(); }
   const _wn = document.getElementById('scan-warrant-note');
   if (_wn) _wn.style.display = strategy === 'S_WARRANT_TOP' && _wn.textContent ? 'block' : 'none';
+  // B209 用戶 12/18「這個怎麼沒有股票？」：S1 符合雙 MACD、但最近 60 天破過前低（B206 不選）的另外列出來，看得出是被哪一條刷掉
+  const _lb = document.getElementById('s1-lowbrk');
+  if (_lb) {
+    const lb = strategy === 'S1' ? ((_screenAllResults || {}).S1_LOWBRK || []) : [];
+    _lb.style.display = strategy === 'S1' ? 'block' : 'none';
+    if (strategy === 'S1') _lb.innerHTML = !_screenAllResults || !('S1_LOWBRK' in _screenAllResults)
+      ? '<span class="muted">⚠ 最近 60 天破過前低的不選（B206）；下次掃描後這裡會列出「符合雙 MACD 但被這條刷掉」的股票</span>'
+      : `<span class="muted">⚠ 最近 60 天破過前低的不選（B206，⚙️ 參數可改天數、設 0 不檢查）。${lb.length ? `符合雙 MACD 但被這條刷掉 <b>${lb.length}</b> 檔：` : '這次沒有被這條刷掉的：今天就是沒有股票符合雙 MACD 條件。'}</span>`
+        + lb.map(x => `<a style="cursor:pointer;color:var(--accent);margin-right:10px;white-space:nowrap" onclick="openChartExternal('${_esc(x.stock_id)}', '${_esc(x.name || '')}', [], 'S1 破前低')">${_esc(x.stock_id)} ${_esc(x.name || '')}</a>`).join('');
+  }
   _renderStratResearch(strategy);
   const _rules = _starRules(strategy);
   const _starOk = r => _rules.some(x => x.test(r));
@@ -9559,7 +9610,7 @@ async function saveAllStratParams() {
 <script src="/treasury/static/treasury.js?v=20261218b208"></script>
 <script src="/mna/static/mna.js?v=20261218b208"></script>
 <script src="/cb/static/cb.js?v=20261218b208"></script>
-<script src="/tail/static/tail.js?v=20261218b208b"></script>
+<script src="/tail/static/tail.js?v=20261218b210"></script>
 <script src="/notes/static/notes.js?v=20261218b209"></script>
 <script src="/discuss/static/discuss.js?v=20261218b208"></script>
 </body>
