@@ -47,7 +47,7 @@ STRATEGY_PARAMS_SCHEMA = {
         {"key": "min_price",        "label": "最低股價",             "type": "number", "default": 10,  "min": 1,   "max": 500,  "step": 1},
         {"key": "osc_lookback",     "label": "OSC局部谷底回溯天數",   "type": "number", "default": 12,  "min": 5,   "max": 30,   "step": 1},
         {"key": "close_lookback",   "label": "近期低點回溯天數",       "type": "number", "default": 10,  "min": 3,   "max": 20,   "step": 1},
-        {"key": "no_break_low_days", "label": "幾天內破前低就不選（0＝不檢查）", "type": "number", "default": 10, "min": 0, "max": 250, "step": 5},
+        {"key": "low_break_days", "label": "幾天內破前低就不選（收盤價；0＝不檢查）", "type": "number", "default": 10, "min": 0, "max": 250, "step": 5},
     ],
     "S1_SHORT": [
         {"key": "min_price",        "label": "最低股價",             "type": "number", "default": 10,  "min": 1,   "max": 500,  "step": 1},
@@ -337,7 +337,7 @@ def screen_s1(prices: dict, names: dict = None, params: dict = None) -> list:
     min_price     = p.get("min_price", 10)
     osc_lookback  = int(p.get("osc_lookback", 12))
     close_lookback = int(p.get("close_lookback", 10))
-    low_days      = int(p.get("no_break_low_days", 10))
+    low_days      = int(p.get("low_break_days", 10))     # B212 改名：舊的 no_break_low_days（60 天、波段低點）存過的值不沿用
     results = []
     for sid, df in prices.items():
         if len(df) < 235:

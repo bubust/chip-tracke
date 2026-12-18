@@ -57,4 +57,4 @@ def test_break_older_than_10_days_ignored():
 
 def test_param_default_10():
     sch = {x["key"]: x for x in scanner.STRATEGY_PARAMS_SCHEMA["S1"]}
-    assert sch["no_break_low_days"]["default"] == 10
+    assert sch["low_break_days"]["default"] == 10
