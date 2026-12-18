@@ -34,7 +34,7 @@ def test_old_version_follows_her_1217_night():
     txt = "\n".join(fr["lines"])
     assert "第一腿" not in fr["status"] and "落底確立" in fr["status"]
     for x in ("B-c-1 內部（她 12/17 晚）：34,815→37,538 第 1 段、→36,779 第 2 段，第 3 段（3 浪）還在走，等幅 1 倍 39,502",
-              "第一層近端停靠站到前高 39,736", "第二層首波推動的終極滿足大牆看 40,408 一帶", "做法（她 12/18 早）", "她 12/18 早（60 分兩條路徑）"):
+              "第一層近端停靠站到前高 39,736", "第二層首波推動的終極滿足大牆看 40,408 一帶", "做法（她 12/18 結構樹）", "她 12/18 的結構樹：日線 B-C 發展中"):
         assert x in txt, x
 
 
@@ -50,13 +50,22 @@ def test_her_post_1217():
     assert "39,281～39,536" in her["t"] and "39,988～40,432" in her["act"] and "43,311～43,944" in her["act"]
 
 
+POST_1218AM = {
+    "date": "12/18 早", "cut": "2026-12-18T07:07", "dir": 1, "fail": 38998.0, "side": -1, "fail_k": "3-1 高點（3-4 不能重疊）",
+    "t": "日線維持 B-c-1 脈動；38,766 起漲這段保留兩種走法：第 (3) 浪內部 3-3 擴延，或已經是第 (5) 浪末段",
+    "act": "3-3：先看 40,295～40,432、標準等幅 40,924～40,985、強勢擴延 41,589～42,356；第 (5) 浪：40,162 已到、40,295～40,364、上限 40,924～41,024、極限 41,351；"
+           "回檔淺看 39,618～39,790、深看 39,415～39,450；B-c-1 強主升上限 41,785～42,587",
+    "fail_t": "3-4 不能跟 3-1 高點 38,998 重疊；破壞就升格第 (4) 浪（不能碰 (1) 浪 37,073），持續重疊＝B-C-1 完成、進 B-C-2 修正",
+}
+
+
 def test_her_post_1218_overlap_warning():
     """B203 她 12/18 早：3-4 不能跟 3-1 高點 38,998 重疊；發文後跌破就另外寫事實"""
     from datetime import datetime, timedelta, timezone
-    her = SW.her_brief(39229.0, [])
+    her = SW.her_brief(39229.0, [], POST_1218AM)                      # B209 起 HER_POST 換成 12/18 結構樹
     assert her["date"] == "12/18 早" and her["fail"] == 38998 and "40,924～40,985" in her["act"] and "warn" not in her
     t = datetime(2026, 12, 18, 10, 0, tzinfo=timezone(timedelta(hours=8))).timestamp()
-    her2 = SW.her_brief(39100.0, [{"time": t, "high": 39300, "low": 38900, "close": 39100}])
+    her2 = SW.her_brief(39100.0, [{"time": t, "high": 39300, "low": 38900, "close": 39100}], POST_1218AM)
     assert "跌破她寫的3-1 高點（3-4 不能重疊） 38,998" in her2["warn"] and "又站回" in her2["warn"]
 
 
@@ -70,3 +79,9 @@ def test_third_layer_uses_her_numbers():
     assert on["Z2"] == (43311.0, 43944.0)
     txt = "\n".join(fr["lines"])
     assert "第三層母級 B-C 遠端 43,311～43,944" in txt and "第二落點 43,311～43,944" in txt and "44,132" not in txt
+
+
+def test_her_post_1218_tree():
+    """B209 她 12/18 結構樹：①初升段 34,815→40,111 五段走完、②整理段候選 40,111→38,400→39,189、③待驗證"""
+    her = SW.her_brief(39189.0, [])
+    assert her["dir"] == 1 and her["fail"] == 38400 and "②整理段" in her["act"] and "40,111" in her["t"]
