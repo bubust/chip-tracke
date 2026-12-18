@@ -1035,7 +1035,7 @@ details.guide[open]>summary::before{content:'▾ ';}
     <!-- 策略快篩（掃描前後都顯示；掃描完後顯示各策略命中數） -->
     <div id="screen-strat-bar" style="display:flex;flex-wrap:wrap;gap:6px">
       <button class="btn ghost screen-strat-btn" data-s="S_BEST" onclick="viewStrategy('S_BEST')" style="border-color:#f59e0b;color:#f59e0b;font-weight:700" title="用 5 年官方資料（含 2022 空頭、含下市股、含除權息）回測 18,426 種組合：沒有方法全部過關，這是最接近的（負乖離抄底＋破底翻 3 天內都出現）。每筆勝率高，但帳戶回撤超標；點開看完整說明">🔬 研究候選 <span class="strat-cnt" id="cnt-S_BEST"></span></button>
-      <button class="btn ghost screen-strat-btn" data-s="S1"       onclick="viewStrategy('S1')">S1 雙MACD多 <span class="strat-cnt" id="cnt-S1"></span></button>
+      <button class="btn ghost screen-strat-btn" data-s="S1"       onclick="viewStrategy('S1')" title="小 MACD 柱子在 0 軸上方從谷底縮短、大 MACD(108,216,18) 多頭、今天紅 K；B206 用戶 12/18：最近 60 天破過前低（後面的前低比前面低、或收盤跌破最近的前低）不選（⚙️ 參數可改天數）">S1 雙MACD多 <span class="strat-cnt" id="cnt-S1"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S1_SHORT" onclick="viewStrategy('S1_SHORT')">S1空 雙MACD空 <span class="strat-cnt" id="cnt-S1_SHORT"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S2"       onclick="viewStrategy('S2')">S2 W底再攻擊 <span class="strat-cnt" id="cnt-S2"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S5"       onclick="viewStrategy('S5')">S5 站上均線 <span class="strat-cnt" id="cnt-S5"></span></button>
@@ -1364,7 +1364,7 @@ details.guide[open]>summary::before{content:'▾ ';}
     <div class="muted" style="font-size:.85rem;line-height:1.6;margin-bottom:10px">主畫面只放回測過、比隨便挑好的（✅）；下面這些先收在這裡，資料照常更新、隨時可以看，回測通過再搬回去。
       ✗＝回測過、跟隨便挑差不多或更差；△＝還沒回測、或樣本太少只當參考。</div>
     <div class="lab-list">
-      <div class="lab-it"><span class="lab-v x">✗／△</span><div><b>📊 策略篩選裡沒通過的策略</b><div class="lab-d">雙 MACD、站上均線、假跌破、平地一聲雷、仙人指路、週 MACD、講義大部分策略、做空策略、力道選股…；收在策略篩選最下面「🧪 實驗中」。依據：策略篩選的「📊 回測總表」（5 年、停損 8%／停利 25%）沒贏隨機進場、或沒有回測；贏的（W 底、漲停、負乖離、RSI6、KDJ 低檔金叉、破底翻、強勢股、黃金切割…）留在上面標 ✅。</div>
+      <div class="lab-it"><span class="lab-v x">✗／△</span><div><b>📊 策略篩選裡沒通過的策略</b><div class="lab-d">力道選股、講義大部分策略（週 MACD、布林、天量缺口、各種做空／出場）…收在策略篩選最下面「🧪 實驗中」；第一排的雙 MACD、站上均線、假跌破、平地一聲雷、仙人指路、認購前十大照用戶要求留在原位，只標 ✗／△／沒回測。依據：策略篩選的「📊 回測總表」（5 年、停損 8%／停利 25%）沒贏隨機進場、或沒有回測；贏的（W 底、漲停、負乖離、RSI6、KDJ 低檔金叉、破底翻、強勢股、黃金切割…）留在上面標 ✅。</div>
         <button class="btn sm ghost" onclick="switchTab('screen');setTimeout(()=>{const d=document.getElementById('scr-lab');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'});}},400)">打開 →</button></div></div>
       <div class="lab-it"><span class="lab-v x">✗</span><div><b>🎯 尾盤追蹤（13:15 假跌破清單）</b><div class="lab-d">假跌破買進：5 年回測沒贏隨機（research/b73）；加大盤盤勢條件也沒找到明顯比較好的（B91）。</div>
         <button class="btn sm ghost" onclick="switchTab('tail')">打開 →</button></div></div>
@@ -6946,12 +6946,14 @@ async function _scrLabSplit() {
   lab.style.cssText = 'flex-basis:100%;border:1px dashed var(--border2);border-radius:12px;padding:8px 10px;margin-top:6px';
   const box = document.createElement('div');
   box.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';
-  let n = 0;
+  let n = 0, top = true;                                            // 用戶 12/18「這幾個放回原本位置」：第一排（分組標題前）的照舊留在上面，只標 ✅／✗／△
   [...bar.children].forEach(el => {
+    if (el.classList.contains('strat-divider')) top = false;
     if (el.classList.contains('screen-strat-btn')) {
       const k = el.dataset.s;
       if (ok(k)) { el.insertAdjacentHTML('beforeend', ' <span style="color:var(--down);font-size:.75em">✅</span>'); return; }
       el.insertAdjacentHTML('beforeend', ` <span style="color:var(--muted);font-size:.75em">${tag(k)}</span>`);
+      if (top) return;
       box.appendChild(el); n++;
     } else if (el.classList.contains('strat-divider')) box.appendChild(el);
   });
@@ -7615,7 +7617,7 @@ let _chartNames = {};  // stock_id → name 快取
 // 資料（_drawings）跟圖上物件（_drawObjs）分開：重畫圖（換週期、盤中每分鐘更新）只拆物件、不刪資料；
 // 時間存 unix 秒，畫的時候對到目前週期最近的 K 棒（日／週／月／分 K 都畫得出來）。
 // 單擊才算點（拖曳移動圖表不會多一條線）；畫完一條自動退出；拖水平線上下移、拖趨勢線端點；雙擊一條線刪掉那一條；Esc 取消
-let _drawMode    = null;  // null | 'hline' | 'tline' | 'fib'
+let _drawMode    = null;  // null | 'hline' | 'tline' | 'fib' | 'eq'（B205 等幅測距）
 let _drawPoints  = [];    // 趨勢線／黃金切割第一點 {t, price}
 let _drawings    = [];    // [{id, type:'hline', price} | {id, type:'tline'|'fib', p1:{t,price}, p2:{t,price}}]
 let _drawObjs    = [];    // [{id, pls:[priceLine], ser:[lineSeries]}]
@@ -7628,7 +7630,10 @@ let _drawDrag    = null;  // 拖曳中 {id, part:'line'|'p1'|'p2'}
 let _drawDown    = null;  // 按下位置（分辨單擊／拖曳）
 const FIB_RET = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
 const FIB_EXT = [1.382, 1.618];
-const DRAW_TIPS = { hline: '點一下 K 線放水平線', tline: '點起點、再點終點', fib: '黃金切割：先點起漲（或起跌）點、再點高點（或低點）' };
+const DRAW_TIPS = { hline: '點一下 K 線放水平線', tline: '點起點、再點終點', fib: '黃金切割：先點起漲（或起跌）點、再點高點（或低點）',
+  eq: '等幅測距：點 A 線起點、再點 A 線終點，最後點要加上去的位置' };
+// B205 用戶 12/18「點選拉出 A 線（比如 10 點），再點指定的位置，把 A 線的點數加上那個位置的價錢＝目標價」
+const _eqTarget = d => d.p3.price + (d.p2.price - d.p1.price);
 
 function _drawT(time) {             // K 棒 time（'YYYY-MM-DD' 或 unix 秒或 {year,month,day}）→ unix 秒
   if (typeof time === 'number') return time;
@@ -7641,6 +7646,18 @@ function _drawSnap(t) {             // 對到 ≤ t 的最後一根 K 棒（比�
   let lo = 0, hi = _drawBars.length - 1, k = 0;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (_drawBars[m].t <= t) { k = m; lo = m + 1; } else hi = m - 1; }
   return _drawBars[k].time;
+}
+function _drawMagnet(t, price, y) {  // B205 等幅測距：點在 K 棒最高／最低附近（12 像素內）就吸過去，價格才準
+  if (!_drawBars.length || t == null || !_drawSeries) return price;
+  let lo = 0, hi = _drawBars.length - 1, k = 0;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (_drawBars[m].t <= t) { k = m; lo = m + 1; } else hi = m - 1; }
+  const b = _drawBars[k];
+  let best = price, bd = 12;
+  for (const v of [b.h, b.l]) {
+    const yy = v == null || isNaN(v) ? null : _drawSeries.priceToCoordinate(v);
+    if (yy != null && Math.abs(yy - y) <= bd) { bd = Math.abs(yy - y); best = v; }
+  }
+  return best;
 }
 function _fibLevels(p1, p2) {
   const d = p2.price - p1.price;
@@ -7700,16 +7717,31 @@ function _drawRenderOne(d) {
   if (d.type === 'hline') {
     o.pls.push(_drawHost.createPriceLine({ price: d.price, color: '#f97316', lineWidth: 2, lineStyle: 0,
       axisLabelVisible: true, title: _fmtN(d.price) }));
-  } else if (d.type === 'tline' || d.type === 'fib') {
+  } else if (d.type === 'tline' || d.type === 'fib' || d.type === 'eq') {
     const t1 = _drawSnap(d.p1.t), t2 = _drawSnap(d.p2.t);
     if (t1 != null && t2 != null && _drawT(t1) !== _drawT(t2)) {
-      const ls = _drawChart.addLineSeries({ color: d.type === 'fib' ? 'rgba(234,179,8,.8)' : '#c084fc',
+      const ls = _drawChart.addLineSeries({ color: d.type === 'fib' ? 'rgba(234,179,8,.8)' : d.type === 'eq' ? '#22d3ee' : '#c084fc',
         lineWidth: 2, lineStyle: d.type === 'fib' ? 2 : 0, autoscaleInfoProvider: () => null,
         priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
       const pts = [{ time: t1, value: d.p1.price }, { time: t2, value: d.p2.price }];
       pts.sort((x, y) => _drawT(x.time) - _drawT(y.time));
       ls.setData(pts);
       o.ser.push(ls);
+    }
+    if (d.type === 'eq') {                                            // B205：A 線實線、B 線（起點 → 目標）虛線、目標價橫線
+      const tg = _eqTarget(d), a = d.p2.price - d.p1.price;
+      const t3 = _drawSnap(d.p3.t), last = _drawBars.length ? _drawBars[_drawBars.length - 1].t : null;
+      const t4 = last == null ? null : _drawSnap(Math.min(last, d.p3.t + Math.abs(d.p2.t - d.p1.t)));
+      if (t3 != null && t4 != null && _drawT(t4) > _drawT(t3)) {
+        const bs = _drawChart.addLineSeries({ color: '#22d3ee', lineWidth: 2, lineStyle: 2, autoscaleInfoProvider: () => null,
+          priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+        bs.setData([{ time: t3, value: d.p3.price }, { time: t4, value: tg }]);
+        o.ser.push(bs);
+      }
+      o.pls.push(_drawHost.createPriceLine({ price: d.p3.price, color: 'rgba(34,211,238,.5)', lineWidth: 1, lineStyle: 3, axisLabelVisible: false,
+        title: `起點 ${_fmtN(d.p3.price)}` }));
+      o.pls.push(_drawHost.createPriceLine({ price: tg, color: '#22d3ee', lineWidth: 2, lineStyle: 0, axisLabelVisible: true,
+        title: `等幅目標 ${_fmtN(tg)}（A ${a >= 0 ? '+' : ''}${_fmtN(a)} 點）` }));
     }
     if (d.type === 'fib') {
       _fibLevels(d.p1, d.p2).forEach(({ r, price, ext }) => {
@@ -7758,6 +7790,12 @@ function _drawHit(xy, forDelete) {  // 回傳 {id, part} 或 null（端點優先
     const a = _drawPx(d.p1), b = _drawPx(d.p2);
     if (a && Math.hypot(xy.x - a.x, xy.y - a.y) <= 9) return { id: d.id, part: 'p1' };
     if (b && Math.hypot(xy.x - b.x, xy.y - b.y) <= 9) return { id: d.id, part: 'p2' };
+    if (d.type === 'eq') {
+      const c = _drawPx(d.p3);
+      if (c && Math.hypot(xy.x - c.x, xy.y - c.y) <= 9) return { id: d.id, part: 'p3' };
+      const y = _drawSeries.priceToCoordinate(_eqTarget(d));
+      if (forDelete && y != null && Math.abs(xy.y - y) <= 5) return { id: d.id, part: 'line' };
+    }
     if (a && b && _segDist(xy, a, b) <= 6) return { id: d.id, part: forDelete ? 'line' : 'seg' };
     if (d.type === 'fib' && forDelete) {
       for (const lv of _fibLevels(d.p1, d.p2)) {
@@ -7775,7 +7813,7 @@ function _drawAttach(chart, series, el, ohlcv) {
   _drawHost = chart.addLineSeries({ autoscaleInfoProvider: () => null, priceLineVisible: false, lastValueVisible: false,
     crosshairMarkerVisible: false, color: 'rgba(0,0,0,0)' });
   _drawHost.setData(ohlcv.length ? [{ time: ohlcv[ohlcv.length - 1].ts != null ? ohlcv[ohlcv.length - 1].ts : _toDate(ohlcv[ohlcv.length - 1].date), value: ohlcv[ohlcv.length - 1].close }] : []);
-  _drawBars = ohlcv.map(r => { const time = r.ts != null ? r.ts : _toDate(r.date); return { t: _drawT(time), time }; })
+  _drawBars = ohlcv.map(r => { const time = r.ts != null ? r.ts : _toDate(r.date); return { t: _drawT(time), time, h: +r.high, l: +r.low }; })
     .filter(b => b.t != null).sort((x, y) => x.t - y.t);
   _drawObjs = [];
   _drawHint = null;
@@ -7842,14 +7880,28 @@ function _drawAttach(chart, series, el, ohlcv) {
     }
     const time = chart.timeScale().coordinateToTime(xy.x);
     if (time == null) return;
-    _drawPoints.push({ t: _drawT(time), price: +price.toFixed(2) });
+    const pr = _drawMode === 'eq' ? _drawMagnet(_drawT(time), price, xy.y) : price;
+    _drawPoints.push({ t: _drawT(time), price: +pr.toFixed(2) });
     if (_drawPoints.length === 1) {
-      _drawHint = _drawHost.createPriceLine({ price, color: '#c084fc', lineWidth: 1, lineStyle: 3, axisLabelVisible: false, title: '起點' });
+      _drawHint = _drawHost.createPriceLine({ price: pr, color: _drawMode === 'eq' ? '#22d3ee' : '#c084fc', lineWidth: 1, lineStyle: 3, axisLabelVisible: false,
+        title: _drawMode === 'eq' ? `A 起點 ${_fmtN(pr)}` : '起點' });
+      return;
+    }
+    if (_drawMode === 'eq' && _drawPoints.length === 2) {            // B205：A 線拉好了，提示點數、等第三點
+      const [a1, a2] = _drawPoints;
+      if (a1.t === a2.t && a1.price === a2.price) { _drawPoints = [a1]; return; }
+      const a = a2.price - a1.price;
+      _drawClearHint();
+      _drawHint = _drawHost.createPriceLine({ price: a2.price, color: '#22d3ee', lineWidth: 1, lineStyle: 3, axisLabelVisible: false,
+        title: `A ${a >= 0 ? '+' : ''}${_fmtN(a)} 點` });
+      const tip = document.getElementById('draw-tip');
+      if (tip) tip.textContent = `A 線 ${a >= 0 ? '+' : ''}${_fmtN(a)} 點：再點要加上去的位置（Esc 取消）`;
       return;
     }
     const [p1, p2] = _drawPoints;
     if (p1.t === p2.t && _drawMode === 'tline') { _drawPoints = [p1]; return; }
-    const d = { id, type: _drawMode, p1, p2 };
+    const d = _drawMode === 'eq' ? { id, type: 'eq', p1, p2, p3: _drawPoints[2] } : { id, type: _drawMode, p1, p2 };
+    if (d.type === 'eq') toast(`等幅目標 ${_fmtN(_eqTarget(d))}＝${_fmtN(d.p3.price)} ${p2.price >= p1.price ? '+' : '−'} ${_fmtN(Math.abs(p2.price - p1.price))} 點`);
     _drawings.push(d);
     _drawClearHint();
     _drawRenderOne(d); _drawSave();
@@ -9301,6 +9353,7 @@ async function saveAllStratParams() {
       <span style="display:flex;gap:4px;align-items:center">
         <button id="draw-btn-hline" class="btn sm ghost draw-btn" onclick="setDrawMode('hline')" title="水平線：點一下放上去；之後可以拖著上下移，雙擊刪掉" style="font-size:.85rem;padding:3px 9px">📏 水平線</button>
         <button id="draw-btn-tline" class="btn sm ghost draw-btn" onclick="setDrawMode('tline')" title="趨勢線：點起點、再點終點；之後可以拖兩個端點，雙擊刪掉" style="font-size:.85rem;padding:3px 9px">📐 趨勢線</button>
+        <button id="draw-btn-eq" class="btn sm ghost draw-btn" onclick="setDrawMode('eq')" title="等幅測距：點 A 線起點、再點 A 線終點（量出幾點），最後點要加上去的位置 → 目標價＝那個位置＋A 的點數（A 往下就往下算）。點在 K 棒最高／最低附近會自動對齊；三個點都可以拖，雙擊刪掉" style="font-size:.85rem;padding:3px 9px;color:#22d3ee">↕ 等幅測距</button>
         <button id="draw-btn-fib" class="btn sm ghost draw-btn" onclick="setDrawMode('fib')" title="黃金切割率：先點起漲（起跌）點、再點高點（低點）→ 0.236／0.382／0.5／0.618／0.786 回檔＋1.382／1.618 目標；雙擊任一條刪掉整組" style="font-size:.85rem;padding:3px 9px;color:#eab308">✨ 黃金切割</button>
         <button class="btn sm ghost" onclick="clearDrawings()" title="刪掉這檔全部畫線（只刪一條：雙擊那條線）" style="font-size:.85rem;padding:3px 9px">🗑️</button>
         <span id="draw-tip" style="font-size:.78rem;color:#c084fc;white-space:nowrap"></span>
