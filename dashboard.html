@@ -763,6 +763,61 @@ details.guide[open]>summary::before{content:'▾ ';}
 .nt-b { padding: 0 14px 14px 32px; font-size: .92rem; line-height: 1.7; }
 .nt-b ul { margin: 0 0 6px; padding-left: 1.1em; }
 .nt-b .note-go { margin-top: 8px; }
+
+/* ═══ B208 說明頁（實驗室、上課筆記）＋各頁「使用說明／怎麼看」照 Apple 官網規格 ═══
+   內容 980px 置中、區塊上下 64～96px、標題 600/700 −0.02em、內文 17px 行高 1.6、Bento 卡片內距 28px、膠囊按鈕 44px
+   微調：手機留白縮成 32～64px（照原規格手機一屏只剩標題）；說明文字閱讀寬度 760px */
+.ap-doc { max-width: 980px; margin: 0 auto; padding: 64px 24px 96px; }
+.ap-hero { margin-bottom: 48px; }
+.ap-eyebrow { font-size: 17px; font-weight: 600; color: var(--muted); margin: 0 0 8px; letter-spacing: -.01em; }
+.ap-hero h1 { font-size: 48px; line-height: 1.08; font-weight: 700; letter-spacing: -.02em; margin: 0 0 16px; color: var(--text); }
+.ap-lead { font-size: 21px; line-height: 1.5; color: var(--muted); margin: 0; max-width: 760px; letter-spacing: -.01em; }
+.ap-legend { font-size: 15px; color: var(--muted); margin: 20px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.ap-badge { display: inline-flex; align-items: center; font-size: 13px; font-weight: 600; border-radius: 980px; padding: 3px 10px; white-space: nowrap; }
+.ap-badge.x { color: var(--muted); background: var(--ap-fill2); }
+.ap-badge.m { color: var(--orange); background: var(--tint-orange); }
+.ap-bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.ap-tile { background: var(--card); border-radius: 22px; padding: 28px; box-shadow: var(--sh); display: flex; flex-direction: column; align-items: flex-start; gap: 12px;
+           transition: box-shadow .3s var(--ease), transform .3s var(--ease); }
+.ap-tile:hover { box-shadow: var(--sh-hover); transform: translateY(-2px); }
+.ap-tile.wide { grid-column: 1 / -1; }
+.ap-tile h3 { font-size: 24px; line-height: 1.25; font-weight: 600; letter-spacing: -.02em; margin: 0; color: var(--text); }
+.ap-tile p { font-size: 17px; line-height: 1.6; color: var(--muted); margin: 0; flex: 1 1 auto; }
+.ap-tile .ap-pill { margin-top: 8px; }
+.btn.ap-pill { min-height: 44px; padding: 0 22px; border-radius: 980px; font-size: 15px; font-weight: 600; background: var(--accent); color: #fff; border: 0;
+               transition: background .2s var(--ease); }
+.btn.ap-pill:hover:not(:disabled) { background: var(--accent-hover); filter: none; }
+/* 上課筆記：分組列表放大、白卡片 */
+.ap-doc.notes .nt-sum { font-size: 15px; margin: 0 0 8px; }
+.ap-doc.notes .nt-h { font-size: 15px; margin: 40px 4px 10px; color: var(--text); }
+.ap-doc.notes .nt-h span { font-size: 15px; }
+.ap-doc.notes .nt-list { background: var(--card); border-radius: 20px; box-shadow: var(--sh); }
+.ap-doc.notes .nt-row > summary { padding: 16px 22px; min-height: 64px; gap: 14px; }
+.ap-doc.notes .nt-t b { font-size: 17px; }
+.ap-doc.notes .nt-t small { font-size: 14px; margin-top: 3px; }
+.ap-doc.notes .nt-b { font-size: 17px; line-height: 1.65; padding: 4px 22px 22px 44px; max-width: 800px; }
+.ap-doc.notes .notes-bar .btn { min-height: 36px; }
+/* 各頁的「📖 使用說明／ℹ️ 怎麼看」：大一點、好讀 */
+details.guide { border: 0; border-radius: 18px; background: var(--inset); margin: 8px 0 14px; }
+details.guide > summary { display: flex; align-items: center; min-height: 44px; padding: 0 18px; font-size: 15px; border-radius: 18px; transition: background .2s var(--ease); }
+details.guide > summary:hover { background: var(--hover); }
+details.guide > summary::before { margin-right: 6px; color: var(--muted); }
+details.guide .guide-body, details.guide .lk-howto { font-size: 16px; line-height: 1.65; padding: 4px 22px 22px; max-width: 760px; }
+details.guide .lk-howto { border: 0; background: transparent; margin: 0; color: var(--text); }
+details.guide .guide-body .muted { font-size: 14px; }
+details.guide .guide-grid { gap: 8px 24px; }
+@media (max-width: 768px) {
+  .ap-doc { padding: 32px 16px 64px; }
+  .ap-hero { margin-bottom: 32px; }
+  .ap-hero h1 { font-size: 32px; }
+  .ap-lead { font-size: 17px; }
+  .ap-bento { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .ap-tile { padding: 22px; border-radius: 20px; }
+  .ap-tile h3 { font-size: 20px; }
+  .ap-doc.notes .nt-row > summary { padding: 14px 16px; }
+  .ap-doc.notes .nt-b { padding: 4px 16px 18px 16px; }
+  details.guide .guide-body, details.guide .lk-howto { padding: 4px 16px 18px; }
+}
 </style>
 </head>
 <body>
@@ -1370,11 +1425,6 @@ details.guide[open]>summary::before{content:'▾ ';}
   .tp-lh { font-size:.72rem !important; color:var(--muted); padding:2px 0 !important; }
   @media (max-width:700px) { #tab-tape .tp-xs, #tab-tape .tp-gh { display:none; } #tab-tape .tp-tbl thead tr + tr th { top:0; } }
   .tp-explain { font-size:.86rem; line-height:1.65; background:var(--card2); border-radius:12px; padding:9px 12px; }
-  .lab-list { display:flex; flex-direction:column; gap:8px; }
-  .lab-it { display:grid; grid-template-columns:3.2em minmax(0,1fr); gap:10px; align-items:start; background:var(--card2); border-radius:12px; padding:10px 12px; }
-  .lab-it .btn { margin-top:6px; } .lab-d { font-size:.82rem; color:var(--muted); line-height:1.6; margin-top:2px; }
-  .lab-v { font-weight:700; font-size:.85rem; text-align:center; border-radius:8px; padding:2px 0; }
-  .lab-v.x { color:var(--muted); background:rgba(118,118,128,.2); } .lab-v.m { color:var(--warn); background:rgba(255,159,10,.14); }
 </style>
 <div id="tab-tape" class="tab">
   <div class="tp-title">🔥 盤中掛單 <small>找「尾盤偷吃」：有人整天悄悄在買（外盤多、大單一路買），價格卻壓著，可能尾盤被拉上去</small></div>
@@ -1386,22 +1436,52 @@ details.guide[open]>summary::before{content:'▾ ';}
 </div>
 
 <div id="tab-lab" class="tab">
-  <div class="card">
-    <div class="section-title">🧪 實驗室：回測沒通過、或還沒回測的東西</div>
-    <div class="muted" style="font-size:.85rem;line-height:1.6;margin-bottom:10px">這裡是回測成績單：下面這些回測沒通過或還沒回測，功能照常在原本的位置使用（B208 用戶要求放回），只是看的時候記得它們只當參考。
-      ✗＝回測過、跟隨便挑差不多或更差；△＝還沒回測、或樣本太少只當參考。</div>
-    <div class="lab-list">
-      <div class="lab-it"><span class="lab-v x">✗／△</span><div><b>📊 策略篩選裡沒通過的策略</b><div class="lab-d">力道選股、講義大部分策略（週 MACD、布林、天量缺口、各種做空／出場）…收在策略篩選最下面「🧪 實驗中」；第一排的雙 MACD、站上均線、假跌破、平地一聲雷、仙人指路、認購前十大照用戶要求留在原位，只標 ✗／△／沒回測。依據：策略篩選的「📊 回測總表」（5 年、停損 8%／停利 25%）沒贏隨機進場、或沒有回測；贏的（W 底、漲停、負乖離、RSI6、KDJ 低檔金叉、破底翻、強勢股、黃金切割…）留在上面標 ✅。</div>
-        <button class="btn sm ghost" onclick="switchTab('screen');setTimeout(()=>{const d=document.getElementById('scr-lab');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'});}},400)">打開 →</button></div></div>
-      <div class="lab-it"><span class="lab-v x">✗</span><div><b>🎯 尾盤追蹤（13:15 假跌破清單）</b><div class="lab-d">假跌破買進：5 年回測沒贏隨機（research/b73）；加大盤盤勢條件也沒找到明顯比較好的（B91）。在 🔥 盤中 → 尾盤追蹤。</div>
-        <button class="btn sm ghost" onclick="switchTab('tail')">打開 →</button></div></div>
-      <div class="lab-it"><span class="lab-v x">✗</span><div><b>🔄 產業輪動四象限</b><div class="lab-d">沒有一條規則贏過隨便挑產業（B151）。泡泡圖當資訊看可以，不要拿來選產業。在 📚 研究 → 產業輪動。</div>
-        <button class="btn sm ghost" onclick="switchTab('sector')">打開 →</button></div></div>
-      <div class="lab-it"><span class="lab-v m">△</span><div><b>🌅 盤前試撮、🔥 盤中掛單</b><div class="lab-d">群組說法寫成的規則，正式站自己錄的資料只有 2～3 週（B204 初步回測，見盤中掛單 ④）；留在盤前／盤中繼續錄，滿 4 週再正式回測，沒通過就搬來這裡。</div>
-        <button class="btn sm ghost" onclick="switchTab('tape')">打開 →</button></div></div>
-      <div class="lab-it"><span class="lab-v m">△</span><div><b>🌊 大盤解析「④ 怎麼做」</b><div class="lab-d">風報比 1:2 的進出場：回測勝率 23%，要 33% 才不賠，跟隨便進場差不多（B200）。價位（推演引擎算她的價位 7 成 ✅）可以參考，進出場規則只當參考。</div></div></div>
-      <div class="lab-it"><span class="lab-v x">✗</span><div><b>🔮 Kronos K 線預測</b><div class="lab-d">台指期回測不能用（B184），網站沒有放。</div></div></div>
+  <!-- B208 用戶 12/18「說明頁的版面也照 Apple 規格改」：980px 置中、大標題、Bento 卡片 -->
+  <div class="ap-doc">
+    <div class="ap-hero">
+      <p class="ap-eyebrow">🧪 實驗室</p>
+      <h1>回測成績單</h1>
+      <p class="ap-lead">下面這些回測沒通過、或還沒回測。功能照常在原本的位置使用，看的時候記得它們只當參考。</p>
+      <p class="ap-legend"><span class="ap-badge x">✗</span> 回測過，跟隨便挑差不多或更差　<span class="ap-badge m">△</span> 還沒回測、或樣本太少</p>
     </div>
+    <section class="ap-bento">
+    <article class="ap-tile wide">
+      <span class="ap-badge x">✗／△ 回測沒過</span>
+      <h3>📊 策略篩選裡沒通過的策略</h3>
+      <p>力道選股、講義大部分策略（週 MACD、布林、天量缺口、各種做空／出場）…收在策略篩選最下面「🧪 實驗中」；第一排的雙 MACD、站上均線、假跌破、平地一聲雷、仙人指路、認購前十大照用戶要求留在原位，只標 ✗／△／沒回測。依據：策略篩選的「📊 回測總表」（5 年、停損 8%／停利 25%）沒贏隨機進場、或沒有回測；贏的（W 底、漲停、負乖離、RSI6、KDJ 低檔金叉、破底翻、強勢股、黃金切割…）留在上面標 ✅。</p>
+      <button class="btn ap-pill" onclick="switchTab('screen');setTimeout(()=>{const d=document.getElementById('scr-lab');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'});}},400)">打開 →</button>
+    </article>
+    <article class="ap-tile">
+      <span class="ap-badge x">✗ 回測沒過</span>
+      <h3>🎯 尾盤追蹤（13:15 假跌破清單）</h3>
+      <p>假跌破買進：5 年回測沒贏隨機（research/b73）；加大盤盤勢條件也沒找到明顯比較好的（B91）。在 🔥 盤中 → 尾盤追蹤。</p>
+      <button class="btn ap-pill" onclick="switchTab('tail')">打開 →</button>
+    </article>
+    <article class="ap-tile">
+      <span class="ap-badge x">✗ 回測沒過</span>
+      <h3>🔄 產業輪動四象限</h3>
+      <p>沒有一條規則贏過隨便挑產業（B151）。泡泡圖當資訊看可以，不要拿來選產業。在 📚 研究 → 產業輪動。</p>
+      <button class="btn ap-pill" onclick="switchTab('sector')">打開 →</button>
+    </article>
+    <article class="ap-tile">
+      <span class="ap-badge m">△ 只當參考</span>
+      <h3>🌅 盤前試撮、🔥 盤中掛單</h3>
+      <p>群組說法寫成的規則，正式站自己錄的資料只有 2～3 週（B204 初步回測，見盤中掛單 ④）；留在盤前／盤中繼續錄，滿 4 週再正式回測，沒通過就搬來這裡。</p>
+      <button class="btn ap-pill" onclick="switchTab('tape')">打開 →</button>
+    </article>
+    <article class="ap-tile">
+      <span class="ap-badge m">△ 只當參考</span>
+      <h3>🌊 大盤解析「④ 怎麼做」</h3>
+      <p>風報比 1:2 的進出場：回測勝率 23%，要 33% 才不賠，跟隨便進場差不多（B200）。價位（推演引擎算她的價位 7 成 ✅）可以參考，進出場規則只當參考。</p>
+      
+    </article>
+    <article class="ap-tile">
+      <span class="ap-badge x">✗ 回測沒過</span>
+      <h3>🔮 Kronos K 線預測</h3>
+      <p>台指期回測不能用（B184），網站沒有放。</p>
+      
+    </article>
+    </section>
   </div>
 </div>
 
@@ -1538,10 +1618,11 @@ details.guide[open]>summary::before{content:'▾ ';}
 
 <!-- ═══════════════════════ 上課筆記／心法 ═══════════════════════ -->
 <div id="tab-notes" class="tab">
-  <div class="card notes">
-    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
-      <strong style="font-size:1.05rem">📚 上課筆記＆交易心法</strong>
-      <span style="font-size:.78rem;color:var(--muted)">能寫成程式的都已加進「策略篩選」（按 🔍 直接看結果）；✍️ 是要自己查的方法或觀念</span>
+  <div class="ap-doc notes">   <!-- B208 說明頁照 Apple 規格：980px 置中、大標題 -->
+    <div class="ap-hero">
+      <p class="ap-eyebrow">📚 研究</p>
+      <h1>上課筆記＆交易心法</h1>
+      <p class="ap-lead">能寫成程式的都已加進「策略篩選」，按 🔍 直接看結果；✍️ 是要自己查的方法或觀念。</p>
     </div>
     <div id="notes-root"><div class="muted" style="padding:20px;text-align:center">載入中...</div></div>
   </div>
