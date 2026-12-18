@@ -1,23 +1,24 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
+<script src="/theme.js?v=20261218b208"></script>
 <script src="/auth-shim.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>產業關聯星圖</title>
 <style>
   :root {
-    --bg:     #0d1117;
-    --card:   #161b22;
-    --surface2: #21262d;
-    --border: #30363d;
-    --text:   #e6edf3;
-    --muted:  #8b949e;
-    --accent: #58a6ff;
-    --green:  #3fb950;
-    --red:    #f85149;
-    --yellow: #d29922;
-    --blue:   #388bfd;
+    --bg:     var(--inset);
+    --card:   var(--inset);
+    --surface2: var(--line);
+    --border: var(--line);
+    --text:   var(--text);
+    --muted:  var(--muted);
+    --accent: var(--blue);
+    --green:  var(--green);
+    --red:    var(--red);
+    --yellow: var(--yellow);
+    --blue:   var(--blue);
   }
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -72,7 +73,7 @@
   .radio-group input[type=radio]:checked + label {
     background: var(--accent);
     border-color: var(--accent);
-    color: #0d1117;
+    color: var(--inset);
     font-weight: 600;
   }
   .threshold-val { font-size: .82rem; color: var(--accent); min-width: 30px; }
@@ -164,6 +165,7 @@
     .graph-area { height: 60vw; min-height: 300px; }
   }
 </style>
+<link rel="stylesheet" href="/theme.css?v=20261218b208">
 </head>
 <body>
 
@@ -384,9 +386,9 @@ function initSvgElements(W, H) {
     line.setAttribute("class", "edge-line");
     line.setAttribute("data-src", e.source);
     line.setAttribute("data-tgt", e.target);
-    const col = e.corr >= 0 ? "#3fb950" : "#f85149";
+    const col = e.corr >= 0 ? "var(--green)" : "var(--red)";
     const thick = 1 + Math.abs(e.corr) * 4;
-    line.setAttribute("stroke", col);
+    line.style.stroke = col;   // B208 用 style（一定吃 CSS 變數）
     line.setAttribute("stroke-width", thick.toFixed(1));
     line.setAttribute("data-corr", e.corr);
     svg.appendChild(line);
@@ -403,8 +405,8 @@ function initSvgElements(W, H) {
     circle.setAttribute("class", "node-circle");
     circle.setAttribute("r", NODE_RADIUS);
     const ret = n.return_60d || 0;
-    const col = ret >= 0 ? "#388bfd" : "#f85149";
-    circle.setAttribute("fill", col);
+    const col = ret >= 0 ? "var(--blue)" : "var(--red)";
+    circle.style.fill = col;
     circle.setAttribute("fill-opacity", "0.85");
     circle.setAttribute("stroke", col);
     circle.setAttribute("stroke-width", "1.5");

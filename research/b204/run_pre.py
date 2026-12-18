@@ -58,7 +58,7 @@ def main():
                 base.append(b)
                 pairs.append((x["day"], r - b))
             out[k] = {"sig": stats(sel), "base": stats(base), "diff": boot(pairs)}
-            if out[k]["diff"]:
+            if out[k]["diff"] and out[k]["diff"]["p"] is not None:
                 ps.append(out[k]["diff"]["p"])
                 keys.append((g, k))
         res["groups"][g] = out
@@ -72,7 +72,7 @@ def main():
         for k, v in out.items():
             d = v["diff"]
             print(f"{g} [{k}] n={v['sig']['n']} 勝率 {v['sig']['win']} 平均 {pc(v['sig']['mean'])}｜對照 {pc(v['base']['mean'])}｜差 {d and pc(d['mean'])} "
-                  f"[{d and pc(d['lo'])}, {d and pc(d['hi'])}] p={d and d['p']} q={d and d.get('q')}")
+                  f"[{d and d['lo'] is not None and pc(d['lo'])}, {d and d['hi'] is not None and pc(d['hi'])}] p={d and d['p']} q={d and d.get('q')}")
 
 
 if __name__ == "__main__":

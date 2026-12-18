@@ -262,3 +262,14 @@ details.wv-who > summary::-webkit-details-marker { display: none; }
 .fo-tbl td { white-space: nowrap; text-align: left; }
 .fo-tbl tr.wv-now td { text-align: left; }
 @media (max-width: 720px) { .fo-tbl { font-size: .78rem; } .fo-tbl th, .fo-tbl td { padding: 5px 3px; } .fo-tbl td:first-child { white-space: normal; } }
+
+/* B208 白底：上面這些寫死黑色的地方，白底時換掉（黑底照舊） */
+[data-theme="light"] { --ap-orange: var(--orange); --ap-purple: var(--purple); }
+[data-theme="light"] .wv-sticky { background: rgba(245,245,247,.8); }
+[data-theme="light"] .wv-sticky.stuck { box-shadow: 0 6px 16px rgba(0,0,0,.06); }
+[data-theme="light"] .wv-seg button.on { background: var(--text); color: #fff; }
+[data-theme="light"] .wv-seg button.on small { color: rgba(255,255,255,.72); }
+[data-theme="light"] .wv-ask-row input { background: #fff; border-color: rgba(0,0,0,.14); }
+[data-theme="light"] .mm-nowtag { color: #fff; }
+[data-theme="light"] .ck-ohlc { background: rgba(255,255,255,.88); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+[data-theme="light"] .ap-row > summary:hover { background: rgba(0,0,0,.03); }

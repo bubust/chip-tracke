@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
+<script src="/theme.js?v=20261218b208"></script>
 <script src="/auth-shim.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,11 +9,11 @@
 <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
 <style>
 :root {
-  --bg: #0d1117; --card: #161b22; --border: #30363d;
-  --up: #f85149; --down: #3fb950;   /* 台股慣例：漲／多＝紅、跌／空＝綠（全系統統一，B57） */
-  --text: #e6edf3; --muted: #8b949e; --green: #3fb950;
-  --red: #f85149; --yellow: #d29922; --blue: #388bfd;
-  --purple: #bc8cff; --orange: #db6d28;
+  --bg: var(--inset); --card: var(--inset); --border: var(--line);
+  --up: var(--red); --down: var(--green);   /* 台股慣例：漲／多＝紅、跌／空＝綠（全系統統一，B57） */
+  
+  
+  
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; }
@@ -20,12 +21,12 @@ body { background: var(--bg); color: var(--text); font-family: 'Segoe UI','PingF
 .header { background: var(--card); border-bottom: 1px solid var(--border); padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .header h1 { font-size: 1rem; font-weight: 600; }
 .header .status { font-size: .78rem; color: var(--muted); }
-.btn { padding: 5px 12px; background: #21262d; border: 1px solid var(--border); border-radius: 5px; color: var(--text); cursor: pointer; font-size: .8rem; }
+.btn { padding: 5px 12px; background: var(--line); border: 1px solid var(--border); border-radius: 5px; color: var(--text); cursor: pointer; font-size: .8rem; }
 .btn:hover { border-color: var(--blue); color: var(--blue); }
-.btn.accent { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+.btn.accent { background: var(--blue); border-color: var(--blue); color: #fff; }
 .period-bar { display: flex; gap: 6px; padding: 8px 16px; background: var(--card); border-bottom: 1px solid var(--border); }
 .period-btn { padding: 4px 10px; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--muted); cursor: pointer; font-size: .78rem; }
-.period-btn.active { background: #1f6feb; border-color: #1f6feb; color: #fff; }
+.period-btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
 .top-stats { display: flex; gap: 0; background: var(--card); border-bottom: 1px solid var(--border); }
 .stat-cell { padding: 8px 16px; border-right: 1px solid var(--border); }
 .stat-cell:last-child { border-right: none; }
@@ -52,20 +53,20 @@ body { background: var(--bg); color: var(--text); font-family: 'Segoe UI','PingF
 .badge-neutral { background: rgba(139,148,158,.2); color: var(--muted); }
 .badge-notable { background: rgba(210,153,34,.2); color: var(--yellow); }
 .badge-important { background: rgba(188,140,255,.2); color: var(--purple); }
-.event-item { padding: 5px 0; border-bottom: 1px solid #21262d; font-size: .8rem; }
+.event-item { padding: 5px 0; border-bottom: 1px solid var(--line); font-size: .8rem; }
 .event-item:last-child { border-bottom: none; }
 .event-date { color: var(--muted); font-size: .72rem; }
 .research-panel { padding: 12px 16px; }
 .research-panel h2 { font-size: .9rem; margin-bottom: 10px; }
-select { background: #21262d; color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: .8rem; width: 100%; margin-bottom: 8px; }
+select { background: var(--line); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: .8rem; width: 100%; margin-bottom: 8px; }
 .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-.stats-card { background: #21262d; border-radius: 6px; padding: 8px; text-align: center; }
+.stats-card { background: var(--line); border-radius: 6px; padding: 8px; text-align: center; }
 .stats-card .period { font-size: .72rem; color: var(--muted); }
 .stats-card .avg { font-size: 1rem; font-weight: 700; }
 .stats-card .wr { font-size: .72rem; color: var(--muted); }
 .occ-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
 .occ-table th { color: var(--muted); padding: 4px 6px; text-align: left; border-bottom: 1px solid var(--border); }
-.occ-table td { padding: 4px 6px; border-bottom: 1px solid #21262d; }
+.occ-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); }
 .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--blue); border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .strategy-bar { display: flex; align-items: center; gap: 8px; padding: 6px 16px; background: var(--card); border-bottom: 1px solid var(--border); flex-shrink: 0; }
@@ -91,7 +92,7 @@ select { background: #21262d; color: var(--text); border: 1px solid var(--border
   .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 </style>
-<link rel="stylesheet" href="/theme.css?v=20261210b172">
+<link rel="stylesheet" href="/theme.css?v=20261218b208">
 </head>
 <body>
 
@@ -140,18 +141,18 @@ select { background: #21262d; color: var(--text); border: 1px solid var(--border
 </div>
 
 <!-- Event type help popup -->
-<div id="event-help-popup" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1000;background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;max-width:600px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.6)">
+<div id="event-help-popup" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:1000;background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:20px;max-width:600px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.6)">
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
     <h3 style="font-size:.95rem">📋 事件類型說明</h3>
     <button onclick="toggleEventHelp()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.2rem">✕</button>
   </div>
-  <div style="margin-bottom:12px;padding:8px 12px;background:#0d1117;border-radius:6px;font-size:.8rem">
-    <div><span style="color:#58a6ff;font-weight:700">[L1] 一階訊號</span> — 單一指標直接觀察，反映當日價格與未平倉口數（OI）的關係</div>
-    <div style="margin-top:4px"><span style="color:#d29922;font-weight:700">[L2] 二階訊號</span> — 兩個以上指標交叉比對，需連續幾日確認，較可靠但略有延遲</div>
-    <div style="margin-top:4px"><span style="color:#bc8cff;font-weight:700">[L3] 三階訊號</span> — 整合多項評分後的市場整體定位判斷，訊號最少但最具參考意義</div>
+  <div style="margin-bottom:12px;padding:8px 12px;background:var(--inset);border-radius:6px;font-size:.8rem">
+    <div><span style="color:var(--blue);font-weight:700">[L1] 一階訊號</span> — 單一指標直接觀察，反映當日價格與未平倉口數（OI）的關係</div>
+    <div style="margin-top:4px"><span style="color:var(--yellow);font-weight:700">[L2] 二階訊號</span> — 兩個以上指標交叉比對，需連續幾日確認，較可靠但略有延遲</div>
+    <div style="margin-top:4px"><span style="color:var(--purple);font-weight:700">[L3] 三階訊號</span> — 整合多項評分後的市場整體定位判斷，訊號最少但最具參考意義</div>
   </div>
   <table style="width:100%;border-collapse:collapse;font-size:.78rem">
-    <thead><tr style="background:#1c2128">
+    <thead><tr style="background:var(--inset)">
       <th style="padding:5px 8px;text-align:left;color:var(--muted)">代碼</th>
       <th style="padding:5px 8px;text-align:left;color:var(--muted)">說明</th>
       <th style="padding:5px 8px;color:var(--muted)">方向</th>
@@ -230,19 +231,19 @@ async function init() {
 // ── Charts ────────────────────────────────────────────────────────────────────
 function initCharts() {
   const chartOpts = {
-    layout: { background: { color: '#121826' }, textColor: '#94a3b8' },
-    grid: { vertLines: { color: '#21262d' }, horzLines: { color: '#21262d' } },
+    layout: { background: { color: 'var(--chart-bg)' }, textColor: 'var(--chart-text)' },
+    grid: { vertLines: { color: 'var(--chart-grid)' }, horzLines: { color: 'var(--chart-grid)' } },
     crosshair: { mode: 1 },
-    rightPriceScale: { borderColor: '#30363d' },
-    timeScale: { borderColor: '#30363d', timeVisible: false },
+    rightPriceScale: { borderColor: 'var(--line)' },
+    timeScale: { borderColor: 'var(--line)', timeVisible: false },
   };
 
   const taiexEl = document.getElementById('chart-taiex');
   _taiexChart = LightweightCharts.createChart(taiexEl, { ...chartOpts, autoSize: true });
   _taiexSeries = _taiexChart.addCandlestickSeries({
     upColor: '#f85149', downColor: '#3fb950',
-    borderUpColor: '#f85149', borderDownColor: '#3fb950',
-    wickUpColor: '#f85149', wickDownColor: '#3fb950',
+    borderUpColor: 'var(--red)', borderDownColor: 'var(--green)',
+    wickUpColor: 'var(--red)', wickDownColor: 'var(--green)',
   });
   _ma20Series = _taiexChart.addLineSeries({ color: '#58a6ff', lineWidth: 1, priceLineVisible: false });
   _ma60Series = _taiexChart.addLineSeries({ color: '#d29922', lineWidth: 1, priceLineVisible: false });
@@ -251,8 +252,8 @@ function initCharts() {
   _txChart = LightweightCharts.createChart(txEl, { ...chartOpts, autoSize: true });
   _txSeries = _txChart.addCandlestickSeries({
     upColor: '#f85149', downColor: '#3fb950',
-    borderUpColor: '#f85149', borderDownColor: '#3fb950',
-    wickUpColor: '#f85149', wickDownColor: '#3fb950',
+    borderUpColor: 'var(--red)', borderDownColor: 'var(--green)',
+    wickUpColor: 'var(--red)', wickDownColor: 'var(--green)',
   });
 
   // Sync time scales
@@ -335,7 +336,7 @@ function renderCharts() {
   });
   const markers = Object.entries(markerMap).map(([dt, evts]) => {
     const maxLvl = Math.max(...evts.map(e => e.event_level || 1));
-    const color = maxLvl >= 3 ? '#bc8cff' : maxLvl >= 2 ? '#d29922' : '#8b949e';
+    const color = maxLvl >= 3 ? 'var(--purple)' : maxLvl >= 2 ? 'var(--yellow)' : 'var(--muted)';
     return { time: dt, position: 'aboveBar', color, shape: 'circle', text: evts.length > 1 ? `${evts.length}事件` : '', size: maxLvl >= 3 ? 2 : 1 };
   });
   _taiexMarkers = markers.sort((a,b) => a.time.localeCompare(b.time));
@@ -360,7 +361,7 @@ function renderTimeline() {
   dates.forEach(dt => {
     const evts = dateMap[dt];
     const maxLvl = Math.max(...evts.map(e => e.event_level || 1));
-    const color = maxLvl >= 3 ? '#bc8cff' : maxLvl >= 2 ? '#d29922' : '#8b949e';
+    const color = maxLvl >= 3 ? 'var(--purple)' : maxLvl >= 2 ? 'var(--yellow)' : 'var(--muted)';
     const dot = document.createElement('div');
     dot.className = `ev-dot${maxLvl >= 3 ? ' lv3' : ''}`;
     dot.style.background = color;
@@ -511,16 +512,16 @@ function toggleEventHelp() {
     // build table on first open
     const tbody = document.getElementById('event-help-tbody');
     if (!tbody.children.length) {
-      const levelColor = {1:'#58a6ff', 2:'#d29922', 3:'#bc8cff'};
-      const dirColor = {多:'#f85149', 空:'#3fb950', 中性:'#8b949e'};
+      const levelColor = {1:'var(--blue)', 2:'var(--yellow)', 3:'var(--purple)'};
+      const dirColor = {多:'var(--red)', 空:'var(--green)', 中性:'var(--muted)'};
       tbody.innerHTML = Object.entries(_EVENT_META).map(([code, m]) => `
-        <tr style="border-top:1px solid #21262d">
+        <tr style="border-top:1px solid var(--line)">
           <td style="padding:5px 8px;white-space:nowrap">
             <span style="color:${levelColor[m.level]};font-size:.68rem;font-weight:700">[L${m.level}]</span>
             <span style="color:var(--muted);font-size:.72rem;margin-left:4px">${code}</span>
           </td>
           <td style="padding:5px 8px">${m.desc}</td>
-          <td style="padding:5px 8px;text-align:center"><span style="color:${dirColor[m.dir]||'#8b949e'};font-weight:700">${m.dir}</span></td>
+          <td style="padding:5px 8px;text-align:center"><span style="color:${dirColor[m.dir]||'var(--muted)'};font-weight:700">${m.dir}</span></td>
         </tr>`).join('');
     }
   }
@@ -563,11 +564,11 @@ async function applyStrategyOverlay(etype) {
     const r = await fetch(`${BASE}/api/relationship/research/${etype}?days=500`);
     const d = await r.json();
     // Build strategy markers (triangle shape, different color)
-    const lvl3Color = '#bc8cff', lvl2Color = '#d29922', lvl1Color = '#58a6ff';
+    const lvl3Color = 'var(--purple)', lvl2Color = 'var(--yellow)', lvl1Color = 'var(--blue)';
     const occDates = new Set((d.occurrences || []).map(o => o.observation_date));
     _strategyMarkers = [...occDates].map(dt => ({
       time: dt, position: 'belowBar', shape: 'arrowUp',
-      color: '#58a6ff', size: 1,
+      color: 'var(--blue)', size: 1,
     }));
     _rebuildMarkers();
     // Update mini stats

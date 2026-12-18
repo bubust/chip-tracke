@@ -11,6 +11,16 @@
   --up: #ff453a; --down: #30d158; --red: #ff453a; --green: #30d158; --warn: #ff9f0a; --orange: #ff9f0a; --yellow: #ffd60a;
   --radius: 16px; --shadow: none;
   --ap-fill: rgba(118,118,128,.24); --ap-fill2: rgba(118,118,128,.14);
+  /* B208 改版：原本寫死在各頁的顏色都換成下面這些變數（黑底數值＝原本的樣子），白底在 [data-theme="light"] */
+  --inset: #121214; --line: rgba(255,255,255,.09); --line2: rgba(255,255,255,.16); --hover: rgba(255,255,255,.04);
+  --cyan: #38bdf8; --purple: #a78bfa; --on-accent: #fff;
+  --tint-red: rgba(255,69,58,.14); --tint-green: rgba(48,209,88,.14); --tint-orange: rgba(255,159,10,.14); --tint-yellow: rgba(255,214,10,.12); --tint-blue: rgba(10,132,255,.16);
+  --chart-bg: #131722; --chart-text: #9598a1; --chart-grid: rgba(42,46,57,.6); --chart-cross: rgba(255,255,255,.45); --chart-label: rgba(19,23,34,.82);
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --ma5: #4caf50; --ma10: #ffeb3b; --ma20: #e91e63; --ma60: #ff9800;
+  --wave-lbl: #c7d7ff; --wave-hi: #fbbf24; --wave-zz: rgba(147,170,255,.9); --wave-ma-a: rgba(250,204,21,.8); --wave-ma-b: rgba(56,189,248,.8);
+  --bg-alt: #0b0b0c; --fg: #f5f5f7; --accent-hover: #409cff; --sh: none; --sh-hover: none;
+  color-scheme: dark;
 }
 
 html, body { background: var(--bg); color: var(--text); }
@@ -93,3 +103,64 @@ details > summary { cursor: pointer; }
 /* 主網站右上角「全系統更新」：原本寫死綠色方塊 → 跟其他按鈕一樣的灰色膠囊 */
 #btn-global-refresh { background: var(--ap-fill2) !important; border: 0 !important; border-radius: 999px !important; color: var(--text) !important; font-weight: 600; }
 #btn-global-refresh:hover { background: var(--ap-fill) !important; }
+
+
+/* ═══════════════ B208 白底（Apple 官網風）═══════════════
+   用戶 12/18 規格：白底 #FFFFFF＋#F5F5F7 交錯、字 #1D1D1F、次要 #6E6E73／#86868B、主色只用 #0071E3（hover #0077ED）、
+   圓角 18～24、柔和陰影、沒有深色邊框、毛玻璃導覽列、膠囊按鈕 ≥ 44px、cubic-bezier(0.4,0,0.2,1)
+   微幅調整：看盤頁底色用 #F5F5F7、卡片白色（一眼分得出區塊）；漲跌用深一點的紅綠（白底才看得清楚）；表格維持 14px 左右 */
+:root[data-theme="light"] {
+  --bg: #F5F5F7; --bg-alt: #FFFFFF; --card: #FFFFFF; --card2: #F5F5F7; --surface: #FFFFFF; --surface2: #F5F5F7;
+  --border: rgba(0,0,0,.08); --border2: rgba(0,0,0,.12);
+  --text: #1D1D1F; --muted: #6E6E73; --faint: #86868B; --text-dim: #6E6E73; --fg: #1D1D1F;
+  --accent: #0071E3; --accent-hover: #0077ED; --blue: #0071E3; --accent-soft: rgba(0,113,227,.10); --on-accent: #fff;
+  --up: #D70015; --down: #248A3D; --red: #D70015; --green: #248A3D; --warn: #C93400; --orange: #C93400; --yellow: #A05A00;
+  --cyan: #0A7EA4; --purple: #8944AB;
+  --inset: #F5F5F7; --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.14); --hover: rgba(0,0,0,.035);
+  --ap-fill: rgba(120,120,128,.16); --ap-fill2: rgba(120,120,128,.08);
+  --tint-red: rgba(215,0,21,.08); --tint-green: rgba(36,138,61,.09); --tint-orange: rgba(201,52,0,.08); --tint-yellow: rgba(160,90,0,.09); --tint-blue: rgba(0,113,227,.08);
+  --chart-bg: #FFFFFF; --chart-text: #6E6E73; --chart-grid: rgba(0,0,0,.05); --chart-cross: rgba(0,0,0,.35); --chart-label: rgba(255,255,255,.88);
+  --ma5: #2E9B47; --ma10: #C99A00; --ma20: #D6246E; --ma60: #E07000;
+  --wave-lbl: #3346B8; --wave-hi: #B26A00; --wave-zz: rgba(0,113,227,.75); --wave-ma-a: rgba(201,154,0,.85); --wave-ma-b: rgba(10,126,164,.8);
+  --sh: 0 2px 12px rgba(0,0,0,.06), 0 0 1px rgba(0,0,0,.06); --sh-hover: 0 8px 28px rgba(0,0,0,.10), 0 0 1px rgba(0,0,0,.08);
+  --radius: 20px;
+  color-scheme: light;
+}
+[data-theme="light"] body {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  line-height: 1.55;
+}
+[data-theme="light"] h1, [data-theme="light"] h2, [data-theme="light"] h3, [data-theme="light"] .section-title { letter-spacing: -.02em; font-weight: 600; color: var(--text); }
+[data-theme="light"] header { background: rgba(255,255,255,.72); border-bottom: 1px solid rgba(0,0,0,.06); }
+[data-theme="light"] nav { background: rgba(255,255,255,.72); border-bottom: 1px solid rgba(0,0,0,.06); }
+@media (max-width: 899px) { [data-theme="light"] nav::after { background: linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,.95)); } }
+[data-theme="light"] nav button.active { background: var(--text); color: #fff; }
+[data-theme="light"] .card, [data-theme="light"] .metric, [data-theme="light"] .score-card, [data-theme="light"] .regime-box, [data-theme="light"] .suggest-box,
+[data-theme="light"] .oh-card, [data-theme="light"] .series-list, [data-theme="light"] .chart-box, [data-theme="light"] .history-table {
+  background: var(--card); border: 0; border-radius: 20px; box-shadow: var(--sh); transition: box-shadow .25s var(--ease);
+}
+[data-theme="light"] .factor-row { background: var(--card2); border: 0; box-shadow: none; }
+[data-theme="light"] .factor-row .bar-wrap, [data-theme="light"] .oh-card .bar-wrap { background: rgba(0,0,0,.06); }
+[data-theme="light"] .pill.active { color: var(--accent); }
+/* 按鈕：膠囊、主要＝#0071E3、hover #0077ED；主要按鈕 ≥ 44px，表格裡的小按鈕 32px（微調） */
+[data-theme="light"] .btn { border-radius: 980px; min-height: 44px; padding-left: 18px; padding-right: 18px; transition: background .2s var(--ease), box-shadow .2s var(--ease), transform .2s var(--ease); }
+[data-theme="light"] .btn:hover:not(:disabled) { filter: none; background: var(--accent-hover); }
+[data-theme="light"] .btn.sm { min-height: 32px; padding-left: 12px; padding-right: 12px; }
+[data-theme="light"] .btn.ghost { background: rgba(0,0,0,.05); color: var(--text); }
+[data-theme="light"] .btn.ghost:hover:not(:disabled) { background: rgba(0,0,0,.09); }
+[data-theme="light"] .btn.green { background: var(--green); color: #fff; }
+[data-theme="light"] .btn.danger { background: var(--red); color: #fff; }
+[data-theme="light"] .btn.orange { background: var(--orange); color: #fff; }
+[data-theme="light"] input[type=text], [data-theme="light"] input[type=number], [data-theme="light"] input[type=search], [data-theme="light"] input[type=password],
+[data-theme="light"] select, [data-theme="light"] textarea { background: #fff; border: 1px solid rgba(0,0,0,.14); color: var(--text); border-radius: 12px; }
+[data-theme="light"] input:focus, [data-theme="light"] select:focus, [data-theme="light"] textarea:focus { box-shadow: 0 0 0 4px rgba(0,113,227,.18); }
+[data-theme="light"] ::placeholder { color: #86868B; }
+[data-theme="light"] th { color: var(--muted); border-bottom: 1px solid rgba(0,0,0,.08); }
+[data-theme="light"] td { border-bottom: 1px solid rgba(0,0,0,.05); }
+[data-theme="light"] tbody tr:hover td, [data-theme="light"] tr.clickable:hover td { background: rgba(0,0,0,.025); }
+[data-theme="light"] #toast { background: rgba(29,29,31,.92); color: #fff; }
+[data-theme="light"] * { scrollbar-color: #c7c7cc transparent; }
+[data-theme="light"] ::-webkit-scrollbar-thumb { background: #c7c7cc; background-clip: padding-box; }
+[data-theme="light"] ::-webkit-scrollbar-thumb:hover { background: #aeaeb2; background-clip: padding-box; }
+[data-theme="light"] #btn-global-refresh { background: rgba(0,0,0,.05) !important; color: var(--text) !important; }
+[data-theme="light"] details > summary { color: var(--text); }

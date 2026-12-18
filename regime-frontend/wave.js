@@ -15,7 +15,9 @@
   const rateS = v => num(v) == null ? '—' : (v * 100).toFixed(0) + '%';
   const md = d => d && d.length >= 10 ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}` : (d || '');
   const cssVar = (k, d) => (getComputedStyle(document.documentElement).getPropertyValue(k) || '').trim() || d;
-  const C = { up: cssVar('--up', '#f04848'), down: cssVar('--down', '#22c55e'), warn: '#fb923c', muted: '#94a3b8', accent: '#5b8cff', fib: '#a78bfa', grid: 'rgba(148,163,184,.07)' };
+  const C = { up: cssVar('--up', '#f04848'), down: cssVar('--down', '#22c55e'), warn: cssVar('--orange', '#fb923c'), muted: cssVar('--muted', '#94a3b8'), accent: cssVar('--accent', '#5b8cff'), fib: cssVar('--purple', '#a78bfa'),
+    // B208 白底：淡色的浪名、均線在白底看不到 → 照主題取色
+    lbl: cssVar('--wave-lbl', '#c7d7ff'), hi: cssVar('--wave-hi', '#fbbf24'), faint: cssVar('--faint', '#64748b'), zz: cssVar('--wave-zz', 'rgba(147,170,255,.9)'), maA: cssVar('--wave-ma-a', 'rgba(250,204,21,.8)'), maB: cssVar('--wave-ma-b', 'rgba(56,189,248,.8)'), grid: 'rgba(148,163,184,.07)' };
   const lsGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* 私密模式 */ } };
   const colorOf = v => num(v) == null ? 'var(--muted)' : v > 0 ? 'var(--up)' : v < 0 ? 'var(--down)' : 'var(--muted)';
@@ -677,8 +679,8 @@
     bars.forEach((b, i) => {
       const x = L + i * bw + bw / 2, up = +b.close >= +b.open, col = up ? C.up : C.down;
       const yo = Y(+b.open), yc = Y(+b.close), top = Math.min(yo, yc), h = Math.max(1, Math.abs(yo - yc));
-      g += `<g opacity="${b.partial ? .5 : 1}"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(+b.high).toFixed(1)}" y2="${Y(+b.low).toFixed(1)}" stroke="${col}" stroke-width="1"/>`
-        + `<rect x="${(x - cw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${cw.toFixed(1)}" height="${h.toFixed(1)}" fill="${up ? 'transparent' : col}" stroke="${col}" stroke-width="1"/></g>`;
+      g += `<g opacity="${b.partial ? .5 : 1}"><line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Y(+b.high).toFixed(1)}" y2="${Y(+b.low).toFixed(1)}" stroke-width="1" style="stroke:${col}"/>`
+        + `<rect x="${(x - cw / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${cw.toFixed(1)}" height="${h.toFixed(1)}" stroke-width="1" style="fill:${up ? 'transparent' : col};stroke:${col}"/></g>`;
     });
     g += '</g>';
     // 時間刻度：4 個
@@ -693,23 +695,23 @@
       const col = ckColor(r), inside = r.p >= lo && r.p <= hi;
       const y = inside ? Y(r.p) : r.p > hi ? TOP + 2 : TOP + ph - 2;
       // B143 用戶「不要過度混亂」：只有上方／下方／改判畫整條；其他只在右邊畫一小段，滑過表格那列才出現整條
-      if (inside && r.tag) g += `<line class="lv-l" data-p="${r.p}" x1="${L}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.6" opacity=".95"/>`;
-      if (inside && !r.tag) g += `<line class="lv-l ghost" data-p="${r.p}" x1="${L}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.4" stroke-dasharray="5 4"/>`
-        + `<line class="lv-l" data-p="${r.p}" x1="${(xr - pw * 0.1).toFixed(1)}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.4" opacity=".85"/>`;
+      if (inside && r.tag) g += `<line class="lv-l" data-p="${r.p}" x1="${L}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke-width="1.6" opacity=".95" style="stroke:${col}"/>`;
+      if (inside && !r.tag) g += `<line class="lv-l ghost" data-p="${r.p}" x1="${L}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke-width="1.4" stroke-dasharray="5 4" style="stroke:${col}"/>`
+        + `<line class="lv-l" data-p="${r.p}" x1="${(xr - pw * 0.1).toFixed(1)}" x2="${xr}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke-width="1.4" opacity=".85" style="stroke:${col}"/>`;
       labs.push({ y, p: r.p, col, key: !!r.tag, txt: `${inside ? '' : r.p > hi ? '↑ ' : '↓ '}${fmt(r.p, 0)}${r.tag ? ' ' + r.tag : ''}` });
     });
     labs.push({ y: Y(price), p: 'now', col: C.accent, txt: `現在 ${fmt(price, 0)}`, now: true, key: true });
-    g += `<line x1="${L}" x2="${xr}" y1="${Y(price).toFixed(1)}" y2="${Y(price).toFixed(1)}" stroke="${C.accent}" stroke-width="1.2" stroke-dasharray="2 3"/>`;
+    g += `<line x1="${L}" x2="${xr}" y1="${Y(price).toFixed(1)}" y2="${Y(price).toFixed(1)}" stroke-width="1.2" stroke-dasharray="2 3" style="stroke:${C.accent}"/>`;
     labs.sort((a, b) => a.y - b.y);
     const GAP = 17, minY = TOP + 7, maxY = TOP + ph - 7;
     labs.forEach((a, i) => { a.ly = Math.max(a.y, minY, i ? labs[i - 1].ly + GAP : minY); });
     for (let i = labs.length - 1; i >= 0; i--) { const lim = i === labs.length - 1 ? maxY : labs[i + 1].ly - GAP; if (labs[i].ly > lim) labs[i].ly = lim; }
     labs.forEach(a => {
       const lx = xr + 10;
-      const lead = Math.abs(a.ly - a.y) > 1 ? `<polyline points="${xr},${a.y.toFixed(1)} ${xr + 6},${a.ly.toFixed(1)} ${lx},${a.ly.toFixed(1)}" fill="none" stroke="${a.col}" stroke-width="1" opacity=".5"/>` : '';
+      const lead = Math.abs(a.ly - a.y) > 1 ? `<polyline points="${xr},${a.y.toFixed(1)} ${xr + 6},${a.ly.toFixed(1)} ${lx},${a.ly.toFixed(1)}" fill="none" stroke-width="1" opacity=".5" style="stroke:${a.col}"/>` : '';
       g += `<g class="lv-g${a.key ? '' : ' minor'}" data-p="${a.p}">${lead}`
-        + (a.key ? `<rect x="${lx}" y="${(a.ly - 8).toFixed(1)}" width="${R - 12}" height="16" rx="4" style="fill:${a.now ? a.col : 'var(--card, #0f172a)'}" stroke="${a.col}" stroke-width="1"/>` : '')
-        + `<text x="${lx + (a.key ? 5 : 2)}" y="${(a.ly + 4).toFixed(1)}" class="ck-l${a.key ? '' : ' m'}" fill="${a.now ? '#fff' : a.col}">${esc(a.txt)}</text></g>`;
+        + (a.key ? `<rect x="${lx}" y="${(a.ly - 8).toFixed(1)}" width="${R - 12}" height="16" rx="4" style="fill:${a.now ? a.col : 'var(--card, var(--inset))'};stroke:${a.col}" stroke-width="1"/>` : '')
+        + `<text x="${lx + (a.key ? 5 : 2)}" y="${(a.ly + 4).toFixed(1)}" class="ck-l${a.key ? '' : ' m'}" style="fill:${a.now ? '#fff' : a.col}">${esc(a.txt)}</text></g>`;
     });
     return `<svg class="ck-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(TF[st.tf].name)} K 線和價位梯的價位">${g}</svg>`;
   }
@@ -897,7 +899,7 @@
     ckPending = ck ? { src: ckSrc, rows: keep, price, tf: st.tf, sym: S.sym } : null;
     const kName = /K$/.test(T.name) ? T.name : T.name + ' K';
     const ckBox = ck ? `<div class="ck-box"><div class="ck-h">${esc(kName)} 線＋價位梯<span class="wv-dim">　${window.innerWidth < 720 ? '兩指縮放、拖曳移動，點表格' : '滾輪縮放、拖曳移動、雙擊回到預設；滑過表格'}會標出那條線</span></div><div class="ck-lwc" id="ck-lwc">${ck}</div><div class="ck-off" id="ck-off"></div>
-      <div class="ck-leg"><span style="--c:${C.up}">上方</span><span style="--c:${C.down}">下方</span><span style="--c:#f59e0b">改判</span><span class="s">其他價位只標在右邊價格軸（橘舊、紫新、青都有）</span></div></div>` : '';
+      <div class="ck-leg"><span style="--c:${C.up}">上方</span><span style="--c:${C.down}">下方</span><span style="--c:var(--orange)">改判</span><span class="s">其他價位只標在右邊價格軸（橘舊、紫新、青都有）</span></div></div>` : '';
     const gp = G && G.plans ? G.plans[st.tf] : null;                  // B134 引擎自己列的劇本（這個週期的轉折）
     const lineTxt = (x, nm) => x ? `<div class="hv-scl"><span>${nm}</span><b>${fmt(x[0], 0)}</b> ${esc(x[1] || '')}</div>` : '';
     const engPlan = !gp ? '' : `<div class="hv-sub-h eng">🤖 引擎（新）：${esc(gp.state || '')}<span class="wv-dim">　只看轉折自己列；「現在」＝價位站在哪一邊，不是預測 △</span></div>
@@ -1141,28 +1143,28 @@
       return v;
     }, -1e9);
     (lines || []).forEach((l, k) => {
-      const c = l.kind === 'eng' ? 'var(--mm-eng, #a78bfa)' : l.kind === 'up' || l.kind === 'up2' ? 'var(--mm-up)' : 'var(--mm-dn)';
+      const c = l.kind === 'eng' ? 'var(--mm-eng, var(--purple))' : l.kind === 'up' || l.kind === 'up2' ? 'var(--mm-up)' : 'var(--mm-dn)';
       const y = Y(l.p).toFixed(1);
-      out += `<line x1="${left}" x2="${W - right + fs * 0.4}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="${l.kind === 'eng' ? 1 : 1.2}" stroke-dasharray="${l.kind === 'eng' ? '1 3' : l.kind.endsWith('2') ? '2 4' : '6 4'}" opacity="${l.kind === 'eng' ? '.9' : '.75'}"/>`
+      out += `<line x1="${left}" x2="${W - right + fs * 0.4}" y1="${y}" y2="${y}" stroke-width="${l.kind === 'eng' ? 1 : 1.2}" stroke-dasharray="${l.kind === 'eng' ? '1 3' : l.kind.endsWith('2') ? '2 4' : '6 4'}" opacity="${l.kind === 'eng' ? '.9' : '.75'}" style="stroke:${c}"/>`
         + (opt.inline ? ''
-                      : `<text x="${W - right + fs * 0.7}" y="${(ty[k] + fs * 0.35).toFixed(1)}" font-size="${fs * 0.82}" fill="${c}">${esc(l.label)}</text>`);
+                      : `<text x="${W - right + fs * 0.7}" y="${(ty[k] + fs * 0.35).toFixed(1)}" font-size="${fs * 0.82}" style="fill:${c}">${esc(l.label)}</text>`);
     });
     for (let i = 1; i < pts.length; i++) {
       const up = pts[i].p > pts[i - 1].p;
-      out += `<line x1="${X(i - 1).toFixed(1)}" y1="${Y(pts[i - 1].p).toFixed(1)}" x2="${X(i).toFixed(1)}" y2="${Y(pts[i].p).toFixed(1)}" stroke="${up ? 'var(--mm-legup)' : 'var(--mm-legdn)'}" stroke-width="${fs * 0.2}" stroke-linecap="round"${opt.dash && i >= opt.dash ? ' stroke-dasharray="5 5"' : ''}/>`;
+      out += `<line x1="${X(i - 1).toFixed(1)}" y1="${Y(pts[i - 1].p).toFixed(1)}" x2="${X(i).toFixed(1)}" y2="${Y(pts[i].p).toFixed(1)}" stroke-width="${fs * 0.2}" stroke-linecap="round"${opt.dash && i >= opt.dash ? ' stroke-dasharray="5 5"' : ''} style="stroke:${up ? 'var(--mm-legup)' : 'var(--mm-legdn)'}"/>`;
     }
     pts.forEach((q, i) => {
       const prev = pts[i - 1], next = pts[i + 1];
       const isHi = (prev ? q.p >= prev.p : true) && (next ? q.p >= next.p : !prev || q.p >= prev.p);
       const x = X(i), y = Y(q.p);
       const c = q.now ? 'var(--mm-now)' : 'var(--mm-pt)';
-      out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${fs * (q.now ? 0.42 : 0.3)}" fill="var(--bg, #0b0f17)" stroke="${c}" stroke-width="${fs * 0.16}"/>`;
+      out += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${fs * (q.now ? 0.42 : 0.3)}" fill="var(--bg, var(--inset))" stroke-width="${fs * 0.16}" style="stroke:${c}"/>`;
       if (opt.noPrice && !q.label) return;
       const t1 = opt.noPrice ? q.label : fmt(q.p), t2 = opt.noPrice ? '' : q.label;
       const anc = i === 0 ? 'start' : i === pts.length - 1 ? 'end' : 'middle';
       const dy1 = isHi ? -fs * (t2 ? 1.45 : 0.6) : fs * 1.35, dy2 = isHi ? -fs * 0.45 : fs * 2.4;
-      out += `<text x="${x.toFixed(1)}" y="${(y + dy1).toFixed(1)}" text-anchor="${anc}" font-size="${fs}" font-weight="700" fill="${q.now ? 'var(--mm-now)' : 'var(--text)'}">${esc(t1)}</text>`;
-      if (t2) out += `<text x="${x.toFixed(1)}" y="${(y + dy2).toFixed(1)}" text-anchor="${anc}" font-size="${fs * 0.78}" fill="${q.now ? 'var(--mm-now)' : 'var(--muted)'}">${esc(t2)}</text>`;
+      out += `<text x="${x.toFixed(1)}" y="${(y + dy1).toFixed(1)}" text-anchor="${anc}" font-size="${fs}" font-weight="700" style="fill:${q.now ? 'var(--mm-now)' : 'var(--text)'}">${esc(t1)}</text>`;
+      if (t2) out += `<text x="${x.toFixed(1)}" y="${(y + dy2).toFixed(1)}" text-anchor="${anc}" font-size="${fs * 0.78}" style="fill:${q.now ? 'var(--mm-now)' : 'var(--muted)'}">${esc(t2)}</text>`;
     });
     return `<svg class="mm-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img">${out}</svg>`;
   }
@@ -1571,7 +1573,7 @@
     const bars = hist.map((x, i) => {
       const v = num(x.chg) || 0, h = Math.abs(v) / mx * (Hh / 2 - 2);
       const y = v >= 0 ? Hh / 2 - h : Hh / 2;
-      return `<rect x="${(i * bw + 1).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${Math.max(0.5, h).toFixed(1)}" fill="${(v >= 0) !== !!o.inv ? C.up : C.down}" opacity=".8"><title>${esc(md(x.date))} ${sgn(v, nd)} ${unit}（餘額 ${fmt(x.amt)} ${unit}）</title></rect>`;
+      return `<rect x="${(i * bw + 1).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${Math.max(0.5, h).toFixed(1)}" opacity=".8" style="fill:${(v >= 0) !== !!o.inv ? C.up : C.down}"><title>${esc(md(x.date))} ${sgn(v, nd)} ${unit}（餘額 ${fmt(x.amt)} ${unit}）</title></rect>`;
     }).join('');
     const line = hi > lo ? hist.map((x, i) => `${(i * bw + bw / 2).toFixed(1)},${(Hh - 4 - ((num(x.amt) - lo) / (hi - lo)) * (Hh - 8)).toFixed(1)}`).join(' ') : '';
     return `<svg class="wv-spark" viewBox="0 0 ${W} ${Hh}" preserveAspectRatio="none" role="img" aria-label="${esc(o.label || '近 60 天融資每天增減')}">
@@ -1632,7 +1634,7 @@
       <div>低於 130% 的 <b>${fmt(cr.below, 0)} 戶</b>${num(cr.mult) != null ? `<span class="wv-dim">（前 20 天平均的 ${cr.mult} 倍）</span>` : ''}、
         當天通知補繳 <b>${fmt(cr.call_yi, 2)} 億</b>、處分（斷頭）<b style="color:${(cr.exe || 0) >= 150 ? '#ef4444' : 'inherit'}">${fmt(cr.exe, 0)} 戶 ${fmt(cr.exe_yi, 2)} 億</b></div>
       <table class="wv-tbl" style="margin-top:4px"><tr><th>日期</th><th>整戶維持率</th><th>低於 130%（戶）</th><th>補繳（億）</th><th>處分（戶／億）</th></tr>
-        ${ser.map(r => `<tr${hot(r) ? ' style="color:#f97316"' : ''}><td>${esc(md(r.date))}</td><td class="n" style="color:${col(r.keep)}">${fmt(r.keep, 2)}%</td>
+        ${ser.map(r => `<tr${hot(r) ? ' style="color:var(--orange)"' : ''}><td>${esc(md(r.date))}</td><td class="n" style="color:${col(r.keep)}">${fmt(r.keep, 2)}%</td>
           <td class="n">${fmt(r.below, 0)}</td><td class="n">${fmt(r.call_yi, 2)}</td><td class="n">${fmt(r.exe, 0)}／${fmt(r.exe_yi, 2)}</td></tr>`).join('')}</table>
       <div class="wv-what">證交所「台股儀表板」每天公布：全市場融資＋融券合併算（上市＋上櫃），所以比上面只算融資的維持率高。
         低於 130% 的戶數突然暴增、處分戶數上百＝斷頭潮（例：11/05、11/06）。只當描述、沒有回測。</div></div>`;
@@ -1825,17 +1827,17 @@
     });
     candle = chart.addCandlestickSeries({ upColor: C.up, downColor: C.down, wickUpColor: C.up, wickDownColor: C.down, borderVisible: false, priceLineVisible: false });
     const noScale = { autoscaleInfoProvider: () => null, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false };
-    ma['20'] = chart.addLineSeries({ color: 'rgba(250,204,21,.8)', lineWidth: 1, ...noScale });
-    ma['60'] = chart.addLineSeries({ color: 'rgba(56,189,248,.8)', lineWidth: 1, ...noScale });
-    zz = chart.addLineSeries({ color: 'rgba(147,170,255,.9)', lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
+    ma['20'] = chart.addLineSeries({ color: C.maA, lineWidth: 1, ...noScale });
+    ma['60'] = chart.addLineSeries({ color: C.maB, lineWidth: 1, ...noScale });
+    zz = chart.addLineSeries({ color: C.zz, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
     for (let k = 0; k < 3; k++) cone.push(chart.addLineSeries({ color: 'rgba(148,163,184,.55)', lineWidth: 1, lineStyle: k === 1 ? 0 : 2, ...noScale }));
-    tline = chart.addLineSeries({ color: 'rgba(251,191,36,.95)', lineWidth: 2, ...noScale });
+    tline = chart.addLineSeries({ color: C.hi, lineWidth: 2, ...noScale });
     // B80 成交量：同一張圖下方 22%（自己的價格軸），5／10 均量線（跟她的圖一樣）
     vol = chart.addHistogramSeries({ priceScaleId: 'vol', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
     chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.78, bottom: 0 }, visible: false });
     const vline = color => chart.addLineSeries({ priceScaleId: 'vol', color, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false });
-    vma['5'] = vline('rgba(250,204,21,.85)');
-    vma['10'] = vline('rgba(56,189,248,.85)');
+    vma['5'] = vline(C.maA);
+    vma['10'] = vline(C.maB);
     if (!el._ro && window.ResizeObserver) {
       el._ro = new ResizeObserver(() => chart && el.clientWidth > 0 && chart.applyOptions({ width: el.clientWidth, height: el.clientHeight || 540 }));
       el._ro.observe(el);
@@ -1908,11 +1910,11 @@
         const t = barAt(bars, x.time);
         if (t == null) continue;
         marks.push({ time: t, position: x.t === 'H' ? 'aboveBar' : 'belowBar',
-                     color: x.top ? '#fbbf24' : x.done ? '#64748b' : (/^[1-5]/.test(x.text) ? '#c7d7ff' : C.warn),
+                     color: x.top ? C.hi : x.done ? C.faint : (/^[1-5]/.test(x.text) ? C.lbl : C.warn),
                      shape: 'circle', size: 0.1, text: x.text });
       }
       const t0 = barAt(bars, nz.anchor.time);
-      if (t0 != null) marks.push({ time: t0, position: nz.dir < 0 ? 'aboveBar' : 'belowBar', color: '#fbbf24', shape: 'circle', size: 0.1, text: '起點' });
+      if (t0 != null) marks.push({ time: t0, position: nz.dir < 0 ? 'aboveBar' : 'belowBar', color: C.hi, shape: 'circle', size: 0.1, text: '起點' });
     } else if (cnt) {
       const all = cnt.labels || [];
       all.forEach((x, j) => {
@@ -1921,7 +1923,7 @@
         if (t == null) return;
         const prev = all[j - 1];
         const high = prev ? x.p > prev.p : true;
-        marks.push({ time: t, position: high ? 'aboveBar' : 'belowBar', color: /^[1-5]$/.test(x.label) ? '#c7d7ff' : C.warn,
+        marks.push({ time: t, position: high ? 'aboveBar' : 'belowBar', color: /^[1-5]$/.test(x.label) ? C.lbl : C.warn,
                      shape: 'circle', size: 0.1, text: (x.disp || x.label) + (x.tentative ? '?' : '') });
       });
     }
@@ -1953,7 +1955,7 @@
       const a = barAt(bars, tl.from.time), b = barAt(bars, tl.time_now);
       tline.setData(a != null && b != null && a < b ? [{ time: a, value: tl.from.p }, { time: b, value: tl.now }] : []);
     } else if (tline) tline.setData([]);
-    if (useNest) (nz.gates || []).filter(g => /關|分水嶺|生死線/.test(g.k)).forEach(g => add(g.price, g.k === '分水嶺' ? '#f472b6' : g.k === '生死線' ? '#fb923c' : '#fbbf24', g.k.replace('第', ''), 2, 1, false));
+    if (useNest) (nz.gates || []).filter(g => /關|分水嶺|生死線/.test(g.k)).forEach(g => add(g.price, g.k === '分水嶺' ? '#f472b6' : g.k === '生死線' ? '#fb923c' : C.hi, g.k.replace('第', ''), 2, 1, false));
     // 歷史範圍錐形（只有日 K、勾選才畫）
     const fc = S.forecast || {};
     if (!intra && !weekly && st.show.cone && fc.h5 && fc.h20) {
@@ -1968,11 +1970,11 @@
     const span = intra ? (st.tf === '15m' ? 200 : st.tf === '30m' ? 160 : 120) : weekly ? 110 : (deg() === 'small' ? 90 : deg() === 'mid' ? 170 : 280);
     chart.timeScale().setVisibleLogicalRange({ from: Math.max(0, n - span), to: n + (intra || weekly ? 3 : (st.show.cone ? 22 : 4)) });
     const partial = src.length && src[src.length - 1].partial;
-    $('wv-legend').innerHTML = `${intra ? '' : '<span><b style="color:#facc15">━</b> 月線</span><span><b style="color:#38bdf8">━</b> 季線</span>'}
-      <span><b style="color:#93aaff">━</b> 波浪轉折（${DEG_NAME[deg()] || ''}；${useNest ? `多層浪名 ${esc(nc ? nc.path : '')}，${st.alt ? '備選' : '主要'}數法` : `數字＝第幾段，${st.alt ? '替代' : '主要'}劇本`}）</span>
-      ${useNest && nz.trendline ? '<span><b style="color:#fbbf24">━</b> 趨勢線、┅ 關卡</span>' : ''}
+    $('wv-legend').innerHTML = `${intra ? '' : '<span><b style="color:var(--yellow)">━</b> 月線</span><span><b style="color:var(--cyan)">━</b> 季線</span>'}
+      <span><b style="color:var(--blue)">━</b> 波浪轉折（${DEG_NAME[deg()] || ''}；${useNest ? `多層浪名 ${esc(nc ? nc.path : '')}，${st.alt ? '備選' : '主要'}數法` : `數字＝第幾段，${st.alt ? '替代' : '主要'}劇本`}）</span>
+      ${useNest && nz.trendline ? '<span><b style="color:var(--yellow)">━</b> 趨勢線、┅ 關卡</span>' : ''}
       <span><b style="color:${C.down}">┅</b> 下方價位</span><span><b style="color:${C.up}">┅</b> 上方價位</span><span><b style="color:${C.warn}">━</b> ${esc(k ? k.kind : '轉折點')}</span>
-      <span>${nv ? `▮ 成交量（${esc(S.vol_unit || '')}；<b style="color:#facc15">━</b> 5 均量 <b style="color:#38bdf8">━</b> 10 均量）` : '這段沒有量的資料'}</span>
+      <span>${nv ? `▮ 成交量（${esc(S.vol_unit || '')}；<b style="color:var(--yellow)">━</b> 5 均量 <b style="color:var(--cyan)">━</b> 10 均量）` : '這段沒有量的資料'}</span>
       ${intra && S.sym === 'TX' ? '<span>夜盤、日盤接在一起畫</span>' : ''}${partial ? '<span>最後一根還沒收完</span>' : ''}`;
     window.__wvState = { sym: S.sym, tf: st.tf, candles: n, vols: nv, volsExpected: src.filter(b => num(b.volume) != null).length };
   }

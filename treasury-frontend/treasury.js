@@ -13,9 +13,9 @@ let _tbExpanded = null;
 const _tbEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const _tbNum = (v, dp = 0) => v == null ? '—' : Number(v).toLocaleString('zh-TW', { maximumFractionDigits: dp, minimumFractionDigits: dp });
 const _tbPct = (v, dp = 1) => v == null ? '—' : `${v >= 0 ? '+' : ''}${Number(v).toFixed(dp)}%`;
-const _tbColor = v => v == null ? 'var(--muted)' : (v >= 0 ? '#ef4444' : '#22c55e');   // 台股慣例：紅漲綠跌
+const _tbColor = v => v == null ? 'var(--muted)' : (v >= 0 ? 'var(--red)' : 'var(--green)');   // 台股慣例：紅漲綠跌
 const _tbDate = d => d ? d.slice(2).replace(/-/g, '/') : '—';   // 2024-05-10 → 24/05/10
-const _TB_STATUS_COLOR = { '進行中': '#f59e0b', '未開始': '#58a6ff', '期滿待申報': '#a78bfa', '已結束': '#64748b' };
+const _TB_STATUS_COLOR = { '進行中': 'var(--orange)', '未開始': 'var(--blue)', '期滿待申報': 'var(--purple)', '已結束': 'var(--muted)' };
 
 function _tbPurposeShort(p) {
   p = p || '';
@@ -30,7 +30,7 @@ function tbBadge(sid) {
   const a = _tbActive[sid];
   if (!a) return '';
   const tip = `庫藏股${a.status}：${a.period_start || ''}～${a.period_end || ''}，預定 ${a.plan_lots ?? '—'} 張，價格區間 ${a.price_low ?? '—'}～${a.price_high ?? '—'}`;
-  return `<span title="${_tbEsc(tip)}" style="margin-left:4px;font-size:.72rem;background:#f59e0b22;color:#f59e0b;border:1px solid #f59e0b55;border-radius:3px;padding:0 4px;white-space:nowrap">🏦庫藏</span>`;
+  return `<span title="${_tbEsc(tip)}" style="margin-left:4px;font-size:.72rem;background:#f59e0b22;color:var(--orange);border:1px solid #f59e0b55;border-radius:3px;padding:0 4px;white-space:nowrap">🏦庫藏</span>`;
 }
 
 async function tbLoadActive() {
@@ -93,7 +93,7 @@ function _tbRenderChips() {
     const n = k === '全部' ? _tbRows.length : (counts[k] || 0);
     const on = _tbStatusFilter === k;
     const c = _TB_STATUS_COLOR[k] || 'var(--accent)';
-    return `<button onclick="_tbStatusFilter='${k}';_tbRenderChips();tbRender()" style="cursor:pointer;border-radius:14px;padding:3px 12px;font-size:.8rem;border:1px solid ${on ? c : '#30363d'};background:${on ? c + '22' : 'transparent'};color:${on ? c : 'var(--muted)'}">${k} <b>${n}</b></button>`;
+    return `<button onclick="_tbStatusFilter='${k}';_tbRenderChips();tbRender()" style="cursor:pointer;border-radius:14px;padding:3px 12px;font-size:.8rem;border:1px solid ${on ? c : 'var(--line)'};background:${on ? c + '22' : 'transparent'};color:${on ? c : 'var(--muted)'}">${k} <b>${n}</b></button>`;
   }).join('');
 }
 
@@ -147,28 +147,28 @@ function tbRender() {
   _tbRenderSummary(rows);
   const th = ([k, label]) => `<th onclick="tbSortBy('${k}')" title="${_TB_HINT[k] || ''}" style="cursor:pointer;white-space:nowrap;padding:6px 8px;text-align:${['stock_id', 'name', 'purpose'].includes(k) ? 'left' : 'right'}">${label}${_tbSort.col === k ? (dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
   body.innerHTML = `<div class="tbl-wrap" style="overflow-x:auto"><table class="mc mc-gen" style="width:100%;font-size:.8rem;border-collapse:collapse">
-    <thead><tr style="background:#1c2128;color:var(--muted)"><th style="padding:6px 4px;white-space:nowrap">自選</th>${_TB_COLS.map(th).join('')}</tr></thead>
+    <thead><tr style="background:var(--inset);color:var(--muted)"><th style="padding:6px 4px;white-space:nowrap">自選</th>${_TB_COLS.map(th).join('')}</tr></thead>
     <tbody>${rows.map(_tbRow).join('')}</tbody></table></div>`;
   if (typeof _mcLabelAll === 'function') _mcLabelAll(body);   // 手機卡片的小標（B82 D）
 }
 
 function _tbRow(r) {
-  const c = _TB_STATUS_COLOR[r.status] || '#64748b';
-  const posColor = { '區間內': '#f59e0b', '低於下限': '#ef4444', '高於上限': '#64748b' }[r.range_pos] || 'var(--muted)';
+  const c = _TB_STATUS_COLOR[r.status] || 'var(--muted)';
+  const posColor = { '區間內': 'var(--orange)', '低於下限': 'var(--red)', '高於上限': 'var(--muted)' }[r.range_pos] || 'var(--muted)';
   const td = (v, extra = '') => `<td style="padding:5px 8px;text-align:right;white-space:nowrap;${extra}">${v}</td>`;
   const key = `${r.stock_id}_${r.board_date}`;
-  return `<tr data-key="${key}" style="border-top:1px solid #21262d;cursor:pointer" onclick="tbToggle('${r.stock_id}','${key}')">
+  return `<tr data-key="${key}" style="border-top:1px solid var(--line);cursor:pointer" onclick="tbToggle('${r.stock_id}','${key}')">
     <td style="padding:5px 4px;text-align:center">${wlRowBtn(r.stock_id, `tbAddWl('${_tbEsc(r.stock_id)}','${_tbEsc(r.name).replace(/'/g, '')}')`)}</td>
     <td style="padding:5px 8px;color:var(--muted)">${_tbEsc(r.stock_id)}</td>
     <td style="padding:5px 8px;white-space:nowrap">${_tbEsc(r.name)}${r.market === 'tpex' ? '<span style="color:var(--muted);font-size:.72rem"> 櫃</span>' : ''}</td>
-    ${td(`<span style="font-size:.72rem;padding:1px 7px;border-radius:10px;background:${c}22;color:${c};border:1px solid ${c}55">${r.status}</span>`)}
+    ${td(`<span style="font-size:.72rem;padding:1px 7px;border-radius:10px;background:color-mix(in srgb, ${c} 13%, transparent);color:${c};border:1px solid color-mix(in srgb, ${c} 33%, transparent)">${r.status}</span>`)}
     ${td(_tbDate(r.board_date))}
-    ${td(`${_tbDate(r.period_start)}～${_tbDate(r.period_end)}${r.days_left != null ? `<br><span style="font-size:.72rem;color:#f59e0b">剩 ${r.days_left} 天</span>` : ''}`)}
+    ${td(`${_tbDate(r.period_start)}～${_tbDate(r.period_end)}${r.days_left != null ? `<br><span style="font-size:.72rem;color:var(--orange)">剩 ${r.days_left} 天</span>` : ''}`)}
     <td style="padding:5px 8px;white-space:nowrap" title="${_tbEsc(r.purpose)}">${_tbEsc(_tbPurposeShort(r.purpose))}</td>
     ${td(_tbNum(r.plan_lots))}
     ${td(r.price_high != null ? `${_tbNum(r.price_low, 1)}～${_tbNum(r.price_high, 1)}` : '—')}
     ${td(r.price != null ? `${_tbNum(r.price, 2)}${r.range_pos ? `<br><span style="font-size:.72rem;color:${posColor}">${r.range_pos}</span>` : ''}` : '—')}
-    ${td(_tbPct(r.to_high_pct), `color:${r.to_high_pct == null ? 'var(--muted)' : r.to_high_pct >= 0 ? '#f59e0b' : 'var(--muted)'}`)}
+    ${td(_tbPct(r.to_high_pct), `color:${r.to_high_pct == null ? 'var(--muted)' : r.to_high_pct >= 0 ? 'var(--orange)' : 'var(--muted)'}`)}
     ${td(_tbPct(r.chg_since_board), `color:${_tbColor(r.chg_since_board)};font-weight:600`)}
     ${td(_tbNum(r.bought_lots))}
     ${td(r.exec_ratio != null ? `${Number(r.exec_ratio).toFixed(0)}%` : '—')}
@@ -184,7 +184,7 @@ function _tbRenderSummary(rows) {
   const inRange = live.filter(r => r.range_pos === '區間內' || r.range_pos === '低於下限').length;
   const done = rows.filter(r => r.status === '已結束' && r.exec_ratio != null);
   const avgExec = done.length ? done.reduce((s, r) => s + r.exec_ratio, 0) / done.length : null;
-  const box = (label, val, hint = '') => `<div title="${hint}" style="background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:8px 10px;text-align:center">
+  const box = (label, val, hint = '') => `<div title="${hint}" style="background:var(--inset);border:1px solid var(--line);border-radius:6px;padding:8px 10px;text-align:center">
     <div style="font-size:.72rem;color:var(--muted)">${label}</div><div style="font-size:1.15rem;font-weight:700">${val}</div></div>`;
   el.innerHTML = box('列表筆數', rows.length) +
     box('進行中', live.length) +
@@ -202,7 +202,7 @@ async function tbToggle(sid, key) {
   if (!tr) return;
   const det = document.createElement('tr');
   det.id = 'tb-detail';
-  det.innerHTML = `<td colspan="${_TB_COLS.length + 1}" style="background:#0d1117;padding:10px 14px">載入中...</td>`;
+  det.innerHTML = `<td colspan="${_TB_COLS.length + 1}" style="background:var(--inset);padding:10px 14px">載入中...</td>`;
   tr.after(det);
   try {
     const h = await api('GET', `/api/treasury/stock/${encodeURIComponent(sid)}`);
@@ -215,7 +215,7 @@ async function tbToggle(sid, key) {
         <span style="color:var(--muted);font-size:.78rem">歷次買回 ${h.count} 次${h.avg_exec_ratio != null ? ` · 已結束平均執行率 ${h.avg_exec_ratio}%` : ''}${h.total_bought_amount ? ` · 累計買回 ${(h.total_bought_amount / 1e8).toFixed(2)} 億` : ''}</span>
         <span style="margin-left:auto;display:flex;gap:6px">
           <button class="btn sm ghost" onclick="event.stopPropagation();tbOpenChart('${_tbEsc(sid)}','${_tbEsc(name).replace(/'/g, '')}')">📈 K 線</button>
-          <button class="btn sm ghost" style="color:#22c55e" onclick="event.stopPropagation();tbAddWl('${_tbEsc(sid)}','${_tbEsc(name).replace(/'/g, '')}')">+ 觀察清單</button>
+          <button class="btn sm ghost" style="color:var(--green)" onclick="event.stopPropagation();tbAddWl('${_tbEsc(sid)}','${_tbEsc(name).replace(/'/g, '')}')">+ 觀察清單</button>
         </span>
       </div>
       <div style="font-size:.78rem;color:var(--muted);margin-bottom:8px;line-height:1.6">
@@ -228,7 +228,7 @@ async function tbToggle(sid, key) {
           <th style="padding:3px 6px">目的</th><th style="padding:3px 6px;text-align:right">預定(張)</th><th style="padding:3px 6px;text-align:right">價格區間</th>
           <th style="padding:3px 6px;text-align:right">已買回(張)</th><th style="padding:3px 6px;text-align:right">執行率</th>
           <th style="padding:3px 6px;text-align:right">均價</th><th style="padding:3px 6px;text-align:right">決議後漲跌</th><th style="padding:3px 6px">狀態</th></tr></thead>
-        <tbody>${rows.map(r => `<tr style="border-top:1px solid #21262d${`${r.stock_id}_${r.board_date}` === key ? ';background:#f59e0b11' : ''}">
+        <tbody>${rows.map(r => `<tr style="border-top:1px solid var(--line)${`${r.stock_id}_${r.board_date}` === key ? ';background:#f59e0b11' : ''}">
           <td style="padding:3px 6px">${_tbDate(r.board_date)}</td>
           <td style="padding:3px 6px">${_tbDate(r.period_start)}～${_tbDate(r.period_end)}</td>
           <td style="padding:3px 6px">${_tbEsc(_tbPurposeShort(r.purpose))}</td>

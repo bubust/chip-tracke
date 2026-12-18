@@ -14,6 +14,9 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional
+import logging
+
+log = logging.getLogger(__name__)   # B208 程式檢討：_deep_news 等幾處用到 log 卻沒定義（Google 新聞失敗時會整個出錯、不會換鉅亨）
 
 import httpx
 import uvicorn
@@ -633,8 +636,12 @@ _warmup_status: dict = {"phase": "init", "days": 0}
 # App 初始化
 # ════════════════════════════════════════════════════════════════════════════
 
+_scan_sched = None   # B208 程式檢討：原本只在 lifespan 裡面，/api/scheduler/status 永遠讀不到
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global _scan_sched
     try:
         import jobs as _jobs_boot
         _boot = _jobs_boot.on_boot()       # PLAN-B77 D3：開機紀錄、清 chip_data/tmp、找出上次跑到一半的工作
@@ -1106,7 +1113,6 @@ async def lifespan(app: FastAPI):
     except Exception as _mme:
         import logging; logging.getLogger(__name__).warning(f"[margin_maint_init] {_mme}")
     # ── 全市場掃描排程：每個交易日 18:00 自動執行（備援：GitHub Actions）──
-    _scan_sched = None
     try:
         from apscheduler.schedulers.background import BackgroundScheduler as _ScanSched
         import pytz as _spytz
@@ -1347,6 +1353,13 @@ def theme_css():
     """內嵌頁面（總經、產業輪動、市場關聯、權證）共用主題，跟主網站同一種風格（B57）"""
     from fastapi.responses import FileResponse
     return FileResponse(str(BASE_DIR / "theme.css"), media_type="text/css")
+
+
+@app.get("/theme.js", include_in_schema=False)
+def theme_js():
+    """B208 主題切換（白底／黑底）＋ K 線圖、canvas 吃 CSS 變數；每一頁 <head> 最前面載入"""
+    from fastapi.responses import FileResponse
+    return FileResponse(str(BASE_DIR / "theme.js"), media_type="application/javascript")
 
 
 @app.get("/regime/", include_in_schema=False)

@@ -1,74 +1,75 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
+<script src="/theme.js?v=20261218b208"></script>
 <script src="/auth-shim.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>大盤解析・總經面板</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #0d1117; color: #e6edf3; font-family: 'Segoe UI', sans-serif; padding: 16px; }
-  h2 { font-size: 1.1rem; color: #8b949e; margin-bottom: 12px; }
-  .header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; border-bottom: 1px solid #21262d; padding-bottom: 12px; }
-  .header h1 { font-size: 1.2rem; color: #e6edf3; }
-  .header .date { font-size: .8rem; color: #8b949e; }
-  .btn { padding: 6px 16px; background: #21262d; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; cursor: pointer; font-size: .85rem; }
-  .btn:hover { border-color: #58a6ff; color: #58a6ff; }
+  body { background: var(--inset); color: var(--text); font-family: 'Segoe UI', sans-serif; padding: 16px; }
+  h2 { font-size: 1.1rem; color: var(--muted); margin-bottom: 12px; }
+  .header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+  .header h1 { font-size: 1.2rem; color: var(--text); }
+  .header .date { font-size: .8rem; color: var(--muted); }
+  .btn { padding: 6px 16px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; color: var(--text); cursor: pointer; font-size: .85rem; }
+  .btn:hover { border-color: var(--blue); color: var(--blue); }
   .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
-  .score-card { background: #161b22; border: 1px solid #21262d; border-radius: 10px; padding: 16px; text-align: center; }
-  .score-card .label { font-size: .75rem; color: #8b949e; margin-bottom: 6px; }
+  .score-card { background: var(--inset); border: 1px solid var(--line); border-radius: 10px; padding: 16px; text-align: center; }
+  .score-card .label { font-size: .75rem; color: var(--muted); margin-bottom: 6px; }
   .score-card .value { font-size: 2.2rem; font-weight: 700; }
-  .score-card .sub { font-size: .72rem; color: #8b949e; margin-top: 4px; }
-  .regime-box { background: #161b22; border: 1px solid #21262d; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .score-card .sub { font-size: .72rem; color: var(--muted); margin-top: 4px; }
+  .regime-box { background: var(--inset); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 16px; }
   .regime-label { font-size: 1.3rem; font-weight: 700; text-align: center; padding: 12px; }
   /* 操作建議 */
-  .suggest-box { background: #161b22; border: 1px solid #21262d; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
-  .suggest-title { font-size: .75rem; color: #8b949e; margin-bottom: 6px; }
+  .suggest-box { background: var(--inset); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+  .suggest-title { font-size: .75rem; color: var(--muted); margin-bottom: 6px; }
   .suggest-action { font-size: 1rem; font-weight: 600; margin-bottom: 6px; }
-  .suggest-desc { font-size: .82rem; color: #8b949e; line-height: 1.5; }
+  .suggest-desc { font-size: .82rem; color: var(--muted); line-height: 1.5; }
   .suggest-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .tag { padding: 2px 8px; border-radius: 10px; font-size: .72rem; border: 1px solid; }
   /* 因子 */
   .factors-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
-  .factor-row { background: #161b22; border: 1px solid #21262d; border-radius: 8px; padding: 12px; }
-  .factor-row .name { font-size: .78rem; color: #8b949e; margin-bottom: 4px; }
-  .factor-row .bar-wrap { background: #0d1117; border-radius: 4px; height: 8px; overflow: hidden; }
+  .factor-row { background: var(--inset); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .factor-row .name { font-size: .78rem; color: var(--muted); margin-bottom: 4px; }
+  .factor-row .bar-wrap { background: var(--inset); border-radius: 4px; height: 8px; overflow: hidden; }
   .factor-row .bar { height: 100%; border-radius: 4px; transition: width .4s; }
   .factor-row .num { font-size: .9rem; font-weight: 600; margin-top: 4px; }
-  .green { color: #3fb950; } .red { color: #f85149; } .yellow { color: #d29922; }
+  .green { color: var(--green); } .red { color: var(--red); } .yellow { color: var(--yellow); }
   /* 過熱/恐慌指數卡片 */
   .oh-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
-  .oh-card { background: #161b22; border: 1px solid #21262d; border-radius: 10px; padding: 14px 16px; }
-  .oh-card .label { font-size: .75rem; color: #8b949e; margin-bottom: 4px; }
+  .oh-card { background: var(--inset); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .oh-card .label { font-size: .75rem; color: var(--muted); margin-bottom: 4px; }
   .oh-card .value { font-size: 1.6rem; font-weight: 700; margin-bottom: 6px; }
-  .oh-card .bar-wrap { background: #0d1117; border-radius: 4px; height: 8px; overflow: hidden; margin-bottom: 4px; }
+  .oh-card .bar-wrap { background: var(--inset); border-radius: 4px; height: 8px; overflow: hidden; margin-bottom: 4px; }
   .oh-card .bar { height: 100%; border-radius: 4px; transition: width .5s; }
-  .oh-card .threshold { font-size: .7rem; color: #484f58; }
+  .oh-card .threshold { font-size: .7rem; color: var(--faint); }
   /* 數據列表 */
-  .series-list { background: #161b22; border: 1px solid #21262d; border-radius: 10px; padding: 12px 16px; margin-bottom: 20px; overflow-x: auto; }
+  .series-list { background: var(--inset); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; margin-bottom: 20px; overflow-x: auto; }
   .series-list tr:last-child td { border-bottom: none !important; }
-  .series-list tr:hover td { background: #1c2128; }
+  .series-list tr:hover td { background: var(--inset); }
   /* 歷史圖表 */
-  .chart-box { background: #161b22; border: 1px solid #21262d; border-radius: 10px; padding: 16px; margin-bottom: 20px; }
+  .chart-box { background: var(--inset); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 20px; }
   .chart-legend { display: flex; gap: 16px; margin-bottom: 10px; font-size: .75rem; }
   .chart-legend span { display: flex; align-items: center; gap: 4px; }
   .chart-legend i { display: inline-block; width: 20px; height: 3px; border-radius: 2px; }
   canvas { width: 100%; height: 180px; display: block; }
   /* Regime 歷史記錄 */
-  .history-table { background: #161b22; border: 1px solid #21262d; border-radius: 10px; padding: 16px; margin-bottom: 20px; overflow-x: auto; }
+  .history-table { background: var(--inset); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 20px; overflow-x: auto; }
   .history-table table { width: 100%; border-collapse: collapse; font-size: .8rem; }
-  .history-table th { color: #8b949e; padding: 4px 8px; text-align: left; border-bottom: 1px solid #21262d; font-weight: 400; }
-  .history-table td { padding: 5px 8px; border-bottom: 1px solid #161b22; }
+  .history-table th { color: var(--muted); padding: 4px 8px; text-align: left; border-bottom: 1px solid var(--line); font-weight: 400; }
+  .history-table td { padding: 5px 8px; border-bottom: 1px solid var(--inset); }
   /* 其他 */
-  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid #30363d; border-top-color: #58a6ff; border-radius: 50%; animation: spin .8s linear infinite; }
+  .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--blue); border-radius: 50%; animation: spin .8s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
-  #status-bar { font-size: .75rem; color: #8b949e; text-align: right; margin-bottom: 8px; }
-  #status-bar.warn { color: #d29922; font-size: .82rem; text-align: left; padding: 6px 10px; background: rgba(210,153,34,.1); border: 1px solid rgba(210,153,34,.3); border-radius: 6px; }
+  #status-bar { font-size: .75rem; color: var(--muted); text-align: right; margin-bottom: 8px; }
+  #status-bar.warn { color: var(--yellow); font-size: .82rem; text-align: left; padding: 6px 10px; background: rgba(210,153,34,.1); border: 1px solid rgba(210,153,34,.3); border-radius: 6px; }
   /* 說明文字 */
-  .score-card .label { font-size: .75rem; color: #8b949e; margin-bottom: 6px; }
-  .score-card .desc { font-size: .82rem; color: #8b949e; line-height: 1.6; margin-top: 8px; text-align: left; }
-  .factor-row .desc { font-size: .8rem; color: #8b949e; line-height: 1.6; margin-top: 6px; }
-  .oh-card .desc { font-size: .8rem; color: #8b949e; line-height: 1.6; margin-top: 6px; }
+  .score-card .label { font-size: .75rem; color: var(--muted); margin-bottom: 6px; }
+  .score-card .desc { font-size: .82rem; color: var(--muted); line-height: 1.6; margin-top: 8px; text-align: left; }
+  .factor-row .desc { font-size: .8rem; color: var(--muted); line-height: 1.6; margin-top: 6px; }
+  .oh-card .desc { font-size: .8rem; color: var(--muted); line-height: 1.6; margin-top: 6px; }
   /* ── 手機版 (≤480px) ── */
   @media (max-width: 480px) {
     body { padding: 10px 8px; }
@@ -83,7 +84,7 @@
     .series-list { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   }
 </style>
-<link rel="stylesheet" href="/theme.css?v=20261210b172">
+<link rel="stylesheet" href="/theme.css?v=20261218b208">
 <style>
   /* 🌊 大盤解析（PLAN-B80：結論卡＋頁內分頁；每樣資訊只放一個地方） */
   body { max-width: 1920px; margin: 0 auto; }
@@ -95,13 +96,13 @@
   /* B111 台指期日盤、夜盤的漲跌分開 */
   .wv-sk { display: inline-block; font-size: .55em; font-weight: 700; padding: 1px 7px; border-radius: 999px; vertical-align: middle;
            border: 1px solid var(--border2); color: var(--muted); }
-  .wv-sk.night { color: #a5b4fc; border-color: rgba(129,140,248,.5); }
-  .wv-sk.day { color: #fcd34d; border-color: rgba(251,191,36,.5); }
+  .wv-sk.night { color: var(--blue); border-color: rgba(129,140,248,.5); }
+  .wv-sk.day { color: var(--yellow); border-color: rgba(251,191,36,.5); }
   .wv-other { display: block; font-size: .62em; font-weight: 400; white-space: nowrap; margin-top: 1px; }
   .wv-other .wv-sk { font-size: .82em; }
   .wv-seg { display: inline-flex; border: 1px solid var(--border2); border-radius: 10px; overflow: hidden; }
   .wv-seg button { background: transparent; border: 0; color: var(--muted); padding: 8px 16px; font-size: .95rem; cursor: pointer; }
-  .wv-seg button.on { background: var(--accent-soft); color: #c7d7ff; font-weight: 700; }
+  .wv-seg button.on { background: var(--accent-soft); color: var(--blue); font-weight: 700; }
   .wv-sym button { font-weight: 700; }
   /* 週期列＝多週期一覽 */
   .wv-tfbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
@@ -121,29 +122,29 @@
   .wv-sticky.stuck .wv-tfbar { margin-bottom: 6px; }
   .wv-sticky.stuck .wv-mode button { padding: 4px 10px; }
   .wv-sticky.stuck .wv-mode button small, .wv-sticky.stuck .wv-ladtext { display: none; }
-  .wv-card { background: linear-gradient(180deg, rgba(255,255,255,.015), transparent 40%), var(--card); border: 1px solid var(--border);
+  .wv-card { background: linear-gradient(180deg, var(--hover), transparent 40%), var(--card); border: 1px solid var(--border);
              border-radius: 14px; box-shadow: var(--shadow); padding: 16px 20px; min-width: 0; margin-bottom: 14px; }
   .wv-h3 { font-size: 1.1rem; font-weight: 800; margin-bottom: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
   .wv-what { font-size: .88rem; color: var(--muted); background: rgba(148,163,184,.07); border-radius: 9px; padding: 8px 12px; margin: 8px 0; line-height: 1.65; }
   .wv-what b { color: var(--text); }
   .wv-dim { color: var(--muted); font-weight: 400; font-size: .88em; }
-  .wv-note { font-size: .88rem; color: #fdba74; background: rgba(251,146,60,.08); border: 1px solid rgba(251,146,60,.25); border-radius: 9px; padding: 6px 10px; margin-top: 8px; }
-  .wv-badge { font-size: .8rem; padding: 2px 8px; border-radius: 6px; margin-left: 6px; background: rgba(251,146,60,.14); color: #fdba74; border: 1px solid rgba(251,146,60,.35); }
-  .wv-ok { color: #fca5a5; } .wv-ref { color: var(--muted); }
+  .wv-note { font-size: .88rem; color: var(--orange); background: rgba(251,146,60,.08); border: 1px solid rgba(251,146,60,.25); border-radius: 9px; padding: 6px 10px; margin-top: 8px; }
+  .wv-badge { font-size: .8rem; padding: 2px 8px; border-radius: 6px; margin-left: 6px; background: rgba(251,146,60,.14); color: var(--orange); border: 1px solid rgba(251,146,60,.35); }
+  .wv-ok { color: var(--red); } .wv-ref { color: var(--muted); }
   #wv-msg { display: none; padding: 14px; color: var(--muted); }
   /* ① 結論卡 */
   .wv-sum { border-color: rgba(91,140,255,.35); }
   .wv-ask { border-color: rgba(34,197,94,.35); padding: 10px 12px; }
-  .wv-ask-h { font-weight: 700; margin-bottom: 6px; } .wv-ask-h small { font-weight: 400; color: var(--muted, #8b949e); font-size: .75rem; }
+  .wv-ask-h { font-weight: 700; margin-bottom: 6px; } .wv-ask-h small { font-weight: 400; color: var(--muted, var(--muted)); font-size: .75rem; }
   .wv-ask-row { display: flex; gap: 6px; }
-  .wv-ask-row input { flex: 1; min-width: 0; font-size: 16px; padding: 7px 10px; border-radius: 8px; border: 1px solid #30363d; background: #0d1117; color: inherit; }
-  .wv-ask-row button, .wv-ask-chips button { border-radius: 8px; border: 1px solid #30363d; background: #21262d; color: inherit; padding: 6px 12px; cursor: pointer; }
+  .wv-ask-row input { flex: 1; min-width: 0; font-size: 16px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--inset); color: inherit; }
+  .wv-ask-row button, .wv-ask-chips button { border-radius: 8px; border: 1px solid var(--line); background: var(--line); color: inherit; padding: 6px 12px; cursor: pointer; }
   .wv-ask-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .wv-ask-chips button { font-size: .78rem; padding: 4px 10px; }
-  .wv-ask-a { margin-top: 10px; border-top: 1px solid #30363d; padding-top: 8px; font-size: .9rem; line-height: 1.6; }
-  .wv-ask-a .q { color: #7ee787; font-weight: 700; } .wv-ask-a .a { white-space: pre-wrap; margin-top: 4px; }
-  .wv-ask-a .m { color: var(--muted, #8b949e); font-size: .75rem; margin-top: 4px; }
-  .wv-ask-del { float: right; background: none; border: 0; color: var(--muted, #8b949e); cursor: pointer; font-size: .85rem; }
-  .wv-ask-old { margin-top: 10px; font-size: .85rem; } .wv-ask-old summary { cursor: pointer; color: var(--muted, #8b949e); } .wv-ask-a .w { color: #f59e0b; font-size: .8rem; margin-top: 4px; }
+  .wv-ask-a { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; font-size: .9rem; line-height: 1.6; }
+  .wv-ask-a .q { color: var(--green); font-weight: 700; } .wv-ask-a .a { white-space: pre-wrap; margin-top: 4px; }
+  .wv-ask-a .m { color: var(--muted, var(--muted)); font-size: .75rem; margin-top: 4px; }
+  .wv-ask-del { float: right; background: none; border: 0; color: var(--muted, var(--muted)); cursor: pointer; font-size: .85rem; }
+  .wv-ask-old { margin-top: 10px; font-size: .85rem; } .wv-ask-old summary { cursor: pointer; color: var(--muted, var(--muted)); } .wv-ask-a .w { color: var(--orange); font-size: .8rem; margin-top: 4px; }
   .wv-head { font-size: 1.35rem; font-weight: 800; line-height: 1.45; }
   .wv-head .path { font-size: 1.6rem; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
   .wv-sub { font-size: .92rem; color: var(--muted); margin-top: 4px; line-height: 1.6; }
@@ -158,8 +159,8 @@
   .wv-pos { font-size: 1.04rem; line-height: 1.75; margin-top: 6px; }
   .wv-pos .lab { color: var(--muted); font-weight: 700; }
   /* B122 母圖（她的圖卡樣子） */
-  .mm { --mm-up: #5eead4; --mm-dn: #f87171; --mm-legup: #5eead4; --mm-legdn: #f87171; --mm-pt: #f59e0b; --mm-now: #fb923c;
-        background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,0)); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px 10px; }
+  .mm { --mm-up: var(--cyan); --mm-dn: var(--red); --mm-legup: var(--cyan); --mm-legdn: var(--red); --mm-pt: var(--orange); --mm-now: var(--orange);
+        background: linear-gradient(180deg, var(--hover), var(--hover)); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px 10px; }
   .mm-tag { display: inline-block; font-size: .72rem; letter-spacing: .08em; color: var(--muted); border: 1px solid var(--border2, var(--border)); border-radius: 999px; padding: 2px 10px; }
   .mm-tag span { letter-spacing: 0; margin-left: 6px; }
   .mm-title { font-size: 1.35rem; font-weight: 800; margin-top: 6px; line-height: 1.3; }
@@ -172,26 +173,26 @@
   .mm-v { padding: 4px 10px 6px; border-left: 1px solid var(--border); }
   .mm-v:first-child { border-left: 0; }
   .mm-v.now { background: rgba(251,146,60,.07); border-radius: 10px; }
-  .mm-vt { font-weight: 800; color: #f59e0b; font-size: .98rem; }
-  .mm-v:nth-child(2) .mm-vt { color: #5eead4; } .mm-v:nth-child(3) .mm-vt { color: #f87171; }
-  .mm-nowtag { font-size: .7rem; background: #fb923c; color: #111; border-radius: 999px; padding: 1px 7px; vertical-align: middle; }
+  .mm-vt { font-weight: 800; color: var(--orange); font-size: .98rem; }
+  .mm-v:nth-child(2) .mm-vt { color: var(--cyan); } .mm-v:nth-child(3) .mm-vt { color: var(--red); }
+  .mm-nowtag { font-size: .7rem; background: var(--orange); color: #111; border-radius: 999px; padding: 1px 7px; vertical-align: middle; }
   .mm-vtag { font-weight: 700; font-size: .9rem; margin-top: 2px; }
   .mm-vn { color: var(--muted); font-size: .84rem; line-height: 1.45; }
   .mm-foot { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); margin-top: 10px; padding: 8px 0; text-align: center; }
-  .mm-common { color: #f59e0b; font-weight: 800; }
+  .mm-common { color: var(--orange); font-weight: 800; }
   /* B137 精簡價位表 */
   .hv-who { font-size: .98rem; line-height: 1.55; margin: 2px 0 6px; }
   .hv-who.eng { font-size: .9rem; color: var(--muted); }
-  .hv-new { display: inline-block; font-size: .72rem; font-weight: 700; border: 1px solid #a78bfa; color: #a78bfa; border-radius: 6px; padding: 0 5px; margin-right: 6px; vertical-align: 2px; }
+  .hv-new { display: inline-block; font-size: .72rem; font-weight: 700; border: 1px solid var(--purple); color: var(--purple); border-radius: 6px; padding: 0 5px; margin-right: 6px; vertical-align: 2px; }
   .cmp-tbl td.p .tg { display: inline-block; margin-left: 6px; font-size: .72rem; font-weight: 700; border-radius: 5px; padding: 0 5px; vertical-align: 1px; }
   .cmp-tbl .tg.up { background: rgba(240,72,72,.18); color: var(--up); } .cmp-tbl .tg.dn { background: rgba(34,197,94,.18); color: var(--down); }
-  .cmp-tbl .tg.st { background: rgba(245,158,11,.18); color: #f59e0b; }
+  .cmp-tbl .tg.st { background: rgba(245,158,11,.18); color: var(--orange); }
   .cmp-tbl td.d { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; }
   .cmp-tbl td.d small { display: block; font-size: .75rem; opacity: .8; }
   .cmp-tbl td.o small { display: block; font-size: .75rem; color: var(--muted); }
   .cmp-tbl.slim td.p { width: 38%; } .cmp-tbl.slim .dd { font-size: .78rem; font-weight: 400; color: var(--muted); margin-top: 2px; }
   .cmp-tbl.slim td.on .o, .cmp-tbl.slim td.on .n { line-height: 1.45; } .cmp-tbl.slim td.on .n { margin-top: 2px; }
-  .cmp-tbl.slim td.on .o { color: #f59e0b; } .cmp-tbl.slim td.on .n { color: #a78bfa; }
+  .cmp-tbl.slim td.on .o { color: var(--orange); } .cmp-tbl.slim td.on .n { color: var(--purple); }
   .cmp-tbl.slim td.on i { font-style: normal; font-size: .7rem; border: 1px solid currentColor; border-radius: 4px; padding: 0 3px; margin-right: 5px; opacity: .85; }
   .cmp-tbl.slim td.on small { display: block; font-size: .74rem; color: var(--muted); margin-left: 1.9em; }
   .cmp-foot { font-size: .76rem; color: var(--muted); margin: 4px 0 8px; }
@@ -205,7 +206,7 @@
   .ck-lwc.live { height: 400px; position: relative; }
   .ck-ohlc { position: absolute; left: 6px; top: 4px; z-index: 3; pointer-events: none; font-size: .8rem; font-variant-numeric: tabular-nums;
              background: rgba(15,23,42,.72); border-radius: 6px; padding: 2px 8px; display: flex; flex-wrap: wrap; gap: 2px 8px; max-width: calc(100% - 90px); }
-  .ck-ohlc .k { color: var(--muted, #94a3b8); margin-right: 2px; }
+  .ck-ohlc .k { color: var(--muted, var(--muted)); margin-right: 2px; }
   @media (max-width: 720px) { .ck-lwc.live { height: 340px; } }
   .ck-off { font-size: .8rem; color: var(--muted); margin: 4px 6px 0; }
   .ck-off:empty { display: none; }
@@ -225,37 +226,37 @@
   .cmp-tbl tr.hi td { background: rgba(91,140,255,.16) !important; }
   /* B134 引擎劇本 */
   .hv-sub-h { font-weight: 700; font-size: .9rem; margin: 2px 0 6px; }
-  .hv-sub-h.eng { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border); color: #a78bfa; }
+  .hv-sub-h.eng { margin-top: 14px; padding-top: 10px; border-top: 1px dashed var(--border); color: var(--purple); }
   .hv-sub-h.eng .wv-dim { font-weight: 400; font-size: .78rem; }
-  .hv-sc.eng .hv-sct { color: #a78bfa; }
-  .hv-sc.eng.now { border-color: #a78bfa; background: rgba(167,139,250,.10); }
+  .hv-sc.eng .hv-sct { color: var(--purple); }
+  .hv-sc.eng.now { border-color: var(--purple); background: rgba(167,139,250,.10); }
   .hv-scl { font-size: .88rem; line-height: 1.5; } .hv-scl span { display: inline-block; min-width: 2.6em; color: var(--muted); }
-  .mm-common.eng { color: #a78bfa; }
+  .mm-common.eng { color: var(--purple); }
   /* B132 新舊對照 */
   .hv-old { display: inline-block; font-size: .72rem; font-weight: 700; border: 1px solid var(--border); border-radius: 6px; padding: 0 5px; margin-right: 6px; color: var(--muted); vertical-align: 2px; }
-  .hv-eng { margin: 4px 0 8px; padding: 8px 10px; border-left: 3px solid #a78bfa; background: rgba(167,139,250,.08); border-radius: 6px; line-height: 1.55; font-size: .95rem; }
+  .hv-eng { margin: 4px 0 8px; padding: 8px 10px; border-left: 3px solid var(--purple); background: rgba(167,139,250,.08); border-radius: 6px; line-height: 1.55; font-size: .95rem; }
   .hv-cmp { margin: 0 0 10px; }
   .hv-cmp summary { cursor: pointer; font-weight: 700; font-size: .92rem; margin-bottom: 6px; }
   .cmp-tbl { width: 100%; border-collapse: collapse; font-size: .88rem; }
   .cmp-tbl th { text-align: left; color: var(--muted); font-weight: 600; padding: 3px 4px; border-bottom: 1px solid var(--border); }
   .cmp-tbl td { padding: 3px 4px; border-bottom: 1px dashed var(--border); vertical-align: top; }
   .cmp-tbl td.p { font-weight: 800; white-space: nowrap; }
-  .cmp-tbl td.o { color: #f59e0b; } .cmp-tbl td.n { color: #a78bfa; }
+  .cmp-tbl td.o { color: var(--orange); } .cmp-tbl td.n { color: var(--purple); }
   .cmp-tbl tr.both td.p { background: rgba(34,197,94,.12); }
-  .cmp-tbl tr.cmp-now td { text-align: center; font-weight: 800; color: var(--mm-now, #f97316); border-bottom: 1px solid var(--border); }
-  .mm-leg span.e { color: #a78bfa; }
+  .cmp-tbl tr.cmp-now td { text-align: center; font-weight: 800; color: var(--mm-now, var(--orange)); border-bottom: 1px solid var(--border); }
+  .mm-leg span.e { color: var(--purple); }
   /* B127 三段版面 */
   .hv { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; margin: 0 0 12px; background: var(--card, transparent); }
   .hv-h { font-weight: 800; font-size: 1.02rem; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
-  .hv-h b { color: #f59e0b; }
+  .hv-h b { color: var(--orange); }
   .hv-tf { margin-left: auto; font-size: .78rem; font-weight: 600; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px; }
   .hv-where { font-size: 1.05rem; font-weight: 700; line-height: 1.55; margin-bottom: 8px; }
   .hv-flip { margin-top: 6px; }
   .hv-scs { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); gap: 8px; }
   .hv-scs.n2 { --n: 2; } .hv-scs.n3 { --n: 3; } .hv-scs.n4 { --n: 2; }
   .hv-sc { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; opacity: .78; }
-  .hv-sc.now { opacity: 1; border-color: #f59e0b; background: rgba(245,158,11,.08); }
-  .hv-sct { font-weight: 800; color: #f59e0b; margin-bottom: 2px; }
+  .hv-sc.now { opacity: 1; border-color: var(--orange); background: rgba(245,158,11,.08); }
+  .hv-sct { font-weight: 800; color: var(--orange); margin-bottom: 2px; }
   .hv-sctag { font-weight: 700; margin-bottom: 4px; }
   .hv-scn { font-size: .9rem; color: var(--muted); line-height: 1.5; }
   .hv-scn::before { content: '・'; }
@@ -272,7 +273,7 @@
   .mm-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem; margin: 0 0 4px; }
   .mm-leg span::before { content: ''; display: inline-block; width: 18px; border-top: 2px dashed currentColor; vertical-align: middle; margin-right: 5px; }
   .mm-leg span.dot::before { border-top-style: dotted; }
-  .mm-leg .u { color: #5eead4; } .mm-leg .d { color: #f87171; }
+  .mm-leg .u { color: var(--cyan); } .mm-leg .d { color: var(--red); }
   @media (max-width: 720px) { .mm-vs.n3, .mm-vs.n2 { grid-template-columns: 1fr; } .mm-v { border-left: 0; border-top: 1px solid var(--border); padding-top: 8px; }
     .mm-v:first-child { border-top: 0; } .mm-title { font-size: 1.12rem; }
     .mm-vb { display: grid; grid-template-columns: 44% 1fr; gap: 8px; align-items: center; }
@@ -291,7 +292,7 @@
   .wv-pt.short { background: rgba(34,197,94,.16); color: var(--down); }
   .wv-sig { margin-top: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); font-size: .95rem; line-height: 1.6; }
   .wv-sig.on { border-color: var(--warn); background: rgba(245,158,11,.08); }
-  .wv-livedot { color: #3fb950; }
+  .wv-livedot { color: var(--green); }
   .wv-upd { font-size: .78rem; color: var(--muted); margin-top: 2px; }
   #wv-ago.old { color: var(--warn); font-weight: 700; }
   .wv-sticky.stuck .wv-upd { display: none; }
@@ -299,7 +300,7 @@
   .wv-lines .k { white-space: nowrap; font-weight: 700; }
   .wv-lines a { color: inherit; cursor: pointer; text-decoration: underline dotted; }
   .wv-st { display: inline-block; padding: 0 8px; border-radius: 6px; font-weight: 700; font-size: .88rem; }
-  .wv-rg { color: #fde68a; font-weight: 800; }
+  .wv-rg { color: var(--yellow); font-weight: 800; }
   /* 分頁 */
   .wv-tabs { display: flex; gap: 6px; margin: 4px 0 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; border-bottom: 1px solid var(--border); }
   .wv-tabs button { flex: 0 0 auto; background: transparent; border: 0; border-bottom: 3px solid transparent; color: var(--muted);
@@ -314,7 +315,7 @@
   .wv-charttools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 8px; }
   .wv-charttools label { font-size: .9rem; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
   #wv-alt { padding: 6px 12px; font-size: .88rem; }
-  #wv-alt.on { background: rgba(251,146,60,.16); color: #fdba74; border-color: rgba(251,146,60,.5); }
+  #wv-alt.on { background: rgba(251,146,60,.16); color: var(--orange); border-color: rgba(251,146,60,.5); }
   #wv-chart { height: 540px; width: 100%; }
   #wv-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .84rem; margin-top: 8px; color: var(--muted); }
   /* 價位梯 */
@@ -322,7 +323,7 @@
   .wv-tbl th { text-align: left; font-weight: 600; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--border); font-size: .86rem; }
   .wv-tbl td { padding: 7px 8px; border-bottom: 1px solid rgba(35,45,66,.6); vertical-align: top; }
   .wv-tbl td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .wv-tbl .wv-now td { background: rgba(91,140,255,.10); color: #c7d7ff; font-weight: 800; text-align: center; }
+  .wv-tbl .wv-now td { background: rgba(91,140,255,.10); color: var(--blue); font-weight: 800; text-align: center; }
   .wv-tbl tr.wv-chg td { background: rgba(251,146,60,.08); }
   .wv-lm .p { font-weight: 800; font-size: 1.05rem; }
   .wv-lm .nm { font-weight: 700; }
@@ -348,24 +349,24 @@
   .wv-tree-box.alt { border-color: rgba(251,146,60,.4); }
   /* B86 她 11/1：三種日線定位、源頭兩種切組 */
   .wv-big { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--border); }
-  .wv-big.fav { border-left-color: #f97316; background: rgba(249,115,22,.06); }
+  .wv-big.fav { border-left-color: var(--orange); background: rgba(249,115,22,.06); }
   .wv-lv { display: inline-block; margin: 3px 8px 0 0; font-size: .86rem; }
-  .wv-lv.hit { color: #22c55e; }
+  .wv-lv.hit { color: var(--green); }
   .wv-src { margin-top: 10px; padding: 8px 10px; border: 1px solid rgba(56,189,248,.35); border-radius: 10px; background: rgba(56,189,248,.05); }
   .wv-src > .t { font-weight: 700; margin-bottom: 4px; }
   .wv-srcv { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--border); }
-  .wv-srcv.threat b:first-child { color: #f87171; }
+  .wv-srcv.threat b:first-child { color: var(--red); }
   .wv-chip { display: inline-block; margin: 3px 6px 0 0; padding: 0 6px; border-radius: 8px; background: rgba(148,163,184,.12); font-size: .82rem; }
   /* B83 關鍵分水嶺（她 10/28：C-3-2 極限區 vs 下降趨勢線轉浪口） */
   .wv-ws { margin-top: 10px; border: 1px solid rgba(244,114,182,.55); background: rgba(244,114,182,.08); border-radius: 12px; padding: 10px 14px; font-size: .95rem; line-height: 1.6; }
   .wv-ws.ok { border-color: rgba(52,211,153,.6); background: rgba(52,211,153,.08); }
   .wv-ws .t { font-weight: 800; color: #f472b6; margin-bottom: 2px; }
-  .wv-ws.ok .t { color: var(--up, #34d399); }
+  .wv-ws.ok .t { color: var(--up, var(--green)); }
   .wv-ws ul { margin: 6px 0 0; padding-left: 18px; }
   .wv-ws.life { border-color: rgba(251,146,60,.6); background: rgba(251,146,60,.08); }
-  .wv-ws.life .t { color: #fb923c; }
+  .wv-ws.life .t { color: var(--orange); }
   .wv-ws.life.broke { border-color: rgba(34,197,94,.6); background: rgba(34,197,94,.08); }
-  .wv-ws.life.broke .t { color: #4ade80; }
+  .wv-ws.life.broke .t { color: var(--green); }
   .wv-ws + .wv-ws { margin-top: 8px; }
   .wv-tree-box .hd { font-weight: 800; font-size: 1.05rem; }
   .wv-tree-box .hd .path { font-size: 1.4rem; font-variant-numeric: tabular-nums; margin: 0 6px; }
@@ -374,10 +375,10 @@
   ul.wv-tree li { position: relative; padding: 2px 0 2px .9em; border-left: 1px solid rgba(148,163,184,.35); }
   ul.wv-tree li:last-child { border-left-color: transparent; }
   ul.wv-tree li::before { content: ''; position: absolute; left: -1px; top: 0; width: .8em; height: .95em; border-left: 1px solid rgba(148,163,184,.35); border-bottom: 1px solid rgba(148,163,184,.35); }
-  ul.wv-tree .lb { display: inline-block; min-width: 2.6em; font-weight: 800; color: #c7d7ff; }
+  ul.wv-tree .lb { display: inline-block; min-width: 2.6em; font-weight: 800; color: var(--blue); }
   ul.wv-tree .kd { color: var(--muted); font-size: .84rem; }
   ul.wv-tree li.now > .row { background: rgba(251,191,36,.10); border-radius: 6px; }
-  ul.wv-tree li.now > .row .lb { color: #fbbf24; }
+  ul.wv-tree li.now > .row .lb { color: var(--yellow); }
   .wv-dec { list-style: none; padding: 0; margin: 6px 0 0; }
   .wv-dec li { padding: 7px 10px; border-radius: 10px; margin-bottom: 6px; border: 1px solid var(--border); font-size: .95rem; line-height: 1.55; }
   .wv-dec li.up { background: rgba(240,72,72,.06); border-color: rgba(240,72,72,.28); }
@@ -388,7 +389,7 @@
   .wv-road.up { border-color: rgba(240,72,72,.3); } .wv-road.down { border-color: rgba(34,197,94,.3); } .wv-road.cur { box-shadow: 0 0 0 2px rgba(91,140,255,.35) inset; }
   .wv-road .t { font-weight: 800; margin-bottom: 4px; }
   .wv-ev { display: inline-block; font-size: .82rem; padding: 2px 8px; border-radius: 6px; margin: 2px 4px 2px 0; background: rgba(148,163,184,.12); color: var(--muted); }
-  .wv-ev.on { background: rgba(34,197,94,.14); color: #86efac; }
+  .wv-ev.on { background: rgba(34,197,94,.14); color: var(--green); }
   .wv-plan { margin: 8px 0 0 0; padding-left: 1.2em; font-size: .93rem; line-height: 1.65; }
   /* 收起來的區塊 */
   .wv-more { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start; }
@@ -422,13 +423,13 @@
   .oh-pill .v { font-size: 1.12rem; font-weight: 800; font-variant-numeric: tabular-nums; }
   .oh-pill .st { font-size: .82rem; }
   .oh-pill .d { font-size: .76rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .oh-pill .bar-wrap { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 3px; background: #0d1117; border-radius: 2px; }
+  .oh-pill .bar-wrap { position: absolute; left: 10px; right: 10px; bottom: 3px; height: 3px; background: var(--inset); border-radius: 2px; }
   .oh-pill .bar { height: 100%; border-radius: 2px; transition: width .5s; }
-  .oh-pill .bar-wrap i { position: absolute; top: -2px; width: 2px; height: 7px; background: #fb923c; border-radius: 1px; }
-  .oh-pill.alert { border-color: #fb923c; background: rgba(251,146,60,.10); }
-  .oh-pill.alert .st { color: #fb923c; font-weight: 700; }
+  .oh-pill .bar-wrap i { position: absolute; top: -2px; width: 2px; height: 7px; background: var(--orange); border-radius: 1px; }
+  .oh-pill.alert { border-color: var(--orange); background: rgba(251,146,60,.10); }
+  .oh-pill.alert .st { color: var(--orange); font-weight: 700; }
   .oh-pill.near { border-color: #fbbf24aa; }
-  .oh-pill.near .st { color: #fbbf24; }
+  .oh-pill.near .st { color: var(--yellow); }
   .oh-date { font-size: .76rem; color: var(--muted); white-space: nowrap; }
   .wv-sticky.stuck .oh-pill { padding: 3px 10px 7px; }
   .wv-sticky.stuck .oh-pill .v { font-size: 1rem; }
@@ -469,11 +470,11 @@
     .wv-tabs button { padding: 8px 11px; font-size: .95rem; }
   }
   /* B81 🎯 試單地圖 */
-  .wv-warn { color: #fdba74; }
+  .wv-warn { color: var(--orange); }
   .wv-near { font-size: .95rem; margin-bottom: 8px; line-height: 1.6; }
   .wv-setups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .wv-setup { background: var(--card2); border: 1px solid var(--border); border-radius: 11px; padding: 9px 12px; font-size: .92rem; line-height: 1.6; }
-  .wv-setup.main { border-color: #5b8cff; }
+  .wv-setup.main { border-color: var(--blue); }
   .wv-setup .t { margin-bottom: 3px; }
   .wv-tag.ok { background: rgba(240,72,72,.12); } .wv-tag.ng { background: rgba(148,163,184,.18); } .wv-tag.main { background: rgba(91,140,255,.2); }
   .wv-in { font-size: .9rem; margin-top: 10px; line-height: 1.6; }
@@ -485,11 +486,11 @@
   .wv-lad td.p { white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
   .wv-lad td.d { white-space: nowrap; color: var(--muted); font-size: .82rem; text-align: right; }
   .wv-lad tr.key td { background: rgba(250,204,21,.07); }
-  .wv-lad tr.key td.p { color: #facc15; }
+  .wv-lad tr.key td.p { color: var(--yellow); }
   .wv-ver, .wv-chk, .wv-rules { margin: 0; padding-left: 18px; font-size: .93rem; line-height: 1.65; }
   .wv-chk { list-style: none; padding-left: 0; }
   .wv-chk li { padding: 3px 0; border-bottom: 1px dashed rgba(148,163,184,.18); }
-  .wv-chk li.ok { color: #86efac; } .wv-chk li.ok .wv-dim { color: #86efac99; }
+  .wv-chk li.ok { color: var(--green); } .wv-chk li.ok .wv-dim { color: #86efac99; }
   .wv-ver li.out, .wv-src .out { opacity: .5; text-decoration: line-through; }
   .wv-det > summary { font-weight: 700; margin-top: 12px; }
   .wv-det .wv-src, .wv-det .wv-pos { font-size: .9rem; }
@@ -568,7 +569,7 @@
 </head>
 <body>
 
-<link rel="stylesheet" href="/regime/static/apple.css?v=20261217b196">
+<link rel="stylesheet" href="/regime/static/apple.css?v=20261218b208">
 <!-- 🌊 大盤解析（PLAN-B80：結論卡＋頁內分頁；10-22 用戶：版面太亂、重複資訊太多）：wave.js -->
 <section class="wv" id="wv-root">
   <!-- 上方固定（10-29 用戶：上下滑動時標題、加權／台指期、價格、週期列固定在上面；捲下去縮小，wave.js 加 .stuck）-->
@@ -718,38 +719,38 @@
         <div class="sub" id="ex-status" style="font-size:.78rem;font-weight:600;margin-top:2px">—</div>
         <div class="desc" style="margin-top:6px">
           <b>0 = 正常</b>，無極端訊號（多數時候如此）<br>
-          接近 <b style="color:#3fb950">−100</b> → 跌深賣壓耗盡，可能反彈<br>
-          接近 <b style="color:#f85149">+100</b> → 買盤過熱，可能見頂<br>
-          <span style="color:#484f58;font-size:.72rem">觸發門檻：淨廣度 &lt;−50 或 &gt;+50 才會出現非零值</span>
+          接近 <b style="color:var(--green)">−100</b> → 跌深賣壓耗盡，可能反彈<br>
+          接近 <b style="color:var(--red)">+100</b> → 買盤過熱，可能見頂<br>
+          <span style="color:var(--faint);font-size:.72rem">觸發門檻：淨廣度 &lt;−50 或 &gt;+50 才會出現非零值</span>
         </div>
       </div>
     </div>
     <!-- 廣度進度條 -->
-    <div style="background:#161b22;border:1px solid #21262d;border-radius:10px;padding:14px 16px;margin-bottom:16px">
+    <div style="background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
-        <span style="font-size:.8rem;color:#8b949e">淨廣度＝（上漲−下跌家數）÷ 上市股票家數（−100～+100）</span>
-        <span id="breadth-pct" style="font-size:1rem;font-weight:700;color:#e6edf3">—</span>
+        <span style="font-size:.8rem;color:var(--muted)">淨廣度＝（上漲−下跌家數）÷ 上市股票家數（−100～+100）</span>
+        <span id="breadth-pct" style="font-size:1rem;font-weight:700;color:var(--text)">—</span>
       </div>
-      <div style="background:#0d1117;border-radius:4px;height:10px;overflow:hidden">
+      <div style="background:var(--inset);border-radius:4px;height:10px;overflow:hidden">
         <div id="breadth-bar" style="height:100%;border-radius:4px;transition:width .5s;width:0%"></div>
       </div>
-      <div style="display:flex;justify-content:space-between;font-size:.7rem;color:#484f58;margin-top:4px">
+      <div style="display:flex;justify-content:space-between;font-size:.7rem;color:var(--faint);margin-top:4px">
         <span>-100（空頭）</span><span>0（中性）</span><span>+100（多頭）</span>
       </div>
     </div>
     <h2>60 日走勢圖</h2>
     <div class="chart-box">
       <div class="chart-legend">
-        <span><i style="background:#5b8cff"></i> 方向</span>
-        <span><i style="background:#fb923c"></i> 風險</span>
-        <span><i style="background:#d29922"></i> 竭盡</span>
+        <span><i style="background:var(--blue)"></i> 方向</span>
+        <span><i style="background:var(--orange)"></i> 風險</span>
+        <span><i style="background:var(--yellow)"></i> 竭盡</span>
       </div>
       <canvas id="history-chart"></canvas>
     </div>
     <details class="history-table" style="margin-bottom:20px">
       <summary>📅 近 30 天市場狀態記錄（點開）</summary>
       <div id="history-table" style="margin-top:10px">
-        <div style="color:#8b949e;font-size:.82rem;text-align:center;padding:12px">載入中...</div>
+        <div style="color:var(--muted);font-size:.82rem;text-align:center;padding:12px">載入中...</div>
       </div>
     </details>
     <h2>七大因子</h2>
@@ -801,14 +802,14 @@ async function api(path) {
 
 // 台股慣例（全系統統一）：多／漲＝紅、空／跌＝綠、中性＝黃；風險、過熱這類警示用橘色，不用紅綠
 function colorDir(v) {
-  if (v > 30) return '#f85149';
-  if (v < -30) return '#3fb950';
-  return '#d29922';
+  if (v > 30) return 'var(--red)';
+  if (v < -30) return 'var(--green)';
+  return 'var(--yellow)';
 }
 function colorRisk(v) {
-  if (v > 70) return '#fb923c';
-  if (v > 50) return '#d29922';
-  return '#94a3b8';
+  if (v > 70) return 'var(--orange)';
+  if (v > 50) return 'var(--yellow)';
+  return 'var(--muted)';
 }
 // 大盤狀態標籤的燈號（資料庫舊紀錄是 🟢 健康多頭／🔴 空頭／🔴 多頭過熱）→ 依文字換成台股慣例
 function twLabel(s) {
@@ -825,9 +826,9 @@ const SUGGESTIONS = [
     action: '✅ 積極布局，趨勢向上',
     desc: '市場方向明確向上，風險可控。適合持有強勢股，設定合理停損，順勢加碼。',
     tags: [
-      { text: '順勢操作', color: '#f85149' },
-      { text: '持股比例 70~100%', color: '#f85149' },
-      { text: '重點：強勢板塊', color: '#58a6ff' },
+      { text: '順勢操作', color: 'var(--red)' },
+      { text: '持股比例 70~100%', color: 'var(--red)' },
+      { text: '重點：強勢板塊', color: 'var(--blue)' },
     ],
   },
   {
@@ -835,8 +836,8 @@ const SUGGESTIONS = [
     action: '⚠️ 縮手觀望，注意回檔',
     desc: '市場方向偏多但風險偏高，可能出現技術性回調。不宜追高，可適度減碼或設緊停損。',
     tags: [
-      { text: '謹慎追高', color: '#d29922' },
-      { text: '持股比例 40~60%', color: '#d29922' },
+      { text: '謹慎追高', color: 'var(--yellow)' },
+      { text: '持股比例 40~60%', color: 'var(--yellow)' },
       { text: '注意出場訊號', color: '#f0883e' },
     ],
   },
@@ -845,9 +846,9 @@ const SUGGESTIONS = [
     action: '🟡 分批承接，逢低布局',
     desc: '市場恐慌程度達到極端，出現竭盡訊號。可考慮分批低接優質標的，但需耐心等待確認訊號。',
     tags: [
-      { text: '逢低分批', color: '#d29922' },
-      { text: '持股比例 20~40%', color: '#d29922' },
-      { text: '等待確認訊號', color: '#58a6ff' },
+      { text: '逢低分批', color: 'var(--yellow)' },
+      { text: '持股比例 20~40%', color: 'var(--yellow)' },
+      { text: '等待確認訊號', color: 'var(--blue)' },
     ],
   },
   {
@@ -855,9 +856,9 @@ const SUGGESTIONS = [
     action: '🚨 降低部位，嚴控風險',
     desc: '市場處於極端風險狀態，系統性風險偏高。建議大幅降低持股比例，持現金觀望。',
     tags: [
-      { text: '大幅減碼', color: '#fb923c' },
-      { text: '持股比例 < 20%', color: '#fb923c' },
-      { text: '保留現金', color: '#8b949e' },
+      { text: '大幅減碼', color: 'var(--orange)' },
+      { text: '持股比例 < 20%', color: 'var(--orange)' },
+      { text: '保留現金', color: 'var(--muted)' },
     ],
   },
   {
@@ -865,9 +866,9 @@ const SUGGESTIONS = [
     action: '🟢 空倉觀望，避免抄底',
     desc: '市場趨勢向下，空頭力道強勁。避免逆勢操作，等待趨勢明確反轉後再布局。',
     tags: [
-      { text: '空倉為主', color: '#3fb950' },
-      { text: '持股比例 0~20%', color: '#3fb950' },
-      { text: '等待趨勢反轉', color: '#8b949e' },
+      { text: '空倉為主', color: 'var(--green)' },
+      { text: '持股比例 0~20%', color: 'var(--green)' },
+      { text: '等待趨勢反轉', color: 'var(--muted)' },
     ],
   },
   {
@@ -875,9 +876,9 @@ const SUGGESTIONS = [
     action: '🟡 選股操作，控制部位',
     desc: '市場方向不明確，處於震盪整理。以個股操作為主，控制整體部位，避免大額押注。',
     tags: [
-      { text: '選股為主', color: '#d29922' },
-      { text: '持股比例 30~50%', color: '#d29922' },
-      { text: '控制單一部位', color: '#58a6ff' },
+      { text: '選股為主', color: 'var(--yellow)' },
+      { text: '持股比例 30~50%', color: 'var(--yellow)' },
+      { text: '控制單一部位', color: 'var(--blue)' },
     ],
   },
 ];
@@ -887,7 +888,7 @@ function renderSuggestion(data) {
   document.getElementById('suggest-action').textContent = sg.action;
   document.getElementById('suggest-desc').textContent = sg.desc;
   document.getElementById('suggest-tags').innerHTML = sg.tags.map(t =>
-    `<span class="tag" style="color:${t.color};border-color:${t.color}33;background:${t.color}11">${t.text}</span>`
+    `<span class="tag" style="color:${t.color};border-color:color-mix(in srgb, ${t.color} 20%, transparent);background:color-mix(in srgb, ${t.color} 7%, transparent)">${t.text}</span>`
   ).join('');
 }
 
@@ -900,15 +901,15 @@ function _ohOne(prefix, cardId, v, prev, warn, low, txt) {
   const top = document.getElementById('oh-top');
   if (top) top.hidden = [...top.querySelectorAll('.oh-pill')].every(x => x.hidden);
   if (v == null) {
-    el.textContent = '—'; el.style.color = '#8b949e'; bar.style.width = '0%'; st.textContent = '還沒有資料';
+    el.textContent = '—'; el.style.color = 'var(--muted)'; bar.style.width = '0%'; st.textContent = '還沒有資料';
     document.getElementById(prefix + '-d').textContent = '';
     return;
   }
   const alert = v >= warn, near = !alert && v >= warn - 0.05;
   el.textContent = (v * 100).toFixed(1) + '%';
-  el.style.color = alert ? '#fb923c' : near ? '#fbbf24' : 'var(--text)';
+  el.style.color = alert ? 'var(--orange)' : near ? 'var(--yellow)' : 'var(--text)';
   bar.style.width = Math.min(100, v * 100) + '%';
-  bar.style.background = alert ? '#fb923c' : near ? '#fbbf24' : '#5b8cff';
+  bar.style.background = alert ? 'var(--orange)' : near ? 'var(--yellow)' : 'var(--blue)';
   if (alert) card.classList.add('alert'); else if (near) card.classList.add('near');
   st.textContent = alert ? txt.alert : near ? txt.near : v < low ? txt.low : '正常';
   const dEl = document.getElementById(prefix + '-d');
@@ -950,17 +951,17 @@ function renderToday(data) {
   const exStatusEl = document.getElementById('ex-status');
   exEl.textContent = (ex >= 0 ? (ex > 0 ? '+' : '') : '') + ex;
   if (ex === 0) {
-    exEl.style.color = '#8b949e';
+    exEl.style.color = 'var(--muted)';
     exStatusEl.textContent = '正常中性';
-    exStatusEl.style.color = '#8b949e';
+    exStatusEl.style.color = 'var(--muted)';
   } else if (ex > 0) {
-    exEl.style.color = '#f85149';
+    exEl.style.color = 'var(--red)';
     exStatusEl.textContent = ex > 60 ? '⚠️ 買盤過熱' : '偏熱';
-    exStatusEl.style.color = '#f85149';
+    exStatusEl.style.color = 'var(--red)';
   } else {
-    exEl.style.color = '#3fb950';
+    exEl.style.color = 'var(--green)';
     exStatusEl.textContent = ex < -60 ? '⚠️ 賣壓耗盡' : '偏超賣';
-    exStatusEl.style.color = '#3fb950';
+    exStatusEl.style.color = 'var(--green)';
   }
   const regimeLabel = twLabel(data.regime_label) || '—';
   document.getElementById('regime-label-top').textContent = regimeLabel;
@@ -990,7 +991,7 @@ function renderToday(data) {
     const isNull = raw == null;
     const v = isNull ? 0 : raw;
     const pct = f.dir ? (v + 100) / 2 : v;
-    const col = isNull ? '#484f58' : (f.dir ? colorDir(v) : colorRisk(v));
+    const col = isNull ? 'var(--faint)' : (f.dir ? colorDir(v) : colorRisk(v));
     const display = isNull ? (f.nullText || '無資料') : (f.dir ? ((v >= 0 ? '+' : '') + v) : v);
     const descHtml = f.desc ? `<div class="desc">${f.desc.replace(/\n/g,'<br>')}</div>` : '';
     return `<div class="factor-row">
@@ -1018,7 +1019,7 @@ function drawHistoryChart(history) {
   ctx.scale(dpr, dpr);
 
   if (!history || history.length < 2) {
-    ctx.fillStyle = '#484f58';
+    ctx.fillStyle = window._cssC('var(--faint)');
     ctx.font = '13px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('歷史資料不足', W / 2, H / 2);
@@ -1030,18 +1031,18 @@ function drawHistoryChart(history) {
   const cH = H - PAD.top - PAD.bottom;
 
   // 背景
-  ctx.fillStyle = '#161b22';
+  ctx.fillStyle = window._cssC('var(--inset)');
   ctx.fillRect(0, 0, W, H);
 
   // 網格線（-100, -50, 0, 50, 100 for dir; 0,50,100 for risk mapped to same scale）
   const toY = v => PAD.top + cH - ((v + 100) / 200) * cH;  // -100~+100 → canvas Y
   const GRID_LINES = [-100, -50, 0, 50, 100];
-  ctx.strokeStyle = '#21262d';
+  ctx.strokeStyle = window._cssC('var(--line)');
   ctx.lineWidth = 1;
   GRID_LINES.forEach(g => {
     const y = toY(g);
     ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(PAD.left + cW, y); ctx.stroke();
-    ctx.fillStyle = '#484f58';
+    ctx.fillStyle = window._cssC('var(--faint)');
     ctx.font = '9px sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(g, PAD.left - 4, y + 3);
@@ -1055,14 +1056,14 @@ function drawHistoryChart(history) {
 
   // 繪製三條線
   const LINES = [
-    { key: 'direction',   color: '#5b8cff', toY: toY,    label: 'Direction' },
-    { key: 'risk_score',  color: '#fb923c', toY: riskToY, label: 'Risk' },
-    { key: 'exhaustion',  color: '#d29922', toY: riskToY, label: 'Exhaustion' },
+    { key: 'direction',   color: 'var(--blue)', toY: toY,    label: 'Direction' },
+    { key: 'risk_score',  color: 'var(--orange)', toY: riskToY, label: 'Risk' },
+    { key: 'exhaustion',  color: 'var(--yellow)', toY: riskToY, label: 'Exhaustion' },
   ];
 
   LINES.forEach(({ key, color, toY: yFn }) => {
     ctx.beginPath();
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = (getComputedStyle(document.documentElement).getPropertyValue(color.slice(4, -1)) || '').trim() || color;   // B208 canvas 不吃 var()
     ctx.lineWidth = 1.8;
     ctx.lineJoin = 'round';
     let first = true;
@@ -1076,7 +1077,7 @@ function drawHistoryChart(history) {
   });
 
   // 中心線 0
-  ctx.strokeStyle = '#30363d';
+  ctx.strokeStyle = window._cssC('var(--line2)');
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 4]);
   const y0 = toY(0);
@@ -1084,7 +1085,7 @@ function drawHistoryChart(history) {
   ctx.setLineDash([]);
 
   // X 軸日期標籤（取首、中、末）
-  ctx.fillStyle = '#484f58';
+  ctx.fillStyle = window._cssC('var(--faint)');
   ctx.font = '9px sans-serif';
   ctx.textAlign = 'center';
   [0, Math.floor(n / 2), n - 1].forEach(i => {
@@ -1098,7 +1099,7 @@ function drawHistoryChart(history) {
 function renderHistoryTable(history) {
   if (!history || !history.length) {
     document.getElementById('history-table').innerHTML =
-      '<div style="color:#8b949e;font-size:.82rem;text-align:center;padding:12px">無歷史資料</div>';
+      '<div style="color:var(--muted);font-size:.82rem;text-align:center;padding:12px">無歷史資料</div>';
     return;
   }
   // 顯示最近 30 筆，最新在上
@@ -1117,33 +1118,33 @@ function renderHistoryTable(history) {
       const dColor = colorDir(dir);
       const rColor = colorRisk(risk);
       // 廣度：正＝紅、負＝綠（台股慣例），深淺依強度
-      const bColor = breadth == null ? '#8b949e'
-        : breadth > 30 ? '#f85149' : breadth > 0 ? '#f47e7a'
-        : breadth > -30 ? '#7dd99e' : '#3fb950';
+      const bColor = breadth == null ? 'var(--muted)'
+        : breadth > 30 ? 'var(--red)' : breadth > 0 ? '#f47e7a'
+        : breadth > -30 ? '#7dd99e' : 'var(--green)';
       const bStr = breadth != null ? ((breadth > 0 ? '+' : '') + breadth) : '—';
       // 竭盡：0=灰（正常），正=紅（過熱），負=綠（耗盡）
-      const exColor = ex == null || ex === 0 ? '#484f58'
-        : ex > 0 ? '#f85149' : '#3fb950';
+      const exColor = ex == null || ex === 0 ? 'var(--faint)'
+        : ex > 0 ? 'var(--red)' : 'var(--green)';
       const exStr = ex != null
-        ? (ex === 0 ? '<span style="color:#484f58">— 正常</span>'
+        ? (ex === 0 ? '<span style="color:var(--faint)">— 正常</span>'
           : `<b style="color:${exColor}">${ex > 0 ? '+' : ''}${ex}</b>`)
         : '—';
       // 過熱指數：>50% 警示（橘），否則正常（灰）
       const ohPct = oh != null ? (oh * 100).toFixed(1) + '%' : '—';
-      const ohColor = oh == null ? '#8b949e' : oh >= 0.5 ? '#fb923c' : '#94a3b8';
+      const ohColor = oh == null ? 'var(--muted)' : oh >= 0.5 ? 'var(--orange)' : 'var(--muted)';
       const ohAlert = oh != null && oh >= 0.5;
       const ohStr = oh != null
         ? `<span style="color:${ohColor};font-weight:${ohAlert ? 700 : 400}">${ohPct}${ohAlert ? ' 🟠' : ''}</span>`
-        : '<span style="color:#484f58">—</span>';
+        : '<span style="color:var(--faint)">—</span>';
       // 恐慌指數：>75% 警示（橘），否則正常（灰）
       const paPct = pa != null ? (pa * 100).toFixed(1) + '%' : '—';
-      const paColor = pa == null ? '#8b949e' : pa >= 0.75 ? '#fb923c' : '#94a3b8';
+      const paColor = pa == null ? 'var(--muted)' : pa >= 0.75 ? 'var(--orange)' : 'var(--muted)';
       const paAlert = pa != null && pa >= 0.75;
       const paStr = pa != null
         ? `<span style="color:${paColor};font-weight:${paAlert ? 700 : 400}">${paPct}${paAlert ? ' 🟠' : ''}</span>`
-        : '<span style="color:#484f58">—</span>';
+        : '<span style="color:var(--faint)">—</span>';
       return `<tr>
-        <td style="color:#8b949e">${d.date || ''}</td>
+        <td style="color:var(--muted)">${d.date || ''}</td>
         <td>${twLabel(d.regime_label) || '—'}</td>
         <td style="color:${dColor};font-weight:600">${(dir >= 0 ? '+' : '') + dir}</td>
         <td style="color:${rColor}">${risk}</td>
@@ -1259,7 +1260,7 @@ async function loadSeries() {
   const THRESHOLDS = { OVERHEATING_INDEX: 0.5, PANIC_INDEX: 0.75 };
 
   el.innerHTML = `<table style="width:100%;border-collapse:collapse">
-    <thead><tr style="font-size:.7rem;color:#8b949e;border-bottom:1px solid #30363d">
+    <thead><tr style="font-size:.7rem;color:var(--muted);border-bottom:1px solid var(--line)">
       <th style="text-align:left;padding:4px 8px;font-weight:500">指標</th>
       <th style="text-align:right;padding:4px 8px;font-weight:500">數值</th>
       <th style="text-align:right;padding:4px 8px;font-weight:500">變化</th>
@@ -1269,7 +1270,7 @@ async function loadSeries() {
   KEYS.map((k, i) => {
     const data = rows[i];
     if (!data || !data.length)
-      return `<tr style="border-bottom:1px solid #21262d"><td colspan="4" style="padding:5px 8px;font-size:.82rem">${SERIES_LABELS[k]||k} <span style="color:#8b949e">—</span></td></tr>`;
+      return `<tr style="border-bottom:1px solid var(--line)"><td colspan="4" style="padding:5px 8px;font-size:.82rem">${SERIES_LABELS[k]||k} <span style="color:var(--muted)">—</span></td></tr>`;
     const latest = data[data.length - 1];
     const prev   = data.length > 1 ? data[data.length - 2] : null;
     let valStr, chgStr = '', col = '', badge = '', rawDiff = null;
@@ -1278,11 +1279,11 @@ async function loadSeries() {
       const pct = latest.value * 100;
       const threshold = THRESHOLDS[k] * 100;
       const isAlert = pct >= threshold;
-      col = isAlert ? '#fb923c' : '#94a3b8';   // 過熱／恐慌是警示（橘），不是漲跌
+      col = isAlert ? 'var(--orange)' : 'var(--muted)';   // 過熱／恐慌是警示（橘），不是漲跌
       valStr = pct.toFixed(1) + '%';
       badge = isAlert
-        ? `<span style="font-size:.62rem;padding:0 4px;background:#fb923c22;color:#fb923c;border:1px solid #fb923c66;border-radius:3px;margin-left:4px">${k === 'OVERHEATING_INDEX' ? '過熱' : '恐慌'}</span>`
-        : `<span style="font-size:.62rem;padding:0 4px;background:#94a3b822;color:#94a3b8;border:1px solid #94a3b866;border-radius:3px;margin-left:4px">正常</span>`;
+        ? `<span style="font-size:.62rem;padding:0 4px;background:#fb923c22;color:var(--orange);border:1px solid #fb923c66;border-radius:3px;margin-left:4px">${k === 'OVERHEATING_INDEX' ? '過熱' : '恐慌'}</span>`
+        : `<span style="font-size:.62rem;padding:0 4px;background:#94a3b822;color:var(--muted);border:1px solid #94a3b866;border-radius:3px;margin-left:4px">正常</span>`;
       if (prev) {
         rawDiff = (latest.value - prev.value) * 100;
         chgStr = (rawDiff >= 0 ? '+' : '') + rawDiff.toFixed(1) + '%';
@@ -1296,7 +1297,7 @@ async function loadSeries() {
              : k === 'SHORT_MARGIN_RATIO'? latest.value.toFixed(1) + '%'
              : Number(latest.value).toLocaleString();
       if (diff != null) {
-        col = diff > 0 ? '#f85149' : diff < 0 ? '#3fb950' : '#94a3b8';
+        col = diff > 0 ? 'var(--red)' : diff < 0 ? 'var(--green)' : 'var(--muted)';
         chgStr = (diff >= 0 ? '+' : '') + (k === 'BREADTH_50MA' || k === 'MEDIAN_RET'
           ? diff.toFixed(1) : Math.round(diff).toLocaleString());
       }
@@ -1305,15 +1306,15 @@ async function loadSeries() {
       rawDiff = chg;
       valStr = Number(latest.value).toLocaleString();
       if (chg != null) {
-        col = chg > 0 ? '#f85149' : chg < 0 ? '#3fb950' : '#94a3b8';
+        col = chg > 0 ? 'var(--red)' : chg < 0 ? 'var(--green)' : 'var(--muted)';
         chgStr = (chg >= 0 ? '+' : '') + chg.toFixed(2) + '%';
       }
     }
     const sig = interpretSignal(k, PCT_RATIO_KEYS.has(k) ? latest.value : latest.value, rawDiff);
-    return `<tr style="border-bottom:1px solid #21262d" title="${sig.hint}">
+    return `<tr style="border-bottom:1px solid var(--line)" title="${sig.hint}">
       <td style="padding:5px 8px;font-size:.82rem">${SERIES_LABELS[k]||k}${badge}</td>
-      <td style="padding:5px 8px;font-size:.85rem;text-align:right;font-weight:600;color:${col||'#e6edf3'}">${valStr}</td>
-      <td style="padding:5px 8px;font-size:.78rem;text-align:right;color:${col||'#8b949e'};opacity:.85">${chgStr}</td>
+      <td style="padding:5px 8px;font-size:.85rem;text-align:right;font-weight:600;color:${col||'var(--text)'}">${valStr}</td>
+      <td style="padding:5px 8px;font-size:.78rem;text-align:right;color:${col||'var(--muted)'};opacity:.85">${chgStr}</td>
       <td style="padding:5px 8px;text-align:center;font-size:.9rem" title="${sig.hint}">${sig.dot}</td>
     </tr>`;
   }).join('') +
@@ -1378,6 +1379,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261218b200"></script>
+<script src="/regime/static/wave.js?v=20261218b208"></script>
 </body>
 </html>

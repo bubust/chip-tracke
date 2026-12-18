@@ -39,10 +39,11 @@ def test_nav_groups_by_time_and_tabs_exist():
     """用戶 12/18：分成盤前、盤中、盤後、選股；沒用的放單獨頁面（實驗室）。選單裡每一頁都要有 tab-xxx"""
     s = open(os.path.join(ROOT, "dashboard.html"), encoding="utf-8").read()
     nav = s[s.index("const _NAV = ["):s.index("];", s.index("const _NAV = ["))]
-    assert [g for g in re.findall(r"t: '([^']+)'", nav)] == ["盤前", "盤中", "盤後", "選股", "研究", "實驗室"]
+    assert [g for g in re.findall(r"t: '([^']+)'", nav)] == ["觀察清單", "盤前", "盤中", "盤後", "選股", "研究", "實驗室"]   # B208 觀察清單放最前面
     for name in set(re.findall(r"\['([a-z]+)', '", nav)):
         assert f'id="tab-{name}"' in s, name
-    for name in ("tail", "sector"):                                   # 回測 ✗ 的搬到實驗室
-        lab = nav[nav.index("k: 'lab'"):]
-        assert f"['{name}'" in lab
-    assert "_scrLabSplit" in s and "tail.js?v=20261218b204" in s
+    lab = nav[nav.index("k: 'lab'"):]                                 # B208 用戶：尾盤追蹤、產業輪動放回原位
+    assert "['tail'" not in lab and "['sector'" not in lab
+    assert "['tail'" in nav[nav.index("k: 'live'"):nav.index("k: 'post'")]
+    assert "['sector'" in nav[nav.index("k: 'study'"):nav.index("k: 'lab'")]
+    assert "_scrLabSplit" in s and "tail.js?v=2026121" in s

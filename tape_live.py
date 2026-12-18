@@ -808,6 +808,10 @@ def _row(sid: str, name: str, mine: bool, q: dict, bs: list, e: dict) -> dict:
             "cov": round((B + S_) / tot, 3) if tot else None, "ok_ratio": B + S_ >= MIN_CLS and bool(tot) and (B + S_) / tot >= MIN_COV,
             "big_net": sum(b["bbuy"] - b["bsell"] for b in bs),
             "bid5": q.get("bid5"), "ask5": q.get("ask5"), "book_lv": q.get("book_lv"), "rng": e.get("rng"), "macd": e.get("macd"),
+            # B207 用戶 12/18「要看得出內外盤掛單數量跟即時的成交」：總量、最新一筆、最佳一檔買賣價／張、最近 1 分鐘外盤／內盤
+            "vol": q.get("v") if q.get("v") is not None else (tot or None), "tv": q.get("tv"), "bid": q.get("bid"), "ask": q.get("ask"),
+            "bid1v": q.get("bid1v"), "ask1v": q.get("ask1v"),
+            "m_buy": bs[-1]["buy"] if bs else None, "m_sell": bs[-1]["sell"] if bs else None,
             "long": e.get("long") or no, "short": e.get("short") or no, "n_long": e.get("n_long", 0), "n_short": e.get("n_short", 0),
             "sig_long": e.get("sig_long", False), "sig_short": e.get("sig_short", False)}
 

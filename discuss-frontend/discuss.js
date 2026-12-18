@@ -15,7 +15,7 @@ const _dcPct = (v, dp = 1) => v == null ? '<span class="muted">—</span>'
 const _dcDate = d => d ? String(d).replace(/-/g, '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$2/$3') : '—';
 const _DC_ROLE = { leader: '<span class="dc-tag dc-lead">大哥</span>', follower: '<span class="dc-tag dc-follow">小弟</span>' };
 const _DC_STANCE = { '看多': 'var(--up)', '看空': 'var(--down)', '中性': 'var(--muted)', '觀望': 'var(--yellow)' };
-const _DC_CONF = { confirmed: ['✔ 已確認', '#22c55e'], high: ['高', '#22c55e'], medium: ['中', '#eab308'], low: ['不確定', '#f97316'] };
+const _DC_CONF = { confirmed: ['✔ 已確認', 'var(--green)'], high: ['高', 'var(--green)'], medium: ['中', 'var(--yellow)'], low: ['不確定', 'var(--orange)'] };
 
 function _dcTodayTW() {
   return new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
@@ -195,7 +195,7 @@ function _dcMarketTds(sid) {
   let lvTd = '<span class="muted">…</span>';
   if (lv && !lv.error) {
     const stop = typeof _levelsPrimaryStop === 'function' ? _levelsPrimaryStop(lv) : lv.stop;
-    lvTd = `<span style="color:#4ade80">撐 ${lv.support ? lv.support.price : '—'}</span><br><span style="color:#22c55e">損 ${stop && stop.price != null ? stop.price : '—'}</span> · <span style="color:#ef4444">標 ${lv.target ?? '—'}</span>`;
+    lvTd = `<span style="color:var(--green)">撐 ${lv.support ? lv.support.price : '—'}</span><br><span style="color:var(--green)">損 ${stop && stop.price != null ? stop.price : '—'}</span> · <span style="color:var(--red)">標 ${lv.target ?? '—'}</span>`;
   } else if (lv && lv.error) lvTd = '<span class="muted">—</span>';
   return `<td>${q.close ?? '—'} ${_dcPct(q.change_pct, 2)}<br><small class="muted">${_dcDate(q.date)}</small></td>
     <td>${_dcPct(q.ret5)}<br>${_dcPct(q.ret20)}</td>
@@ -224,7 +224,7 @@ function _dcMentionStock(m) {
   // 不確定：候選＋自己輸入，選了就記住
   const t = _jsq(m.text);
   const cands = (m.candidates || []).map(c => `<button class="btn sm ghost" style="padding:1px 7px" onclick="dcResolve('${t}','${_jsq(c.stock_id)}')">${_esc(c.stock_id)} ${_esc(c.name)}</button>`).join(' ');
-  const self = m.stock_id ? `<button class="btn sm ghost" style="padding:1px 7px;color:#22c55e" onclick="dcResolve('${t}','${_jsq(m.stock_id)}')">✔ 是 ${_esc(m.stock_id)}</button>` : '';
+  const self = m.stock_id ? `<button class="btn sm ghost" style="padding:1px 7px;color:var(--green)" onclick="dcResolve('${t}','${_jsq(m.stock_id)}')">✔ 是 ${_esc(m.stock_id)}</button>` : '';
   return `${head}${why}<div class="dc-fix">${self} ${cands}
     <input type="text" placeholder="代號或股名" style="width:96px;padding:2px 6px" onkeydown="if(event.key==='Enter')dcResolveInput(this,'${t}')">
     <button class="btn sm ghost" style="padding:1px 7px" onclick="dcResolveInput(this.previousElementSibling,'${t}')">設定</button>
