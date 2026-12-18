@@ -384,7 +384,7 @@ def screen_s1(prices: dict, names: dict = None, params: dict = None) -> list:
         if dif2.iloc[-1] <= 0 or dea2.iloc[-1] <= 0 or osc2.iloc[-1] <= 0:
             continue
         pl = prev_close_low(closes.values)                            # 12/19：原本「收盤 ≥ 近 10 天最低收盤」改成「收盤 ≥ 前一個低點的收盤」
-        if pl is None or float(today['close']) < float(closes.iloc[pl]):
+        if pl is not None and float(today['close']) < float(closes.iloc[pl]):   # 找不到低點（一路漲上來）＝沒有可以跌破的
             continue
         brk = low_days > 0 and broke_prior_low(df['high'].values, df['low'].values, float(today['close']), low_days)
         if brk and not p.get("_keep_broken"):
