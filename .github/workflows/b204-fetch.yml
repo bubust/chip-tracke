@@ -1,0 +1,25 @@
+name: b204-fetch
+on:
+  push:
+    branches: [claude/happy-darwin-2phytw]
+    paths: ["research/b204/fetch_tape.py"]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q httpx
+      - run: python -u research/b204/fetch_tape.py
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f research/b204/data/
+          git commit -m "chore: 暫時資料（B204 盤中掛單回測）"
+          git pull --rebase origin claude/happy-darwin-2phytw
+          git push origin HEAD:claude/happy-darwin-2phytw
