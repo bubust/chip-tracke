@@ -12,15 +12,37 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 os.makedirs(OUT, exist_ok=True)
 COLS = ["day", "sid", "m", "o", "h", "l", "c", "v", "buy", "sell", "bbuy", "bsell", "unk", "bid5", "ask5"]
 
-cl = httpx.Client(timeout=300)
-first = cl.get(B + "/api/tape/bars").json()
+from datetime import datetime, timedelta, timezone
+
+TW = timezone(timedelta(hours=8))
+now = datetime.now(TW)                                                # 盤中正式站每 6 秒在錄，不要去搶：等到 13:50 收完盤再抓
+wait = (now.replace(hour=13, minute=50, second=0, microsecond=0) - now).total_seconds()
+if now.weekday() < 5 and wait > 0:
+    print(f"等到 13:50 再抓（{wait / 60:.0f} 分鐘）", flush=True)
+    time.sleep(wait)
+cl = httpx.Client(timeout=600)
+
+
+def get(day):
+    for k in range(4):
+        r = cl.get(B + "/api/tape/bars", params={"day": day})
+        try:
+            return r.json()
+        except Exception:     # noqa: BLE001
+            print("bad", day, r.status_code, r.text[:300], flush=True)
+            time.sleep(30 * (k + 1))
+    raise SystemExit(f"{day} 抓不到")
+
+
+first = get("19000101")                                               # 沒有資料的日子：只拿「有哪些天」
 days = first.get("days") or []
 print("days", days, flush=True)
 sigs, close = [], []
 with gzip.open(os.path.join(OUT, "tape_bars.csv.gz"), "wt") as f:
     f.write(",".join(COLS) + "\n")
     for d in days:
-        r = first if first.get("day") == d else cl.get(B + "/api/tape/bars", params={"day": d}).json()
+        r = get(d)
+        time.sleep(5)
         for b in r.get("bars") or []:
             f.write(",".join("" if b.get(k) is None else str(b.get(k)) for k in COLS) + "\n")
         sigs += r.get("sigs") or []
