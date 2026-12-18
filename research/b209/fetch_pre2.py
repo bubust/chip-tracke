@@ -1,4 +1,4 @@
-"""B210 加測資料（GitHub Actions 抓）：
+"""B210 加測資料（GitHub Actions 抓；第 2 次）：
 - research/b204/data/tape_*.{csv.gz,json}、daily.json：正式站盤中掛單 1 分 K（research/b204/fetch_tape.py，09:30 價、外盤比例）
 - research/b204/data/daily_ohlc.json：盤前盯過的每一檔 Yahoo 日 K 開高低收（抱 3、5 天、最多漲跌）"""
 import json
