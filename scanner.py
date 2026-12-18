@@ -47,7 +47,7 @@ STRATEGY_PARAMS_SCHEMA = {
         {"key": "min_price",        "label": "最低股價",             "type": "number", "default": 10,  "min": 1,   "max": 500,  "step": 1},
         {"key": "osc_lookback",     "label": "OSC局部谷底回溯天數",   "type": "number", "default": 12,  "min": 5,   "max": 30,   "step": 1},
         {"key": "close_lookback",   "label": "近期低點回溯天數",       "type": "number", "default": 10,  "min": 3,   "max": 20,   "step": 1},
-        {"key": "low_break_days", "label": "幾天內破前低就不選（收盤價；0＝不檢查）", "type": "number", "default": 10, "min": 0, "max": 250, "step": 5},
+        {"key": "no_break_low_days", "label": "幾天內破前低就不選（0＝不檢查）", "type": "number", "default": 60, "min": 0, "max": 250, "step": 10},
     ],
     "S1_SHORT": [
         {"key": "min_price",        "label": "最低股價",             "type": "number", "default": 10,  "min": 1,   "max": 500,  "step": 1},
@@ -294,30 +294,37 @@ def classify_stage(df: pd.DataFrame) -> dict:
             "desc": "多頭排列走勢穩定，等待拉回至MA10附近的買點"}
 
 
-def local_lows(c, k: int = 2) -> list:
-    """B212 用戶 12/18「不要設為波段低點，現價的前一個低點就好了」「收盤價算」：低點＝這天收盤比左右各 k 天的收盤都低
-    （右邊要有 k 天才算確認，所以最後 k 天不會是低點）。回 index 清單（舊→新）"""
+def swing_lows(h, l, k: int = 3) -> list:
+    """B206 前低（跟 K 線圖上標的「前低」同一套、dashboard _swingPoints）：相鄰兩個波段高點（k 根）之間的最低點，
+    最後一段到昨天（今天不算）。回 index 清單（舊→新）"""
+    from price_levels import pivots, recent_high
     import numpy as np
-    c = np.asarray(c, dtype=float)
+    h, l = np.asarray(h, dtype=float), np.asarray(l, dtype=float)
+    n = len(h)
+    hs = list(pivots(h, k, "high"))
+    rh = recent_high(h, k)
+    if rh is not None and rh not in hs:
+        hs.append(rh)
+    bounds = sorted(hs) + [n - 1]
     out = []
-    for j in range(k, len(c) - k):
-        if c[j] <= c[j - k:j].min() and c[j] < c[j + 1:j + k + 1].min():
-            out.append(j)
+    for a, b in zip(bounds[:-1], bounds[1:]):
+        if b - a < 2:
+            continue
+        out.append(a + 1 + int(l[a + 1:b].argmin()))
     return out
 
 
-def broke_prior_low(c, close: float, days: int = 10) -> bool:
-    """B212 用戶 12/18「十天內不破低點」「收盤價算」：最近 days 個交易日內，出現的低點比前一個低點還低（前一個可以在 days 天以前），
-    或今天收盤跌破最近一個低點 → True（不選）。全部用收盤價。days ≤ 0＝不檢查"""
+def broke_prior_low(h, l, close: float, days: int = 60) -> bool:
+    """B206 用戶 12/18「這個選股法，有破前低的就不要加進來了」：最近 days 天裡，後面的前低比前面的前低低（低點跌破前低，
+    例：前低 200 → 後來 190），或今天收盤跌破最近的前低 → True。days ≤ 0＝不檢查"""
     if days <= 0:
         return False
-    n = len(c)
-    lows = local_lows(c)
-    k0 = next((i for i, j in enumerate(lows) if j >= n - days), len(lows))
-    lv = [float(c[j]) for j in lows[max(0, k0 - 1):]]                 # 視窗內的低點，加上視窗前最近那一個
+    n = len(h)
+    lows = [j for j in swing_lows(h, l) if j >= n - days]
+    lv = [float(l[j]) for j in lows]
     if any(lv[i] < lv[i - 1] for i in range(1, len(lv))):
         return True
-    return bool(lows) and float(close) < float(c[lows[-1]])
+    return bool(lv) and float(close) < lv[-1]
 
 
 def screen_s1(prices: dict, names: dict = None, params: dict = None) -> list:
@@ -331,13 +338,13 @@ def screen_s1(prices: dict, names: dict = None, params: dict = None) -> list:
     5. 今日 |OSC1| < 昨日 |OSC1|（柱子開始縮短，從谷底反轉）
     6. 大MACD(108,216,18)：DIF2 > 0、DEA2 > 0、OSC2 > 0（需 2y 資料才可靠）
     7. 收盤 ≥ 近10天最低收盤
-    8. B206→B212：最近 10 天沒有破前低（全部用收盤價；低點＝收盤比左右各 2 天都低；新的低點比前一個低、或收盤跌破最近的低點 → 不選）
+    8. B206：最近 60 天沒有破前低（後面的前低比前面低、或收盤跌破最近的前低 → 不選）
     """
     p = params or {}
     min_price     = p.get("min_price", 10)
     osc_lookback  = int(p.get("osc_lookback", 12))
     close_lookback = int(p.get("close_lookback", 10))
-    low_days      = int(p.get("low_break_days", 10))     # B212 改名：舊的 no_break_low_days（60 天、波段低點）存過的值不沿用
+    low_days      = int(p.get("no_break_low_days", 60))     # 12/19 用戶「先改回原本的設定」：回到 B206（60 天、波段低點）
     results = []
     for sid, df in prices.items():
         if len(df) < 235:
@@ -369,7 +376,7 @@ def screen_s1(prices: dict, names: dict = None, params: dict = None) -> list:
             continue
         if float(today['close']) < float(closes.iloc[-(close_lookback+1):-1].min()):
             continue
-        brk = low_days > 0 and broke_prior_low(closes.values, float(today['close']), low_days)
+        brk = low_days > 0 and broke_prior_low(df['high'].values, df['low'].values, float(today['close']), low_days)
         if brk and not p.get("_keep_broken"):
             continue
         results.append({"stock_id": sid, "name": _name(sid, names),

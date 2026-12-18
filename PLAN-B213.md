@@ -7,7 +7,7 @@
 - 🔍 掃描：用方塊裡「現在填的數字」（不用先存）跑全市場這一個策略，最後一天收盤資料；背景跑（`jobs.heavy`，同時只跑一個），每 2 秒回報進度；跑完列出找到的股票，按「在選股頁看 →」直接打開選股頁那個策略的結果。
 - 只看價量的策略才能單獨掃（`scanner.PRICE_STRATEGY_FNS`）；權證、投信、融券、大戶這些要全市場掃描抓額外資料的，方塊上標「全市場掃描才算」。
 - 後端：`strat_test.py`；`POST /api/params/strategies/{key}/test`、`GET /api/params/strategies/test/status`。
-- 一起補：S1「破前低不選」參數改名 `low_break_days`（B212），設定頁存過的舊 60 天值不會蓋掉新的 10 天。
+- （原本一起把 S1 參數改名 `low_break_days`；12/19 S1 改回 B206，名字也改回 `no_break_low_days`。）
 
 ## 測試
 - tests/test_b213_strat_test.py（不能掃的策略會擋、掃描會回結果）。
