@@ -2,7 +2,7 @@
    ① 主題：<html data-theme="light|dark">，記在 localStorage 'site_theme'（主網站和內嵌頁同一個網域，一起切）
    ② canvas 和 K 線圖（lightweight-charts）不吃 CSS 變數：程式裡寫 'var(--red)' 的顏色，在交給圖之前換成現在主題的實際顏色 */
 (function () {
-  var DEF = 'dark';   // 白底全部檢查完才改成 light
+  var DEF = 'light';   // B208 用戶 12/18 要白底 Apple 官網風；設定 → 外觀 可以切回黑底
   var t = DEF;
   try { t = localStorage.getItem('site_theme') || DEF; } catch (e) { /* 私密模式 */ }
   document.documentElement.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');

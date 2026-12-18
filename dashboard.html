@@ -1562,6 +1562,20 @@ details.guide[open]>summary::before{content:'▾ ';}
 <div id="tab-settings" class="tab">
   <div id="auth-banner" class="card" style="font-size:.84rem;line-height:1.7;border-width:1px"></div>
 
+  <!-- B208 外觀：白底（Apple 官網風，預設）／黑底；記在這台裝置，主網站和內嵌頁一起換 -->
+  <div class="card" id="theme-card">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <div class="section-title" style="margin:0">🎨 外觀</div>
+      <div class="lk-seg" style="display:flex;gap:4px;background:var(--ap-fill2);border-radius:999px;padding:3px">
+        <button type="button" class="btn sm ghost" id="theme-btn-light" onclick="setSiteTheme('light')">☀️ 白底</button>
+        <button type="button" class="btn sm ghost" id="theme-btn-dark" onclick="setSiteTheme('dark')">🌙 黑底</button>
+      </div>
+      <span class="muted" style="font-size:.8rem">只記在這台裝置（電腦、手機各自設定）</span>
+    </div>
+  </div>
+  <script>(function () { const t = window.siteTheme ? siteTheme() : 'dark', b = document.getElementById('theme-btn-' + t);
+    if (b) { b.classList.remove('ghost'); b.style.fontWeight = '700'; } })();</script>
+
   <!-- 🩺 系統健康（PLAN-B77 D3）：先看結論，細節收起來 -->
   <div class="card" id="health-card">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
