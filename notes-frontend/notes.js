@@ -273,7 +273,7 @@ const NOTES = [
 const _NOTE_CATS = [
   ['all', '全部'], ['t', '📈 技術面'], ['c', '🧮 籌碼面'], ['f', '🏭 基本面／族群'], ['e', '📰 事件'], ['m', '🧠 心法'], ['w', '🌊 波浪（芬妮）'], ['check', '✅ 下單前檢查'],
 ];
-const _NOTE_DIR = { long: ['做多', '#ef4444'], exit: ['做空／出場', '#22c55e'], info: ['觀念', '#58a6ff'] };
+const _NOTE_DIR = { long: ['做多', 'var(--red)'], exit: ['做空／出場', 'var(--green)'], info: ['觀念', 'var(--blue)'] };
 let _notesCat = 'all', _notesDir = '', _notesAuto = false;
 // B180 用戶 12/11「照 Apple 的做法」：每則筆記一列（標題＋停損一行），點開才看全文；點開的會記住（存這台裝置）
 let _notesOpen = new Set();
@@ -295,14 +295,14 @@ function notesRender() {
   const auto = NOTES.filter(n => n.go).length;
   const cnt = c => NOTES.filter(n => c === 'all' || n.cat === c).length;
   const chip = (on, label, onclick, color = 'var(--accent)') =>
-    `<button onclick="${onclick}" style="flex:0 0 auto;cursor:pointer;border-radius:14px;padding:4px 12px;font-size:.8rem;border:1px solid ${on ? color : '#30363d'};background:${on ? color + '22' : 'transparent'};color:${on ? color : 'var(--muted)'}">${label}</button>`;
+    `<button onclick="${onclick}" style="flex:0 0 auto;cursor:pointer;border-radius:14px;padding:4px 12px;font-size:.8rem;border:1px solid ${on ? color : 'var(--line)'};background:${on ? color + '22' : 'transparent'};color:${on ? color : 'var(--muted)'}">${label}</button>`;
   const head = `
     <div class="nt-sum">共 ${NOTES.length} 則・🔍 ${auto} 則能直接看選股結果・✍️ ${NOTES.length - auto} 則要自己查或是觀念</div>
     <div class="notes-bar">${_NOTE_CATS.map(([k, l]) => chip(_notesCat === k, k === 'check' ? l : `${l} <b>${cnt(k)}</b>`, `_notesCat='${k}';notesRender()`)).join('')}</div>
     ${_notesCat === 'check' ? '' : `<div class="notes-bar" style="margin-top:6px">
       ${chip(!_notesDir, '全部方向', "_notesDir='';notesRender()")}
       ${Object.entries(_NOTE_DIR).map(([k, [l, c]]) => chip(_notesDir === k, l, `_notesDir='${k}';notesRender()`, c)).join('')}
-      ${chip(_notesAuto, '🔍 只看能自動選股', '_notesAuto=!_notesAuto;notesRender()', '#a78bfa')}</div>`}`;
+      ${chip(_notesAuto, '🔍 只看能自動選股', '_notesAuto=!_notesAuto;notesRender()', 'var(--purple)')}</div>`}`;
   if (_notesCat === 'check') { root.innerHTML = head + _notesChecklistHtml(); _notesInitChecklist(); return; }
   const rows = NOTES.filter(n => (_notesCat === 'all' || n.cat === _notesCat) && (!_notesDir || n.dir === _notesDir) && (!_notesAuto || n.go));
   if (!rows.length) { root.innerHTML = head + '<div class="muted" style="text-align:center;padding:30px">這個條件沒有筆記</div>'; return; }
@@ -311,7 +311,7 @@ function notesRender() {
 
 function _noteGoBtns(n, sm = '') {
   return n.go ? n.go.map(k => `<button class="btn sm ghost" style="${sm}" onclick="notesGo('${k}')">🔍 ${_noteLabel(k)}</button>`).join('')
-    : '<span class="note-tag" style="color:var(--muted);border-color:#30363d">✍️ 手動查</span>';
+    : '<span class="note-tag" style="color:var(--muted);border-color:var(--line)">✍️ 手動查</span>';
 }
 
 function _notesRowsHtml(rows) {
@@ -365,7 +365,7 @@ const _NOTE_CHECKS = [
 ];
 
 function _notesChecklistHtml() {
-  return `<div class="note-card" id="notes-checklist" style="border-left:3px solid #58a6ff;margin-top:12px">
+  return `<div class="note-card" id="notes-checklist" style="border-left:3px solid var(--blue);margin-top:12px">
     <div class="muted" style="font-size:.74rem;margin-bottom:4px">每次下單前勾一遍（勾選只存在這台裝置；按「清空」重來）</div>
     ${_NOTE_CHECKS.map(t => `<label><input type="checkbox"> ${t}</label>`).join('')}
     <div style="text-align:right;margin-top:6px"><button class="btn sm ghost" onclick="notesClearChecklist()">清空</button></div>

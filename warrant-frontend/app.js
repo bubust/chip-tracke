@@ -262,9 +262,9 @@ function renderLights(lights, idx) {
     { key: 'exit',    label: '出' },
   ];
   const colorMap = {
-    green:  { bg: '#22c55e', text: '#fff' },
-    yellow: { bg: '#f59e0b', text: '#fff' },
-    red:    { bg: '#ef4444', text: '#fff' },
+    green:  { bg: 'var(--green)', text: '#fff' },
+    yellow: { bg: 'var(--orange)', text: '#fff' },
+    red:    { bg: 'var(--red)', text: '#fff' },
     grey:   { bg: '#3a3d52', text: '#7b82a0' },
   };
   const dots = entries.map(({ key, label }) => {
@@ -316,7 +316,7 @@ function renderDetail(c) {
       <div class="cost-legend">
         <span><span class="leg-dot" style="background:var(--yellow)"></span>進場 ${fmtPct(ep)}</span>
         <span><span class="leg-dot" style="background:var(--red)"></span>時間 ${fmtPct(tp)}</span>
-        <span><span class="leg-dot" style="background:#8b5cf6"></span>IV ${fmtPct(ip)}</span>
+        <span><span class="leg-dot" style="background:var(--purple)"></span>IV ${fmtPct(ip)}</span>
       </div>
     </div>`;
   }
@@ -621,7 +621,7 @@ function updateScanStatus(data) {
     ? '　<span style="color:var(--yellow)">⚠ 尚未掃描，請點「立刻掃描」</span>'
     : '';
   const volNote = (mode === '盤外' && data.vol_available === false)
-    ? '　<span style="color:#8b949e;font-size:.78rem">（TWSE 成交量資料尚未發佈，依發行量排序）</span>'
+    ? '　<span style="color:var(--muted);font-size:.78rem">（TWSE 成交量資料尚未發佈，依發行量排序）</span>'
     : '';
   const modeTag = mode === '盤中'
     ? '<span style="color:var(--green);font-weight:700">盤中 委買量模式</span>'
@@ -732,11 +732,11 @@ function renderScanner(data) {
   const totalVol  = rows.reduce((s, r) => s + (r.volume || 0), 0);
   const totalTurn = rows.reduce((s, r) => s + (r.turnover || r.bid_value || 0), 0);
   const fmtSum    = v => v >= 100000000 ? (v/100000000).toFixed(1)+'億' : v >= 10000 ? (v/10000).toFixed(1)+'萬' : v.toLocaleString();
-  const summaryBar = `<div style="font-size:.82rem;color:#8b949e;padding:6px 4px 2px;display:flex;gap:16px;flex-wrap:wrap">
-    <span>📊 <b style="color:#e6edf3">${ulSet.size}</b> 個標的</span>
-    <span>總成交量 <b style="color:#58a6ff">${totalVol.toLocaleString()} 張</b></span>
-    <span>總金額 <b style="color:#58a6ff">${fmtSum(totalTurn)}</b></span>
-    <span style="color:#484f58">${rows.length} 檔權證</span>
+  const summaryBar = `<div style="font-size:.82rem;color:var(--muted);padding:6px 4px 2px;display:flex;gap:16px;flex-wrap:wrap">
+    <span>📊 <b style="color:var(--text)">${ulSet.size}</b> 個標的</span>
+    <span>總成交量 <b style="color:var(--blue)">${totalVol.toLocaleString()} 張</b></span>
+    <span>總金額 <b style="color:var(--blue)">${fmtSum(totalTurn)}</b></span>
+    <span style="color:var(--faint)">${rows.length} 檔權證</span>
   </div>`;
 
   // 排序
@@ -821,11 +821,11 @@ async function renderScannerUnderlying() {
     const sumCall = rows.reduce((s, r) => s + (r.call_vol || 0), 0);
     const sumPut  = rows.reduce((s, r) => s + (r.put_vol  || 0), 0);
     const sumTotal = rows.reduce((s, r) => s + (r.total_vol || 0), 0);
-    const ulSummary = `<div style="font-size:.82rem;color:#8b949e;padding:6px 4px 2px;display:flex;gap:16px;flex-wrap:wrap">
-      <span>📊 <b style="color:#e6edf3">${rows.length}</b> 個標的</span>
-      <span>認購 <b style="color:#3fb950">${sumCall.toLocaleString()} 張</b></span>
-      <span>認售 <b style="color:#f85149">${sumPut.toLocaleString()} 張</b></span>
-      <span>合計 <b style="color:#58a6ff">${sumTotal.toLocaleString()} 張</b></span>
+    const ulSummary = `<div style="font-size:.82rem;color:var(--muted);padding:6px 4px 2px;display:flex;gap:16px;flex-wrap:wrap">
+      <span>📊 <b style="color:var(--text)">${rows.length}</b> 個標的</span>
+      <span>認購 <b style="color:var(--green)">${sumCall.toLocaleString()} 張</b></span>
+      <span>認售 <b style="color:var(--red)">${sumPut.toLocaleString()} 張</b></span>
+      <span>合計 <b style="color:var(--blue)">${sumTotal.toLocaleString()} 張</b></span>
     </div>`;
 
     const barPct = v => Math.max(2, Math.round(v / maxVol * 100));

@@ -231,11 +231,11 @@ async function init() {
 // ── Charts ────────────────────────────────────────────────────────────────────
 function initCharts() {
   const chartOpts = {
-    layout: { background: { color: '#121826' }, textColor: '#94a3b8' },
-    grid: { vertLines: { color: '#21262d' }, horzLines: { color: '#21262d' } },
+    layout: { background: { color: 'var(--chart-bg)' }, textColor: 'var(--chart-text)' },
+    grid: { vertLines: { color: 'var(--chart-grid)' }, horzLines: { color: 'var(--chart-grid)' } },
     crosshair: { mode: 1 },
-    rightPriceScale: { borderColor: '#30363d' },
-    timeScale: { borderColor: '#30363d', timeVisible: false },
+    rightPriceScale: { borderColor: 'var(--line)' },
+    timeScale: { borderColor: 'var(--line)', timeVisible: false },
   };
 
   const taiexEl = document.getElementById('chart-taiex');

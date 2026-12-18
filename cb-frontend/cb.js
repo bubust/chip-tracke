@@ -30,11 +30,11 @@ function cbSortBy(key) {
   cbRender();
 }
 const _CB_TIER = {
-  buy_stock: { label: '📈 買股票', cls: 'sig-buy', color: '#ef4444', title: '大戶溢價搶 CB＝看好現股 → 要買的是發行公司的股票' },
-  buy_cb: { label: '💵 買債', cls: 'sig-bond', color: '#58a6ff', title: 'CB 貼近面額 100 保底 → 要買的是這張可轉債' },
-  chance: { label: '有機會', cls: 'sig-watch', color: '#f59e0b' },
-  exit: { label: '該出場', cls: 'sig-avoid', color: '#22c55e' },
-  watch: { label: '觀察', cls: 'sig-info', color: '#94a3b8' },
+  buy_stock: { label: '📈 買股票', cls: 'sig-buy', color: 'var(--red)', title: '大戶溢價搶 CB＝看好現股 → 要買的是發行公司的股票' },
+  buy_cb: { label: '💵 買債', cls: 'sig-bond', color: 'var(--blue)', title: 'CB 貼近面額 100 保底 → 要買的是這張可轉債' },
+  chance: { label: '有機會', cls: 'sig-watch', color: 'var(--orange)' },
+  exit: { label: '該出場', cls: 'sig-avoid', color: 'var(--green)' },
+  watch: { label: '觀察', cls: 'sig-info', color: 'var(--muted)' },
 };
 const _cbFmtTwd = v => Math.round(v * 1000).toLocaleString('zh-TW');   // 百元價 → 一張（面額 10 萬）金額
 
@@ -51,16 +51,16 @@ function _cbWhatBox(r) {
   if (!r.buy_what || !['buy_stock', 'buy_cb', 'chance'].includes(r.tier)) return '';
   const sure = r.tier !== 'chance', p = r.premium_pct;
   const head = sure ? '👉 要買的是：' : '👀 還沒符合全部條件；如果要進，看的是：';
-  const box = (c, title, lines) => `<div style="margin-top:8px;padding:8px 10px;border:1px solid ${c}66;background:${c}11;border-radius:8px">
+  const box = (c, title, lines) => `<div style="margin-top:8px;padding:8px 10px;border:1px solid color-mix(in srgb, ${c} 40%, transparent);background:color-mix(in srgb, ${c} 7%, transparent);border-radius:8px">
     <b style="color:${c}">${head}${title}</b>${lines.map(x => `<div>${x}</div>`).join('')}</div>`;
-  if (r.buy_what === 'stock') return box('#ef4444', `現股 ${_cbE(r.sid)} ${_cbE(r.issuer || '')}（股價 ${_cbN(r.stock_price)}）`, [
+  if (r.buy_what === 'stock') return box('var(--red)', `現股 ${_cbE(r.sid)} ${_cbE(r.issuer || '')}（股價 ${_cbN(r.stock_price)}）`, [
     `大戶用溢價 ${_cbP(p)} 搶這張 CB，代表強烈看好現股（CB 是現股的領先指標）。`,
     `CB 本身已經比理論價貴 ${_cbP(p).replace('+', '')}，買 CB 等於多付這段溢價。`]);
   const lines = [`面額 100 保底：公司不倒閉，到期至少拿回 100${r.cb_price < 100 ? `；現在低於面額，持有到期每張多拿約 ${_cbFmtTwd(100 - r.cb_price)} 元` : ''}。`];
   if (p != null) lines.push(p <= 10 ? `溢價 ${_cbP(p)}：股價漲，CB 會跟著漲（保底又能跟漲）。`
     : p <= 30 ? `溢價 ${_cbP(p)}：股價要先漲約 ${p.toFixed(0)}%，CB 才會明顯跟漲。`
     : `溢價 ${_cbP(p)}：股價要漲 ${p.toFixed(0)}% 以上 CB 才會動，現在幾乎是純債，安全但賺頭小。`);
-  return box('#58a6ff', `可轉債 ${_cbE(r.code)} ${_cbE(r.name || '')}（CB 價 ${_cbN(r.cb_price)}，一張約 ${_cbFmtTwd(r.cb_price)} 元）`, lines);
+  return box('var(--blue)', `可轉債 ${_cbE(r.code)} ${_cbE(r.name || '')}（CB 價 ${_cbN(r.cb_price)}，一張約 ${_cbFmtTwd(r.cb_price)} 元）`, lines);
 }
 const _cbE = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const _cbN = (v, dp = 2) => v == null ? '—' : Number(v).toLocaleString('zh-TW', { maximumFractionDigits: dp, minimumFractionDigits: dp });
@@ -112,7 +112,7 @@ function cbRender() {
   if (!_cbFilter) _cbFilter = counts.buy_stock ? 'buy_stock' : 'buy_cb';
   document.getElementById('cb-chips').innerHTML = ['buy_stock', 'buy_cb', 'chance', 'exit', 'watch', 'all'].map(k => {
     const t = _CB_TIER[k] || { label: '全部', color: 'var(--accent)' }, on = _cbFilter === k;
-    return `<button onclick="_cbFilter='${k}';cbRender()"${t.title ? ` title="${t.title}"` : ''} style="cursor:pointer;border-radius:14px;padding:3px 12px;font-size:.8rem;border:1px solid ${on ? t.color : '#30363d'};background:${on ? t.color + '22' : 'transparent'};color:${on ? t.color : 'var(--muted)'}">${t.label} <b>${counts[k] || 0}</b></button>`;
+    return `<button onclick="_cbFilter='${k}';cbRender()"${t.title ? ` title="${t.title}"` : ''} style="cursor:pointer;border-radius:14px;padding:3px 12px;font-size:.8rem;border:1px solid ${on ? t.color : 'var(--line)'};background:${on ? t.color + '22' : 'transparent'};color:${on ? t.color : 'var(--muted)'}">${t.label} <b>${counts[k] || 0}</b></button>`;
   }).join('');
   let rows = base.filter(r => _cbFilter === 'all' || r.tier === _cbFilter);
   const sc = _CB_COLS.find(c => c.key === _cbSort.key);
@@ -128,30 +128,30 @@ function cbRender() {
   }
   const td = (v, x = '') => `<td style="padding:5px 8px;white-space:nowrap;${x}">${v}</td>`;
   const flow = r => r.flow.map(f => `<span title="${f.n}. ${_cbE(f.name)}${f.unknown ? '（無資料）' : ''}" style="display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:50%;font-size:.72rem;margin-right:1px;${
-    f.on ? (f.n === 4 ? 'background:#22c55e;color:#000' : 'background:#ef4444;color:#fff') : f.unknown ? 'border:1px dashed #30363d;color:#484f58' : 'border:1px solid #30363d;color:var(--muted)'}">${f.n}</span>`).join('');
+    f.on ? (f.n === 4 ? 'background:var(--green);color:#000' : 'background:var(--red);color:#fff') : f.unknown ? 'border:1px dashed var(--line);color:var(--faint)' : 'border:1px solid var(--line);color:var(--muted)'}">${f.n}</span>`).join('');
   body.innerHTML = `<div class="tbl-wrap" style="overflow-x:auto"><table class="mc mc-gen" style="width:100%;font-size:.8rem;border-collapse:collapse">
-    <thead><tr style="background:#1c2128;color:var(--muted)">
+    <thead><tr style="background:var(--inset);color:var(--muted)">
       <th style="padding:6px 4px;white-space:nowrap">自選</th>${_CB_COLS.map(c => `<th onclick="cbSortBy('${c.key}')"${c.title ? ` title="${_cbE(c.title)}"` : ''} style="padding:6px 8px;white-space:nowrap;text-align:${c.align};cursor:pointer;user-select:none;${_cbSort.key === c.key ? 'color:var(--accent)' : ''}">${c.label}${_cbSort.key === c.key ? (_cbSort.dir === 1 ? ' ▲' : ' ▼') : ''}</th>`).join('')}
     </tr></thead><tbody>${rows.map(r => {
       const t = _CB_TIER[r.tier];
-      return `<tr style="border-top:1px solid #21262d;cursor:pointer" onclick="cbDetail('${_cbE(r.code)}')">
+      return `<tr style="border-top:1px solid var(--line);cursor:pointer" onclick="cbDetail('${_cbE(r.code)}')">
         ${td(wlRowBtn(r.sid, `cbAddWl('${_cbE(r.code)}')`), 'padding:5px 4px;text-align:center')}
         ${td(`<b style="color:var(--accent)">${_cbE(r.code)}</b> ${_cbE(r.name || '')}<br><span style="font-size:.72rem;color:var(--muted)">${_cbE(r.sid)} ${_cbE(r.issuer || '')}</span>`)}
         ${td(`<span class="sig ${t.cls}">${t.label}</span><br><span style="font-size:.72rem;color:var(--muted)">${_cbWhatShort(r)}${r.score} 分</span>`)}
-        ${td(`<b>${_cbN(r.cb_price)}</b>${r.near_par ? `<br><span style="font-size:.72rem;color:#ef4444">${r.cb_price < 100 ? '低於面額' : '貼近面額'}</span>` : ''}`, 'text-align:right')}
+        ${td(`<b>${_cbN(r.cb_price)}</b>${r.near_par ? `<br><span style="font-size:.72rem;color:var(--red)">${r.cb_price < 100 ? '低於面額' : '貼近面額'}</span>` : ''}`, 'text-align:right')}
         ${td(_cbN(r.stock_price), 'text-align:right')}
         ${td(`${_cbN(r.conv_price)}${r.conv_src !== '發行時' ? `<br><span style="font-size:.72rem;color:var(--muted)">${r.conv_src === '手動' ? '手動' : '已調整'}</span>` : ''}`, 'text-align:right')}
         ${td(_cbN(r.parity, 1), 'text-align:right')}
-        ${td(_cbP(r.premium_pct) + (r.grab ? '<br><span style="font-size:.72rem;color:#ef4444">🔥搶購</span>' : r.lock ? '<br><span style="font-size:.72rem;color:#22c55e">鎖利</span>'
-          : r.near_par && r.premium_pct > 30 ? '<br><span style="font-size:.72rem;color:var(--muted)" title="股價要漲這麼多 CB 才會跟漲">純債型</span>' : ''), `text-align:right;color:${r.premium_pct == null ? 'var(--muted)' : r.grab ? '#ef4444' : 'var(--text)'}`)}
+        ${td(_cbP(r.premium_pct) + (r.grab ? '<br><span style="font-size:.72rem;color:var(--red)">🔥搶購</span>' : r.lock ? '<br><span style="font-size:.72rem;color:var(--green)">鎖利</span>'
+          : r.near_par && r.premium_pct > 30 ? '<br><span style="font-size:.72rem;color:var(--muted)" title="股價要漲這麼多 CB 才會跟漲">純債型</span>' : ''), `text-align:right;color:${r.premium_pct == null ? 'var(--muted)' : r.grab ? 'var(--red)' : 'var(--text)'}`)}
         ${td(flow(r))}
-        ${td(_cbP(r.rev_yoy) + (r.rev_turn ? '<br><span style="font-size:.72rem;color:#ef4444">負轉正</span>' : ''), `text-align:right;color:${r.rev_yoy == null ? 'var(--muted)' : r.rev_yoy > 0 ? '#ef4444' : '#22c55e'}`)}
+        ${td(_cbP(r.rev_yoy) + (r.rev_turn ? '<br><span style="font-size:.72rem;color:var(--red)">負轉正</span>' : ''), `text-align:right;color:${r.rev_yoy == null ? 'var(--muted)' : r.rev_yoy > 0 ? 'var(--red)' : 'var(--green)'}`)}
         ${td(r.short_chg5 == null ? (r.short_now != null ? _cbN(r.short_now, 0) + ' 張' : '—') : `${r.short_chg5 >= 0 ? '+' : ''}${_cbN(r.short_chg5, 0)}<br><span style="font-size:.72rem;color:var(--muted)">餘 ${_cbN(r.short_now, 0)}</span>`,
-          `text-align:right;${r.short_surge ? 'color:#22c55e;font-weight:700' : r.short_drop ? 'color:#ef4444;font-weight:700' : ''}`)}
-        ${td(r.cb_vol != null ? `${_cbN(r.cb_vol, 0)}<span style="color:var(--muted)">／${_cbN(r.cb_vol_avg20, 0)}</span>` : '—', `text-align:right;${r.cb_vol_surge ? 'color:#ef4444;font-weight:700' : ''}`)}
+          `text-align:right;${r.short_surge ? 'color:var(--green);font-weight:700' : r.short_drop ? 'color:var(--red);font-weight:700' : ''}`)}
+        ${td(r.cb_vol != null ? `${_cbN(r.cb_vol, 0)}<span style="color:var(--muted)">／${_cbN(r.cb_vol_avg20, 0)}</span>` : '—', `text-align:right;${r.cb_vol_surge ? 'color:var(--red);font-weight:700' : ''}`)}
         ${td(r.converted_pct != null ? r.converted_pct.toFixed(1) + '%' : '—', 'text-align:right')}
         ${td(r.stage.length ? r.stage.map(_cbE).join('<br>') : '<span class="muted">—</span>', 'font-size:.74rem')}
-        ${td(_cbD(r.maturity_date) + (r.days_to_maturity != null && r.days_to_maturity <= 365 ? `<br><span style="font-size:.72rem;color:#f59e0b">剩 ${r.days_to_maturity} 天</span>` : ''))}
+        ${td(_cbD(r.maturity_date) + (r.days_to_maturity != null && r.days_to_maturity <= 365 ? `<br><span style="font-size:.72rem;color:var(--orange)">剩 ${r.days_to_maturity} 天</span>` : ''))}
       </tr>`;
     }).join('')}</tbody></table></div>`;
   if (typeof _mcLabelAll === 'function') _mcLabelAll(body);   // 手機卡片的小標（B82 D）
@@ -171,20 +171,20 @@ function cbDetail(code) {
       <button class="btn sm ghost" onclick="this.closest('div[style*=fixed]').remove()">✕</button></div>
     <div class="muted" style="font-size:.76rem">發行公司 ${_cbE(r.sid)} ${_cbE(r.issuer || '')}　評分 ${r.score}</div>
     ${_cbWhatBox(r)}
-    ${r.good.length ? `<div style="margin-top:6px"><b style="color:#ef4444">👍 加分</b>${li(r.good, 'var(--text)')}</div>` : ''}
-    ${r.warn.length ? `<div><b style="color:#22c55e">⚠️ 注意</b>${li(r.warn, 'var(--text)')}</div>` : ''}
-    <div style="margin:4px 0 8px"><b>六大流程</b>　${r.flow.map(f => `<span style="margin-right:8px;${f.on ? (f.n === 4 ? 'color:#22c55e;font-weight:700' : 'color:#ef4444;font-weight:700') : 'color:var(--muted)'}">${f.on ? '●' : f.unknown ? '◌' : '○'} ${f.n}.${_cbE(f.name)}</span>`).join('')}</div>
+    ${r.good.length ? `<div style="margin-top:6px"><b style="color:var(--red)">👍 加分</b>${li(r.good, 'var(--text)')}</div>` : ''}
+    ${r.warn.length ? `<div><b style="color:var(--green)">⚠️ 注意</b>${li(r.warn, 'var(--text)')}</div>` : ''}
+    <div style="margin:4px 0 8px"><b>六大流程</b>　${r.flow.map(f => `<span style="margin-right:8px;${f.on ? (f.n === 4 ? 'color:var(--green);font-weight:700' : 'color:var(--red);font-weight:700') : 'color:var(--muted)'}">${f.on ? '●' : f.unknown ? '◌' : '○'} ${f.n}.${_cbE(f.name)}</span>`).join('')}</div>
     ${line('CB 價', `${_cbN(r.cb_price)}（${_cbE(r.cb_date || '—')}）`)}
     ${line('股價', `${_cbN(r.stock_price)}${r.ma60 ? `（季線 ${_cbN(r.ma60)}，${r.above_ma60 ? '站上' : '跌破'}）` : ''}`)}
     ${line('轉換價', `${_cbN(r.conv_price)}（${_cbE(r.conv_src)}）　每張可換 ${_cbN(r.shares_per_bond, 0)} 股`)}
-    ${line('理論價', r.parity == null ? '沒有股價資料' : `${_cbN(r.parity, 2)} ＝ ${_cbN(r.stock_price)} ÷ ${_cbN(r.conv_price)} × 100　→ CB ${r.premium_pct >= 0 ? `溢價 ${_cbP(r.premium_pct)}${r.grab ? '，<b style="color:#ef4444">搶購訊號：大戶搶 CB、看好現股</b>' : ''}` : `折價 ${_cbP(r.premium_pct)}${r.lock ? '，<b style="color:#22c55e">高檔融券鎖利</b>' : ''}`}${r.cb_5d_pct != null ? `（CB 5 日 ${_cbP(r.cb_5d_pct)}）` : ''}`)}
+    ${line('理論價', r.parity == null ? '沒有股價資料' : `${_cbN(r.parity, 2)} ＝ ${_cbN(r.stock_price)} ÷ ${_cbN(r.conv_price)} × 100　→ CB ${r.premium_pct >= 0 ? `溢價 ${_cbP(r.premium_pct)}${r.grab ? '，<b style="color:var(--red)">搶購訊號：大戶搶 CB、看好現股</b>' : ''}` : `折價 ${_cbP(r.premium_pct)}${r.lock ? '，<b style="color:var(--green)">高檔融券鎖利</b>' : ''}`}${r.cb_5d_pct != null ? `（CB 5 日 ${_cbP(r.cb_5d_pct)}）` : ''}`)}
     ${line('發行／到期', `${_cbE(r.issue_date || '—')} ～ ${_cbE(r.maturity_date || '—')}${r.put_date ? `　賣回日 ${_cbE(r.put_date)}` : ''}`)}
     ${line('發債時股價位置', r.issue_pos == null ? '股價資料不足' : `一年區間的 ${(r.issue_pos * 100).toFixed(0)}%${r.issue_pos <= 0.4 ? '（低檔發債）' : ''}`)}
     ${line('已轉換率', r.converted_pct != null ? `${r.converted_pct}%（流通在外 ${_cbN(r.outstanding_yi)} 億）` : '—')}
     ${line('營收', r.rev_yoy != null ? `${_cbE(r.rev_ym)}：單月年增 ${_cbP(r.rev_yoy)}、累計 ${_cbP(r.rev_cum_yoy)}` : '—')}
     ${line('融券', r.short_now != null ? `餘額 ${_cbN(r.short_now, 0)} 張${r.short_chg5 != null ? `，5 日 ${r.short_chg5 >= 0 ? '+' : ''}${_cbN(r.short_chg5, 0)} 張（${_cbP(r.short_chg5_pct)}）` : ''}` : '無資料（沒有融券就看技術分析）')}
     ${line('CB 成交量', r.cb_vol != null ? `${_cbN(r.cb_vol, 0)} 張（20 日均 ${_cbN(r.cb_vol_avg20, 0)}）` : '—')}
-    <div style="margin-top:8px;padding:8px;border:1px solid #30363d;border-radius:8px">
+    <div style="margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:8px">
       <div class="muted" style="font-size:.76rem;margin-bottom:4px">手動補充（好債：股東人數少、委買高；轉換價不對可以改）</div>
       <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px">
         <label style="font-size:.74rem;color:var(--muted)">目前轉換價<input id="cbm-conv" type="number" step="0.01" value="${r.conv_src === '手動' ? r.conv_price : ''}" placeholder="${_cbN(r.conv_price)}" style="width:100%;font-size:16px"></label>
@@ -195,7 +195,7 @@ function cbDetail(code) {
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
       <button class="btn sm ghost" onclick="this.closest('div[style*=fixed]').remove();cbChart('${_cbE(r.code)}')">📈 股票 K 線</button>
-      <button class="btn sm ghost" style="color:#22c55e" onclick="cbAddWl('${_cbE(r.code)}')">+ 觀察清單</button>
+      <button class="btn sm ghost" style="color:var(--green)" onclick="cbAddWl('${_cbE(r.code)}')">+ 觀察清單</button>
     </div></div>`;
   document.body.appendChild(m);
 }

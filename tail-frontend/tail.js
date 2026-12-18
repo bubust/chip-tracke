@@ -89,7 +89,7 @@ function _preSvg(x) {
     const m = (p[i][1] + p[i - 1][1]) / 2;
     seg += `<line x1="${X(p[i - 1][0]).toFixed(1)}" y1="${Y(p[i - 1][1]).toFixed(1)}" x2="${X(p[i][0]).toFixed(1)}" y2="${Y(p[i][1]).toFixed(1)}" stroke="${m < y ? 'var(--green)' : 'var(--red)'}" stroke-width="1.5"/>`;
   }
-  return `<svg class="pre-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="vertical-align:middle;background:var(--hover)"><line x1="${W * 2 / 3}" y1="0" x2="${W * 2 / 3}" y2="${H}" stroke="var(--muted)" stroke-opacity=".35"/><line x1="0" y1="${Y(y).toFixed(1)}" x2="${W}" y2="${Y(y).toFixed(1)}" stroke="var(--muted)" stroke-dasharray="3 2"/>${seg}</svg>`;
+  return `<svg class="pre-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="vertical-align:middle;background:var(--hover)"><line x1="${W * 2 / 3}" y1="0" x2="${W * 2 / 3}" y2="${H}" stroke-opacity=".35" style="stroke:var(--muted)"/><line x1="0" y1="${Y(y).toFixed(1)}" x2="${W}" y2="${Y(y).toFixed(1)}" stroke-dasharray="3 2" style="stroke:var(--muted)"/>${seg}</svg>`;
 }
 function _preDraw() {
   _tapePreDraw();                                                  // B204 盤中掛單 ② 盤前標到的

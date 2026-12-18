@@ -1,17 +1,17 @@
 /* ── Reset & Base ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :root {
-  --bg:     #0f1117;
-  --card:   #1a1d27;
+  --bg:     var(--inset);
+  --card:   var(--inset);
   --border: #2a2d3d;
   --text:   #e8eaf2;
   --muted:  #7b82a0;
-  --green:  #22c55e;
-  --up:     #ef4444;   /* 台股慣例：漲／多／認購＝紅、跌／空／認售＝綠（全系統統一，B57） */
-  --down:   #22c55e;
-  --yellow: #f59e0b;
-  --red:    #ef4444;
-  --blue:   #3b82f6;
+  --green:  var(--green);
+  --up:     var(--red);   /* 台股慣例：漲／多／認購＝紅、跌／空／認售＝綠（全系統統一，B57） */
+  --down:   var(--green);
+  --yellow: var(--orange);
+  --red:    var(--red);
+  --blue:   var(--blue);
   --accent: #6366f1;
   font-size: 15px;
 }
@@ -78,7 +78,7 @@ html, body { min-height: 100vh; background: var(--bg); color: var(--text);
       border-radius: 12px; overflow: hidden; }
 .wc--highlight { border-color: var(--accent); }
 .wc-body { padding: 12px; cursor: pointer; }
-.wc-body:hover { background: rgba(255,255,255,0.02); }
+.wc-body:hover { background: var(--hover); }
 
 .wc-header { display: flex; justify-content: space-between; align-items: flex-start;
              margin-bottom: 8px; }
@@ -123,7 +123,7 @@ html, body { min-height: 100vh; background: var(--bg); color: var(--text);
 .cost-bar    { display: flex; gap: 4px; height: 8px; border-radius: 4px; overflow: hidden; margin: 6px 0; }
 .bar-entry   { background: var(--yellow); }
 .bar-time    { background: var(--red); }
-.bar-iv      { background: #8b5cf6; }
+.bar-iv      { background: var(--purple); }
 .cost-legend { display: flex; gap: 12px; font-size: 12px; color: var(--muted); }
 .leg-dot     { width: 8px; height: 8px; border-radius: 50%; display: inline-block;
                margin-right: 3px; vertical-align: middle; }
@@ -231,7 +231,7 @@ html, body { min-height: 100vh; background: var(--bg); color: var(--text);
 .fgc-metric-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px;
                    margin-bottom: 10px; }
 .fgc-m { display: flex; flex-direction: column; gap: 1px;
-          background: rgba(255,255,255,.03); border-radius: 8px; padding: 6px 8px; }
+          background: var(--hover); border-radius: 8px; padding: 6px 8px; }
 .fgc-m span:first-child { font-size: 10px; color: var(--muted); }
 .fgc-m span:last-child  { font-size: 13px; font-weight: 700; }
 .fgc-m--lev span:last-child { color: var(--yellow); }
@@ -291,7 +291,7 @@ html, body { min-height: 100vh; background: var(--bg); color: var(--text);
 }
 .scan-th-lots { color: var(--accent) !important; }
 .scan-row { cursor: pointer; border-bottom: 1px solid var(--border); transition: background .15s; }
-.scan-row:hover { background: rgba(255,255,255,.03); }
+.scan-row:hover { background: var(--hover); }
 .scan-row td { padding: 10px 12px; vertical-align: middle; }
 .scan-code    { font-size: 14px; font-weight: 700; }
 .scan-issuer  { font-size: 11px; color: var(--muted); margin-top: 2px; }
@@ -337,8 +337,8 @@ html, body { min-height: 100vh; background: var(--bg); color: var(--text);
 .flow-table thead th:nth-child(1),
 .flow-table thead th:nth-child(2),
 .flow-table thead th:nth-child(3) { text-align: left; }
-.flow-row { cursor: pointer; border-bottom: 1px solid rgba(255,255,255,.04); transition: background .12s; }
-.flow-row:hover { background: rgba(255,255,255,.04); }
+.flow-row { cursor: pointer; border-bottom: 1px solid var(--hover); transition: background .12s; }
+.flow-row:hover { background: var(--hover); }
 .flow-row td { padding: 9px 12px; vertical-align: middle; }
 .flow-row-call { background: rgba(239,68,68,.04); }
 .flow-row-put  { background: rgba(34,197,94,.04); }
@@ -418,8 +418,8 @@ html, body { min-height: 100vh; background: var(--bg); color: var(--text);
   font-size: 10px;
 }
 .flow-top-table td { padding: 6px 8px; }
-.flow-top-row { cursor: pointer; border-bottom: 1px solid rgba(255,255,255,.04); transition: background .12s; }
-.flow-top-row:hover { background: rgba(255,255,255,.05); }
+.flow-top-row { cursor: pointer; border-bottom: 1px solid var(--hover); transition: background .12s; }
+.flow-top-row:hover { background: var(--hover); }
 .flow-top-call { background: rgba(239,68,68,.04); }
 .flow-top-put  { background: rgba(34,197,94,.04); }
 
@@ -434,6 +434,6 @@ html, body { min-height: 100vh; background: var(--bg); color: var(--text);
 
 /* 標的股票加入觀察清單 */
 .wl-add { margin-left: 6px; padding: 0 8px; min-width: 26px; height: 22px; border-radius: 6px; font-size: 13px; font-weight: 700;
-          border: 1px solid #22c55e; background: transparent; color: #22c55e; cursor: pointer; vertical-align: middle; }
+          border: 1px solid var(--green); background: transparent; color: var(--green); cursor: pointer; vertical-align: middle; }
 .wl-add:hover { background: rgba(34,197,94,.12); }
 .wl-add--on, .wl-add:disabled { border-color: var(--border); color: var(--muted); cursor: default; background: transparent; }

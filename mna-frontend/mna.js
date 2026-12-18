@@ -19,7 +19,7 @@ function mnaSortBy(col) {
     : { col, dir: ['target_id', 'acquirer', 'deal_type', 'status', 'signal', 'period_end', 'scope', 'consideration'].includes(col) ? 1 : -1 };
   mnaRender();
 }
-const _MNA_STATUS_COLOR = { '進行中': '#f59e0b', '未開始': '#58a6ff', '待補期間': '#a78bfa', '已公告': '#22c55e', '已結束': '#64748b' };
+const _MNA_STATUS_COLOR = { '進行中': 'var(--orange)', '未開始': 'var(--blue)', '待補期間': 'var(--purple)', '已公告': 'var(--green)', '已結束': 'var(--muted)' };
 const _mnaE = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const _mnaN = (v, dp = 0) => v == null ? '—' : Number(v).toLocaleString('zh-TW', { maximumFractionDigits: dp, minimumFractionDigits: dp });
 const _mnaD = d => d ? String(d).slice(2).replace(/-/g, '/') : '—';
@@ -67,8 +67,8 @@ function mnaRender() {
   _mnaRows.forEach(r => { counts[r.status] = (counts[r.status] || 0) + 1; });
   counts['🔥 可進場'] = _mnaRows.filter(r => r.signal?.level === 'buy').length;
   document.getElementById('mna-chips').innerHTML = ['🔥 可進場', '進行中', '未開始', '待補期間', '已公告', '已結束', '全部'].map(k => {
-    const n = k === '全部' ? _mnaRows.length : (counts[k] || 0), on = _mnaFilter === k, c = k === '🔥 可進場' ? '#ef4444' : (_MNA_STATUS_COLOR[k] || 'var(--accent)');
-    return `<button onclick="_mnaFilter='${k}';mnaRender()" style="cursor:pointer;border-radius:14px;padding:3px 12px;font-size:.8rem;border:1px solid ${on ? c : '#30363d'};background:${on ? c + '22' : 'transparent'};color:${on ? c : 'var(--muted)'}">${k} <b>${n}</b></button>`;
+    const n = k === '全部' ? _mnaRows.length : (counts[k] || 0), on = _mnaFilter === k, c = k === '🔥 可進場' ? 'var(--red)' : (_MNA_STATUS_COLOR[k] || 'var(--accent)');
+    return `<button onclick="_mnaFilter='${k}';mnaRender()" style="cursor:pointer;border-radius:14px;padding:3px 12px;font-size:.8rem;border:1px solid ${on ? c : 'var(--line)'};background:${on ? c + '22' : 'transparent'};color:${on ? c : 'var(--muted)'}">${k} <b>${n}</b></button>`;
   }).join('');
   const type = document.getElementById('mna-type').value, q = document.getElementById('mna-search').value.trim();
   const rows = _mnaRows.filter(r => (_mnaFilter === '全部' || r.status === _mnaFilter || (_mnaFilter === '🔥 可進場' && r.signal?.level === 'buy'))
@@ -86,28 +86,28 @@ function mnaRender() {
   if (!rows.length) { body.innerHTML = `<div style="color:var(--muted);text-align:center;padding:30px">${_mnaRows.length ? '沒有符合條件的資料' : '尚無資料'}</div>`; return; }
   const td = (v, x = '') => `<td style="padding:5px 8px;white-space:nowrap;${x}">${v}</td>`;
   body.innerHTML = `<div class="tbl-wrap" style="overflow-x:auto"><table class="mc mc-gen" style="width:100%;font-size:.8rem;border-collapse:collapse">
-    <thead><tr style="background:#1c2128;color:var(--muted)"><th style="padding:6px 4px;white-space:nowrap">自選</th>${_MNA_COLS.map(([lab, key, tip]) => {
+    <thead><tr style="background:var(--inset);color:var(--muted)"><th style="padding:6px 4px;white-space:nowrap">自選</th>${_MNA_COLS.map(([lab, key, tip]) => {
       const arrow = _mnaSort.col === key ? (_mnaSort.dir > 0 ? ' ▲' : ' ▼') : '';
       return `<th title="${_mnaE(tip || '點一下排序')}" onclick="mnaSortBy('${key}')" style="cursor:pointer;user-select:none;padding:6px 8px;white-space:nowrap${key === 'target_id' || key === 'acquirer' ? ';text-align:left' : ''}">${lab}${arrow}</th>`;
     }).join('')}
     </tr></thead><tbody>${rows.map(r => {
-      const c = _MNA_STATUS_COLOR[r.status] || '#64748b';
-      return `<tr style="border-top:1px solid #21262d;cursor:pointer" onclick="mnaDetail(${r.id})">
+      const c = _MNA_STATUS_COLOR[r.status] || 'var(--muted)';
+      return `<tr style="border-top:1px solid var(--line);cursor:pointer" onclick="mnaDetail(${r.id})">
         ${td(wlRowBtn(r.target_id, `mnaAddWl(${r.id})`), 'padding:5px 4px;text-align:center')}
         ${td(`<b style="color:var(--accent)">${_mnaE(r.target_id)}</b> ${_mnaE(r.target_name || '')}${r.target_company && r.target_id === r.announcer_id
             ? `<br><span style="font-size:.72rem;color:var(--muted)">收購 ${_mnaE(r.target_company.replace('股份有限公司', ''))}（未上市櫃）</span>` : ''}`)}
         ${td(_mnaE(r.acquirer || '—'), 'max-width:160px;overflow:hidden;text-overflow:ellipsis')}
         ${td(_mnaE(r.deal_type || '—') + (_isCap(r) && r.deal_kind && r.deal_kind !== r.deal_type ? `<br><span style="font-size:.72rem;color:var(--muted)">${_mnaE(r.deal_kind)}</span>` : ''))}
-        ${td(`<span style="font-size:.72rem;padding:1px 7px;border-radius:10px;background:${c}22;color:${c};border:1px solid ${c}55">${_mnaE(r.status)}</span>`)}
+        ${td(`<span style="font-size:.72rem;padding:1px 7px;border-radius:10px;background:color-mix(in srgb, ${c} 13%, transparent);color:${c};border:1px solid color-mix(in srgb, ${c} 33%, transparent)">${_mnaE(r.status)}</span>`)}
         ${td(_mnaSig(r.signal))}
         ${td(_mnaD(r.first_announce || r.announce_date) + ((r.related || []).length > 1 ? `<br><span style="font-size:.72rem;color:var(--muted)">${r.related.length} 則公告</span>` : ''))}
         ${td(r.offer_value != null ? `<b title="${_mnaE(r.offer_value_note || '')}">${_mnaN(r.offer_value, 2)}</b>${r.offer_value_note ? '<br><span style="font-size:.72rem;color:var(--muted)">含換股</span>' : _isCap(r) ? '<br><span style="font-size:.72rem;color:var(--muted)">認購價</span>' : ''}` : _isCap(r) ? '—' : '<span class="muted">待補</span>', 'text-align:right')}
         ${td(r.price != null ? _mnaN(r.price, 2) : '—', 'text-align:right')}
-        ${td(_mnaPct(r.premium_pre_pct), `text-align:right;font-weight:700;color:${r.premium_pre_pct == null ? 'var(--muted)' : r.premium_pre_pct >= 15 ? '#ef4444' : r.premium_pre_pct > 0 ? '#f59e0b' : '#22c55e'}`)}
-        ${td(_mnaPct(r.premium_pct), `text-align:right;color:${r.premium_pct == null ? 'var(--muted)' : r.premium_pct > 0 ? '#ef4444' : '#22c55e'}`)}
+        ${td(_mnaPct(r.premium_pre_pct), `text-align:right;font-weight:700;color:${r.premium_pre_pct == null ? 'var(--muted)' : r.premium_pre_pct >= 15 ? 'var(--red)' : r.premium_pre_pct > 0 ? 'var(--orange)' : 'var(--green)'}`)}
+        ${td(_mnaPct(r.premium_pct), `text-align:right;color:${r.premium_pct == null ? 'var(--muted)' : r.premium_pct > 0 ? 'var(--red)' : 'var(--green)'}`)}
         ${td(r.max_lots != null ? `${r.min_lots != null ? _mnaN(r.min_lots) + '～' : ''}${_mnaN(r.max_lots)}` : '—', 'text-align:right')}
         ${td(_isCap(r) ? (r.offer_pct ? `減資 ${r.offer_pct}%` : r.consideration ? `用途：${_mnaE(r.consideration)}` : '—') : _mnaE(r.scope || '—'))}
-        ${td(_isCap(r) && r.deal_type === '減資' ? (r.period_start ? `恢復買賣 ${_mnaD(r.period_start)}` : '—') : r.period_start ? `${_mnaD(r.period_start)}～${_mnaD(r.period_end)}${r.days_left != null ? `<br><span style="font-size:.72rem;color:#f59e0b">剩 ${r.days_left} 天</span>` : ''}` : '—')}
+        ${td(_isCap(r) && r.deal_type === '減資' ? (r.period_start ? `恢復買賣 ${_mnaD(r.period_start)}` : '—') : r.period_start ? `${_mnaD(r.period_start)}～${_mnaD(r.period_end)}${r.days_left != null ? `<br><span style="font-size:.72rem;color:var(--orange)">剩 ${r.days_left} 天</span>` : ''}` : '—')}
         ${td(_mnaPct(r.annualized_pct), 'text-align:right')}
         ${td(_mnaE(r.consideration || '—'))}
       </tr>`;
@@ -125,7 +125,7 @@ function mnaDetail(id) {
   m.innerHTML = `<div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:18px;max-width:520px;width:100%;max-height:85vh;overflow:auto;font-size:.85rem;line-height:1.8">
     <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:1rem">${_mnaE(r.target_id)} ${_mnaE(r.target_name || '')}</b>
       <button class="btn sm ghost" onclick="this.closest('div[style*=fixed]').remove()">✕</button></div>
-    ${r.signal ? `<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:#0d1117;border:1px solid #30363d">${_mnaSig(r.signal)}
+    ${r.signal ? `<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:var(--inset);border:1px solid var(--line)">${_mnaSig(r.signal)}
       <ul style="margin:4px 0 0;padding-left:18px;font-size:.8rem">${(r.signal.tips || []).map(t => `<li>${_mnaE(t)}</li>`).join('')}</ul></div>` : ''}
     ${line('類型', _mnaE(r.deal_type || '—') + (r.deal_kind && _isCap(r) ? `（${_mnaE(r.deal_kind)}）` : ''))}${_isCap(r) ? '' : line('收購方', _mnaE(r.acquirer || '—'))}${line('狀態', _mnaE(r.status))}
     ${r.target_company ? line('被收購公司', _mnaE(r.target_company)) : ''}
@@ -134,14 +134,14 @@ function mnaDetail(id) {
     ${_isCap(r) ? '' : line('範圍', _mnaE(r.scope || '—')) + line('對價', _mnaE(r.consideration || '—'))}
     ${line(r.deal_type === '減資' ? '恢復買賣日' : r.deal_type === '現金增資' ? '繳款期間' : '期間', r.period_start ? `${r.period_start}${r.period_end ? ' ～ ' + r.period_end : ''}${r.days_left != null ? `（剩 ${r.days_left} 天，年化 ${_mnaPct(r.annualized_pct)}）` : ''}` : '待補')}
     ${(r.related || []).length ? `<div style="margin-top:6px"><span class="muted">相關公告（${r.related.length} 則）</span>${r.related.map(x =>
-      `<div style="margin-top:4px;padding:6px 8px;background:#0d1117;border-radius:6px;font-size:.76rem">${_mnaD(x.date)}　${_mnaE((x.subject || '').slice(0, 160))}</div>`).join('')}</div>`
-      : (r.subject ? `<div style="margin-top:6px;padding:8px;background:#0d1117;border-radius:6px;font-size:.78rem">${_mnaE(r.subject)}</div>` : '')}
+      `<div style="margin-top:4px;padding:6px 8px;background:var(--inset);border-radius:6px;font-size:.76rem">${_mnaD(x.date)}　${_mnaE((x.subject || '').slice(0, 160))}</div>`).join('')}</div>`
+      : (r.subject ? `<div style="margin-top:6px;padding:8px;background:var(--inset);border-radius:6px;font-size:.78rem">${_mnaE(r.subject)}</div>` : '')}
     ${r.notes ? line('備註', _mnaE(r.notes)) : ''}
     <div class="muted" style="font-size:.72rem">來源：${_mnaE(r.source || '—')}　細節以公開資訊觀測站公告內文為準</div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">
       <button class="btn sm" onclick="this.closest('div[style*=fixed]').remove();mnaEdit(${r.id})">✏️ 編輯／補資料</button>
       <button class="btn sm ghost" onclick="this.closest('div[style*=fixed]').remove();mnaChart(${r.id})">📈 K 線</button>
-      <button class="btn sm ghost" style="color:#22c55e" onclick="mnaAddWl(${r.id})">+ 觀察清單</button>
+      <button class="btn sm ghost" style="color:var(--green)" onclick="mnaAddWl(${r.id})">+ 觀察清單</button>
       <a class="btn sm ghost" href="https://mopsov.twse.com.tw/mops/web/t05st01" target="_blank" rel="noopener">公開資訊觀測站</a>
     </div></div>`;
   document.body.appendChild(m);

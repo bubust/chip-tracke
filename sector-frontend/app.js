@@ -764,10 +764,10 @@ window.addEventListener('resize', () => {
 });
 
 const _QUADS = [
-  { key: 'up',   name: '強勢加速', pos: '右上', col: '#f85149', test: (a, b) => a >= 0 && b >= 0, hint: '5 日、20 日都漲：主流族群' },
-  { key: 'rec',  name: '反彈修復', pos: '左上', col: '#58a6ff', test: (a, b) => a <  0 && b >= 0, hint: '20 日漲、近 5 日回檔：強勢股休息' },
-  { key: 'turn', name: '短多長弱', pos: '右下', col: '#d29922', test: (a, b) => a >= 0 && b <  0, hint: '20 日跌、近 5 日反彈：可能落底轉強' },
-  { key: 'weak', name: '雙弱',     pos: '左下', col: '#3fb950', test: (a, b) => a <  0 && b <  0, hint: '5 日、20 日都跌：避開' },
+  { key: 'up',   name: '強勢加速', pos: '右上', col: 'var(--red)', test: (a, b) => a >= 0 && b >= 0, hint: '5 日、20 日都漲：主流族群' },
+  { key: 'rec',  name: '反彈修復', pos: '左上', col: 'var(--blue)', test: (a, b) => a <  0 && b >= 0, hint: '20 日漲、近 5 日回檔：強勢股休息' },
+  { key: 'turn', name: '短多長弱', pos: '右下', col: 'var(--yellow)', test: (a, b) => a >= 0 && b <  0, hint: '20 日跌、近 5 日反彈：可能落底轉強' },
+  { key: 'weak', name: '雙弱',     pos: '左下', col: 'var(--green)', test: (a, b) => a <  0 && b <  0, hint: '5 日、20 日都跌：避開' },
 ];
 
 // 四象限說明（畫在泡泡圖裡面）：第一行＝趨勢，其餘＝怎麼用
@@ -804,7 +804,7 @@ function renderQuadrantList(sectors) {
         <div style="display:flex;flex-wrap:wrap;gap:5px">${list.map(r => {
           const nm = escHtml(r.s.sector_name || r.s.sector_id), sid = escHtml(r.s.sector_id);
           return `<button onclick="onBubbleClick('${sid}','${nm}')" title="5日 ${fmt(r.r5)}｜20日 ${fmt(r.r20)}"
-            style="cursor:pointer;background:${q.col}14;border:1px solid ${q.col}55;color:var(--text);border-radius:14px;padding:3px 9px;font-size:.76rem">
+            style="cursor:pointer;background:${q.col}14;border:1px solid color-mix(in srgb, ${q.col} 33%, transparent);color:var(--text);border-radius:14px;padding:3px 9px;font-size:.76rem">
             ${nm} <span style="color:${q.col};font-weight:600">${fmt(r.r20)}</span></button>`;
         }).join('') || '<span style="color:var(--muted);font-size:.75rem">—</span>'}</div>
       </div>`;
@@ -907,10 +907,10 @@ async function renderBubbleChart(sectors) {
 
   const nTick = 4;
   const ticks = (max) => Array.from({ length: nTick + 1 }, (_, i) => -max + i * (2 * max / nTick));
-  const xTicks = ticks(xMax).map(v => `<line x1="${toX(v)}" y1="${PAD.top}" x2="${toX(v)}" y2="${PAD.top + iH}" stroke="#21262d"/>
-      <text x="${toX(v)}" y="${PAD.top + iH + 14}" text-anchor="middle" font-size="10" fill="#8b949e">${fmtPct(v)}</text>`).join('');
-  const yTicks = ticks(yMax).map(v => `<line x1="${PAD.left}" y1="${toY(v)}" x2="${PAD.left + iW}" y2="${toY(v)}" stroke="#21262d"/>
-      <text x="${PAD.left - 5}" y="${toY(v) + 3}" text-anchor="end" font-size="10" fill="#8b949e">${fmtPct(v)}</text>`).join('');
+  const xTicks = ticks(xMax).map(v => `<line x1="${toX(v)}" y1="${PAD.top}" x2="${toX(v)}" y2="${PAD.top + iH}" style="stroke:var(--line)"/>
+      <text x="${toX(v)}" y="${PAD.top + iH + 14}" text-anchor="middle" font-size="10" style="fill:var(--muted)">${fmtPct(v)}</text>`).join('');
+  const yTicks = ticks(yMax).map(v => `<line x1="${PAD.left}" y1="${toY(v)}" x2="${PAD.left + iW}" y2="${toY(v)}" style="stroke:var(--line)"/>
+      <text x="${PAD.left - 5}" y="${toY(v) + 3}" text-anchor="end" font-size="10" style="fill:var(--muted)">${fmtPct(v)}</text>`).join('');
   // 四象限說明框：畫在圖裡各自的角落（用戶 12/4 照箭頭放進去），在泡泡底下、不擋點擊；手機只放名稱＋趨勢
   const qArrow = { up: '↗', rec: '↖', turn: '↘', weak: '↙' };
   const qGeo = {
@@ -924,10 +924,10 @@ async function renderBubbleChart(sectors) {
     const w = Math.max(0, (g.right ? PAD.left + iW - x0 : x0 - PAD.left)), h = Math.max(0, g.bottom ? PAD.top + iH - y0 : y0 - PAD.top);
     const bw = Math.min(w - 12, small ? 170 : 330);
     const fs = small ? 10.5 : 13;
-    const box = `<div style="display:inline-block;max-width:${bw}px;background:rgba(13,17,23,.82);border:1px solid ${q.col}66;border-${g.right ? 'right' : 'left'}:3px solid ${q.col};
+    const box = `<div style="display:inline-block;max-width:${bw}px;background:rgba(13,17,23,.82);border:1px solid color-mix(in srgb, ${q.col} 40%, transparent);border-${g.right ? 'right' : 'left'}:3px solid ${q.col};
         border-radius:6px;padding:${small ? '3px 6px' : '6px 9px'};text-align:${g.right ? 'right' : 'left'};line-height:1.4">
       <div style="color:${q.col};font-weight:700;font-size:${fs + 1.5}px">${g.right ? '' : qArrow[q.key] + ' '}${q.name}${g.right ? ' ' + qArrow[q.key] : ''}</div>
-      ${small ? '' : `<div style="color:#e6edf3;font-size:${fs}px">${trend}</div><div style="color:#f0b45a;font-size:${fs - 1}px">${bt}</div>`}</div>`;
+      ${small ? '' : `<div style="color:var(--text);font-size:${fs}px">${trend}</div><div style="color:#f0b45a;font-size:${fs - 1}px">${bt}</div>`}</div>`;
     return `<foreignObject x="${g.x + 6}" y="${g.y + 6}" width="${Math.max(0, w - 12)}" height="${Math.max(0, h - 12)}" pointer-events="none">
       <div xmlns="http://www.w3.org/1999/xhtml" style="width:100%;height:100%;display:flex;flex-direction:column;justify-content:${g.bottom ? 'flex-end' : 'flex-start'};align-items:${g.right ? 'flex-end' : 'flex-start'}">${box}</div></foreignObject>`;
   }).join('');
@@ -936,33 +936,33 @@ async function renderBubbleChart(sectors) {
   const aR = small ? 26 : 34, aSpan = 35;
   const pt = d => `${(x0 + aR * Math.cos(d * Math.PI / 180)).toFixed(1)},${(y0 + aR * Math.sin(d * Math.PI / 180)).toFixed(1)}`;
   const arrows = [90, 0, 270, 180].map(c =>
-    `<path d="M${pt(c + aSpan)} A${aR},${aR} 0 0 0 ${pt(c - aSpan)}" fill="none" stroke="#8b949e" stroke-width="1.6" marker-end="url(#rotArr)"/>`).join('');
+    `<path d="M${pt(c + aSpan)} A${aR},${aR} 0 0 0 ${pt(c - aSpan)}" fill="none" stroke-width="1.6" marker-end="url(#rotArr)" style="stroke:var(--muted)"/>`).join('');
 
   const circles = bubbles.map(b => {
     const sel = _bubbleSelected === b.sid;
     return `<g cursor="pointer" onclick="onBubbleClick('${b.sid}','${b.name}')">
       <title>${b.name}　5日 ${b.r5}｜20日 ${b.r20}｜成份股 ${b.cnt} 支${b.clipped ? '（超出圖表範圍，貼邊顯示）' : ''}</title>
       <circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${(b.rad + (small ? 6 : 4)).toFixed(1)}" fill="transparent"/>
-      <circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${b.rad.toFixed(1)}" fill="${b.col}" fill-opacity="${sel ? .55 : .25}"
-        stroke="${sel ? '#fff' : b.col}" stroke-width="${sel ? 2.5 : 1.5}" ${b.clipped ? 'stroke-dasharray="3,2"' : ''}/>
+      <circle cx="${b.x.toFixed(1)}" cy="${b.y.toFixed(1)}" r="${b.rad.toFixed(1)}" fill-opacity="${sel ? .55 : .25}"
+        stroke-width="${sel ? 2.5 : 1.5}" ${b.clipped ? 'stroke-dasharray="3,2"' : ''} style="fill:${b.col};stroke:${sel ? '#fff' : b.col}"/>
     </g>`;
   }).join('');
   const labels = bubbles.filter(b => b.label).map(b =>
     `<text x="${b.label.x.toFixed(1)}" y="${b.label.y.toFixed(1)}" text-anchor="${b.label.anchor}" font-size="${fs}"
-      fill="#e6edf3" pointer-events="none" paint-order="stroke" stroke="#0d1117" stroke-width="3">${b.label.text}</text>`).join('');
+      pointer-events="none" paint-order="stroke" stroke-width="3" style="fill:var(--text);stroke:var(--inset)">${b.label.text}</text>`).join('');
 
   const svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;max-width:${W}px;touch-action:manipulation">
     <defs><clipPath id="bcp"><rect x="${PAD.left}" y="${PAD.top}" width="${iW}" height="${iH}"/></clipPath>
-      <marker id="rotArr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b949e"/></marker></defs>
-    <rect x="${PAD.left}" y="${PAD.top}" width="${iW}" height="${iH}" fill="#161b22" rx="6"/>
+      <marker id="rotArr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--muted)"/></marker></defs>
+    <rect x="${PAD.left}" y="${PAD.top}" width="${iW}" height="${iH}" rx="6" style="fill:var(--inset)"/>
     ${xTicks}${yTicks}
-    <rect x="${PAD.left}" y="${PAD.top}" width="${iW}" height="${iH}" fill="none" stroke="#30363d" rx="6"/>
-    <line x1="${x0}" y1="${PAD.top}" x2="${x0}" y2="${PAD.top + iH}" stroke="#58a6ff" stroke-dasharray="5,3" opacity=".5"/>
-    <line x1="${PAD.left}" y1="${y0}" x2="${PAD.left + iW}" y2="${y0}" stroke="#58a6ff" stroke-dasharray="5,3" opacity=".5"/>
+    <rect x="${PAD.left}" y="${PAD.top}" width="${iW}" height="${iH}" fill="none" rx="6" style="stroke:var(--line)"/>
+    <line x1="${x0}" y1="${PAD.top}" x2="${x0}" y2="${PAD.top + iH}" stroke-dasharray="5,3" opacity=".5" style="stroke:var(--blue)"/>
+    <line x1="${PAD.left}" y1="${y0}" x2="${PAD.left + iW}" y2="${y0}" stroke-dasharray="5,3" opacity=".5" style="stroke:var(--blue)"/>
     ${qBands}
     <g pointer-events="none" clip-path="url(#bcp)"><g opacity=".4">${arrows}</g></g>
-    <text x="${PAD.left + iW / 2}" y="${H - 6}" text-anchor="middle" font-size="10.5" fill="#6e7681">◀ 5 日報酬率 ▶</text>
-    <text x="11" y="${PAD.top + iH / 2}" text-anchor="middle" font-size="10.5" fill="#6e7681" transform="rotate(-90,11,${PAD.top + iH / 2})">▼ 20 日報酬率 ▲</text>
+    <text x="${PAD.left + iW / 2}" y="${H - 6}" text-anchor="middle" font-size="10.5" style="fill:var(--muted)">◀ 5 日報酬率 ▶</text>
+    <text x="11" y="${PAD.top + iH / 2}" text-anchor="middle" font-size="10.5" transform="rotate(-90,11,${PAD.top + iH / 2})" style="fill:var(--muted)">▼ 20 日報酬率 ▲</text>
     <g clip-path="url(#bcp)">${circles}${labels}</g>
   </svg>`;
   const clippedN = bubbles.filter(b => b.clipped).length;
@@ -970,7 +970,7 @@ async function renderBubbleChart(sectors) {
     ${_QUADS.map(q => `<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${q.col};margin-right:4px"></span>${q.name}</span>`).join('')}
     <span>泡泡大小＝成份股數</span>${clippedN ? `<span>虛線＋⇢＝超出範圍貼邊（${clippedN} 個）</span>` : ''}
   </div>
-  <div style="margin-top:6px;font-size:.7rem;color:var(--muted);line-height:1.5">常見的移動路線：左下→右下→右上→左上（逆時針）。<span style="color:#f59e0b">△ 回測（B151，2018～2026）：不管在哪一格、往哪邊移動，之後 10 天都跟隨便挑產業差不多（差 ±0.1%，來回成本約 0.8%）——這張圖適合看「現在誰強」，不能拿來預測下一個主流。</span></div>`;
+  <div style="margin-top:6px;font-size:.7rem;color:var(--muted);line-height:1.5">常見的移動路線：左下→右下→右上→左上（逆時針）。<span style="color:var(--orange)">△ 回測（B151，2018～2026）：不管在哪一格、往哪邊移動，之後 10 天都跟隨便挑產業差不多（差 ±0.1%，來回成本約 0.8%）——這張圖適合看「現在誰強」，不能拿來預測下一個主流。</span></div>`;
   if (leftEl) leftEl.innerHTML = svg + legend;
 }
 
@@ -1076,7 +1076,7 @@ function _renderKlineList(stockId) {
   if (box.dataset.built !== '1' || box._src !== _klineList) {
     box.innerHTML = `<div class="kl-head">成份股（${_klineList.length}）・20日</div>` + _klineList.map(s => {
       const r = s.return_20d;
-      const cls = r == null ? '' : r > 0 ? 'color:var(--up,#f85149)' : r < 0 ? 'color:var(--down,#3fb950)' : '';
+      const cls = r == null ? '' : r > 0 ? 'color:var(--up,var(--red))' : r < 0 ? 'color:var(--down,var(--green))' : '';
       const t = r == null ? '—' : (r > 0 ? '+' : '') + r.toFixed(1) + '%';
       return `<div class="kl-item" data-sid="${escHtml(String(s.stock_id))}" onclick="klineSwitch('${escHtml(String(s.stock_id))}')">
         <span class="kl-id">${escHtml(String(s.stock_id))}</span><span class="kl-nm">${escHtml(s.name || '')}</span><span class="kl-r" style="${cls}">${t}</span></div>`;
@@ -1139,15 +1139,15 @@ async function openKline(stockId, name, list) {
     chartEl.innerHTML = '';
     const chart = LightweightCharts.createChart(chartEl, {
       autoSize: true,                                  // B148：跟著放大後的框走（視窗改大小也跟著變）
-      layout: { background: {color:'#0d1117'}, textColor:'#c9d1d9' },
-      grid: { vertLines:{color:'#21262d'}, horzLines:{color:'#21262d'} },
-      timeScale: { borderColor:'#30363d', timeVisible:true },
-      rightPriceScale: { borderColor:'#30363d' },
+      layout: { background: {color:'var(--chart-bg)'}, textColor:'var(--chart-text)' },
+      grid: { vertLines:{color:'var(--chart-grid)'}, horzLines:{color:'var(--chart-grid)'} },
+      timeScale: { borderColor:'var(--line)', timeVisible:true },
+      rightPriceScale: { borderColor:'var(--line)' },
     });
     const cs = chart.addCandlestickSeries({
-      upColor:'#f85149', downColor:'#3fb950',
-      borderUpColor:'#f85149', borderDownColor:'#3fb950',
-      wickUpColor:'#f85149', wickDownColor:'#3fb950',
+      upColor:'var(--red)', downColor:'var(--green)',
+      borderUpColor:'var(--red)', borderDownColor:'var(--green)',
+      wickUpColor:'var(--red)', wickDownColor:'var(--green)',
     });
     cs.setData(bars);
     // B148：預設看最近約 4 個月（太長 K 棒會擠成一條線），滾輪／拖曳可以看更早

@@ -569,7 +569,7 @@
 </head>
 <body>
 
-<link rel="stylesheet" href="/regime/static/apple.css?v=20261217b196">
+<link rel="stylesheet" href="/regime/static/apple.css?v=20261218b208">
 <!-- 🌊 大盤解析（PLAN-B80：結論卡＋頁內分頁；10-22 用戶：版面太亂、重複資訊太多）：wave.js -->
 <section class="wv" id="wv-root">
   <!-- 上方固定（10-29 用戶：上下滑動時標題、加權／台指期、價格、週期列固定在上面；捲下去縮小，wave.js 加 .stuck）-->
@@ -1019,7 +1019,7 @@ function drawHistoryChart(history) {
   ctx.scale(dpr, dpr);
 
   if (!history || history.length < 2) {
-    ctx.fillStyle = '#484f58';
+    ctx.fillStyle = window._cssC('var(--faint)');
     ctx.font = '13px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('歷史資料不足', W / 2, H / 2);
@@ -1031,18 +1031,18 @@ function drawHistoryChart(history) {
   const cH = H - PAD.top - PAD.bottom;
 
   // 背景
-  ctx.fillStyle = '#161b22';
+  ctx.fillStyle = window._cssC('var(--inset)');
   ctx.fillRect(0, 0, W, H);
 
   // 網格線（-100, -50, 0, 50, 100 for dir; 0,50,100 for risk mapped to same scale）
   const toY = v => PAD.top + cH - ((v + 100) / 200) * cH;  // -100~+100 → canvas Y
   const GRID_LINES = [-100, -50, 0, 50, 100];
-  ctx.strokeStyle = '#21262d';
+  ctx.strokeStyle = window._cssC('var(--line)');
   ctx.lineWidth = 1;
   GRID_LINES.forEach(g => {
     const y = toY(g);
     ctx.beginPath(); ctx.moveTo(PAD.left, y); ctx.lineTo(PAD.left + cW, y); ctx.stroke();
-    ctx.fillStyle = '#484f58';
+    ctx.fillStyle = window._cssC('var(--faint)');
     ctx.font = '9px sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(g, PAD.left - 4, y + 3);
@@ -1077,7 +1077,7 @@ function drawHistoryChart(history) {
   });
 
   // 中心線 0
-  ctx.strokeStyle = '#30363d';
+  ctx.strokeStyle = window._cssC('var(--line2)');
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 4]);
   const y0 = toY(0);
@@ -1085,7 +1085,7 @@ function drawHistoryChart(history) {
   ctx.setLineDash([]);
 
   // X 軸日期標籤（取首、中、末）
-  ctx.fillStyle = '#484f58';
+  ctx.fillStyle = window._cssC('var(--faint)');
   ctx.font = '9px sans-serif';
   ctx.textAlign = 'center';
   [0, Math.floor(n / 2), n - 1].forEach(i => {
@@ -1379,6 +1379,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261218b200"></script>
+<script src="/regime/static/wave.js?v=20261218b208"></script>
 </body>
 </html>
