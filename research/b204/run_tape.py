@@ -58,13 +58,15 @@ def boot(pairs, nb=NB, seed=1):
     for d, v in pairs:
         by[d].append(v)
     days = sorted(by)
+    mean = sum(v for _, v in pairs) / len(pairs)
+    if len(days) < 3:                                                 # 不到 3 天沒辦法重抽：只給平均，不檢定
+        return {"mean": round(mean, 5), "lo": None, "hi": None, "p": None, "n": len(pairs), "days": len(days)}
     rnd = random.Random(seed)
     ms = []
     for _ in range(nb):
         xs = [v for d in (rnd.choice(days) for _ in days) for v in by[d]]
         ms.append(sum(xs) / len(xs))
     ms.sort()
-    mean = sum(v for _, v in pairs) / len(pairs)
     p = 2 * min(sum(m <= 0 for m in ms), sum(m >= 0 for m in ms)) / nb
     return {"mean": round(mean, 5), "lo": round(ms[int(0.025 * nb)], 5), "hi": round(ms[int(0.975 * nb)], 5), "p": round(min(1.0, p), 4),
             "n": len(pairs), "days": len(days)}
@@ -113,8 +115,8 @@ def main():
     res["sig"] = {k: stats([r[k] for r in rows if k in r]) for k in ("close", "next")}
     res["base"] = {k: stats([r[k + "_base"] for r in rows if k + "_base" in r]) for k in ("close", "next")}
     res["diff"] = {k: boot(pairs[k]) for k in ("close", "next")}
-    ps = [res["diff"][k]["p"] for k in ("close", "next") if res["diff"][k]]
-    for k, q in zip([k for k in ("close", "next") if res["diff"][k]], bh(ps)):
+    ks = [k for k in ("close", "next") if res["diff"][k] and res["diff"][k]["p"] is not None]
+    for k, q in zip(ks, bh([res["diff"][k]["p"] for k in ks])):
         res["diff"][k]["q"] = q
 
     # 分項（探索）：每檔每天 13:00 的四個條件，各自成立 vs 不成立，13:00 → 收盤、→ 隔天收盤（做多方向）
