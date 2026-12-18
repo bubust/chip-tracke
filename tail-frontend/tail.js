@@ -136,8 +136,8 @@ async function tapeAdd() {
 async function tapeDel(sid) { await api('DELETE', `/api/tape/watch/${sid}`); tapeLoad(); }
 // B204 用戶 12/18「用大盤解析的方式去做」：① 現在狀態 ② 盤前標到的 ③ 盤中訊號 ④ 怎麼做；全部明細收在最下面
 // 回測結果（research/b204，資料只有正式站自己錄的 2～3 週，樣本很少，一律 △）：跑完回測後更新這兩行
-const _TAPE_BT = '△ 還沒回測：四個條件是群組看法，每分鐘資料都存下來，錄滿約 4 週再回測。';
-const _PRE_BT = '△ 還沒回測：照群組說法寫成規則，每天收盤結果都存下來，錄滿約 4 週再回測。';
+const _TAPE_BT = '△ 初步回測（12/4～12/18，11 天、13 個訊號，research/b204）：訊號價 → 收盤平均 −4.5%，同一天隨便挑 −1.7%，分不出來；樣本太少，錄滿 4 週再測。';
+const _PRE_BT = '△ 初步回測（12/7～12/17，9 天）：三種標記、開盤後外盤 ≥ 60%／2/3／75% 都跟隨便挑差不多（research/b204）；錄滿 4 週再測。';
 function _tapeShell() {
   const b = (v, t) => `<button class="btn sm tape-v${_tapeView === v ? '' : ' ghost'}" data-v="${v}" onclick="tapeView('${v}')">${t}</button>`;
   return `<div class="tp-grid">
