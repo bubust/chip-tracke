@@ -1342,6 +1342,22 @@ details.guide[open]>summary::before{content:'▾ ';}
   .tp-rk.st { color:var(--accent); } .tp-rk.dn { color:var(--down); } .tp-rk.up { color:var(--up); } .tp-rk.no { color:var(--muted); }
   .tp-risk { color:var(--muted); font-size:.8rem; line-height:1.6; margin-top:8px; padding-top:8px; border-top:1px solid var(--card2); }
   .tp-more { background:var(--card); border-radius:18px; padding:12px 16px; } .tp-more > summary { cursor:pointer; font-weight:700; }
+  /* B207 全部明細：分組欄位、兩行儲存格、表頭固定 */
+  .tp-tw { margin-top:8px; max-height:640px; overflow:auto; border-radius:14px; }
+  .tp-tbl { width:100%; font-size:.86rem; border-collapse:separate; border-spacing:0; font-variant-numeric:tabular-nums; }
+  .tp-tbl thead th { position:sticky; top:0; background:var(--card); z-index:1; font-size:.76rem; font-weight:600; color:var(--muted); padding:6px 8px; }
+  .tp-tbl thead tr.tp-gh th { top:0; text-align:center; color:var(--text); font-size:.74rem; border-bottom:1px solid var(--card2); }
+  .tp-tbl thead tr + tr th { top:27px; }
+  .tp-tbl td { padding:7px 8px; vertical-align:middle; border-bottom:1px solid var(--card2); }
+  .tp-tbl th.num { text-align:right; }
+  .tp-tbl td small { display:block; font-size:.72rem; color:var(--muted); margin-top:1px; }
+  .tp-tbl .tp-g { border-left:1px solid var(--card2); }
+  .tp-tbl tr.tp-sig td { background:rgba(249,115,22,.12); }
+  .tp-tbl .u, .tp-io .u { color:var(--up); } .tp-tbl .d, .tp-io .d { color:var(--down); }
+  .tp-name { white-space:nowrap; }
+  .tp-io { white-space:nowrap; font-variant-numeric:tabular-nums; } .tp-io b { font-weight:600; } .tp-io i { font-style:normal; color:var(--muted); margin:0 2px; }
+  .tp-lh { font-size:.72rem !important; color:var(--muted); padding:2px 0 !important; }
+  @media (max-width:700px) { #tab-tape .tp-xs, #tab-tape .tp-gh { display:none; } #tab-tape .tp-tbl thead tr + tr th { top:0; } }
   .tp-explain { font-size:.86rem; line-height:1.65; background:var(--card2); border-radius:12px; padding:9px 12px; }
   .lab-list { display:flex; flex-direction:column; gap:8px; }
   .lab-it { display:grid; grid-template-columns:3.2em minmax(0,1fr); gap:10px; align-items:start; background:var(--card2); border-radius:12px; padding:10px 12px; }
@@ -9436,7 +9452,7 @@ async function saveAllStratParams() {
 <script src="/treasury/static/treasury.js?v=20261024b82b"></script>
 <script src="/mna/static/mna.js?v=20261024b82b"></script>
 <script src="/cb/static/cb.js?v=20261024b82b"></script>
-<script src="/tail/static/tail.js?v=20261218b204"></script>
+<script src="/tail/static/tail.js?v=20261218b207"></script>
 <script src="/notes/static/notes.js?v=20261218b203"></script>
 <script src="/discuss/static/discuss.js?v=20261007a"></script>
 </body>

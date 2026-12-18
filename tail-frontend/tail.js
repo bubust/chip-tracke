@@ -41,6 +41,9 @@ const _tapeVal = {
   chg: x => x.chg == null ? -1e9 : x.chg,
   big: x => x.big_net == null ? -1e12 : x.big_net,
   book: x => (x.bid5 || 0) + (x.ask5 || 0) ? x.bid5 / (x.bid5 + x.ask5) : -1,   // B169 五檔委買佔比
+  vol: x => x.vol == null ? -1 : x.vol,   // B207
+  buy: x => x.buy == null ? -1 : x.buy,
+  m1: x => (x.m_buy || 0) - (x.m_sell || 0),
   macd: x => (_TAPE_MRANK[x.macd] ?? -1) * 10 + Math.max(0, _tapeRank(x)),
 };
 const _tapeSort = rows => { const f = _tapeVal[_tapeKey] || _tapeVal.cond;
@@ -220,14 +223,19 @@ function _tapeHtml(r) {
         ${tile('外盤 1:2 以上', `${near} 檔`, '外盤 ≥ 2/3')}${tile('差一點', `${c3} 檔`, '四個條件中 3 個')}${tile('訊號', `${sigs.length} 個`, '')}</div>`
       + _tapePerf(r, live) + (r.error ? `<div style="color:#f59e0b;font-size:.82rem">⚠ ${_tE(r.error)}</div>` : '');
   const bySid = {}; all.forEach(x => { bySid[x.sid] = x; });
-  const almost = all.filter(x => !x.sig_long && !x.sig_short && Math.max(x.n_long || 0, x.n_short || 0) >= 3)
-    .sort((a, b) => Math.max(b.n_long, b.n_short) - Math.max(a.n_long, a.n_short) || _tapeRank(b) - _tapeRank(a)).slice(0, 5);
-  const sigT = (sigs.length ? `<div class="tp-list">${sigs.map(sg => { const now = sg.close ?? (bySid[sg.sid] || {}).price, ret = sg.ret ?? (now && sg.price ? now / sg.price - 1 : null);
-      return `<div class="tp-li"><span>${_tE(sg.time)}　${nm(sg)}</span><span class="tp-tag">${sg.side > 0 ? '🔥 多' : '🧊 空'}　訊號價 ${_tN(sg.price)}</span>
-        <span class="tp-r">${sg.close != null ? '收盤' : '現在'} ${_tN(now)}　${ret == null ? '—' : _tP(ret * 100 * sg.side)}</span></div>`; }).join('')}</div>`
+  const lots = v => v == null ? '—' : Math.round(v).toLocaleString();
+  // B207 用戶 12/18「要把內外盤（張數）列出來、顯示 20 檔」
+  const io = x => `<span class="tp-io"><b class="u">${lots(x.buy)}</b><i>／</i><b class="d">${lots(x.sell)}</b></span>`;
+  const sigSet = new Set(sigs.map(sg => sg.sid));
+  const almost = all.filter(x => !x.sig_long && !x.sig_short && !sigSet.has(x.sid) && Math.max(x.n_long || 0, x.n_short || 0) >= 3)
+    .sort((a, b) => Math.max(b.n_long, b.n_short) - Math.max(a.n_long, a.n_short) || _tapeRank(b) - _tapeRank(a)).slice(0, 20);
+  const ioHead = '<div class="tp-li tp-lh"><span>股票</span><span>訊號／條件</span><span class="tp-r">外盤／內盤（張）</span></div>';
+  const sigT = (sigs.length ? `<div class="tp-list">${ioHead}${sigs.map(sg => { const x = bySid[sg.sid] || {}, now = sg.close ?? x.price, ret = sg.ret ?? (now && sg.price ? now / sg.price - 1 : null);
+      return `<div class="tp-li"><span>${_tE(sg.time)}　${nm(sg)}</span><span class="tp-tag">${sg.side > 0 ? '🔥 多' : '🧊 空'}　訊號價 ${_tN(sg.price)}　${sg.close != null ? '收盤' : '現在'} ${_tN(now)} ${ret == null ? '' : _tP(ret * 100 * sg.side)}</span>
+        <span class="tp-r">${x.sid ? io(x) : '—'}${x.ratio != null && x.ok_ratio !== false ? `<small> 外 ${pc(x.ratio)}</small>` : ''}</span></div>`; }).join('')}</div>`
       : `<div class="muted">${!today ? '' : live ? '今天還沒有（09:30～13:10 每分鐘判一次）' : '這一盤沒有訊號'}</div>`)
-    + (almost.length ? `<div class="tp-sub" style="margin-top:8px">差一點（四個條件中 3 個）：</div><div class="tp-list">${almost.map(x => { const L = x.n_long >= x.n_short;
-        return `<div class="tp-li"><span>${nm(x)}</span><span class="tp-tag">${L ? '偏多' : '偏空'} ${dots(x)}</span><span class="tp-r">${x.chg == null ? '' : _tP(x.chg * 100)}${x.ratio != null && x.ok_ratio !== false ? `<small> 外盤 ${pc(x.ratio)}</small>` : ''}</span></div>`; }).join('')}</div>` : '');
+    + (almost.length ? `<div class="tp-sub" style="margin-top:10px">差一點（四個條件中 3 個，最多 20 檔）：</div><div class="tp-list">${ioHead}${almost.map(x => { const L = x.n_long >= x.n_short;
+        return `<div class="tp-li"><span>${nm(x)}</span><span class="tp-tag">${L ? '偏多' : '偏空'} ${dots(x)} ${x.chg == null ? '' : _tP(x.chg * 100)}</span><span class="tp-r">${io(x)}${x.ratio != null && x.ok_ratio !== false ? `<small> 外 ${pc(x.ratio)}</small>` : ''}</span></div>`; }).join('')}</div>` : '');
   const hs = r.hist || {}, hl = hs.long || {}, hsh = hs.short || {};
   const hrow = (t, o) => o && o.n ? `${t} ${o.n} 次、賺錢 ${pc(o.win)}、平均 ${_tP(o.mean * 100)}` : `${t} 還沒有`;
   const prow = (k, cls, t) => `<div class="tp-row"><span class="tp-rk ${cls}">${k}</span><span>${t}</span></div>`;
@@ -237,13 +245,24 @@ function _tapeHtml(r) {
     + prow('不做', 'no', '標「資料不足」的（分得出內外盤的量不到 200 張或 5 成）不判')
     + `<div class="tp-risk">${_tE(_TAPE_BT)}<br>累積紀錄（訊號價 → 當天收盤、扣 0.02%，${hs.days || 0} 天）：${hrow('多', hl)}；${hrow('空', hsh)}</div>`;
   const more = `📋 全部明細（第一層 ${r.n_watch || 0} 檔${r.n_wide ? `、第二層 ${r.n_wide} 檔` : ''}）`;
-  const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:560px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th>${sth('chg', '<span class="tp-px">現價</span><span class="tp-m">漲跌</span>', 'num')}${sth('ratio', '內:外')}${sth('book', '五檔 買:賣', 'num', '五檔委買總張數：委賣總張數（跟券商 App 五檔下面的（買）（賣）同一個）。點一下：委買佔比高的排前面')}${sth('big', '大單淨買', 'num')}${sth('cond', '條件', '', '①～④ 四個條件，亮幾顆＝中幾個；紅＝偏多、綠＝偏空。點一下：偏多條件多的排前面（一樣多比外盤比例）')}${sth('macd', 'MACD')}</tr></thead><tbody>
-    ${rows.map(x => { const sg = x.sig_long || x.sig_short;
-      return `<tr${sg ? ' style="background:rgba(249,115,22,.12)"' : ''}><td>${nm(x)}${x.promo ? ` <span style="font-size:.72rem;color:#f97316;cursor:pointer" title="${_tE(x.promo.time)} 從第二層升上來：最近 10 分鐘量是前面平均的 ${x.promo.vx} 倍、30 分鐘高低差 ${(x.promo.rng * 100).toFixed(1)}%" onclick="toast(this.title)">⬆<span class="tp-px">${_tE(x.promo.time)}</span></span>` : ''}${x.pre ? ' <span title="盤前試撮標到的（🌅）：看開盤後外盤是否 1:3" style="font-size:.78rem">🌅</span>' : ''}${x.mine ? ` <a style="cursor:pointer;color:var(--muted)" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td>
-        <td class="num"><span class="tp-px">${_tN(x.price)} </span>${x.chg == null ? '' : _tP(x.chg * 100)}</td><td>${bar(x)}</td>
-        <td class="num" style="white-space:nowrap">${book(x)}</td>
-        <td class="num" style="color:${(x.big_net || 0) > 0 ? '#ef4444' : (x.big_net || 0) < 0 ? '#22c55e' : 'inherit'}">${x.big_net == null ? '—' : x.big_net.toLocaleString()}</td>
-        <td>${dots(x)}</td><td>${_tE(_TAPE_MACD[x.macd] || '—')}${sg ? ' 🔥' : ''}</td></tr>`; }).join('')}</tbody></table></div>`
+  // B207 用戶 12/18「看得出內外盤掛單數量跟即時的成交、排版清楚一點」：欄位分三組（成交｜內外盤｜掛單）
+  const px = v => v == null ? '—' : _tN(v);
+  const tbl = rows.length ? `<div class="tbl-wrap tp-tw"><table class="lk-tbl tp-tbl"><thead>
+    <tr class="tp-gh"><th></th><th colspan="2">成交</th><th colspan="3" class="tp-g">主動買賣（外盤＝主動買、內盤＝主動賣）</th><th colspan="2" class="tp-g tp-xs">掛單</th><th colspan="3" class="tp-g">判斷</th></tr>
+    <tr><th>股票</th>${sth('chg', '現價／漲跌', 'num')}${sth('vol', '總量／最新一筆', 'num tp-xs', '今天累積成交張數；下面一行＝最新一筆成交幾張')}
+      ${sth('buy', '外盤／內盤 張', 'num tp-g', '今天累積：主動買進（外盤）張數／主動賣出（內盤）張數')}${sth('ratio', '外盤佔', '', '外盤 ÷（外盤＋內盤）；紅色長度＝外盤')}${sth('m1', '最近 1 分', 'num tp-xs', '最近一分鐘 外盤／內盤 張數')}
+      ${sth('book', '委買／委賣 張', 'num tp-g tp-xs', '五檔委買總張數／委賣總張數（跟券商 App 五檔下面的（買）（賣）同一個）；下面一行＝最佳買價／賣價')}<th class="num tp-xs" title="最佳一檔：委買張數／委賣張數">一檔</th>
+      ${sth('big', '大單淨買', 'num tp-g')}${sth('cond', '條件', '', '①～④ 四個條件，亮幾顆＝中幾個；紅＝偏多、綠＝偏空。點一下：偏多條件多的排前面（一樣多比外盤比例）')}${sth('macd', 'MACD')}</tr></thead><tbody>
+    ${rows.map(x => { const sg = x.sig_long || x.sig_short, up = (x.chg || 0) > 0 ? 'u' : (x.chg || 0) < 0 ? 'd' : '';
+      return `<tr${sg ? ' class="tp-sig"' : ''}><td class="tp-name">${nm(x)}${x.promo ? ` <span style="font-size:.72rem;color:#f97316;cursor:pointer" title="${_tE(x.promo.time)} 從第二層升上來：最近 10 分鐘量是前面平均的 ${x.promo.vx} 倍、30 分鐘高低差 ${(x.promo.rng * 100).toFixed(1)}%" onclick="toast(this.title)">⬆</span>` : ''}${x.pre ? ' <span title="盤前試撮標到的（🌅）：看開盤後外盤是否 1:3" style="font-size:.78rem">🌅</span>' : ''}${x.mine ? ` <a style="cursor:pointer;color:var(--muted)" title="不盯了" onclick="tapeDel('${_tE(x.sid)}')">✕</a>` : ''}</td>
+        <td class="num"><b class="${up}">${px(x.price)}</b><small>${x.chg == null ? '' : _tP(x.chg * 100)}</small></td>
+        <td class="num tp-xs">${lots(x.vol)}<small>${x.tv == null ? '' : `最新 ${lots(x.tv)} 張`}</small></td>
+        <td class="num tp-g">${io(x)}</td><td>${bar(x)}</td>
+        <td class="num tp-xs">${x.m_buy == null && x.m_sell == null ? '—' : io({ buy: x.m_buy, sell: x.m_sell })}</td>
+        <td class="num tp-g tp-xs">${book(x)}<small>${x.bid == null && x.ask == null ? '' : `${px(x.bid)}／${px(x.ask)}`}</small></td>
+        <td class="num tp-xs">${x.bid1v == null && x.ask1v == null ? '—' : io({ buy: x.bid1v, sell: x.ask1v })}</td>
+        <td class="num tp-g ${(x.big_net || 0) > 0 ? 'u' : (x.big_net || 0) < 0 ? 'd' : ''}">${x.big_net == null ? '—' : x.big_net.toLocaleString()}</td>
+        <td>${dots(x)}</td><td style="white-space:nowrap">${_tE(_TAPE_MACD[x.macd] || '—')}${sg ? ' 🔥' : ''}</td></tr>`; }).join('')}</tbody></table></div>`
     : `<div class="muted" style="font-size:.84rem;margin-top:8px">${_tapeView === 'mine' ? (r.extra && r.extra.length ? `你加的：${r.extra.map(_tE).join('、')}（盤中才有數字）` : '還沒加股票：右上輸入代號按「＋ 盯」') : !today ? '' : _tapeView === 'promo' ? '還沒有從第二層升上來的（09:40～12:40 量突然放大、價格壓著才會升）' : _tapeView === 'near' ? '沒有外盤是內盤 2 倍以上的（只算分得出內外盤的量夠多的；按「全部」看每一檔）' : '沒有資料'}</div>`;
   return { head, sigs: sigT, tbl, plan, more };
 }

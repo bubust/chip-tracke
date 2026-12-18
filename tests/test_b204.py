@@ -45,4 +45,4 @@ def test_nav_groups_by_time_and_tabs_exist():
     for name in ("tail", "sector"):                                   # 回測 ✗ 的搬到實驗室
         lab = nav[nav.index("k: 'lab'"):]
         assert f"['{name}'" in lab
-    assert "_scrLabSplit" in s and "tail.js?v=20261218b204" in s
+    assert "_scrLabSplit" in s and "tail.js?v=2026121" in s
