@@ -1102,7 +1102,7 @@ details.guide .guide-grid { gap: 8px 24px; }
     <!-- 策略快篩（掃描前後都顯示；掃描完後顯示各策略命中數） -->
     <div id="screen-strat-bar" style="display:flex;flex-wrap:wrap;gap:6px">
       <button class="btn ghost screen-strat-btn" data-s="S_BEST" onclick="viewStrategy('S_BEST')" style="border-color:var(--orange);color:var(--orange);font-weight:700" title="用 5 年官方資料（含 2022 空頭、含下市股、含除權息）回測 18,426 種組合：沒有方法全部過關，這是最接近的（負乖離抄底＋破底翻 3 天內都出現）。每筆勝率高，但帳戶回撤超標；點開看完整說明">🔬 研究候選 <span class="strat-cnt" id="cnt-S_BEST"></span></button>
-      <button class="btn ghost screen-strat-btn" data-s="S1"       onclick="viewStrategy('S1')" title="小 MACD 柱子在 0 軸上方從谷底縮短、大 MACD(108,216,18) 多頭、今天紅 K；B206 用戶 12/18：最近 60 天破過前低（後面的前低比前面低、或收盤跌破最近的前低）不選（⚙️ 參數可改天數）">S1 雙MACD多 <span class="strat-cnt" id="cnt-S1"></span></button>
+      <button class="btn ghost screen-strat-btn" data-s="S1"       onclick="viewStrategy('S1')" title="小 MACD 柱子在 0 軸上方從谷底縮短、大 MACD(108,216,18) 多頭、今天紅 K；B212 用戶 12/18：十天內破過前低不選——全部用收盤價，低點＝收盤比左右各 2 天都低；新的低點比前一個低、或今天收盤跌破最近的低點＝破前低（⚙️ 參數可改天數）">S1 雙MACD多 <span class="strat-cnt" id="cnt-S1"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S1_SHORT" onclick="viewStrategy('S1_SHORT')">S1空 雙MACD空 <span class="strat-cnt" id="cnt-S1_SHORT"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S2"       onclick="viewStrategy('S2')">S2 W底再攻擊 <span class="strat-cnt" id="cnt-S2"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S5"       onclick="viewStrategy('S5')">S5 站上均線 <span class="strat-cnt" id="cnt-S5"></span></button>
@@ -7538,14 +7538,14 @@ function renderScreenTable(strategy, data) {
   if (_fl) { _fl.style.display = strategy === 'S_FBD' ? 'block' : 'none'; if (strategy === 'S_FBD') _renderFbdLive(); }
   const _wn = document.getElementById('scan-warrant-note');
   if (_wn) _wn.style.display = strategy === 'S_WARRANT_TOP' && _wn.textContent ? 'block' : 'none';
-  // B209 用戶 12/18「這個怎麼沒有股票？」：S1 符合雙 MACD、但最近 60 天破過前低（B206 不選）的另外列出來，看得出是被哪一條刷掉
+  // B209 用戶 12/18「這個怎麼沒有股票？」：S1 符合雙 MACD、但十天內破過前低（B212 不選）的另外列出來，看得出是被哪一條刷掉
   const _lb = document.getElementById('s1-lowbrk');
   if (_lb) {
     const lb = strategy === 'S1' ? ((_screenAllResults || {}).S1_LOWBRK || []) : [];
     _lb.style.display = strategy === 'S1' ? 'block' : 'none';
     if (strategy === 'S1') _lb.innerHTML = !_screenAllResults || !('S1_LOWBRK' in _screenAllResults)
-      ? '<span class="muted">⚠ 最近 60 天破過前低的不選（B206）；下次掃描後這裡會列出「符合雙 MACD 但被這條刷掉」的股票</span>'
-      : `<span class="muted">⚠ 最近 60 天破過前低的不選（B206，⚙️ 參數可改天數、設 0 不檢查）。${lb.length ? `符合雙 MACD 但被這條刷掉 <b>${lb.length}</b> 檔：` : '這次沒有被這條刷掉的：今天就是沒有股票符合雙 MACD 條件。'}</span>`
+      ? '<span class="muted">⚠ 十天內破過前低的不選（收盤價算）；下次掃描後這裡會列出「符合雙 MACD 但被這條刷掉」的股票</span>'
+      : `<span class="muted">⚠ 十天內破過前低的不選（收盤價算：低點＝收盤比左右各 2 天都低；⚙️ 參數可改天數、設 0 不檢查）。${lb.length ? `符合雙 MACD 但被這條刷掉 <b>${lb.length}</b> 檔：` : '這次沒有被這條刷掉的：今天就是沒有股票符合雙 MACD 條件。'}</span>`
         + lb.map(x => `<a style="cursor:pointer;color:var(--accent);margin-right:10px;white-space:nowrap" onclick="openChartExternal('${_esc(x.stock_id)}', '${_esc(x.name || '')}', [], 'S1 破前低')">${_esc(x.stock_id)} ${_esc(x.name || '')}</a>`).join('');
   }
   _renderStratResearch(strategy);
