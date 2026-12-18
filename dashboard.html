@@ -1316,10 +1316,66 @@ details.guide[open]>summary::before{content:'▾ ';}
     #tab-tape .tp-bar { width:26px !important; } #tab-tape .tp-nm { display:inline-block; max-width:3.2em; overflow:hidden; text-overflow:ellipsis; vertical-align:bottom; }
     #tab-tape > .card { padding:10px 8px; }
   }
-  @media (max-width:600px) { #tab-tape .pre-why, #tab-tape .pre-xs, #tab-tape .pre-ft { display:none; } #tab-tape .pre-svg { width:56px; height:auto; } }
+  @media (max-width:600px) { #tab-preopen .pre-why, #tab-preopen .pre-xs, #tab-preopen .pre-ft { display:none; } #tab-preopen .pre-svg { width:56px; height:auto; }
+    #tab-preopen .lk-tbl { font-size:.76rem !important; } #tab-preopen .lk-tbl th, #tab-preopen .lk-tbl td { padding:5px 3px; } }
+  /* B204 盤中掛單照大盤解析排：電腦 2×2（① ② 上、③ ④ 下），手機一欄 */
+  .tp-title { font-size:1.15rem; font-weight:700; margin:4px 2px 10px; line-height:1.5; }
+  .tp-title small { display:block; font-size:.8rem; font-weight:400; color:var(--muted); }
+  .tp-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-bottom:10px; }
+  @media (min-width:900px) { .tp-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  .tp-c { background:var(--card); border-radius:18px; padding:14px 16px; min-width:0; }
+  .tp-k { font-weight:700; font-size:.95rem; display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px; }
+  .tp-k small { font-weight:400; color:var(--muted); font-size:.75rem; }
+  .tp-go { margin-left:auto; font-weight:400; font-size:.8rem; color:var(--accent); cursor:pointer; }
+  .tp-big { font-size:1.1rem; font-weight:700; margin-bottom:8px; } .tp-big small { font-weight:400; color:var(--muted); font-size:.78rem; margin-left:8px; }
+  .tp-tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .tp-t { background:var(--card2); border-radius:12px; padding:7px 9px; } .tp-t .k { font-size:.74rem; color:var(--muted); }
+  .tp-t .v { font-size:1.05rem; font-weight:700; } .tp-t .m { font-size:.7rem; color:var(--muted); }
+  .tp-sub { font-size:.82rem; color:var(--muted); margin-bottom:6px; }
+  .tp-list { display:flex; flex-direction:column; gap:4px; }
+  .tp-li { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(0,1.3fr) minmax(0,1fr); gap:8px; align-items:baseline; font-size:.88rem; padding:5px 0; border-bottom:1px solid var(--border); }
+  .tp-li:last-child { border-bottom:0; } .tp-tag { color:var(--text); opacity:.85; } .tp-r { text-align:right; white-space:nowrap; } .tp-r small { color:var(--muted); }
+  .tp-a { cursor:pointer; color:var(--accent); font-weight:700; }
+  @media (max-width:600px) { .tp-li { grid-template-columns:minmax(0,1fr) auto; } .tp-tag { grid-column:1 / -1; order:3; font-size:.8rem; } }
+  .tp-row { display:grid; grid-template-columns:max-content minmax(0,1fr); gap:8px; align-items:baseline; font-size:.88rem; line-height:1.55; margin-bottom:5px; }
+  .tp-rk { font-size:.75rem; font-weight:700; border-radius:6px; padding:1px 7px; background:var(--card2); white-space:nowrap; }
+  .tp-rk.st { color:var(--accent); } .tp-rk.dn { color:var(--down); } .tp-rk.up { color:var(--up); } .tp-rk.no { color:var(--muted); }
+  .tp-risk { color:var(--muted); font-size:.8rem; line-height:1.6; margin-top:8px; padding-top:8px; border-top:1px solid var(--card2); }
+  .tp-more { background:var(--card); border-radius:18px; padding:12px 16px; } .tp-more > summary { cursor:pointer; font-weight:700; }
+  .tp-explain { font-size:.86rem; line-height:1.65; background:var(--card2); border-radius:12px; padding:9px 12px; }
+  .lab-list { display:flex; flex-direction:column; gap:8px; }
+  .lab-it { display:grid; grid-template-columns:3.2em minmax(0,1fr); gap:10px; align-items:start; background:var(--card2); border-radius:12px; padding:10px 12px; }
+  .lab-it .btn { margin-top:6px; } .lab-d { font-size:.82rem; color:var(--muted); line-height:1.6; margin-top:2px; }
+  .lab-v { font-weight:700; font-size:.85rem; text-align:center; border-radius:8px; padding:2px 0; }
+  .lab-v.x { color:var(--muted); background:rgba(118,118,128,.2); } .lab-v.m { color:var(--warn); background:rgba(255,159,10,.14); }
 </style>
 <div id="tab-tape" class="tab">
-  <div class="card" style="border-color:#f97316"><div class="section-title">🔥 盤中掛單：尾盤偷吃</div><div id="tape-card"></div></div>
+  <div class="tp-title">🔥 盤中掛單 <small>找「尾盤偷吃」：有人整天悄悄在買（外盤多、大單一路買），價格卻壓著，可能尾盤被拉上去</small></div>
+  <div id="tape-card"></div>
+</div>
+
+<div id="tab-preopen" class="tab">
+  <div class="card"><div class="section-title">🌅 盤前試撮（08:30～09:00）</div><div id="pre-box"><div class="muted">讀取中…</div></div></div>
+</div>
+
+<div id="tab-lab" class="tab">
+  <div class="card">
+    <div class="section-title">🧪 實驗室：回測沒通過、或還沒回測的東西</div>
+    <div class="muted" style="font-size:.85rem;line-height:1.6;margin-bottom:10px">主畫面只放回測過、比隨便挑好的（✅）；下面這些先收在這裡，資料照常更新、隨時可以看，回測通過再搬回去。
+      ✗＝回測過、跟隨便挑差不多或更差；△＝還沒回測、或樣本太少只當參考。</div>
+    <div class="lab-list">
+      <div class="lab-it"><span class="lab-v x">✗／△</span><div><b>📊 策略篩選裡沒通過的策略</b><div class="lab-d">雙 MACD、站上均線、假跌破、平地一聲雷、仙人指路、週 MACD、講義大部分策略、做空策略、力道選股…；收在策略篩選最下面「🧪 實驗中」。依據：策略篩選的「📊 回測總表」（5 年、停損 8%／停利 25%）沒贏隨機進場、或沒有回測；贏的（W 底、漲停、負乖離、RSI6、KDJ 低檔金叉、破底翻、強勢股、黃金切割…）留在上面標 ✅。</div>
+        <button class="btn sm ghost" onclick="switchTab('screen');setTimeout(()=>{const d=document.getElementById('scr-lab');if(d){d.open=true;d.scrollIntoView({behavior:'smooth'});}},400)">打開 →</button></div></div>
+      <div class="lab-it"><span class="lab-v x">✗</span><div><b>🎯 尾盤追蹤（13:15 假跌破清單）</b><div class="lab-d">假跌破買進：5 年回測沒贏隨機（research/b73）；加大盤盤勢條件也沒找到明顯比較好的（B91）。</div>
+        <button class="btn sm ghost" onclick="switchTab('tail')">打開 →</button></div></div>
+      <div class="lab-it"><span class="lab-v x">✗</span><div><b>🔄 產業輪動四象限</b><div class="lab-d">沒有一條規則贏過隨便挑產業（B151）。泡泡圖當資訊看可以，不要拿來選產業。</div>
+        <button class="btn sm ghost" onclick="switchTab('sector')">打開 →</button></div></div>
+      <div class="lab-it"><span class="lab-v m">△</span><div><b>🌅 盤前試撮、🔥 盤中掛單</b><div class="lab-d">群組說法寫成的規則，正式站自己錄的資料只有 2～3 週（B204 初步回測，見盤中掛單 ④）；留在盤前／盤中繼續錄，滿 4 週再正式回測，沒通過就搬來這裡。</div>
+        <button class="btn sm ghost" onclick="switchTab('tape')">打開 →</button></div></div>
+      <div class="lab-it"><span class="lab-v m">△</span><div><b>🌊 大盤解析「④ 怎麼做」</b><div class="lab-d">風報比 1:2 的進出場：回測勝率 23%，要 33% 才不賠，跟隨便進場差不多（B200）。價位（推演引擎算她的價位 7 成 ✅）可以參考，進出場規則只當參考。</div></div></div>
+      <div class="lab-it"><span class="lab-v x">✗</span><div><b>🔮 Kronos K 線預測</b><div class="lab-d">台指期回測不能用（B184），網站沒有放。</div></div></div>
+    </div>
+  </div>
 </div>
 
 <div id="tab-tail" class="tab">
@@ -2883,18 +2939,23 @@ function _lazyFrame(id) {
 }
 
 // B179 分組（電腦上面一列、手機底下一排）；每組記住上次看的頁
-const _NAV = [
-  { k: 'watch', ic: '👀', t: '盯盤', items: [['watchlist', '觀察清單', '清單'], ['regime', '大盤解析', '大盤'], ['tape', '盤中掛單', '掛單'], ['tail', '尾盤追蹤', '尾盤']] },
-  { k: 'pick', ic: '🔍', t: '選股', items: [['screen', '策略篩選', '篩選'], ['market', '全市場排行', '排行'], ['warrant', '權證股期', '權證']] },
-  { k: 'event', ic: '📰', t: '事件', items: [['link', '連動／處置', '連動'], ['treasury', '庫藏股', '庫藏股'], ['mna', '收購併購', '併購'], ['cb', '可轉債', '可轉債']] },
-  { k: 'study', ic: '📚', t: '研究', items: [['sector', '產業輪動', '產業'], ['relationship', '市場關聯', '關聯'], ['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論']] },
+const _NAV = [   // B204 用戶 12/18「分成盤前、盤中、盤後、選股…沒用的東西都存在單獨的頁面」：照什麼時候用分組；△／✗ 的搬到 🧪 實驗室
+  { k: 'pre', ic: '🌅', t: '盤前', items: [['regime', '大盤解析', '大盤'], ['preopen', '盤前試撮', '試撮']] },
+  { k: 'live', ic: '🔥', t: '盤中', items: [['tape', '盤中掛單', '掛單'], ['regime', '大盤解析', '大盤'], ['watchlist', '觀察清單', '清單']] },
+  { k: 'post', ic: '🌙', t: '盤後', items: [['market', '全市場排行', '排行'], ['link', '連動／處置', '連動'], ['treasury', '庫藏股', '庫藏股'], ['mna', '收購併購', '併購'], ['cb', '可轉債', '可轉債']] },
+  { k: 'pick', ic: '🔍', t: '選股', items: [['screen', '策略篩選', '篩選'], ['warrant', '權證股期', '權證']] },
+  { k: 'study', ic: '📚', t: '研究', items: [['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論'], ['relationship', '市場關聯', '關聯']] },
+  { k: 'lab', ic: '🧪', t: '實驗室', items: [['lab', '沒通過的', '清單'], ['tail', '尾盤追蹤', '尾盤'], ['sector', '產業輪動', '產業']] },
 ];
 let _navCur = 'watchlist';
-const _navGroupOf = name => _NAV.find(g => g.items.some(x => x[0] === name)) || null;
+let _navGrpCur = null;                                              // B204 大盤解析同時在盤前、盤中：照使用者點的那組亮
+const _navGroupOf = name => { const c = _NAV.find(g => g.k === _navGrpCur);
+  return c && c.items.some(x => x[0] === name) ? c : (_NAV.find(g => g.items.some(x => x[0] === name)) || null); };
 function _navLast() { try { return JSON.parse(localStorage.getItem('nav_last') || '{}') || {}; } catch (e) { return {}; } }
 function switchGroup(k) {
   const g = _NAV.find(x => x.k === k);
   if (!g) return;
+  _navGrpCur = k;
   const last = _navLast()[k];
   switchTab(g.items.some(x => x[0] === last) ? last : g.items[0][0]);
 }
@@ -2929,12 +2990,13 @@ function switchTab(name) {
   if (name === 'relationship') { const rf2 = document.getElementById('relationship-iframe'); if (rf2 && !rf2.dataset.loaded) { rf2.dataset.loaded = '1'; rf2.src = '/relationship/'; } }
   if (name === 'link') { linkOnShow(); }
   if (name === 'market') { _mktOnShow(); }
-  if (name === 'screen') { loadCrashCard(); loadCourseCard(); loadFixed825Card(); loadOptCard(); _tileRender(); }
+  if (name === 'screen') { loadCrashCard(); loadCourseCard(); loadFixed825Card().then(_scrLabSplit, () => {}); loadOptCard(); _tileRender(); }
   if (name === 'treasury') { tbOnShow(); }
   if (name === 'mna') { mnaOnShow(); }
   if (name === 'cb') { cbOnShow(); }
   if (name === 'tail') { tailOnShow(); }
   if (name === 'tape') { tapeLoad(); }
+  if (name === 'preopen') { preLoad(); }
   if (name === 'notes') { _notesInit(); }
   if (name === 'discuss') { discussOnShow(); }
   if (name !== 'watchlist') { _stopPriceRefreshIfActive(); }
@@ -4670,7 +4732,7 @@ function _rfReloadTabs() {
   try { _mktLoadedAt = 0; } catch (e) {}
   try { _tailLoaded = 0; } catch (e) {}
   const act = (document.querySelector('.tab.active') || {}).id || '';
-  const onShow = { 'tab-treasury': 'tbOnShow', 'tab-mna': 'mnaOnShow', 'tab-cb': 'cbOnShow', 'tab-link': 'linkOnShow', 'tab-market': '_mktOnShow', 'tab-tail': 'tailOnShow', 'tab-tape': 'tapeLoad' }[act];
+  const onShow = { 'tab-treasury': 'tbOnShow', 'tab-mna': 'mnaOnShow', 'tab-cb': 'cbOnShow', 'tab-link': 'linkOnShow', 'tab-market': '_mktOnShow', 'tab-tail': 'tailOnShow', 'tab-tape': 'tapeLoad', 'tab-preopen': 'preLoad' }[act];
   if (onShow && typeof window[onShow] === 'function') { try { window[onShow](); } catch (e) {} }
 }
 
@@ -6869,6 +6931,33 @@ async function loadFixed825Card() {
       樣本內 ${md((per.is || [])[0])}～${md((per.is || [])[1])}、樣本外 ${md((per.oos || [])[0])}～${md((per.oos || [])[1])}（最近的交易還沒出場的用最新收盤算）。
       加量條件：${_esc(m.vol2 || '')}。
       隨機進場：${_esc(m.random || '')}。8%／25% 的停利比停損遠 3 倍，勝率本來就只有 2～4 成，要看平均每筆和帳戶結果。帳戶：${_esc(m.port || '')}。同期加權年化 ${_f825p(tx.cagr)}、最大回撤 ${_f825p(tx.mdd)}（不含股利）。歷史回測不代表未來。</div>`);
+}
+// B204 用戶 12/18「沒用的東西都存在單獨的頁面」：策略按鈕照 5 年回測總表分——✅（勝過隨機、樣本外平均 > 0）和 S_BEST 留在上面，
+// 其他（△、✗、沒有回測的：做空、權證、力道…）連同分組標題收進最下面「🧪 實驗中」（按鈕還是同一顆，點了照樣能看）
+async function _scrLabSplit() {
+  const bar = document.getElementById('screen-strat-bar');
+  if (!bar || document.getElementById('scr-lab')) return;
+  const F = await _getF825(), S = (F || {}).strategies || {};
+  if (!Object.keys(S).length) return;                               // 讀不到總表就照舊，不亂搬
+  const ok = k => k === 'S_BEST' || (S[k] && S[k].beats_random && ((S[k].oos || {}).mean ?? -1) > 0);
+  const tag = k => !S[k] || !(S[k].oos || {}).n ? '沒回測' : !S[k].beats_random ? '✗' : '△';
+  const lab = document.createElement('details');
+  lab.id = 'scr-lab'; lab.className = 'scr-lab';
+  lab.style.cssText = 'flex-basis:100%;border:1px dashed var(--border2);border-radius:12px;padding:8px 10px;margin-top:6px';
+  const box = document.createElement('div');
+  box.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';
+  let n = 0;
+  [...bar.children].forEach(el => {
+    if (el.classList.contains('screen-strat-btn')) {
+      const k = el.dataset.s;
+      if (ok(k)) { el.insertAdjacentHTML('beforeend', ' <span style="color:var(--down);font-size:.75em">✅</span>'); return; }
+      el.insertAdjacentHTML('beforeend', ` <span style="color:var(--muted);font-size:.75em">${tag(k)}</span>`);
+      box.appendChild(el); n++;
+    } else if (el.classList.contains('strat-divider')) box.appendChild(el);
+  });
+  lab.innerHTML = `<summary style="cursor:pointer;color:var(--muted);font-size:.86rem">🧪 實驗中 ${n} 個（5 年回測沒贏隨機進場、或還沒回測；點開照樣能用）</summary>`;
+  lab.appendChild(box);
+  bar.appendChild(lab);
 }
 function _f825StratHtml(strategy) {
   const x = ((_f825 || {}).strategies || {})[strategy];
@@ -9294,7 +9383,7 @@ async function saveAllStratParams() {
 <script src="/treasury/static/treasury.js?v=20261024b82b"></script>
 <script src="/mna/static/mna.js?v=20261024b82b"></script>
 <script src="/cb/static/cb.js?v=20261024b82b"></script>
-<script src="/tail/static/tail.js?v=20261215b189"></script>
+<script src="/tail/static/tail.js?v=20261218b204"></script>
 <script src="/notes/static/notes.js?v=20261218b203"></script>
 <script src="/discuss/static/discuss.js?v=20261007a"></script>
 </body>

@@ -580,6 +580,16 @@ def _rows(day: str, ents: dict, tape_db: Optional[str]) -> list:
     return rows
 
 
+def days_export(db_path: Optional[str] = None) -> dict:
+    """B204 給研究下載：pre_day 全部（每天盯的每一檔一列：試撮最低、拉升、標記、開盤、收盤、開盤後外盤比例；留 120 天）"""
+    c = _db(db_path)
+    try:
+        rows = [dict(r) for r in c.execute("SELECT * FROM pre_day ORDER BY day, sid")]
+    finally:
+        c.close()
+    return {"rows": rows, "days": sorted({r["day"] for r in rows})}
+
+
 def status(db_path: Optional[str] = None, tape_db: Optional[str] = None, now: Optional[datetime] = None) -> dict:
     """給網站。今天（記憶體；沒有就從資料庫重建）；盤後／隔天／重開機顯示最後一天"""
     now = now or datetime.now(TW)
