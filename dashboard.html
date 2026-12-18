@@ -1424,6 +1424,19 @@ details.guide .guide-grid { gap: 8px 24px; }
   .tp-tbl .u, .tp-io .u { color:var(--up); } .tp-tbl .d, .tp-io .d { color:var(--down); }
   .tp-name { white-space:nowrap; }
   .tp-io { white-space:nowrap; font-variant-numeric:tabular-nums; } .tp-io b { font-weight:600; } .tp-io i { font-style:normal; color:var(--muted); margin:0 2px; }
+  .asp-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(320px, 1fr)); gap:14px; }
+  .asp-card { background:var(--card2, var(--bg)); border:1px solid var(--border); border-radius:16px; padding:14px 16px; display:flex; flex-direction:column; gap:2px; min-width:0; }
+  .asp-h { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:6px; }
+  .asp-h b { display:block; font-size:.95rem; } .asp-h small { color:var(--muted); font-size:.7rem; letter-spacing:.3px; }
+  .asp-btns { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; } .asp-btns .btn { min-height:32px; }
+  .asp-na { color:var(--muted); font-size:.72rem; align-self:center; }
+  .asp-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:5px 0; border-top:1px solid var(--border); font-size:.84rem; }
+  .asp-in { display:flex; align-items:center; gap:6px; flex-shrink:0; } .asp-in small { color:var(--muted); font-size:.7rem; white-space:nowrap; }
+  .asp-in input { width:84px; text-align:right; background:var(--bg); border:1px solid var(--border); border-radius:8px; color:var(--text); padding:5px 8px; font-size:.88rem; }
+  .asp-res { font-size:.8rem; margin-top:6px; } .asp-res:empty { display:none; }
+  .asp-sum { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px; }
+  .asp-list { display:flex; flex-wrap:wrap; gap:4px 10px; max-height:140px; overflow:auto; } .asp-list a { color:var(--accent); cursor:pointer; white-space:nowrap; }
+  @media (max-width:600px) { .asp-grid { grid-template-columns:1fr; } }
   #tab-market .mkt-order-m { display:none; align-items:center; gap:4px; }
   #tab-market th.mth-s { cursor:pointer; user-select:none; white-space:nowrap; } #tab-market th.mth-s:hover, #tab-market th.mth-sorted { color:var(--accent); }
   .tp-li4 { grid-template-columns:minmax(0,1.1fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr); }   /* B209 多一欄現價／漲幅・量 */
@@ -9335,29 +9348,20 @@ async function loadAllStratParams() {
       body.innerHTML = '<div class="empty">目前無可調整的策略參數</div>';
       return;
     }
-    body.innerHTML = hasParams.map(k => {
+    // B213 用戶 12/19「做成很多方塊就好了，然後再做一個功能 掃描，我調整完要單獨測試該策略，每一格都要」
+    body.innerHTML = `<div class="asp-grid">${hasParams.map(k => {
       const entry = _allStratData[k];
+      const nm = (typeof STRATEGY_SHORT !== 'undefined' && STRATEGY_SHORT[k]) || k;
       const rows = entry.schema.map(f => `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--border)">
-          <label style="font-size:.85rem;color:var(--text)">${f.label}</label>
-          <div style="display:flex;align-items:center;gap:6px">
-            <span style="font-size:.75rem;color:var(--muted)">(預設 ${f.default})</span>
-            <input type="number" id="asp-${k}-${f.key}" value="${entry.values[f.key] ?? f.default}"
-              min="${f.min}" max="${f.max}" step="${f.step}"
-              style="width:90px;text-align:right;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:4px 8px;font-size:.88rem">
-          </div>
-        </div>
-      `).join('');
-      return `
-        <div style="margin-bottom:18px">
-          <div style="font-size:.78rem;color:var(--accent);font-weight:600;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;display:flex;align-items:center;gap:8px">
-            ${k}
-            <button class="btn sm ghost" style="font-size:.72rem;padding:2px 8px" onclick="resetOneStratParams('${k}')">重設</button>
-          </div>
-          ${rows}
-        </div>
-      `;
-    }).join('<hr>');
+        <label class="asp-row"><span>${f.label}</span>
+          <span class="asp-in"><small>預設 ${f.default}</small><input type="number" id="asp-${k}-${f.key}" value="${entry.values[f.key] ?? f.default}" min="${f.min}" max="${f.max}" step="${f.step}"></span></label>`).join('');
+      return `<section class="asp-card" id="asp-card-${k}">
+        <div class="asp-h"><div><b>${_esc(nm)}</b><small>${k}</small></div>
+          <div class="asp-btns"><button class="btn sm ghost" onclick="resetOneStratParams('${k}')">重設</button><button class="btn sm ghost" onclick="saveOneStratParams('${k}')">💾 存</button>
+          ${entry.testable ? `<button class="btn sm" onclick="testOneStrat('${k}')" title="用上面的數字（不用先存）只跑這個策略、全市場掃一次（用最近一次收盤的價格快取）">🔍 掃描</button>` : '<span class="asp-na" title="要用籌碼或權證資料，只能跑完整的全市場掃描">全市場掃描才算</span>'}</div></div>
+        ${rows}
+        <div class="asp-res" id="asp-res-${k}"></div></section>`;
+    }).join('')}</div>`;
   } catch(e) {
     body.innerHTML = `<div class="empty" style="color:var(--red)">載入失敗：${e.message}</div>`;
   }
@@ -9369,6 +9373,52 @@ function resetOneStratParams(key) {
     const el = document.getElementById(`asp-${key}-${f.key}`);
     if (el) el.value = f.default;
   });
+}
+
+function _aspVals(key) {
+  const body = {};
+  for (const f of (_allStratData[key] || {}).schema || []) {
+    const el = document.getElementById(`asp-${key}-${f.key}`);
+    if (el && el.value !== '') body[f.key] = parseFloat(el.value);
+  }
+  return body;
+}
+async function saveOneStratParams(key) {
+  const res = document.getElementById('asp-res-' + key);
+  try { await api('PUT', '/api/params/strategies/' + key, _aspVals(key)); if (res) res.innerHTML = '<span style="color:var(--green)">✓ 已儲存，下次掃描生效</span>'; }
+  catch (e) { if (res) res.innerHTML = `<span style="color:var(--red)">儲存失敗：${_esc(e.message)}</span>`; }
+}
+let _aspPoll = null;
+async function testOneStrat(key) {
+  const res = document.getElementById('asp-res-' + key);
+  if (!res) return;
+  res.innerHTML = '<span class="spinner"></span> 開始掃描…';
+  let r;
+  try { r = await api('POST', `/api/params/strategies/${key}/test`, _aspVals(key)); }
+  catch (e) { res.innerHTML = `<span style="color:var(--red)">${_esc(e.message)}</span>`; return; }
+  if (!r.ok) { res.innerHTML = `<span style="color:var(--orange)">${_esc(r.error || '沒辦法掃')}</span>`; return; }
+  clearInterval(_aspPoll);
+  _aspPoll = setInterval(async () => {
+    let s;
+    try { s = await api('GET', '/api/params/strategies/test/status'); } catch (e) { return; }
+    const el = document.getElementById('asp-res-' + (s.key || key));
+    if (!el) return;
+    if (s.running) { el.innerHTML = `<span class="spinner"></span> 掃描中 ${s.done || 0}／${s.total || '…'} 檔`; return; }
+    clearInterval(_aspPoll);
+    if (s.error) { el.innerHTML = `<span style="color:var(--red)">掃描失敗：${_esc(s.error)}</span>`; return; }
+    const xs = s.results || [], sec = s.t0 && s.t1 ? Math.round(s.t1 - s.t0) : null;
+    _aspLast[s.key] = xs;
+    el.innerHTML = `<div class="asp-sum">找到 <b>${xs.length}</b> 檔${s.data_date ? `（${_esc(String(s.data_date).slice(4, 6))}/${_esc(String(s.data_date).slice(6, 8))} 收盤）` : ''}${sec != null ? `・${sec} 秒` : ''}
+        ${xs.length ? `<button class="btn sm ghost" onclick="aspOpenScreen('${s.key}')">在選股頁看 →</button>` : ''}</div>
+      <div class="asp-list">${xs.slice(0, 40).map(x => `<a onclick="openChartExternal('${_esc(x.stock_id)}', '${_esc(x.name || '')}', [], '參數測試')">${_esc(x.stock_id)} ${_esc(x.name || '')}</a>`).join('')}${xs.length > 40 ? `<span class="muted">…還有 ${xs.length - 40} 檔</span>` : ''}</div>`;
+  }, 2000);
+}
+const _aspLast = {};
+function aspOpenScreen(key) {               // 測試結果先放進選股頁看（不蓋掉正式掃描存的那份；重新整理就回到正式結果）
+  const put = () => { _screenAllResults = _screenAllResults || {}; _screenAllResults[key] = _aspLast[key] || []; };
+  put();
+  switchTab('screen');
+  setTimeout(() => { put(); viewStrategy(key); toast('這是設定頁「🔍 掃描」的測試結果（還沒儲存的參數也算）；重新整理就回到正式掃描的結果'); }, 800);
 }
 
 async function saveAllStratParams() {

@@ -4685,8 +4685,29 @@ def get_strategy_params():
         params = {}
         for field in schema:
             params[field['key']] = saved_vals.get(field['key'], field['default'])
-        result[skey] = {"schema": schema, "values": params}
+        result[skey] = {"schema": schema, "values": params, "testable": skey in _PRICE_FNS_KEYS()}
     return result
+
+
+def _PRICE_FNS_KEYS():
+    from scanner import PRICE_STRATEGY_FNS
+    return set(PRICE_STRATEGY_FNS)
+
+@app.post("/api/params/strategies/{strategy_key}/test")
+async def post_strategy_test(strategy_key: str, request: Request):
+    """B213 設定頁「🔍 掃描」：用畫面上的參數（不用先儲存）只跑這一個策略、全市場掃一次（只用價格快取）"""
+    import strat_test
+    body = await request.json()
+    params = {k: v for k, v in (body or {}).items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    return strat_test.start(strategy_key.strip().upper(), params)
+
+
+@app.get("/api/params/strategies/test/status")
+def get_strategy_test_status():
+    import strat_test
+    st = strat_test.status()
+    return JSONResponse(content=_sanitize_for_json(st))
+
 
 @app.put("/api/params/strategies/{strategy_key}")
 async def put_strategy_params(strategy_key: str, request: Request):
