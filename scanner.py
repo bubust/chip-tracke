@@ -46,7 +46,6 @@ STRATEGY_PARAMS_SCHEMA = {
     "S1": [
         {"key": "min_price",        "label": "最低股價",             "type": "number", "default": 10,  "min": 1,   "max": 500,  "step": 1},
         {"key": "osc_lookback",     "label": "OSC局部谷底回溯天數",   "type": "number", "default": 12,  "min": 5,   "max": 30,   "step": 1},
-        {"key": "close_lookback",   "label": "近期低點回溯天數",       "type": "number", "default": 10,  "min": 3,   "max": 20,   "step": 1},
         {"key": "no_break_low_days", "label": "幾天內破前低就不選（0＝不檢查）", "type": "number", "default": 60, "min": 0, "max": 250, "step": 10},
     ],
     "S1_SHORT": [
@@ -327,6 +326,33 @@ def broke_prior_low(h, l, close: float, days: int = 60) -> bool:
     return bool(lv) and float(close) < lv[-1]
 
 
+def prev_close_low(c):
+    """12/19 用戶在 S1 示意圖畫紅線「我想要的是我畫線的那樣」：前一個低點＝昨天以前最近一個「收盤比前一天、後一天都低」的那天
+    （後一天最晚是昨天，所以昨天自己不算）。回 index；找不到回 None"""
+    import numpy as np
+    c = np.asarray(c, dtype=float)
+    for j in range(len(c) - 3, 0, -1):
+        if c[j] <= c[j - 1] and c[j] < c[j + 1]:
+            return j
+    return None
+
+
+def held_prev_low(c) -> bool:
+    """12/19 用戶「紅線之後不可以再比他低了，可以接受的是當天下去又上來，另一個是隔一天站上紅線（假跌破）」：
+    紅線＝前一個低點的收盤（prev_close_low）。從那天之後到今天：收盤不能連兩天在線下（只一天、隔天就收回＝假跌破，可以）；
+    今天收盤要在線上。只看收盤，盤中跌破（下影線）不算。找不到前一個低點＝沒有可以跌破的 → True"""
+    import numpy as np
+    c = np.asarray(c, dtype=float)
+    j = prev_close_low(c)
+    if j is None:
+        return True
+    line = c[j]
+    below = c[j + 1:] < line
+    if below[-1]:
+        return False
+    return not any(below[i] and below[i + 1] for i in range(len(below) - 1))
+
+
 def screen_s1(prices: dict, names: dict = None, params: dict = None) -> list:
     """
     S1 雙MACD選股（多）
@@ -337,13 +363,13 @@ def screen_s1(prices: dict, names: dict = None, params: dict = None) -> list:
     4. 昨日 OSC1 為近5~20天局部谷底（前一天比昨天大 OR 昨天是近10天最低）
     5. 今日 |OSC1| < 昨日 |OSC1|（柱子開始縮短，從谷底反轉）
     6. 大MACD(108,216,18)：DIF2 > 0、DEA2 > 0、OSC2 > 0（需 2y 資料才可靠）
-    7. 收盤 ≥ 近10天最低收盤
+    7. 守住前一個低點（12/19 改；原本是收盤 ≥ 近 10 天最低收盤）：紅線＝昨天以前最近一個收盤比前後一天都低的那天的收盤；
+       之後收盤不能連兩天在線下（一天、隔天收回＝假跌破可以；盤中跌破不算），今天要收在線上
     8. B206：最近 60 天沒有破前低（後面的前低比前面低、或收盤跌破最近的前低 → 不選）
     """
     p = params or {}
     min_price     = p.get("min_price", 10)
     osc_lookback  = int(p.get("osc_lookback", 12))
-    close_lookback = int(p.get("close_lookback", 10))
     low_days      = int(p.get("no_break_low_days", 60))     # 12/19 用戶「先改回原本的設定」：回到 B206（60 天、波段低點）
     results = []
     for sid, df in prices.items():
@@ -374,7 +400,7 @@ def screen_s1(prices: dict, names: dict = None, params: dict = None) -> list:
             continue
         if dif2.iloc[-1] <= 0 or dea2.iloc[-1] <= 0 or osc2.iloc[-1] <= 0:
             continue
-        if float(today['close']) < float(closes.iloc[-(close_lookback+1):-1].min()):
+        if not held_prev_low(closes.values):                          # 12/19：原本「收盤 ≥ 近 10 天最低收盤」→ 守住前一個低點（假跌破一天可以）
             continue
         brk = low_days > 0 and broke_prior_low(df['high'].values, df['low'].values, float(today['close']), low_days)
         if brk and not p.get("_keep_broken"):
