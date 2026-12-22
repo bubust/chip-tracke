@@ -46,4 +46,4 @@ def test_nav_groups_by_time_and_tabs_exist():
     assert "['tail'" not in lab and "['sector'" not in lab
     assert "['tail'" in nav[nav.index("k: 'live'"):nav.index("k: 'post'")]
     assert "['sector'" in nav[nav.index("k: 'study'"):nav.index("k: 'lab'")]
-    assert "_scrLabSplit" in s and "tail.js?v=2026121" in s
+    assert "_scrLabSplit" in s and re.search(r"tail\.js\?v=2026\d{4}", s)

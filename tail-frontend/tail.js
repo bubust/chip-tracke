@@ -105,8 +105,8 @@ function _preDraw() {
       + (t && t.good ? '<br><span style="font-size:.72rem;color:var(--green);white-space:nowrap" title="開盤後外盤 ≥ 75%（內:外 ≈ 1:3），△ 還沒回測">＋1:3 ✅</span>' : ''); };
   const head = !r.day ? '' : `${r.live ? '<b style="color:var(--red)">● 盤前</b>' : `<b style="color:var(--text)">📼 ${_tapeMD(r.day)} 盤前</b>`}　錄到 ${_tE(r.checked || '—')}　·　盯 ${r.n_watch} 檔　·　標到 <b style="color:var(--text)">${all.filter(x => (x.flags || []).some(f => lab[f])).length}</b> 檔`
     + (r.error ? `　<span style="color:var(--orange)">⚠ ${_tE(r.error)}</span>` : '');
-  const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:420px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th>股票</th><th class="pre-why">為什麼盯</th><th title="虛線＝昨收；淡直線＝08:50；線在昨收下面是綠、上面是紅">試撮走勢 08:30→09:00</th><th class="num pre-xs" title="08:30～08:50 試撮最低比昨收跌幾 %">試撮最低</th><th class="num pre-xs" title="從試撮最低拉回幾 %（到 08:59 最後一筆）">拉回</th><th class="pre-xs" title="試撮價回到昨收（平盤）以上的時間">回到平盤</th><th class="num pre-xs" title="9 點真正開盤比昨收">開盤</th><th class="num" title="現在漲跌（收盤後＝收盤）；下面一行＝開盤後外盤（主動買）佔幾成">現在／收盤</th><th>標記</th></tr></thead><tbody>
-    ${rows.map(x => `<tr><td>${nm(x)}</td><td class="pre-why muted" style="font-size:.74rem">${_tE(x.why)}</td><td>${_preSvg(x)}</td><td class="num pre-xs">${x.low_pct == null ? '—' : _tP(x.low_pct * 100)}</td><td class="num pre-xs">${x.rise == null ? '—' : _tP(x.rise * 100)}</td><td class="pre-xs">${_tE((x.flip || '').slice(0, 8) || '—')}</td><td class="num pre-xs">${pct(x.open, x.y)}</td><td class="num">${nowH(x)}</td><td>${flagH(x)}</td></tr>`).join('')}</tbody></table></div>`
+  const tbl = rows.length ? `<div class="tbl-wrap" style="margin-top:6px;max-height:420px;overflow:auto"><table class="lk-tbl" style="font-size:.84rem"><thead><tr><th title="＋＝加入觀察清單（已在清單＝✓）">股票</th><th class="pre-why">為什麼盯</th><th title="虛線＝昨收；淡直線＝08:50；線在昨收下面是綠、上面是紅">試撮走勢 08:30→09:00</th><th class="num pre-xs" title="08:30～08:50 試撮最低比昨收跌幾 %">試撮最低</th><th class="num pre-xs" title="從試撮最低拉回幾 %（到 08:59 最後一筆）">拉回</th><th class="pre-xs" title="試撮價回到昨收（平盤）以上的時間">回到平盤</th><th class="num pre-xs" title="9 點真正開盤比昨收">開盤</th><th class="num" title="現在漲跌（收盤後＝收盤）；下面一行＝開盤後外盤（主動買）佔幾成">現在／收盤</th><th>標記</th></tr></thead><tbody>
+    ${rows.map(x => `<tr><td style="white-space:nowrap">${typeof wlRowBtn === 'function' ? wlRowBtn(x.sid, `preAddWl('${_tE(x.sid)}')`) + ' ' : ''}${nm(x)}</td><td class="pre-why muted" style="font-size:.74rem">${_tE(x.why)}</td><td>${_preSvg(x)}</td><td class="num pre-xs">${x.low_pct == null ? '—' : _tP(x.low_pct * 100)}</td><td class="num pre-xs">${x.rise == null ? '—' : _tP(x.rise * 100)}</td><td class="pre-xs">${_tE((x.flip || '').slice(0, 8) || '—')}</td><td class="num pre-xs">${pct(x.open, x.y)}</td><td class="num">${nowH(x)}</td><td>${flagH(x)}</td></tr>`).join('')}</tbody></table></div>`
     : `<div class="muted" style="font-size:.84rem;margin-top:8px">${!r.day ? '交易日 08:30 起錄' : all.length ? '今天盤前沒有符合的（按「全部」看每一檔）' : '今天盤前沒有符合的'}</div>`;
   box.innerHTML = `<div>
     <div class="tp-explain">還沒開盤前（08:30～09:00），證交所每幾秒揭示一個「如果現在開盤會成交在哪」的<b>試撮價</b>。
@@ -563,6 +563,16 @@ function tailChart(sid) {
   _tailRows.forEach(x => { if (x.name) _chartNames[x.stock_id] = x.name; });
   _chartSource = '尾盤追蹤'; _chartOhlcvUrl = null; _resetChartPeriod();
   openChart(sid);
+}
+
+// B216 用戶 12/22「要有按鍵可以加入觀察清單」：盤前試撮每一列的 ＋（已在清單＝✓），備註寫哪天盤前、標到什麼
+async function preAddWl(sid) {
+  const x = ((_preLast || {}).rows || []).find(r => r.sid === sid) || {};
+  const lab = { limit_flip: '跌停翻平', surge: '低開急拉', green_flip: '壓綠翻平' };
+  const fl = (x.flags || []).map(f => lab[f]).filter(Boolean).join('、');
+  const day = (_preLast || {}).day ? _tapeMD(_preLast.day) + ' ' : '';
+  try { await wlAddExternal(sid, x.name || '', `${day}盤前試撮${fl ? '：' + fl : ''}`); _preDraw(); }
+  catch (e) { toast('加入失敗：' + e.message, true); }
 }
 
 async function tailAddWl(sid) {
