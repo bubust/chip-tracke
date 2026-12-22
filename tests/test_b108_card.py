@@ -100,6 +100,7 @@ def test_quote_cached_and_closed(monkeypatch):
     calls = []
     monkeypatch.setattr(FD, "in_session", lambda sym, now=None: True)
     monkeypatch.setattr(FD, "fetch_cnyes_quote", lambda sym: calls.append(sym) or {"price": 44012.0, "ts": int(time.time()) - 3})
+    monkeypatch.setattr(FD, "fetch_taifex_quote", lambda *a, **k: None)   # 12/22：沙盒連得到期交所時會拿到真的夜盤價，測試不能靠網路
     SV._quote_cache.clear()
     q = SV.quote("TX")
     assert q["ok"] and q["price"] == 44012.0 and len(q["time"]) == 8 and abs(q["ts"] - time.time()) < 10
