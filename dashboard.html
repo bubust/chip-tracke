@@ -6795,12 +6795,12 @@ let _sdTab = 'f825', _sdOpen = false;
 async function _renderStratResearch(strategy) {
   const el = document.getElementById('strat-research');
   if (!el) return;
-  if (strategy === 'S5') { el.innerHTML = ''; return; }          // B218 條件改過，舊研究不適用
   if (_best2 === null) { try { _best2 = await apiOnce('/api/best2/strategies', 6e5); } catch (e) { _best2 = {}; } }
   if (_courseRes === null) { try { _courseRes = await apiOnce('/api/course/research', 6e5); } catch (e) { _courseRes = {}; } }
   await Promise.all([_getF825(), _getQRes(), _getOptRes()]);
   if (strategy !== _viewingStrategy) return;      // 等資料時已經換了別的策略
   _renderStratVerdict(strategy);
+  if (strategy === 'S5') { el.innerHTML = ''; return; }          // B218 條件改過，舊研究不適用
   const tabs = [];
   const f = _f825StratHtml(strategy); if (f) tabs.push(['f825', '8%／25% 回測', f]);
   const o = _optStratHtml(strategy) + _qualityStratHtml(strategy); if (o) tabs.push(['opt', '優化研究', o]);
