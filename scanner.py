@@ -65,7 +65,7 @@ STRATEGY_PARAMS_SCHEMA = {
     "S5": [
         {"key": "min_price",        "label": "最低股價",             "type": "number", "default": 10,  "min": 1,   "max": 500,  "step": 1},
         {"key": "min_vol_lots",     "label": "最低量（張）",          "type": "number", "default": 0,   "min": 0,   "max": 5000, "step": 50},
-        {"key": "vol_mult",         "label": "今日量 ≥ 昨日量×幾倍",   "type": "number", "default": 3,   "min": 0,   "max": 10,   "step": 0.5},
+        {"key": "vol_x",            "label": "今日量 ≥ 昨日量×幾倍",   "type": "number", "default": 1.5,  "min": 0,   "max": 10,   "step": 0.5},
     ],
     "S10": [],
     "S_FBD": [
@@ -682,47 +682,43 @@ def screen_xianren(prices: dict, names: dict = None, params: dict = None) -> lis
     return results
 
 
+S5_MAS = (5, 10, 20, 60)
+
+
 def screen_s5(prices: dict, names: dict = None, params: dict = None) -> list:
-    """S5 站上均線做多（今日才剛全部突破5/10/20/60/200MA，且今日量 ≥ 昨日量 × vol_mult）"""
+    """S5 站上均線做多（B218 用戶 12/22「成交量1.5倍 站上 5 10 20 60 均線」）：今天收盤在 5／10／20／60 日線全部上面、
+    昨天還沒有（今天才剛站上），且今日量 ≥ 昨日量 × vol_x。盤中監測 s5_live 用同一個函式（今日量＝到現在的累計量）。"""
     p = params or {}
     min_price    = p.get("min_price", 10)
     min_vol_lots = p.get("min_vol_lots", 0)
-    vol_mult     = float(p.get("vol_mult", 3))
+    vol_x        = float(p.get("vol_x", 1.5))     # 改名：舊的 vol_mult（3 倍）存過的值不沿用
     results = []
     for sid, df in prices.items():
-        if len(df) < 205:
+        if len(df) < 61:
             continue
         closes = df['close']
         today = df.iloc[-1]
-        if float(today['close']) <= min_price:
+        c = float(today['close'])
+        if c <= min_price:
             continue
         vol = float(today.get('volume', 0) or 0)
         if min_vol_lots > 0 and vol < min_vol_lots:
             continue
         vol_prev = float(df.iloc[-2].get('volume', 0) or 0)
-        if vol_mult > 0 and (vol_prev <= 0 or vol < vol_prev * vol_mult):
+        if vol_x > 0 and (vol_prev <= 0 or vol < vol_prev * vol_x):
             continue
-        ma5   = calc_ma(closes, 5)
-        ma10  = calc_ma(closes, 10)
-        ma20  = calc_ma(closes, 20)
-        ma60  = calc_ma(closes, 60)
-        ma200 = calc_ma(closes, 200)
-        if any(pd.isna(x.iloc[-1]) for x in [ma5, ma10, ma20, ma60, ma200]):
+        mas = [calc_ma(closes, n) for n in S5_MAS]
+        if any(pd.isna(x.iloc[-1]) or pd.isna(x.iloc[-2]) for x in mas):
             continue
-        if any(pd.isna(x.iloc[-2]) for x in [ma5, ma10, ma20]):
+        if not all(c > x.iloc[-1] for x in mas):
             continue
-        c     = float(today['close'])
-        c_pre = float(closes.iloc[-2])
-        if not (c > ma5.iloc[-1] and c > ma10.iloc[-1] and c > ma20.iloc[-1] and
-                c > ma60.iloc[-1] and c > ma200.iloc[-1]):
-            continue
-        prev_all = (c_pre > ma5.iloc[-2] and c_pre > ma10.iloc[-2] and c_pre > ma20.iloc[-2])
-        if prev_all:
+        if all(float(closes.iloc[-2]) > x.iloc[-2] for x in mas):
             continue
         results.append({"stock_id": sid, "name": _name(sid, names),
                         "close": round(c, 2),
                         "change_pct": _change_pct(df),
-                        "volume": round(float(today.get('volume', 0) or 0)),
+                        "volume": round(vol),
+                        "vol_ratio": round(vol / vol_prev, 2) if vol_prev > 0 else None,
                         "bb_score": calc_bb_score(df),
                         "strategy": "S5"})
     return results

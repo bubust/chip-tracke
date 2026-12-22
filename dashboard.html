@@ -6046,7 +6046,7 @@ const STRATEGY_LABELS = {
   S_BEST: '🔬 研究候選（負乖離＋破底翻抄底：每筆勝率高，帳戶回撤超標未全過）',
   S1: 'S1 雙MACD選股（多）', S1_SHORT: 'S1空 雙MACD選股（空）',
   S2: 'S2 W底（碗公底，10>20>60，第一波攻擊後盤整、不破前低，今天突破盤整再攻擊）',
-  S5: 'S5 站上均線做多（今日量 ≥ 昨日3倍）', S10: 'S10 漲停',
+  S5: 'S5 站上均線做多（今天站上 5／10／20／60 日線、量 ≥ 昨日 1.5 倍；盤中會通知）', S10: 'S10 漲停',
   S_FBD: '🪤 假跌破買進（跌破MA10後快速收復，洗盤完成）',
   S_WARRANT_TOP: '📈 認購權證前十大（最近交易日認購成交額最高的標的股）',
   S_THUNDER: '⚡ 平地一聲雷（合併：長期盤整後帶量突破＋底部量滾量站上季線；看「階段」欄的子型）',
@@ -6772,6 +6772,7 @@ function _renderStratVerdict(s) {
   const el = document.getElementById('strat-verdict');
   if (!el) return;
   const lines = [];
+  if (s === 'S5') { el.innerHTML = '<div class="muted">△ 12/22 條件改過（站上 5／10／20／60 日線、量 1.5 倍），舊的 5 年回測不算數，新條件還沒回測。盤中 09:05～13:25 每 5 分鐘監測，新符合的推 Telegram。</div>'; return; }
   const x = ((_f825 || {}).strategies || {})[s];
   if (s === 'S_BEST') { /* 研究候選下面有完整說明 */ }
   else if (x && (x.oos || {}).n) {
@@ -6799,6 +6800,7 @@ async function _renderStratResearch(strategy) {
   await Promise.all([_getF825(), _getQRes(), _getOptRes()]);
   if (strategy !== _viewingStrategy) return;      // 等資料時已經換了別的策略
   _renderStratVerdict(strategy);
+  if (strategy === 'S5') { el.innerHTML = ''; return; }          // B218 條件改過，舊研究不適用
   const tabs = [];
   const f = _f825StratHtml(strategy); if (f) tabs.push(['f825', '8%／25% 回測', f]);
   const o = _optStratHtml(strategy) + _qualityStratHtml(strategy); if (o) tabs.push(['opt', '優化研究', o]);
