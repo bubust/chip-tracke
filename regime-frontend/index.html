@@ -521,6 +521,19 @@
     .wv-sum.more .wv-lines .mh { display: revert; }
     .wv-more-btn { display: inline-block; margin-top: 6px; background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 8px; padding: 6px 12px; min-height: 32px; font-size: .8rem; }
   }
+  /* B215 左 K 線、右說明 */
+  .wv-split { display: block; }
+  .wv-topchart { margin-bottom: 12px; }
+  .wv-topchart #wv-chart { height: 420px; }
+  @media (min-width: 1100px) {
+    .wv-split { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(380px, 1fr); gap: 14px; align-items: start; }
+    .wv-split-l { position: sticky; top: calc(var(--wv-sth, 0px) + 10px); z-index: 1; }
+    .wv-topchart #wv-chart { height: calc(100vh - var(--wv-sth, 0px) - 150px); min-height: 460px; max-height: 820px; }
+    .wv-split-r .bf-grid { grid-template-columns: minmax(0, 1fr); }
+    .wv-split-r .bf-grid > .bf-card { grid-column: auto; }
+    .wv-split-r .wv-ask { margin-top: 0 !important; }
+  }
+  @media (max-width: 720px) { .wv-topchart #wv-chart { height: 360px; } }
   /* B192 最上面四塊（位階、她怎麼看、系統怎麼看、怎麼做） */
   .bf-card { background: var(--card); border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; }
   .bf-k { font-weight: 700; font-size: .95rem; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
@@ -603,6 +616,22 @@
   </div>
   </div>
   <div id="wv-msg"></div>
+  <!-- B215 用戶 12/22「大盤解析這邊我要看 K 線，台指期跟加權的都要……左邊是 K 線，右邊是說明」：原本收在「K 線圖與價位梯」列裡的圖搬上來；
+       電腦版左右兩欄（K 線固定在左邊、右邊捲說明），手機一欄（K 線在上面） -->
+  <div class="wv-split" id="wv-split">
+    <div class="wv-split-l"><div class="wv-card wv-topchart">
+      <div class="wv-charttools">
+        <label title="最近一段漲跌的 0.382／0.5／0.618 等回檔位置"><input type="checkbox" data-wv-show="fib">費波那契</label>
+        <label title="波浪劇本算出來這一段可能走到的位置"><input type="checkbox" data-wv-show="tg">劇本目標</label>
+        <label title="波浪規則上整個劇本作廢的價位（通常很遠）"><input type="checkbox" data-wv-show="inv">劇本失效</label>
+        <label title="過去 26 年，之後 5／20 天八成情況的範圍（只有日 K）"><input type="checkbox" data-wv-show="cone">歷史範圍</label>
+        <label title="15／30／60 分 K：圖上改標多層浪名（3-1、4-a 這種）、畫趨勢線和關卡"><input type="checkbox" data-wv-show="nest">多層浪名</label>
+        <button class="btn" id="wv-alt" title="圖上改標替代劇本（備選數法）的浪別">看備選</button>
+      </div>
+      <div id="wv-chart"></div>
+      <div id="wv-legend"></div>
+    </div></div>
+    <div class="wv-split-r">
   <!-- B165 頂部大標題（台指期有她的卡才有）：Apple 官網式 -->
   <div id="wv-brief" style="display:none"></div>
   <div id="wv-hero"></div>
@@ -613,6 +642,8 @@
       <div class="wv-ask-chips"><button type="button" data-q="現在這個週期，可以做多還是做空？進場、停損放哪？">可以做多還是做空？</button><button type="button" data-q="她的看法跟系統差在哪？我該聽哪個？">她跟系統差在哪？</button><button type="button" data-q="手上有多單，要續抱還是先下車？">多單要不要續抱？</button></div>
       <div id="wv-ask-out"></div>
     </div>
+    </div>
+  </div>
   <!-- B178 用戶 12/11「顯示給我最直觀的東西就好，想想 Apple 設計的概念」：上面一眼看懂（hero），其他一列一件事、點開才看（Apple 設定頁的列表）。
        原本的分頁（圖表／劇本／籌碼／AI／總經）也併成列；點開的列會記住 -->
   <div class="ap-grp-h" id="wv-sum-h">這個週期</div>
@@ -620,23 +651,9 @@
   <div class="ap-grp-h">更多資料</div>
   <div class="ap-list" id="wv-list">
   <details class="ap-row wv-pane" data-pane="chart" data-row="chart">
-    <summary><span class="ap-ri">📈</span><span class="ap-rt" id="wv-rt-chart">K 線圖與價位梯</span><span class="ap-rv" id="wv-rv-chart">費波那契、劇本目標</span></summary>
+    <summary><span class="ap-ri">📈</span><span class="ap-rt" id="wv-rt-chart">價位梯</span><span class="ap-rv" id="wv-rv-chart">K 線圖移到最上面左邊</span></summary>
     <div class="ap-rb">
-    <div class="wv-grid">
-      <div class="wv-card">
-        <div class="wv-charttools">
-          <label title="最近一段漲跌的 0.382／0.5／0.618 等回檔位置"><input type="checkbox" data-wv-show="fib">費波那契</label>
-          <label title="波浪劇本算出來這一段可能走到的位置"><input type="checkbox" data-wv-show="tg">劇本目標</label>
-          <label title="波浪規則上整個劇本作廢的價位（通常很遠）"><input type="checkbox" data-wv-show="inv">劇本失效</label>
-          <label title="過去 26 年，之後 5／20 天八成情況的範圍（只有日 K）"><input type="checkbox" data-wv-show="cone">歷史範圍</label>
-          <label title="15／30／60 分 K：圖上改標多層浪名（3-1、4-a 這種）、畫趨勢線和關卡"><input type="checkbox" data-wv-show="nest">多層浪名</label>
-          <button class="btn" id="wv-alt" title="圖上改標替代劇本（備選數法）的浪別">看備選</button>
-        </div>
-        <div id="wv-chart"></div>
-        <div id="wv-legend"></div>
-      </div>
-      <div class="wv-card" id="wv-lmap"></div>
-    </div>
+    <div class="wv-card" id="wv-lmap"></div>
     </div>
   </details>
   <details class="ap-row" data-row="vol">
@@ -1379,6 +1396,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261218b209"></script>
+<script src="/regime/static/wave.js?v=20261222b215"></script>
 </body>
 </html>
