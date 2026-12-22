@@ -62,7 +62,7 @@
   // 分 K（15／30／60 分）看 60 分 K 的回測、日 K／週 K 看日 K 的回測
   const vpass = k => !!(TF[st.tf] && TF[st.tf].intra ? vres(k).pass_d2 : vres(k).pass_d1);
   const resTag = k => vpass(k) ? '<span class="wv-ok" title="回測通過">✅</span>' : '<span class="wv-ref" title="回測跟隨機差不多，只當參考">△</span>';
-  let chart = null, chartKind = null, candle = null, ma = {}, zz = null, cone = [], pls = [], panelPoll = null, tline = null, vol = null, vma = {};
+  let mainLive = null, chart = null, chartKind = null, candle = null, ma = {}, zz = null, cone = [], pls = [], panelPoll = null, tline = null, vol = null, vma = {};
 
   // ── 波浪 → 白話 ──
   // B78 複合修正 W-X-Y（-X-Z）、三角形、楔形（文字跟 wave/plain.py 同一套）
@@ -308,7 +308,7 @@
     if (!S || S.sym !== sym || !isSession(sym) || !shown()) return;
     try {
       const q = await (await fetch(`/api/wave/quote?sym=${encodeURIComponent(sym)}`)).json();
-      if (q && q.ok && sym === st.sym) { QUOTE[sym] = q; paintPrice(); ckTick(q); }
+      if (q && q.ok && sym === st.sym) { QUOTE[sym] = q; paintPrice(); ckTick(q); mainTick(q); }
     } catch (e) { /* 下一輪再試 */ }
   }
 
@@ -816,6 +816,26 @@
     const nb = { ...b, close: px, high: Math.max(b.high, px), low: Math.min(b.low, px) };
     L.bars[i] = nb;
     try { L.cs.update(nb); L.showOhlc(i); } catch (e) { /* 圖已重畫 */ }
+  }
+  function mainTick(q) {
+    const L = mainLive;
+    if (!L || !L.open || !candle || !S || !q || num(q.price) == null || L.sym !== st.sym || L.tf !== st.tf || L.sym !== S.sym) return;
+    const px = +q.price, ts = +q.ts || Math.floor(Date.now() / 1000);
+    const i = L.bars.length - 1, b = L.bars[i];
+    if (!b) return;
+    if (L.TFS) {
+      if (typeof b.time !== 'number' || ts < b.time) return;
+      if (ts >= b.time + L.TFS) {
+        if (ts >= b.time + 2 * L.TFS) return;                          // 跳過不只一根（換盤、休市後）→ 等快照重畫
+        const nb = { time: b.time + L.TFS, open: px, high: px, low: px, close: px };
+        L.bars.push(nb);
+        try { candle.update(nb); window.__wvLast = { ...nb, n: L.bars.length }; } catch (e) { /* 圖已重畫 */ }
+        return;
+      }
+    }
+    const nb = { ...b, close: px, high: Math.max(b.high, px), low: Math.min(b.low, px) };
+    L.bars[i] = nb;
+    try { candle.update(nb); window.__wvLast = { ...nb, n: L.bars.length }; } catch (e) { /* 圖已重畫 */ }
   }
   function ckHi(pv, on) {
     const x = ckLines.get(String(pv));
@@ -1873,9 +1893,15 @@
       const note = st.tf === '15m' ? (S.intra || {}).m15 : st.tf === '30m' ? (S.intra || {}).m30 : S.intra;
       $('wv-legend').innerHTML = intra ? `<span>${esc((note || {}).note || '分 K 資料還在累積／回補，稍後再看')}</span>` : '<span>沒有 K 線資料</span>';
       window.__wvState = { sym: S.sym, tf: st.tf, candles: 0, vols: 0, volsExpected: 0 };
+      mainLive = null;
       return;
     }
     candle.setData(bars);
+    // B217 用戶 12/22「這個讓她即時變動」：上面即時價每 15 秒來一次 → 最後一根 K 棒跟著動（mainTick）；
+    // 分 K 進到下一個時段就先開一根新的；日 K 最後一根還沒收完（partial）才動；週 K 看日 K 最後一根是不是這週、還沒收完
+    const lastSrc = src[src.length - 1] || {}, dLast = ((S.chart || {}).bars || []).slice(-1)[0] || {};
+    mainLive = { bars: bars.map(b => ({ ...b })), sym: S.sym, tf: st.tf, TFS: { '15m': 900, '30m': 1800, '60m': 3600 }[st.tf] || 0,
+                 open: intra ? true : weekly ? !!(dLast.partial && String(dLast.time) >= String(lastSrc.time)) : !!lastSrc.partial };
     for (const k of ['20', '60']) ma[k].setData(intra || weekly ? [] : ((S.chart || {}).ma || {})[k] || []);
     // 成交量柱：漲紅跌綠半透明，最後一根沒收完的更淡；沒有量的那根留空
     const vd = src.map(b => num(b.volume) == null ? { time: b.time } : {
