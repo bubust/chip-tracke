@@ -1018,6 +1018,16 @@ async def lifespan(app: FastAPI):
                 _lg3.getLogger(__name__).warning(f"[fbd-live] {_fe}")
         _pos_watch.add_job(_fbd_tick, "cron", day_of_week="mon-fri", hour="9-13", minute="*/5",
                            id="fbd_live_tick", replace_existing=True, max_instances=1, coalesce=True)
+        # 📈 盤中站上均線（B218）：S5 同一份函式，09:05～13:25 每 5 分鐘（跟假跌破錯開 2 分鐘抓報價）
+        def _s5_tick():
+            try:
+                import s5_live as _s5
+                _s5.tick()
+            except Exception as _se:
+                import logging as _lg6
+                _lg6.getLogger(__name__).warning(f"[s5-live] {_se}")
+        _pos_watch.add_job(_s5_tick, "cron", day_of_week="mon-fri", hour="9-13", minute="2-59/5",
+                           id="s5_live_tick", replace_existing=True, max_instances=1, coalesce=True)
         # 🔥 盤中掛單（PLAN-B146）：前一天成交金額前 100 檔，09:00～13:25 每 6 秒抓 MIS 五檔＋成交 → 1 分 K（外盤／內盤／大單），每分鐘判四個條件（△ 還沒回測）
         def _tape_tick():
             try:
@@ -3220,7 +3230,7 @@ async def api_market_scan(top: int = 50, refresh: int = 0, side: str = "buy", so
 
     # 策略訊號（同舊版：最近一次掃描命中）＋法人買賣超基本訊號
     sig_map = {"S10": (10, "🚀", "漲停", 3), "S1": (8, "📈", "雙MACD多", 2), "S2": (7, "📈", "W底再攻擊", 2),
-               "S_XIANREN": (7, "🧙", "仙人指路", 2), "S5": (6, "📈", "量增3倍", 2),
+               "S_XIANREN": (7, "🧙", "仙人指路", 2), "S5": (6, "📈", "量增站均線", 2),
                "S1_SHORT": (5, "📉", "雙MACD空", 2)}
     all_sig: dict = {}
     try:
@@ -4474,6 +4484,13 @@ def api_tape_bars(day: str = ""):
     """🔥 盤中掛單：某一天全部 1 分 K（外盤量、內盤量、大單、五檔）＋訊號＋收盤，給研究下載（留 45 天）"""
     import tape_live
     return tape_live.bars_export(day or datetime.now(tape_live.TW).strftime("%Y%m%d"))
+
+
+@app.get("/api/s5-live/status")
+def api_s5_live_status():
+    """📈 盤中站上均線（B218）：今天最後檢查時間、候選數、目前成立清單"""
+    import s5_live
+    return s5_live.live_status()
 
 
 @app.get("/api/fbd-live/status")
