@@ -256,7 +256,7 @@
     renderForecast();
     renderContext();
     renderResearch();
-    if (isOpen('chart')) drawChart();                                  // B178 列收著就先不畫（量不到寬度）
+    drawChart();                                                       // B215：K 線搬到最上面左邊，一直看得到 → 每次都畫
     rowPreviews();
   }
 
@@ -607,7 +607,7 @@
       if (dr) dr.textContent = V ? '舊版：她的方法、各週期進出場' : '系統價位梯、持股建議';
     }
     $('wv-root').classList.toggle('ap-on', !!V);                       // B165 台指期（有她的卡）：隱藏重複的價位梯
-    $('wv-rt-chart').textContent = V ? '進階 K 線圖' : 'K 線圖與價位梯';
+    $('wv-rt-chart').textContent = '價位梯';
     $('wv-rt-plan').textContent = V ? '舊的劇本細節（11 月版本樹）' : '劇本：版本樹、如果…就…';
     $('wv-rv-vol').textContent = volPv(tf);
     const hiLite = (pv, on) => { $('wv-sum').querySelectorAll(`[data-p="${pv}"]`).forEach(e => e.classList.toggle('hi', on)); ckHi(pv, on); };
