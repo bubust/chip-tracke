@@ -177,4 +177,12 @@ def report(refresh_status: dict | None = None, now: datetime | None = None) -> d
     jobs_recent = [r for r in jobs.recent(80) if r.get("kind") in ("end", "skip", "catchup", "boot")][-30:]
     return {"now": now.strftime("%Y-%m-%d %H:%M"), "expected_day": expected_day(now).isoformat(), "summary": text,
             "ok": not warn, "items": items, "memory": mem, "boots": boots, "crash_boots_3d": len(crashes),
-            "jobs": list(reversed(jobs_recent)), "running": jobs.current()}
+            "jobs": list(reversed(jobs_recent)), "running": jobs.current(), "last_freeze": _last_freeze()}
+
+
+def _last_freeze():
+    """B224 上次整個凍住、自動重開的時間和卡在哪（watchdog.py）；沒有回 None"""
+    try:
+        return (DATA / "freeze_trace_last.txt").read_text(encoding="utf-8", errors="replace")[:4000]
+    except OSError:
+        return None

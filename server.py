@@ -1265,7 +1265,14 @@ async def lifespan(app: FastAPI):
         _sj.start()
     except Exception as _sj_e:
         import logging; logging.getLogger(__name__).warning(f"[sj] {_sj_e}")
+    # B224 凍住自動重開：只在正式站（Fly）開，本機除錯停在中斷點不會被砍
+    _wd = None
+    if os.environ.get("FLY_APP_NAME"):
+        import watchdog
+        _wd = asyncio.create_task(watchdog.beat())
     yield
+    if _wd:
+        _wd.cancel()
     try:
         import sj_client as _sj
         if _sj._ST.get("api") is not None:

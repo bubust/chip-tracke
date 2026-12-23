@@ -1,6 +1,0 @@
-02:00:06 /healthz ReadTimeout 12.2s
-02:00:18 /api/system/health ReadTimeout 12.0s
-02:00:35 /healthz ReadTimeout 12.0s
-02:00:47 /api/system/health ReadTimeout 12.0s
-02:01:04 /healthz ReadTimeout 12.1s
-02:01:16 /api/system/health ReadTimeout 12.0s
