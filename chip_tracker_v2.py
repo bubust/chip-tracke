@@ -208,7 +208,8 @@ def init_db():
     except Exception:
         pass
     # 持有模式：成本價（PLAN-POSITIONS.md；個人資料只存本機 SQLite，跟 memo 一樣）
-    for col in ("cost REAL", "cost_at TEXT"):
+    # B225：觀察清單分兩組（long＝長線關注、next＝隔日操作；舊資料都算長線）
+    for col in ("cost REAL", "cost_at TEXT", "grp TEXT DEFAULT 'long'"):
         try:
             conn.execute(f"ALTER TABLE watchlist ADD COLUMN {col}")
             conn.commit()

@@ -1670,6 +1670,20 @@ async def api_update_memo(stock_id: str, request: Request):
     conn.close()
     return {"ok": True}
 
+@app.post("/api/watchlist/{stock_id}/group")
+async def api_set_wl_group(stock_id: str, request: Request):
+    """B225 觀察清單分組：long＝長線關注、next＝隔日操作（只存本機資料庫，跟備註一樣）"""
+    stock_id = _check_sid(stock_id)
+    body = await request.json()
+    grp = "next" if (body or {}).get("grp") == "next" else "long"
+    conn = get_conn()
+    cur = conn.execute("UPDATE watchlist SET grp=? WHERE stock_id=?", (grp, stock_id))
+    conn.commit()
+    conn.close()
+    if not cur.rowcount:
+        raise HTTPException(status_code=404, detail="清單裡沒有這檔")
+    return {"ok": True, "grp": grp}
+
 @app.post("/api/watchlist/{stock_id}/note")
 async def api_update_note(stock_id: str, request: Request):
     """更新來源標籤"""
@@ -2600,7 +2614,7 @@ async def api_watchlist_summary():
     mkt_map    = dict(zip(stocks_df["stock_id"], stocks_df["type"]))
 
     conn = get_conn()
-    rows = conn.execute("SELECT stock_id, name, note, memo, added_at, cost, cost_at FROM watchlist ORDER BY added_at").fetchall()
+    rows = conn.execute("SELECT stock_id, name, note, memo, added_at, cost, cost_at, grp FROM watchlist ORDER BY added_at").fetchall()
     conn.close()
 
     stock_ids = [r["stock_id"] for r in rows]
@@ -2701,6 +2715,7 @@ async def api_watchlist_summary():
             "name":       name,
             "note":       (r["note"] or "").strip() if "note" in r.keys() else "",
             "memo":       (r["memo"] or "").strip() if "memo" in r.keys() else "",
+            "grp":        "next" if (r["grp"] or "") == "next" else "long",
             "added_at":   (r["added_at"] or "") if "added_at" in r.keys() else "",
             "added_price":      (added_px.get(sid) or (None, None))[0],
             "added_price_date": (added_px.get(sid) or (None, None))[1],

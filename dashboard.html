@@ -981,6 +981,10 @@ details.guide .guide-grid { gap: 8px 24px; }
         <span id="price-refresh-status" style="font-size:.75rem;color:var(--muted);min-width:120px;text-align:right"></span>
       </div>
     </div>
+    <div id="wl-grp-tabs" style="display:flex;gap:8px;margin-bottom:10px">
+      <button type="button" class="btn sm" id="wl-grp-long" onclick="setWlGrp('long')">📌 長線關注 <span class="wl-grp-n"></span></button>
+      <button type="button" class="btn sm" id="wl-grp-next" onclick="setWlGrp('next')">⚡ 隔日操作 <span class="wl-grp-n"></span></button>
+    </div>
     <div id="wl-loading" class="loading" style="display:none"><span class="spinner"></span>載入中...</div>
     <div id="wl-empty" class="empty" style="display:none">尚無股票，請從上方新增</div>
     <div class="tbl-wrap" id="wl-table-wrap" style="display:none">
@@ -3522,6 +3526,43 @@ function _wlToggle(sid, el) {
   try { localStorage.setItem('wl_open', JSON.stringify([..._wlOpen])); } catch (e) { /* 私密模式 */ }
 }
 const _wlTg = sid => `<td class="wl-tg" onclick="event.stopPropagation();_wlToggle('${sid}', this)" title="看其他欄位">›</td>`;
+// B225：觀察清單分兩組（長線關注 long／隔日操作 next），舊資料沒有 grp 一律算長線
+let _wlGrp = 'long';
+try { if (localStorage.getItem('chip_wl_grp') === 'next') _wlGrp = 'next'; } catch (e) { /* 無痕模式 */ }
+function _wlGrpOf(s) { return s && s.grp === 'next' ? 'next' : 'long'; }
+function _wlInGrp(s) { return _wlGrpOf(s) === _wlGrp; }
+function setWlGrp(g) {
+  _wlGrp = g === 'next' ? 'next' : 'long';
+  try { localStorage.setItem('chip_wl_grp', _wlGrp); } catch (e) { /* ignore */ }
+  renderWatchlist();
+}
+function _wlGrpTabs() {
+  ['long', 'next'].forEach(g => {
+    const b = document.getElementById('wl-grp-' + g);
+    if (!b) return;
+    const on = _wlGrp === g;
+    b.classList.toggle('ghost', !on);
+    b.style.fontWeight = on ? '700' : '400';
+    const n = b.querySelector('.wl-grp-n');
+    if (n) n.textContent = '(' + _wlData.filter(x => _wlGrpOf(x) === g).length + ')';
+  });
+}
+function _wlGrpBtn(sid) {
+  const to = _wlGrp === 'next' ? '長線' : '隔日';
+  return `<button class="btn sm ghost" style="margin-left:4px" onclick="moveWlGrp('${sid}')">⇄ 搬到${to}</button>`;
+}
+async function moveWlGrp(sid) {
+  const item = _wlData.find(x => x.stock_id === sid);
+  if (!item) return;
+  const to = _wlGrpOf(item) === 'next' ? 'long' : 'next';
+  try {
+    await api('POST', `/api/watchlist/${sid}/group`, { grp: to });
+    item.grp = to;
+    toast(`${sid} 已搬到${to === 'next' ? '⚡ 隔日操作' : '📌 長線關注'}`);
+    renderWatchlist();
+  } catch (e) { toast('搬移失敗', true); }
+}
+
 function renderWatchlist(opts) {
   try { document.querySelector('#tab-warrant iframe').contentWindow.refreshWlButtons(); } catch (e) { /* 權證分頁還沒載入 */ }
   if (!(opts && opts.snapshot)) {   // 先畫上次資料時不重抓關鍵價位（伺服器回來會再畫一次）
@@ -3530,14 +3571,23 @@ function renderWatchlist(opts) {
   }
   const tbody = document.getElementById('wl-tbody');
   if (!_wlData.length) {
+    document.getElementById('wl-empty').textContent = '尚無股票，請從上方新增';
     document.getElementById('wl-empty').style.display = 'block';
     document.getElementById('wl-table-wrap').style.display = 'none';
     return;
   }
   _applyWlOrder();
+  _wlGrpTabs();
+  if (!_wlData.some(_wlInGrp)) {
+    const _e = document.getElementById('wl-empty');
+    _e.textContent = _wlGrp === 'next' ? '隔日操作還沒有股票，在「長線關注」按「⇄ 搬到隔日」就會過來' : '長線關注還沒有股票';
+    _e.style.display = 'block';
+    document.getElementById('wl-table-wrap').style.display = 'none';
+    return;
+  }
   document.getElementById('wl-table-wrap').style.display = 'block';
   document.getElementById('wl-empty').style.display = 'none';
-  _wlChartList = _wlData.map(s => s.stock_id);
+  _wlChartList = _wlData.filter(_wlInGrp).map(s => s.stock_id);
   _wlData.forEach(s => { if (s.name) _chartNames[s.stock_id] = s.name; });
   // 顯示籌碼資料最新日期（有籌碼日期時覆蓋顯示，否則不動 last_refresh 顯示）
   const _latestDate = _wlData.filter(s => s.date).map(s => s.date).sort().reverse()[0];
@@ -3547,7 +3597,7 @@ function renderWatchlist(opts) {
     _dateEl.style.display = 'inline-block';
   }
 
-  tbody.innerHTML = _wlData.map(s => {
+  tbody.innerHTML = _wlData.filter(_wlInGrp).map(s => {
     const priceCell = (() => {
       if (s.close == null) return `<td id="price-${s.stock_id}" class="muted">—</td>`;
       if (s.change_pct == null) return `<td id="price-${s.stock_id}" class="muted">${s.close} <small style="opacity:.45">--</small></td>`;
@@ -3630,6 +3680,7 @@ function renderWatchlist(opts) {
         <td class="muted">—</td>
         <td onclick="event.stopPropagation()" style="white-space:nowrap">
           <button class="btn sm ghost" style="margin-left:4px;border-color:var(--yellow);color:var(--yellow)" onclick="openWarrant('${s.stock_id}','${(s.name||s.stock_id).replace(/'/g,'')}')">權證/股期</button>
+          ${_wlGrpBtn(s.stock_id)}
           <span id="del-wrap-${s.stock_id}" style="position:relative;display:inline-block"><button class="btn sm danger" style="margin-left:4px" onclick="showDelConfirm('${s.stock_id}')">刪除</button></span>
         </td>
         ${_wlTg(s.stock_id)}
@@ -3703,6 +3754,7 @@ function renderWatchlist(opts) {
       <td class="muted">${s.date || '—'}</td>
       <td onclick="event.stopPropagation()" style="white-space:nowrap">
         <button class="btn sm ghost" style="margin-left:4px;border-color:var(--yellow);color:var(--yellow)" onclick="openWarrant('${s.stock_id}','${(s.name||s.stock_id).replace(/'/g,'')}')">權證/股期</button>
+          ${_wlGrpBtn(s.stock_id)}
         <span id="del-wrap-${s.stock_id}" style="position:relative;display:inline-block"><button class="btn sm danger" style="margin-left:4px" onclick="showDelConfirm('${s.stock_id}')">刪除</button></span>
       </td>
       ${_wlTg(s.stock_id)}
@@ -4928,6 +4980,7 @@ async function addToWatchlist() {
   }
   try {
     await api('POST', '/api/watchlist', { stock_id: sid, name });
+    if (_wlGrp === 'next') { try { await api('POST', `/api/watchlist/${sid}/group`, { grp: 'next' }); } catch (e) { /* 加進去了，分組之後可手動搬 */ } }
     document.getElementById('add-sid').value  = '';
     document.getElementById('add-name').value = '';
     hideSearchDrop();
