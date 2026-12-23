@@ -1342,6 +1342,15 @@ def _bend_plan(tf: str, price: float, fv: dict, H2: float, ps: Optional[list] = 
             "E": (d5 or H2, "進場", "已站上"), "S": (L, "停損", "跌破＝刺破失敗"), "X": X}
 
 
+def _rr_bt(tf: str, e: float, s: float, x: float) -> str:
+    """B223 這三個分 K 進場的風報比＋回測（用戶 12/23「回測看看 15／30／60 分這三個進場」；數字讀 wave/entry_bt.json）"""
+    from wave.brief import entry_bt
+    b = (entry_bt().get("orig") or {}).get({"15m": "E15", "30m": "E30", "60m": "E60"}.get(tf, ""))
+    r = (x - e) / (e - s) if e > s else 0
+    return (f"｜風報比 1:{r:.1f}" + ("，停損比目標遠，不划算" if r < 1 else "")
+            + (f"；同類進場回測 {b['n']} 筆勝率 {b['win'] * 100:.0f}%（打平要 {b['be'] * 100:.0f}%）{b['v']}" if b else ""))
+
+
 def _bc_plan(tf: str, price: float, fv: dict, H2: float, ps: Optional[list] = None) -> dict:
     """B194 她 12/16 午後：B-B 在 L 落底確立（低點後高點墊高）、B-C 起漲時每個週期各管一件事——
     15 分＝回踩（或站回）日線 5T、30 分＝低不破低轉強、60 分＝B-c-1（B-B 回撤 0.382／0.5／0.618）、日 K＝第一落點、週 K＝第二落點／週線上限。
@@ -1360,7 +1369,7 @@ def _bc_plan(tf: str, price: float, fv: dict, H2: float, ps: Optional[list] = No
                            "30m": (z3[1], "重新評估", f"站上 {_rng(z3)} 而且回踩墊高才進", (l4["H2"], l4["H0"], x4["H"])),
                            "60m": (x4["b"], "整理走完", f"站上整理的 b {f(x4['b'])} 才當另一組上升", (x4["H"] if x4["H"] > x4["b"] * 1.01 else None,))}[tf]
         X = (nxt(e, *xs), "出場", "先減碼")
-        t = f"已跌破 {f(c)}＝(5) 破底：先不進，等新的低點" if price < c else f"{why}｜停損 {f(c)} 下｜出 {f(X[0])}"
+        t = f"已跌破 {f(c)}＝(5) 破底：先不進，等新的低點" if price < c else f"{why}｜停損 {f(c)} 下（{f(e - c)} 點）｜出 {f(X[0])}（{f(X[0] - e)} 點）" + _rr_bt(tf, e, c, X[0])
         return {"tag": tag, "t": t, "E": (e, "進場", "站上才進"), "S": S, "X": X}
     if tf == "15m":
         up5 = not d5 or price >= d5

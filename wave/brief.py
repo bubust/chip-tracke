@@ -7,6 +7,9 @@
 大段往上（d＝+1）時全部反過來：價位取負號算完再轉回來，文字換成反方向的詞。方向、價位都沒回測（△）。"""
 from __future__ import annotations
 
+import json
+from functools import lru_cache
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
@@ -88,6 +91,62 @@ def swing_entry(ps: list, low: float, P: float, minrisk: float) -> Optional[tupl
     E = max(hk[-1], P) if hk[-1] > P else P
     S = min(Lr, E - minrisk)
     return (E, S) if E > S else None
+
+
+def other_side(pv: list, pv15: list, P: float, rb: float, low: float, X: float, A: float) -> dict:
+    """B223 用戶 12/23「多空都做 不要專注單向」：④ 的反方向（順著回頭段／大段）。輸入是「往上找」的方向，這裡全部取負號再算同一套 swing_entry。
+    回 {E, S, T, tn, tf} 或 {need, E, T, tf}（還沒有 1:2：停損最遠能放哪）或 {}；價位都是傳進來的那個方向"""
+    neg = lambda ps: [{"p": -float(q["p"]), "t": "L" if q["t"] == "H" else "H"} for q in ps]   # noqa: E731
+    p_, lim = -P, -rb
+    tg = [(-low, "low"), (-X, "X"), (-X + 0.236 * A, "x236"), (-X + 0.382 * A, "x382")]
+    wait = {}
+    for nm, ps in (("60 分", neg(pv)), ("15 分", neg(pv15))):
+        cd = swing_entry(ps, lim, p_, MIN_RISK * abs(P))
+        if cd:
+            E_, S_ = cd
+            t_ = next(((v, n) for v, n in tg if v > max(p_, E_) and v - E_ >= RR * (E_ - S_)), None)
+            if t_:
+                return {"E": -E_, "S": -S_, "T": -t_[0], "tn": t_[1], "tf": nm, "now": E_ <= p_}
+        cd = swing_entry(ps, lim, p_, 0.0)
+        if cd and cd[0] > p_:
+            v = max(x for x, _ in tg)
+            need = cd[0] - (v - cd[0]) / RR
+            if v > cd[0] and lim < need < p_:                         # 現價已經越過停損那條＝這個條件做不到了
+                wait = {"E": -cd[0], "need": -need, "T": -v, "tf": nm}   # 15 分的蓋過 60 分（比較近）
+    return wait
+
+
+@lru_cache(maxsize=1)
+def entry_bt() -> dict:
+    """B223 每個方向的回測數字（research/b223/run2.py 產生，不手寫）"""
+    try:
+        return json.loads((Path(__file__).parent / "entry_bt.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def ticket(side: int, src: str, price: float, od: Optional[dict], why: str = "", wait: Optional[dict] = None, sdir: int = 0) -> dict:
+    """B223 進場單（用戶 12/23：「最好的時機進場 停損多少 目標多少」「多空都做」）：一個方向一張。
+    od＝{E, S, T, how(close/limit/stop), tf, tn}；st＝go（條件到了）／wait（等價位）／no（沒有划算的進場）。src＝s（反向段方向）／o（反方向），對應回測數字"""
+    up = side > 0
+    t = {"side": side, "name": "做多" if up else "做空", "against": bool(sdir and sdir != side), "bt": (entry_bt().get(src) or {}).get(str(side))}
+    if od:
+        E_, S_, T_ = float(od["E"]), float(od["S"]), float(od["T"])
+        cross, back = ("站上", "回踩") if up else ("跌破", "反彈")
+        if od["how"] == "limit":
+            go = abs(price - E_) <= 0.002 * abs(price)
+            now = f"{od['tf']}條件到了，在 {_f(E_)} 附近可以進" if go else f"等{back}到 {_f(E_)}"
+        else:
+            go = False
+            now = f"等日線收盤{cross} {_f(E_)}" if od["how"] == "close" else f"等 {od['tf']}{cross} {_f(E_)}"
+        t.update(st="go" if go else "wait", now=now, E=round(E_, 2), S=round(S_, 2), T=round(T_, 2), sp=round(abs(E_ - S_)), tp=round(abs(T_ - E_)),
+                 rr=round(abs(T_ - E_) / abs(E_ - S_), 1), tn=od.get("tn"), tf=od["tf"])
+    else:
+        t.update(st="no", now=why)
+        if wait:
+            t["next"] = (f"{wait['tf']}{'拉回不破' if up else '反彈不過'} {_f(wait['need'])}、再{'站上' if up else '跌破'} {_f(wait['E'])} 就可以進"
+                         f"（停損 {_f(wait['need'])}、目標 {_f(wait['T'])}）")
+    return t
 
 
 def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict] = None, p15: Optional[list] = None) -> Optional[dict]:
@@ -178,7 +237,7 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
     # ③ 怎麼做（一套）——B198 用戶 12/17「改成用 60 分或 15 分找比較近的進場點，要符合風報比 1:3」（B199 改 1:2）：
     # 先看日線進場（站上 5 日線、停損在回頭段極值）有沒有 1:2；沒有就用 60 分、再用 15 分的「低不破低後站上前高」當進場、前低當停損；都不到 1:2 就不進場
     tg = [(low + r * C, f"{W['tgv']}{W['pb']}段的 {r}") for r in (0.382, 0.5, 0.618)] + [(rb, W["rbn"])]
-    rows, risk = [], None
+    rows, risk, wt, main = [], None, None, None                       # B223 wt／main：給進場單用的（停損最遠能放哪、真的可以做的那套）
     if od >= 0:
         ent = ma5 if ma5 is not None else P                            # 日線的進場價：站上（或回踩）5 日線
         hit3 = lambda e, rk: next(((v, n) for v, n in tg if v > max(P, e) and rk > 0 and v - e >= RR * rk), None)   # noqa: E731
@@ -206,6 +265,7 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
             rows.append({"k": "出場", "p": R(d_t[0]), "t": f"{d_t[1]}（至少 1:{RR:g} 才出）"})
             rows.append(nodo)
             risk = rr(ent, low, d_t[0])
+            main = {"E": R(ent), "S": R(low), "T": R(d_t[0]), "how": "close" if od == 0 else "limit", "tf": "日線", "tn": d_t[1]}
         elif intra:                                                    # 日線太遠 → 60 分／15 分的轉折找近的進場
             nm, E_, S_, t_ = intra
             now_ = E_ <= P
@@ -217,6 +277,7 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
                 rows.append({"k": "加碼", "p": R(ma5), "t": f"日線收盤{W['up']} 5 日線＝方向確認，再加碼、停損移到進場價"})
             rows.append(nodo)
             risk = rr(E_, S_, t_[0])
+            main = {"E": R(E_), "S": R(S_), "T": R(t_[0]), "how": "limit" if now_ else "stop", "tf": nm, "tn": t_[1]}
         else:                                                          # 都不到 1:2：不進場
             xs = [(v, n) for v, n in tg if v > max(P, ent)]
             rows.append({"k": "進場", "p": None, "t": f"現在沒有風報比 1:{RR:g} 的進場點：等 60 分／15 分走出{'低不破低' if s > 0 else '高不過高'}、或拉回更近再看"})
@@ -224,7 +285,8 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
                 cd = swing_entry(ps, low, P, 0.0)
                 if cd and cd[0] > P and rb > cd[0]:
                     need = cd[0] - (rb - cd[0]) / RR
-                    if need > low:
+                    if low < need < P:                                 # B223：現價已經在它下面＝已經破了，不列
+                        wt = {"E": R(cd[0]), "need": R(need), "T": R(rb), "tf": nm}
                         rows.append({"k": "等", "p": R(cd[0]), "t": f"{nm}{'拉回不破' if s > 0 else '反彈不過'} {f(need)} 做出{'低' if s > 0 else '高'}點、"
                                                                     f"再{W['up']} {f(cd[0])} 就有 1:{RR:g}（停損放那個{'低' if s > 0 else '高'}點、目標 {f(rb)}）"})
                         break
@@ -237,6 +299,16 @@ def build(h, l, c, price: float, p60: Optional[list] = None, her: Optional[dict]
         rows.append({"k": "進場", "p": None, "t": f"不進場：{W['big']}還在走，不逆勢做{W['go']}；也不在{'低點' if s > 0 else '高點'}追{W['back']}"})
         rows.append({"k": "不做", "p": None, "t": f"不做{W['go']}；等{W['ctr']}走出來、再看這裡的三個條件"})
     plan = {"dir": sdir, "rows": rows, "risk": risk, "side": s}       # side：進場的方向（+1 做多、−1 做空；B200 回測用）
+
+    # B223 反方向（順著回頭段／大段）也算一套，兩個方向各一張進場單（做多在前）
+    ot = other_side(pv, pv15, P, rb, low, X, A)
+    plan["other"] = {**{k: R(ot[k]) for k in ("E", "S", "T", "need") if k in ot}, **{k: ot[k] for k in ("tn", "tf", "now") if k in ot}, "side": -s}
+    po = plan["other"]
+    tn = {"low": W["lown"], "X": W["Xn"], "x236": f"{W['big']}再延伸 0.236", "x382": f"{W['big']}再延伸 0.382"}
+    o_od = {**po, "how": "limit" if po["now"] else "stop", "tn": tn[po["tn"]]} if "S" in po else None
+    far_ = f"現在沒有風報比 1:{RR:g} 的進場點"
+    plan["tickets"] = sorted([ticket(s, "s", price, main, f"先不進：{W['big']}還在走，不逆勢" if od < 0 else far_, wt, sdir),
+                              ticket(-s, "o", price, o_od, far_, po if "need" in po else None, sdir)], key=lambda t: -t["side"])
 
     # ④ 跟她比
     badge = None
@@ -278,7 +350,10 @@ def text(b: Optional[dict]) -> list:
     L.append(f"【系統怎麼看（只看轉折，△）】{sy['label']}；" + "；".join(("✓ " if x["ok"] else "✗ ") + x["t"] for x in sy["checks"]))
     if b.get("badge"):
         L.append(f"【她 vs 系統】{b['badge']['t']}" + (f"；{b['badge']['diff']}" if b["badge"].get("diff") else ""))
-    L.append(f"【怎麼做（一套，日 K 定方向、60 分／15 分找近的進場，風報比至少 1:{RR:g}，△）】" + "；".join(f"{r['k']}" + (f" {_f(r['p'])}" if r.get("p") is not None else "") + f"：{r['t']}"
-                                                        for r in b["plan"]["rows"])
-             + (f"；{b['plan']['risk']}" if b["plan"].get("risk") else ""))
+    for t in b["plan"].get("tickets") or []:
+        bt = t.get("bt") or {}
+        L.append(f"【進場單：{t['name']}{'（跟系統方向相反）' if t['against'] else ''}，△】{t['now']}"
+                 + (f"；進場 {_f(t['E'])}、停損 {_f(t['S'])}（{t['sp']:,} 點）、目標 {_f(t['T'])}（{t['tp']:,} 點，{t['tn']}）、風報比 1:{t['rr']}" if t["st"] != "no" else "")
+                 + (f"；{t['next']}" if t.get("next") else "")
+                 + (f"；回測 {bt['n']} 筆勝率 {bt['win'] * 100:.0f}%（打平要 {bt['be'] * 100:.0f}%、隨便進場 {bt['rand'] * 100:.0f}%）{bt['v']}" if bt else ""))
     return L

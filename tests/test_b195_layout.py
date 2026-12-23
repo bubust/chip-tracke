@@ -28,5 +28,5 @@ def test_desktop_grid_css_and_version():
     for c in ("bf-pos", "bf-her", "bf-sys", "bf-plan"):
         assert f".{c} {{ grid-column:" in html and f'class="bf-card {c}"' in js
     assert 'class="bf-grid"' in js and "bf-two" not in js                 # 四塊放同一個格子（電腦版 2×2、手機一欄）
-    assert '<b class="bf-rp">${r.p != null ? fmt(r.p) : \'\'}</b>' in js     # 沒有價位的那列也留一格，文字才會對齊
+    assert "pl.tickets" in js and 'bt-g' in html                         # B223 ④ 改成做多、做空兩張進場單
     assert re.search(r"wave\.js\?v=2026\d{4}", html)                         # B215 版本號跨月，只看年份

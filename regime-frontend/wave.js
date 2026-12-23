@@ -211,6 +211,20 @@
     return `<div class="bf-card bf-tf"><span class="bf-tfn">🔍 你選的週期：${esc(T.name)}</span>${arrow}<span class="bf-tft">${esc(r.title || '')}</span>
       <span class="bf-tfb">${bits.join('｜')}</span><span class="bf-dim">上面四塊看日 K、不分週期；這條跟著週期換（細節在下面的列表）</span></div>`;
   }
+  // B223 用戶 12/23「我在最好的時機進場 停損多少 然後目標多少」「多空都做 不要專注單向」：兩個方向各一張進場單
+  const PT_NT = [['小台', 50], ['微台', 10]];                          // 每點幾元
+  function ticketHtml(t) {
+    const ST = { go: ['可以進', 'go'], wait: ['等', 'wt'], no: ['先不進', 'no'] }[t.st] || ['—', 'no'];
+    const pt = n => Number(n).toLocaleString('en-US'), b = t.bt;
+    const nt = S.sym === 'TX' && t.sp ? `<div class="bf-dim">一口停損／目標：${PT_NT.map(([n, k]) => `${n} ${pt(t.sp * k)}／${pt(t.tp * k)} 元`).join('・')}</div>` : '';
+    const tile = (k, v, d, c) => `<div class="bt-x ${c}"><span>${k}</span><b>${fmt(v, 0)}</b><small>${d}</small></div>`;
+    return `<div class="bt-c">
+      <div class="bt-h"><span class="bf-dir ${t.side > 0 ? 'up' : 'dn'}">${esc(t.name)}</span><span class="bt-st ${ST[1]}">${ST[0]}</span><span class="bt-now">${esc(t.now)}</span>${t.against ? '<span class="bf-badge">跟 ③ 方向相反</span>' : ''}</div>
+      ${t.st === 'no' ? '' : `<div class="bt-g">${tile('進場', t.E, esc(t.tf), 'e')}${tile('停損', t.S, `${pt(t.sp)} 點`, 's')}${tile('目標', t.T, `${pt(t.tp)} 點`, 't')}</div>
+        <div class="bf-sub">風報比 1:${esc(t.rr)}・目標＝${esc(t.tn || '')}</div>${nt}`}
+      ${t.next ? `<div class="bf-sub">怎樣才能進：${esc(t.next)}</div>` : ''}
+      ${b ? `<div class="bf-dim">回測 ${b.n} 筆勝率 ${Math.round(b.win * 100)}%（打平要 ${Math.round(b.be * 100)}%，隨便進場 ${Math.round(b.rand * 100)}%）${esc(b.v)}</div>` : ''}</div>`;
+  }
   function renderBrief() {
     const el = $('wv-brief'), b = S && S.brief;
     const hero = $('wv-hero');
@@ -222,7 +236,6 @@
     const her = h.none ? `<div class="bf-dim">${esc(h.t)}</div>`
       : `<div class="bf-t">${esc(h.t)}</div><div class="bf-sub">${esc(h.act || '')}</div>${h.fail_t ? `<div class="bf-dim">${esc(h.fail_k || '看錯線')}：${esc(h.fail_t)}</div>` : ''}`
         + (h.warn ? `<div class="bf-warn">⚠ ${esc(h.warn)}</div>` : '');
-    const KC = { '進場': 'st', '提早': 'st', '加碼': 'st', '等': 'st', '停損': 'dn', '出場': 'up', '觀察': 'no', '不做': 'no' };
     // B195 用戶 12/17「電腦版格式有問題」：電腦版排成 2×2（① ② 上、③ ④ 下），手機照舊一欄
     el.innerHTML = `<div class="bf-grid">
       <div class="bf-card bf-pos"><div class="bf-k">① 現在位階 <small>不分週期・系統只看日 K 轉折自己算</small></div>
@@ -233,9 +246,8 @@
           <div class="bf-t">${esc(sy.label)}</div>
           <ul class="bf-ck">${sy.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.t)}</li>`).join('')}</ul>
           ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</div>
-      <div class="bf-card bf-plan"><div class="bf-k">④ 怎麼做 <small>只給一套・日 K 定方向、60 分／15 分找近的進場・風報比至少 1:2・回測勝率 29%（要 33% 才不賠；B209 回檔超過大段 0.786 就換手後從 23% 提高）△</small></div>
-        <div class="bf-rows">${pl.rows.map(r => `<div class="bf-row${r.p != null ? '' : ' np'}"><span class="bf-rk ${KC[r.k] || ''}">${esc(r.k)}</span><b class="bf-rp">${r.p != null ? fmt(r.p) : ''}</b><span class="bf-rt">${esc(r.t)}</span></div>`).join('')}</div>
-        ${pl.risk ? `<div class="bf-risk">${esc(pl.risk)}</div>` : ''}</div></div>${tfStrip()}`;
+      <div class="bf-card bf-plan"><div class="bf-k">④ 進場單 <small>做多、做空各一張・風報比至少 1:2・還沒有回測贏過隨便進場的方法，只當參考 △</small></div>
+        <div class="bt-w">${(pl.tickets || []).map(ticketHtml).join('')}</div></div></div>${tfStrip()}`;
   }
 
   function render() {

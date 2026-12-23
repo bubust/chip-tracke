@@ -557,17 +557,20 @@
   .bf-badge.ok { background: rgba(41,151,255,.16); color: var(--accent); } .bf-badge.warn { background: rgba(255,69,58,.16); color: var(--up); }
   .bf-ck { list-style: none; padding: 0; margin: 6px 0 0; font-size: .88rem; line-height: 1.6; }
   .bf-ck li.ok { color: var(--text); } .bf-ck li.no { color: var(--muted); }
-  .bf-rows { display: flex; flex-direction: column; gap: 6px; }
-  .bf-row { display: grid; grid-template-columns: max-content 4.4em minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: .9rem; line-height: 1.5; }
+  /* B223 進場單 */
+  .bt-w { display: grid; gap: 10px; }
+  .bt-c { border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
+  .bt-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px; }
+  .bt-st { font-size: .8rem; font-weight: 700; border-radius: 6px; padding: 1px 8px; background: var(--card2); color: var(--muted); }
+  .bt-st.go { background: var(--accent); color: #fff; } .bt-st.wt { color: var(--accent); }
+  .bt-now { font-weight: 600; }
+  .bt-g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .bt-x { background: var(--card2); border-radius: 10px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
+  .bt-x span, .bt-x small { font-size: .78rem; color: var(--muted); } .bt-x b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+  .bt-x.e b { color: var(--accent); }
   .bf-tf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 10px; border: 1px solid var(--accent-soft); }
   .bf-tfn { font-weight: 700; } .bf-tft { font-weight: 600; } .bf-tfb { font-size: .9rem; } .bf-tf .bf-dim { flex-basis: 100%; margin-top: 0; }
   .bf-tfd { font-size: .85rem; } .bf-tfd.up { color: var(--up); } .bf-tfd.dn { color: var(--down); }
-  .bf-risk { color: var(--muted); font-size: .82rem; line-height: 1.55; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--card2); }
-  .bf-rk { font-size: .75rem; font-weight: 700; border-radius: 6px; padding: 1px 7px; background: var(--card2); white-space: nowrap; }
-  .bf-rk.st { color: var(--accent); } .bf-rk.dn { color: var(--down); } .bf-rk.up { color: var(--up); } .bf-rk.no { color: var(--muted); }
-  .bf-rp { font-variant-numeric: tabular-nums; white-space: nowrap; }
-  @media (max-width: 720px) { .bf-row { grid-template-columns: max-content minmax(0, 1fr); } .bf-rt { grid-column: 1 / -1; }
-    .bf-row.np .bf-rp { display: none; } .bf-row.np .bf-rt { grid-column: 2; } }
   .bf-bar { margin: 26px 4px 6px; }
   .bf-track { position: relative; height: 8px; border-radius: 4px; background: var(--card2); }
   .bf-pb { position: absolute; top: 0; height: 100%; background: rgba(255,159,10,.45); border-radius: 4px; }
@@ -1396,6 +1399,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261222b217"></script>
+<script src="/regime/static/wave.js?v=20261223b223"></script>
 </body>
 </html>
