@@ -563,10 +563,45 @@ details.guide[open]>summary::before{content:'▾ ';}
   }
   #tab-link .dp-open-btn .t { display:none; }
   #tab-link .dp-open-btn { padding:0 5px !important; font-size:.74rem; margin-left:2px; }
-/* K 線彈窗：桌機維持原樣（圖例按鈕藏起來、關閉排最後） */
+/* K 線彈窗（B224 用戶 12/23「版面乾淨一點」：畫線、標記、更多收成選單，圖例按了才出現） */
 #chart-head-tools { display:contents; }
 #chart-close-btn { order: 99; }
-#chart-legend-btn { display:none; }
+#chart-legend { display:none !important; }
+#chart-modal-box.legend-open #chart-legend { display:flex !important; }
+.ch-menu { position:relative; flex-shrink:0; }
+.ch-menu > summary { list-style:none; cursor:pointer; white-space:nowrap; display:inline-flex; align-items:center; font-size:.8rem; }
+.ch-menu > summary::-webkit-details-marker { display:none; }
+.ch-menu > summary::after { content:"▾"; margin-left:5px; opacity:.6; }
+.ch-pop { position:fixed; z-index:10002; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:10px; box-shadow:0 12px 40px rgba(0,0,0,.45);
+  display:flex; flex-direction:column; gap:6px; min-width:150px; max-width:calc(100vw - 16px); max-height:70vh; overflow-y:auto; }
+.ch-pop .btn { justify-content:flex-start; }
+.ch-pop-w { width:340px; }
+.ch-sec { font-size:.75rem; color:var(--muted); margin-top:4px; }
+.ch-row { display:flex; flex-wrap:wrap; gap:6px; }
+.ch-foot { border-top:1px solid var(--border); padding-top:8px; margin-top:4px; }
+#ch-mark-n:not(:empty) { margin-left:5px; font-size:.72rem; color:var(--accent); }
+/* 五檔＋成交明細 */
+.dq-cols { display:flex; flex-direction:column; flex:1; min-height:0; } .dq-tkw { display:flex; flex-direction:column; flex:1; min-height:0; }
+#chart-body { flex:1; min-height:0; display:flex; }
+#chart-tv-container { flex:1; min-width:0; overflow:hidden; }
+#chart-depth { display:none; width:clamp(300px, 29vw, 520px); flex-shrink:0; border-left:1px solid var(--line); background:var(--inset); flex-direction:column; min-height:0; font-size:.9rem; font-variant-numeric:tabular-nums; }
+#chart-modal-box.depth-on #chart-depth { display:flex; }
+.dq-h { display:flex; align-items:baseline; gap:6px; padding:8px 10px 4px; font-weight:700; color:var(--text); }
+.dq-h small { font-weight:400; color:var(--muted); font-size:.72rem; margin-left:auto; }
+.dq-px { padding:0 10px 6px; font-size:1.15rem; font-weight:700; } .dq-px small { font-size:.78rem; font-weight:400; color:var(--muted); margin-left:6px; }
+.dq-bk { padding:0 10px; }
+.dq-r { display:grid; grid-template-columns:1fr 64px 64px 1fr; align-items:center; height:28px; gap:6px; }
+.dq-r > span { position:relative; height:22px; line-height:22px; padding:0 6px; color:var(--text); }
+.dq-r > span i { position:absolute; top:0; bottom:0; border-radius:4px; opacity:.28; }
+.dq-r .qb { text-align:left; } .dq-r .qb i { right:0; } .dq-r .qa { text-align:right; } .dq-r .qa i { left:0; } .dq-r b { text-align:center; font-weight:600; }
+.dq-hd { height:22px; font-size:.75rem; color:var(--muted); } .dq-hd > :nth-child(2), .dq-hd > :nth-child(3) { text-align:center; } .dq-hd > :last-child { text-align:right; }
+.dq-hd > * { padding:0 6px; }
+.dq-sum { display:flex; height:6px; border-radius:3px; overflow:hidden; margin:6px 10px 2px; background:var(--line); }
+.dq-sl { display:flex; justify-content:space-between; padding:0 10px 6px; font-size:.72rem; color:var(--muted); }
+.dq-tk { flex:1; min-height:0; overflow-y:auto; padding:0 10px 8px; }
+.dq-t { display:grid; grid-template-columns:80px 1fr 1fr; padding:0 6px; height:24px; align-items:center; } .dq-t > :nth-child(n+2) { text-align:right; }
+.dq-t > span:first-child { color:var(--muted); } .dq-t.big { background:color-mix(in srgb, var(--orange) 16%, transparent); border-radius:4px; font-weight:700; }
+body.dp-split #chart-depth, body.dp-split #chart-depth-btn { display:none !important; }
 .leg-mob-note { display:none; }
 @media (max-width: 768px) { .leg-mob-note { display:inline; } }
 /* K 線彈窗手機／平板版（2026-10-17）：標題一列、按鈕／工具列左右滑、圖例收起；≤768 另外讓圖可以上下捲 */
@@ -583,13 +618,16 @@ details.guide[open]>summary::before{content:'▾ ';}
   .smart-sum { font-size: 10.5px !important; max-width: calc(100% - 64px) !important; }
   #chart-tools { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 4px 8px !important; }
   #chart-tools > span { flex-shrink: 0; }
-  #chart-legend-btn { display: inline-flex; }
-  #chart-legend { display: none !important; padding: 4px 8px !important; gap: 4px 10px !important; }
-  #chart-modal-box.legend-open #chart-legend { display: flex !important; }
+  #chart-legend { padding: 4px 8px !important; gap: 4px 10px !important; }
   #chart-legend span { font-size: .72rem !important; }
   #chart-tools span { white-space: nowrap; }
 }
 @media (max-width: 768px) {
+  #chart-body { flex-direction: column; }
+  .dq-r { grid-template-columns: 1fr 46px 46px 1fr; gap: 3px; font-size: .78rem; } .dq-r > span { padding: 0 3px; } .dq-t { grid-template-columns: 62px 1fr 1fr; padding: 0; font-size: .78rem; }
+  #chart-depth { width: auto; height: 46%; border-left: none; border-top: 1px solid var(--line); }
+  #chart-modal-box.depth-on .dq-cols { display: grid; grid-template-columns: 1fr 1fr; flex: 1; min-height: 0; }
+  .dq-tkw { border-left: 1px solid var(--line); }
   #chart-tv-container { overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
 }
 /* 全系統更新進度（2026-10-18 改版：兩欄小格、進度條、一定關得掉） */
@@ -3849,15 +3887,22 @@ async function savePosCost(sid, clear) {
 
 // 🩸 K 線畫上融資平均成本（估）、追繳價（130%）：離現價 35% 以內才畫
 const _maintData = {};
-async function _drawMaintLines(series, sid, last) {
-  if (!series || !sid || String(sid).startsWith('__idx_') || !last) return;
+let _maintCtx = null;                                                   // B224 可以開關：{series, sid, last, lines}
+function _drawMaintLines(series, sid, last) { _maintCtx = { series, sid, last, lines: [] }; _syncMaintLines(); }
+async function _syncMaintLines() {
+  const x = _maintCtx;
+  if (!x) return;
+  x.lines.forEach(l => { try { x.series.removePriceLine(l); } catch (e) {} });
+  x.lines = [];
+  const { series, sid, last } = x;
+  if (!_cv.maint || !series || !sid || String(sid).startsWith('__idx_') || !last) return;
   let mt = _maintData[sid];
   if (mt === undefined) { try { mt = await api('GET', `/api/margin/maint/${encodeURIComponent(sid)}`); } catch (e) { mt = null; } _maintData[sid] = mt; }
-  if (!mt || !mt.ok || _chartStockId !== sid) return;
+  if (!mt || !mt.ok || _chartStockId !== sid || _maintCtx !== x || !_cv.maint || x.lines.length) return;
   const near = p => p != null && Math.abs(p / last - 1) <= 0.35;
   try {
-    if (near(mt.cost)) series.createPriceLine({ price: mt.cost, color: '#fb923c', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: `融資成本(估) 維持率${Math.round(mt.maint)}%` });
-    if (near(mt.call_price)) series.createPriceLine({ price: mt.call_price, color: '#dc2626', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '融資追繳130%' });
+    if (near(mt.cost)) x.lines.push(series.createPriceLine({ price: mt.cost, color: '#fb923c', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: `融資成本(估) 維持率${Math.round(mt.maint)}%` }));
+    if (near(mt.call_price)) x.lines.push(series.createPriceLine({ price: mt.call_price, color: '#dc2626', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '融資追繳130%' }));
   } catch (e) {}
 }
 
@@ -6917,7 +6962,7 @@ function _renderStratVerdict(s) {
   const el = document.getElementById('strat-verdict');
   if (!el) return;
   const lines = [];
-  if (s === 'S5') { el.innerHTML = '<div class="muted">△ 12/22 條件改過（站上 5／10／20／60 日線、量 1.5 倍），舊的 5 年回測不算數，新條件還沒回測。盤中 09:05～13:25 每 5 分鐘監測，新符合的推 Telegram。</div>'; return; }
+  if (s === 'S5') { el.innerHTML = '<div class="muted">△ 12/22 條件改過（站上 5／10／20／60 日線、量 1.5 倍），舊的 5 年回測不算數，新條件還沒回測。成交量要大於 300 張。盤中 09:01～13:30 每 20 秒看一次（全部股票每分鐘一次、快到的每 20 秒），新符合的推 Telegram。</div>'; return; }
   const x = ((_f825 || {}).strategies || {})[s];
   if (s === 'S_BEST') { /* 研究候選下面有完整說明 */ }
   else if (x && (x.oos || {}).n) {
@@ -7932,9 +7977,97 @@ let _chartInterval = '1d';   // 目前選擇的週期
 const _chartOverlayState = { ma5: true, ma10: true, ma20: true, ma60: true, bb: false };
 let _maSeriesRefs = {};
 let _bbSeriesRefs = [];
-let _fakeBdMA    = 'ma10';   // 假跌破偵測均線（null = 關閉）
-let _fakeBdPivot = false;    // 破高回落／破低收復模式
-let _showSwings  = true;     // 前高／前低標記
+// B224 用戶 12/23「混亂到我快看不懂」：預設只留均線、前高前低、壓力／支撐／停損；其他要看再打開，選過會記住
+const _CV_DEF = { fbd: null, pivot: false, swings: true, chip: false, maint: false, depth: true };
+let _cv = (() => { try { return { ..._CV_DEF, ...JSON.parse(localStorage.getItem('chart_view') || '{}') }; } catch (e) { return { ..._CV_DEF }; } })();
+let _fakeBdMA    = _cv.fbd;     // 假跌破偵測均線（null = 關閉）
+let _fakeBdPivot = _cv.pivot;   // 破高回落／破低收復模式
+let _showSwings  = _cv.swings;  // 前高／前低標記
+function _cvSave() {
+  Object.assign(_cv, { fbd: _fakeBdMA, pivot: _fakeBdPivot, swings: _showSwings });
+  try { localStorage.setItem('chart_view', JSON.stringify(_cv)); } catch (e) {}
+  _cvBtns();
+}
+function _cvBtns() {
+  const on = (id, v) => { const b = document.getElementById(id); if (b) b.classList.toggle('active', !!v); };
+  ['ma5', 'ma10', 'ma20'].forEach(k => on(`fbd-ma-btn-${k}`, _fakeBdMA === k));
+  on('fbd-pivot-btn', _fakeBdPivot); on('swing-btn', _showSwings); on('chip-mark-btn', _cv.chip); on('maint-btn', _cv.maint); on('chart-depth-btn', _cv.depth);
+  _smartBtns();
+  const n = [_fakeBdMA, _fakeBdPivot, _showSwings, _cv.chip, _cv.maint, _smartCfg.smart, _smartCfg.gap, _smartCfg.vp].filter(Boolean).length;
+  const el = document.getElementById('ch-mark-n'); if (el) el.textContent = n || '';
+}
+function toggleChartView(k) {
+  _cv[k] = !_cv[k]; _cvSave();
+  if (k === 'maint') _syncMaintLines(); else _rebuildChartMarkers();
+}
+function clearChartMarks() {
+  _fakeBdMA = null; _fakeBdPivot = false; _showSwings = false; _cv.chip = false; _cv.maint = false;
+  Object.keys(_smartCfg).forEach(k => { _smartCfg[k] = false; });
+  try { localStorage.setItem('smart_cfg2', JSON.stringify(_smartCfg)); } catch (e) {}
+  _cvSave(); _syncMaintLines(); if (_smartPrim) _smartPrim.update(); _smartSum(); _rebuildChartMarkers();
+}
+// 選單：用 fixed 定位（工具列在手機可以左右滑，absolute 會被切掉）；點外面、選了畫線就收起來
+document.addEventListener('toggle', e => {
+  const d = e.target;
+  if (!d.classList || !d.classList.contains('ch-menu') || !d.open) return;
+  document.querySelectorAll('.ch-menu[open]').forEach(x => { if (x !== d) x.open = false; });
+  const r = d.querySelector('summary').getBoundingClientRect(), p = d.querySelector('.ch-pop');
+  p.style.top = `${r.bottom + 6}px`; p.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - p.offsetWidth - 8))}px`;
+}, true);
+document.addEventListener('click', e => {
+  document.querySelectorAll('.ch-menu[open]').forEach(d => { if (!d.contains(e.target) || (e.target.closest('.ch-pop') && !e.target.closest('.ch-pop-w'))) d.open = false; });
+});
+
+// ── B224 五檔掛單＋成交明細（/api/stock/{sid}/depth）：盤中每 5 秒，分頁沒在看就停 ──
+let _dqTimer = null, _dqSid = null;
+function toggleDepth() {
+  _cv.depth = !_cv.depth; _cvSave();
+  _depthStart(_chartStockId);
+  _chartRelayout();
+}
+function _depthStop() { if (_dqTimer) { clearInterval(_dqTimer); _dqTimer = null; } _dqSid = null; }
+function _depthOn() { return !!_cv.depth && !_dpSplit; }
+function _depthStart(sid) {
+  const box = document.getElementById('chart-modal-box'), el = document.getElementById('chart-depth');
+  const ok = !!sid && !String(sid).startsWith('__idx_') && _depthOn();
+  box.classList.toggle('depth-on', ok);
+  if (!ok) { _depthStop(); return; }
+  if (_dqSid === sid) return;
+  _depthStop(); _dqSid = sid;
+  el.innerHTML = '<div class="dq-h">五檔</div><div class="muted" style="padding:10px">讀取中…</div>';
+  _depthLoad(sid);
+  _dqTimer = setInterval(() => { if (!document.hidden && _dqLive()) _depthLoad(sid); }, 5000);
+}
+function _dqLive() {
+  const t = new Date(Date.now() + 8 * 3600e3), m = t.getUTCHours() * 60 + t.getUTCMinutes(), d = t.getUTCDay();
+  return d > 0 && d < 6 && m >= 510 && m <= 815;
+}
+async function _depthLoad(sid) {
+  let d;
+  try { d = await api('GET', `/api/stock/${encodeURIComponent(sid)}/depth`); } catch (e) { d = { err: e.message }; }
+  if (_dqSid !== sid) return;
+  _depthRender(d);
+}
+function _depthRender(d) {
+  const el = document.getElementById('chart-depth'), old = el.querySelector('.dq-tk'), top = old ? old.scrollTop : 0;
+  if (!d || (d.err && !(d.bids || []).length)) { el.innerHTML = `<div class="dq-h">五檔</div><div class="muted" style="padding:10px">${_esc((d && d.err) || '沒有資料')}</div>`; return; }
+  const f = p => p == null ? '市價' : (+p).toFixed(p >= 1000 ? 0 : p >= 50 ? 1 : 2), nf = v => (+v).toLocaleString('zh-TW');
+  const col = p => p == null || d.y == null || p === d.y ? 'var(--text)' : p > d.y ? 'var(--red)' : 'var(--green)';
+  const A = d.asks || [], B = d.bids || [], mx = Math.max(1, ...A.map(x => x[1]), ...B.map(x => x[1]));
+  const bar = v => `<i style="width:${Math.round(v / mx * 100)}%`;
+  const rows = [0, 1, 2, 3, 4].map(i => { const b = B[i], a = A[i];
+    return `<div class="dq-r"><span class="qb">${b ? `${bar(b[1])};background:var(--red)"></i>${nf(b[1])}` : ''}</span><b style="color:${b ? col(b[0]) : ''}">${b ? f(b[0]) : '—'}</b><b style="color:${a ? col(a[0]) : ''}">${a ? f(a[0]) : '—'}</b><span class="qa">${a ? `${bar(a[1])};background:var(--green)"></i>${nf(a[1])}` : ''}</span></div>`; }).join('');
+  const sa = A.reduce((t, x) => t + x[1], 0), sb = B.reduce((t, x) => t + x[1], 0), S = d.sum || {}, tot = (S.buy || 0) + (S.sell || 0);
+  el.innerHTML = `<div class="dq-h">五檔掛單<small>${_esc(d.time || '')}</small></div>
+    <div class="dq-px" style="color:${col(d.price)}">${d.price == null ? '—' : f(d.price)}<small>${d.chg == null ? '' : `${d.chg > 0 ? '+' : ''}${(d.chg * 100).toFixed(2)}%`}　總量 ${nf(d.vol || 0)} 張</small></div>
+    <div class="dq-cols"><div><div class="dq-bk"><div class="dq-r dq-hd"><div>買張</div><div>買價</div><div>賣價</div><div>賣張</div></div>${rows}</div>
+      <div class="dq-sum" title="五檔合計：紅＝買、綠＝賣"><div style="width:${sa + sb ? sb / (sa + sb) * 100 : 50}%;background:var(--red)"></div><div style="flex:1;background:var(--green)"></div></div>
+      <div class="dq-sl"><span>買 ${nf(sb)}</span><span>賣 ${nf(sa)}</span></div></div>
+    <div class="dq-tkw"><div class="dq-h" title="來源：${_esc(d.src || '')}；橘底＝單筆 300 萬以上">成交明細<small>${tot ? `最近 ${S.n} 筆外盤 ${Math.round(S.buy / tot * 100)}%` : ''}</small></div>
+      <div class="dq-t dq-hd"><div>時間</div><div>成交價</div><div>張數</div></div><div class="dq-tk">${(d.ticks || []).map(k => `<div class="dq-t${k.big ? ' big' : ''}"><span>${_esc(k.t)}</span><b style="color:${col(k.p)}">${f(k.p)}</b><span style="color:${k.s > 0 ? 'var(--red)' : k.s < 0 ? 'var(--green)' : 'var(--muted)'}">${nf(k.v)}</span></div>`).join('') || '<div class="muted">還沒有成交</div>'}</div>
+      <div class="dq-sl"><span>張數紅＝外盤（主動買）</span><span>綠＝內盤</span></div></div></div>`;
+  const tk = el.querySelector('.dq-tk'); if (tk) tk.scrollTop = top;
+}
 let _chartCachedMarkerData = null; // 用於重算 markers 無需整圖重繪
 
 function setChartPeriod(period) {
@@ -8307,6 +8440,7 @@ function _rebuildChartMarkers() {
   // 2026-10-29 用戶：K 線圖標「假跌破」但 13:10 清單沒有（群創）→ 只站回均線的標「站回」；
   // 日 K＋MA10 時再跑一次 🪤 假跌破策略（跟 scanner.screen_sfbd、13:10 清單同一套），全部條件成立才標「🪤假跌破」
   let lastReclaim = null;
+  const _fakeBdMA = _cv.fbd || (/假跌破/.test(_chartSource) ? 'ma10' : null);   // B224 從 🪤 假跌破清單點進來的，沒打開也標
   if (_fakeBdMA) {
     const selMA = maMap[_fakeBdMA];
     const maName = { ma5: 'MA5', ma10: 'MA10', ma20: 'MA20' }[_fakeBdMA];
@@ -8368,7 +8502,7 @@ function _rebuildChartMarkers() {
   }
 
   // ── 籌碼事件標記：只標「開始」那天（7 日累計會連續好幾天符合，以前每天都標、擠成一團）──
-  if (Object.keys(chipDateMap).length > 0) {
+  if (_cv.chip && Object.keys(chipDateMap).length > 0) {
     let prevCls = 0;
     ohlcv.forEach(r => {
       const chip = chipDateMap[String(r.date).replace(/-/g, '')];
@@ -8458,13 +8592,13 @@ function _fbdNote(x) {
 
 // ── B171 智慧看盤（用戶 12/10）：▭ 跳空缺口、▤ 價量分布、🧠 自動趨勢線／頸線／箱型／假突破 ──────────────
 // 型態在伺服器算（smartchart.py，純函式、之後可以回測）；畫在 K 線同一個畫布上（lightweight-charts 4.2 的 primitive），跟著縮放、拖曳
-let _smartCfg = (() => { const d = { smart: true, gap: true, vp: true };
-  try { return Object.assign(d, JSON.parse(localStorage.getItem('smart_cfg') || '{}')); } catch (e) { return d; } })();
+let _smartCfg = (() => { const d = { smart: false, gap: false, vp: false };   // B224 預設關（存的名字換新，舊的全開不沿用）
+  try { return Object.assign(d, JSON.parse(localStorage.getItem('smart_cfg2') || '{}')); } catch (e) { return d; } })();
 let _smartRes = null, _smartKey = '', _smartPrim = null;
 function toggleSmart(k) {
   _smartCfg[k] = !_smartCfg[k];
-  try { localStorage.setItem('smart_cfg', JSON.stringify(_smartCfg)); } catch (e) {}
-  _smartBtns();
+  try { localStorage.setItem('smart_cfg2', JSON.stringify(_smartCfg)); } catch (e) {}
+  _cvBtns();
   if (_smartPrim) _smartPrim.update();
   _smartSum();
   _rebuildChartMarkers();
@@ -8672,6 +8806,7 @@ function toggleSwings() {
   _showSwings = !_showSwings;
   const btn = document.getElementById('swing-btn');
   if (btn) btn.classList.toggle('active', _showSwings);
+  _cvSave();
   _rebuildChartMarkers();
 }
 
@@ -8681,6 +8816,7 @@ function setFakeBdMA(key) {
     const btn = document.getElementById(`fbd-ma-btn-${k}`);
     if (btn) btn.classList.toggle('active', _fakeBdMA === k);
   });
+  _cvSave();
   _rebuildChartMarkers();
 }
 
@@ -8688,6 +8824,7 @@ function toggleFakeBdPivot() {
   _fakeBdPivot = !_fakeBdPivot;
   const btn = document.getElementById('fbd-pivot-btn');
   if (btn) btn.classList.toggle('active', _fakeBdPivot);
+  _cvSave();
   _rebuildChartMarkers();
 }
 
@@ -8902,6 +9039,8 @@ async function openChart(stockId, savedRange = null) {
   _chartStockName = _chartNames[stockId] || '';
   _updateChartNavBtns();
   _updateChartWlBtn();
+  _cvBtns();
+  _depthStart(stockId);
 
   if (!savedRange) {
     // 首次開啟：顯示 loading
@@ -8984,8 +9123,8 @@ async function openChart(stockId, savedRange = null) {
     const _dirBadge = stockId.startsWith('__idx_') ? '' :
       ` <span title="方向分數（1空→10多）：BB位置+籌碼訊號+均線趨勢" style="font-size:.72rem;padding:1px 8px;border-radius:8px;border:1px solid color-mix(in srgb, ${_dirColor} 27%, transparent);background:color-mix(in srgb, ${_dirColor} 9%, transparent);color:${_dirColor};margin-left:4px">🎯 ${_dirScore} ${_dirLabel}</span>`;
 
-    title.innerHTML = `${stockId}${_chartStockName ? ' ' + _chartStockName : ''} K 線圖` + _dirBadge + (stockId.startsWith('__idx_') ? '' : distBadge(stockId)) +
-      (_trading ? ' <span style="font-size:.72rem;color:var(--green);background:rgba(34,197,94,.12);padding:1px 8px;border-radius:8px;border:1px solid rgba(34,197,94,.3)">🔴 盤中 · 每分鐘更新</span>' : '');
+    title.innerHTML = `${stockId}${_chartStockName ? ' ' + _chartStockName : ''}` + _dirBadge + (stockId.startsWith('__idx_') ? '' : distBadge(stockId)) +
+      (_trading ? ' <span style="font-size:.72rem;color:var(--green);background:rgba(34,197,94,.12);padding:1px 8px;border-radius:8px;border:1px solid rgba(34,197,94,.3)">● 盤中</span>' : '');
 
     container.style.display = 'flex';
     container.style.flexDirection = 'column';
@@ -8997,16 +9136,16 @@ async function openChart(stockId, savedRange = null) {
     })() : null;
     const _pst = (flex, px, top = true) => `width:100%;${_mob ? `height:${px}px;flex:none` : `flex:${flex};min-height:0`};${top ? 'border-top:1px solid var(--line);' : ''}position:relative`;
     container.innerHTML = `
-      <div id="lwc-candle" style="${_pst(5, _ph && _ph.c, false)}"></div>
+      <div id="lwc-candle" style="${_pst(7, _ph && _ph.c, false)}"></div>
       <div id="lwc-vol"    style="${_pst(1, _ph && _ph.v)}"></div>
-      <div id="lwc-macd"  style="${_pst(2, _ph && _ph.m)}"></div>
-      <div id="lwc-macd2" style="${_pst(2, _ph && _ph.m)}"></div>`;   // 副圖只留成交量、小 MACD、大 MACD（2026-10-21 用戶：月斜率拿掉；觀察清單的月線斜率欄保留）
+      <div id="lwc-macd"  style="${_pst(1.5, _ph && _ph.m)}"></div>
+      <div id="lwc-macd2" style="${_pst(1.7, _ph && _ph.m)}"></div>`;   // 副圖只留成交量、小 MACD、大 MACD（2026-10-21 用戶：月斜率拿掉；觀察清單的月線斜率欄保留）
 
     const BASE = {
-      layout: { background: { color: 'var(--chart-bg)' }, textColor: 'var(--chart-text)', fontSize: window.innerWidth >= 1200 ? 13 : 11 },
+      layout: { background: { color: 'var(--chart-bg)' }, textColor: 'var(--chart-text)', fontSize: window.innerWidth >= 1200 ? 13 : 11, attributionLogo: false },
       grid:   { vertLines: { color: 'var(--chart-grid)' }, horzLines: { color: 'var(--chart-grid)' } },
       crosshair: { mode: 1 },
-      rightPriceScale: { borderColor: 'var(--line)' },
+      rightPriceScale: { borderColor: 'var(--line)', minimumWidth: _mob ? 0 : 76 },
       timeScale: { borderColor: 'var(--line)', timeVisible: ['3m','5m','30m','60m'].includes(_chartInterval) },
       handleScale: true,
       // 手機：上下滑＝捲動頁面（看下面的 MACD），左右滑才拖動 K 線
@@ -9025,7 +9164,7 @@ async function openChart(stockId, savedRange = null) {
     // ── 蠟燭圖 ──
     const cEl = document.getElementById('lwc-candle');
     // 主圖上下留白縮小（預設上 20%、下 10%）：標記多的股票 K 棒才不會被擠成一小條（PLAN-B77 E1）
-    const cChart = LightweightCharts.createChart(cEl, { ...BASE, width: cEl.offsetWidth, height: cEl.offsetHeight,
+    const cChart = LightweightCharts.createChart(cEl, { ...BASE, layout: { ...BASE.layout, attributionLogo: true }, width: cEl.offsetWidth, height: cEl.offsetHeight,
       rightPriceScale: { ...BASE.rightPriceScale, scaleMargins: { top: 0.12, bottom: 0.08 } } });
     _lwcCharts.push(cChart);
     const cSeries = cChart.addCandlestickSeries({
@@ -9196,7 +9335,7 @@ async function openChart(stockId, savedRange = null) {
 
     // ── 同步時間軸 + crosshair（主副圖垂直線一起顯示）──
     const charts = [cChart, vChart, mChart, m2Chart];
-    if (_mob) [vChart, mChart].forEach(c => c.applyOptions({ timeScale: { visible: false } }));   // 手機：副圖不重複畫日期軸，只留最下面那張
+    (_mob ? [vChart, mChart] : [cChart, vChart, mChart]).forEach(c => c.applyOptions({ timeScale: { visible: false } }));   // 日期軸不重複畫，只留最下面那張（手機主圖要往下捲才看得到最下面，主圖也留）
     const primarySeries = [cSeries, vSeries, hSeries, h2Series];
 
     // 建立時間 → 各圖數值對照表，供 setCrosshairPosition 使用
@@ -9409,6 +9548,8 @@ function _cmpPane(pid, sid, name, ohlcv) {
 
 function closeChart() {
   _stopChartAutoRefresh();
+  _depthStop();
+  _maintCtx = null;
   _chartStockId = null;
   _drawDetach();
   _drawings = [];
@@ -9698,8 +9839,8 @@ async function saveAllStratParams() {
   <div id="chart-modal-box" style="background:var(--inset);border-radius:var(--radius);width:min(calc(100vw - 16px),2000px);height:calc(100vh - 16px);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 60px #000c">
     <!-- 第一行：導航 + 標題 + 時間週期 + 觀察清單/回測/關閉 -->
     <div id="chart-head" style="display:flex;align-items:center;padding:8px 16px;border-bottom:1px solid var(--inset);flex-shrink:0;gap:6px;flex-wrap:wrap">
-      <button id="chart-prev-btn" class="btn sm ghost" onclick="chartNav(-1)" title="上一檔" style="padding:4px 10px">◀<span class="ch-txt"> 上一檔</span></button>
-      <button id="chart-next-btn" class="btn sm ghost" onclick="chartNav(+1)" title="下一檔" style="padding:4px 10px"><span class="ch-txt">下一檔 </span>▶</button>
+      <button id="chart-prev-btn" class="btn sm ghost" onclick="chartNav(-1)" title="上一檔" style="padding:4px 10px">◀</button>
+      <button id="chart-next-btn" class="btn sm ghost" onclick="chartNav(+1)" title="下一檔" style="padding:4px 10px">▶</button>
       <strong id="chart-modal-title" style="font-size:.95rem;flex:1;color:var(--text);text-align:center"></strong>
       <span id="chart-head-tools">
       <span id="chart-period-bar" style="display:flex;gap:3px;align-items:center">
@@ -9713,17 +9854,19 @@ async function saveAllStratParams() {
         <button class="btn sm ghost chart-period-btn" data-period="1mo" onclick="setChartPeriod('1mo')" style="padding:2px 6px;font-size:.72rem">月</button>
       </span>
       <button id="chart-wl-btn" class="btn sm ghost" onclick="addChartToWl()" style="color:var(--green);white-space:nowrap">+ 觀察清單</button>
-      <button id="chart-bt-btn" class="btn sm ghost" onclick="openBacktest()" style="color:var(--orange);white-space:nowrap">📊 回測</button>
       <button id="chart-dp-btn" class="btn sm ghost" onclick="chartShowDeep()" title="換成這檔的深度分析" style="color:var(--purple);white-space:nowrap">🔬 <span class="dp-only">只看</span>分析</button>
       <button id="chart-split-btn" class="btn sm ghost dp-split-btn" onclick="dpSplitOn()" title="K 線跟分析並排同時看" style="color:var(--yellow);white-space:nowrap">◫ 同時看</button>
+      <button id="chart-depth-btn" class="btn sm ghost" onclick="toggleDepth()" title="右邊的五檔掛單＋成交明細：打開／收起" style="white-space:nowrap">📋 五檔明細</button>
+      <details class="ch-menu"><summary class="btn sm ghost">⋯ 更多</summary><div class="ch-pop">
+      <button id="chart-bt-btn" class="btn sm ghost" onclick="openBacktest()" style="color:var(--orange);white-space:nowrap">📊 回測</button>
       <button id="chart-cmp-btn" class="btn sm ghost" onclick="openCompare(_chartStockId, '')" title="跟另一檔上下對比（時間軸、十字線同步）" style="color:#f472b6;white-space:nowrap">⇅ 對比</button>
       <button id="chart-link-btn" class="btn sm ghost" onclick="showLinkPeers()" title="這檔的連動股：相關係數、同產業、偏差率、誰先動" style="color:var(--cyan);white-space:nowrap">🔗 連動</button>
+      </div></details>
       </span>
       <button id="chart-close-btn" class="btn sm ghost" onclick="closeChart()">✕<span class="ch-txt"> 關閉</span></button>
     </div>
     <!-- 第二行：均線按鈕 + 畫線工具 -->
     <div id="chart-tools" style="display:flex;align-items:center;padding:5px 16px;border-bottom:1px solid var(--line);flex-shrink:0;gap:6px;background:var(--inset)">
-      <button id="chart-legend-btn" class="btn sm ghost" onclick="toggleChartLegend()" title="顯示／收起圖例說明" style="padding:2px 8px;font-size:.72rem">ℹ️ 圖例</button>
       <span id="chart-overlay-bar" style="display:flex;gap:3px;align-items:center;flex-wrap:nowrap">
         <span style="font-size:.72rem;color:var(--muted);margin-right:2px">均線:</span>
         <button id="overlay-btn-ma5"  class="btn sm ghost chart-overlay-btn active" onclick="toggleChartOverlay('ma5')"  style="padding:2px 7px;font-size:.72rem;color:var(--ma5);border-color:var(--ma5)">MA5</button>
@@ -9732,31 +9875,34 @@ async function saveAllStratParams() {
         <button id="overlay-btn-ma60" class="btn sm ghost chart-overlay-btn active" onclick="toggleChartOverlay('ma60')" style="padding:2px 7px;font-size:.72rem;color:var(--ma60);border-color:var(--ma60)">MA60</button>
         <button id="overlay-btn-bb"   class="btn sm ghost chart-overlay-btn"        onclick="toggleChartOverlay('bb')"   style="padding:2px 7px;font-size:.72rem;color:var(--purple);border-color:var(--purple)">BB</button>
       </span>
-      <span style="width:1px;height:16px;background:var(--line);margin:0 4px"></span>
-      <span style="display:flex;gap:4px;align-items:center">
+      <details class="ch-menu"><summary class="btn sm ghost">✏️ 畫線</summary><div class="ch-pop">
         <button id="draw-btn-hline" class="btn sm ghost draw-btn" onclick="setDrawMode('hline')" title="水平線：點一下放上去；之後可以拖著上下移，雙擊刪掉" style="font-size:.85rem;padding:3px 9px">📏 水平線</button>
         <button id="draw-btn-tline" class="btn sm ghost draw-btn" onclick="setDrawMode('tline')" title="趨勢線：點起點、再點終點；之後可以拖兩個端點，雙擊刪掉" style="font-size:.85rem;padding:3px 9px">📐 趨勢線</button>
         <button id="draw-btn-eq" class="btn sm ghost draw-btn" onclick="setDrawMode('eq')" title="等幅測距：點 A 線起點、再點 A 線終點（量出幾點），最後點要加上去的位置 → 目標價＝那個位置＋A 的點數（A 往下就往下算）。點在 K 棒最高／最低附近會自動對齊；三個點都可以拖，雙擊刪掉" style="font-size:.85rem;padding:3px 9px;color:var(--cyan)">↕ 等幅測距</button>
         <button id="draw-btn-fib" class="btn sm ghost draw-btn" onclick="setDrawMode('fib')" title="黃金切割率：先點起漲（起跌）點、再點高點（低點）→ 0.236／0.382／0.5／0.618／0.786 回檔＋1.382／1.618 目標；雙擊任一條刪掉整組" style="font-size:.85rem;padding:3px 9px;color:var(--yellow)">✨ 黃金切割</button>
         <button class="btn sm ghost" onclick="clearDrawings()" title="刪掉這檔全部畫線（只刪一條：雙擊那條線）" style="font-size:.85rem;padding:3px 9px">🗑️</button>
-        <span id="draw-tip" style="font-size:.78rem;color:var(--purple);white-space:nowrap"></span>
-      </span>
-      <span style="width:1px;height:16px;background:var(--line);margin:0 4px"></span>
-      <span style="display:flex;gap:3px;align-items:center">
-        <span style="font-size:.72rem;color:var(--muted);margin-right:2px">假跌破:</span>
-        <button id="fbd-ma-btn-ma5"  class="btn sm ghost chart-overlay-btn" onclick="setFakeBdMA('ma5')"  style="padding:2px 7px;font-size:.72rem;color:var(--ma5);border-color:var(--ma5)" title="以 MA5 判斷假跌破/假突破">MA5</button>
+      
+      </div></details>
+      <details class="ch-menu"><summary class="btn sm ghost">🏷 標記<span id="ch-mark-n"></span></summary><div class="ch-pop ch-pop-w">
+        <div class="ch-sec">高低點</div>
+        <div class="ch-row"><button id="fbd-pivot-btn"   class="btn sm ghost chart-overlay-btn" onclick="toggleFakeBdPivot()" style="padding:2px 7px;font-size:.72rem;color:var(--cyan);border-color:var(--cyan)" title="偵測收盤跌破前 10 天最低點、隔天收回（破低收復），或收盤突破前 10 天最高點、隔天跌回（破高回落）">破高/破低</button>
+        <button id="swing-btn" class="btn sm ghost chart-overlay-btn active" onclick="toggleSwings()" style="padding:2px 7px;font-size:.72rem;color:var(--orange);border-color:var(--orange)" title="前高＝左右各 5 根的波段高點（壓力區用的前高）、前低＝兩個前高之間的最低點，標在真正的最高／最低價">前高/前低</button></div>
+        <div class="ch-sec">站回均線／🪤 假跌破（看哪一條）</div>
+        <div class="ch-row"><button id="fbd-ma-btn-ma5"  class="btn sm ghost chart-overlay-btn" onclick="setFakeBdMA('ma5')"  style="padding:2px 7px;font-size:.72rem;color:var(--ma5);border-color:var(--ma5)" title="以 MA5 判斷假跌破/假突破">MA5</button>
         <button id="fbd-ma-btn-ma10" class="btn sm ghost chart-overlay-btn active" onclick="setFakeBdMA('ma10')" style="padding:2px 7px;font-size:.72rem;color:var(--ma10);border-color:var(--ma10)" title="以 MA10 判斷假跌破/假突破">MA10</button>
-        <button id="fbd-ma-btn-ma20" class="btn sm ghost chart-overlay-btn" onclick="setFakeBdMA('ma20')" style="padding:2px 7px;font-size:.72rem;color:var(--ma20);border-color:var(--ma20)" title="以 MA20 判斷假跌破/假突破">MA20</button>
-        <button id="fbd-pivot-btn"   class="btn sm ghost chart-overlay-btn" onclick="toggleFakeBdPivot()" style="padding:2px 7px;font-size:.72rem;color:var(--cyan);border-color:var(--cyan)" title="偵測收盤跌破前 10 天最低點、隔天收回（破低收復），或收盤突破前 10 天最高點、隔天跌回（破高回落）">破高/破低</button>
-        <button id="swing-btn" class="btn sm ghost chart-overlay-btn active" onclick="toggleSwings()" style="padding:2px 7px;font-size:.72rem;color:var(--orange);border-color:var(--orange)" title="前高＝左右各 5 根的波段高點（壓力區用的前高）、前低＝兩個前高之間的最低點，標在真正的最高／最低價">前高/前低</button>
-      </span>
-      <span style="width:1px;height:16px;background:var(--line);margin:0 4px"></span>
-      <span style="display:flex;gap:3px;align-items:center">
-        <button id="smart-btn-smart" class="btn sm ghost chart-overlay-btn" onclick="toggleSmart('smart')" style="padding:2px 7px;font-size:.72rem;color:var(--purple);border-color:var(--purple)" title="智慧看盤（B171）：自動畫上升／下降趨勢線、頸線（W 底、M 頭、頭肩）、箱型整理，標出假突破／假跌破，左下角一句話寫多頭／空頭走勢；還沒回測 △">🧠 智慧看盤</button>
+        <button id="fbd-ma-btn-ma20" class="btn sm ghost chart-overlay-btn" onclick="setFakeBdMA('ma20')" style="padding:2px 7px;font-size:.72rem;color:var(--ma20);border-color:var(--ma20)" title="以 MA20 判斷假跌破/假突破">MA20</button></div>
+        <div class="ch-sec">自動畫的（△ 還沒回測）</div>
+        <div class="ch-row"><button id="smart-btn-smart" class="btn sm ghost chart-overlay-btn" onclick="toggleSmart('smart')" style="padding:2px 7px;font-size:.72rem;color:var(--purple);border-color:var(--purple)" title="智慧看盤（B171）：自動畫上升／下降趨勢線、頸線（W 底、M 頭、頭肩）、箱型整理，標出假突破／假跌破，左下角一句話寫多頭／空頭走勢；還沒回測 △">🧠 智慧看盤</button>
         <button id="smart-btn-gap" class="btn sm ghost chart-overlay-btn" onclick="toggleSmart('gap')" style="padding:2px 7px;font-size:.72rem;color:var(--red);border-color:var(--red)" title="跳空缺口：紅框＝向上跳空、綠框＝向下跳空；還沒補的框一直延伸到右邊，補完的變淡（除權息的缺口也會出現，回補＝填息）">▭ 缺口</button>
-        <button id="smart-btn-vp" class="btn sm ghost chart-overlay-btn" onclick="toggleSmart('vp')" style="padding:2px 7px;font-size:.72rem;color:var(--muted);border-color:var(--muted)" title="價量分布：右邊橫條＝畫面上這段時間，每個價位成交了幾張；最多的 4 個價位標出「價格 張數」，橘色＝成交最多的價位">▤ 價量</button>
-      </span>
-    </div>
+        <button id="smart-btn-vp" class="btn sm ghost chart-overlay-btn" onclick="toggleSmart('vp')" style="padding:2px 7px;font-size:.72rem;color:var(--muted);border-color:var(--muted)" title="價量分布：右邊橫條＝畫面上這段時間，每個價位成交了幾張；最多的 4 個價位標出「價格 張數」，橘色＝成交最多的價位">▤ 價量</button></div>
+        <div class="ch-sec">籌碼</div>
+        <div class="ch-row">
+        <button id="chip-mark-btn" class="btn sm ghost chart-overlay-btn" onclick="toggleChartView('chip')" title="法人建倉、散戶接盤：只標開始那天">建倉／接盤</button>
+        <button id="maint-btn" class="btn sm ghost chart-overlay-btn" onclick="toggleChartView('maint')" title="融資平均成本（估）、融資追繳價（130%）">融資成本／追繳</button></div>
+        <div class="ch-row ch-foot"><button class="btn sm ghost" onclick="clearChartMarks()">全部關掉</button><button id="chart-legend-btn" class="btn sm ghost" onclick="toggleChartLegend()" title="顯示／收起圖例說明" style="padding:2px 8px;font-size:.72rem">ℹ️ 圖例</button></div>
+      </div></details>
+        <span id="draw-tip" style="font-size:.78rem;color:var(--purple);white-space:nowrap"></span>
+</div>
     <!-- 圖例說明列（手機預設收起，按「ℹ️ 圖例」展開）-->
     <div id="chart-legend" style="display:flex;align-items:center;padding:5px 16px;background:var(--inset);flex-shrink:0;flex-wrap:wrap;gap:12px;border-bottom:1px solid var(--inset)">
       <span style="font-size:.8rem;color:var(--muted)">圖例：</span>
@@ -9779,7 +9925,10 @@ async function saveAllStratParams() {
     </div>
     <!-- 最近一次站回 MA10：是不是 🪤 假跌破、哪個條件沒過（_fbdNote）-->
     <div id="chart-fbd-note" style="display:none;padding:4px 16px;font-size:.82rem;line-height:1.5;background:var(--inset);border-bottom:1px solid var(--inset);flex-shrink:0"></div>
-    <div id="chart-tv-container" style="flex:1;overflow:hidden"></div>
+    <div id="chart-body">
+      <div id="chart-tv-container"></div>
+      <aside id="chart-depth" aria-label="五檔掛單和成交明細"></aside>
+    </div>
   </div>
 </div>
 

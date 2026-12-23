@@ -1018,7 +1018,7 @@ async def lifespan(app: FastAPI):
                 _lg3.getLogger(__name__).warning(f"[fbd-live] {_fe}")
         _pos_watch.add_job(_fbd_tick, "cron", day_of_week="mon-fri", hour="9-13", minute="*/5",
                            id="fbd_live_tick", replace_existing=True, max_instances=1, coalesce=True)
-        # 📈 盤中站上均線（B218）：S5 同一份函式，09:05～13:25 每 5 分鐘（跟假跌破錯開 2 分鐘抓報價）
+        # 📈 盤中站上均線（B218／B224）：S5 同一份函式，08:55 準備、09:01～13:30 每 20 秒（整分鐘看全部、其他只看快到了的）
         def _s5_tick():
             try:
                 import s5_live as _s5
@@ -1026,8 +1026,8 @@ async def lifespan(app: FastAPI):
             except Exception as _se:
                 import logging as _lg6
                 _lg6.getLogger(__name__).warning(f"[s5-live] {_se}")
-        _pos_watch.add_job(_s5_tick, "cron", day_of_week="mon-fri", hour="9-13", minute="2-59/5",
-                           id="s5_live_tick", replace_existing=True, max_instances=1, coalesce=True)
+        _pos_watch.add_job(_s5_tick, "cron", day_of_week="mon-fri", hour="8-13", second="3-59/20",
+                           id="s5_live_tick", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=10)
         # 🔥 盤中掛單（PLAN-B146）：前一天成交金額前 100 檔，09:00～13:25 每 6 秒抓 MIS 五檔＋成交 → 1 分 K（外盤／內盤／大單），每分鐘判四個條件（△ 還沒回測）
         def _tape_tick():
             try:
@@ -4477,6 +4477,16 @@ def api_smart_analyze(body: dict):
     if not isinstance(bars, list) or len(bars) > 2000:
         raise HTTPException(status_code=400, detail="bars 要是 2,000 根以內的清單")
     return smartchart.analyze(bars, str((body or {}).get("interval") or "1d"))
+
+
+@app.get("/api/stock/{stock_id}/depth")
+def api_stock_depth(stock_id: str):
+    """B224 K 線圖右邊：五檔掛單（證交所 MIS）＋最近成交明細（永豐逐筆，備用＝MIS 變化）"""
+    import depth_live
+    r = depth_live.depth(stock_id)
+    if r is None:
+        raise HTTPException(status_code=404, detail=f"找不到 {stock_id}（只有上市櫃股票有五檔）")
+    return r
 
 
 @app.get("/api/tape/bars")

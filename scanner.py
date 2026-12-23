@@ -64,7 +64,7 @@ STRATEGY_PARAMS_SCHEMA = {
     ],
     "S5": [
         {"key": "min_price",        "label": "最低股價",             "type": "number", "default": 10,  "min": 1,   "max": 500,  "step": 1},
-        {"key": "min_vol_lots",     "label": "最低量（張）",          "type": "number", "default": 0,   "min": 0,   "max": 5000, "step": 50},
+        {"key": "min_lots",         "label": "成交量大於（張）",      "type": "number", "default": 300,   "min": 0,   "max": 5000, "step": 50},
         {"key": "vol_x",            "label": "今日量 ≥ 昨日量×幾倍",   "type": "number", "default": 1.5,  "min": 0,   "max": 10,   "step": 0.5},
     ],
     "S10": [],
@@ -690,7 +690,7 @@ def screen_s5(prices: dict, names: dict = None, params: dict = None) -> list:
     昨天還沒有（今天才剛站上），且今日量 ≥ 昨日量 × vol_x。盤中監測 s5_live 用同一個函式（今日量＝到現在的累計量）。"""
     p = params or {}
     min_price    = p.get("min_price", 10)
-    min_vol_lots = p.get("min_vol_lots", 0)
+    min_lots     = float(p.get("min_lots", 300))  # B224 用戶 12/23「成交量要大於300張」；改名：舊的 min_vol_lots（0）存過的值不沿用
     vol_x        = float(p.get("vol_x", 1.5))     # 改名：舊的 vol_mult（3 倍）存過的值不沿用
     results = []
     for sid, df in prices.items():
@@ -702,7 +702,7 @@ def screen_s5(prices: dict, names: dict = None, params: dict = None) -> list:
         if c <= min_price:
             continue
         vol = float(today.get('volume', 0) or 0)
-        if min_vol_lots > 0 and vol < min_vol_lots:
+        if min_lots > 0 and vol <= min_lots:
             continue
         vol_prev = float(df.iloc[-2].get('volume', 0) or 0)
         if vol_x > 0 and (vol_prev <= 0 or vol < vol_prev * vol_x):
