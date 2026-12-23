@@ -17,6 +17,7 @@ log = logging.getLogger(__name__)
 PREP, START, END = 855, 901, 1330   # 08:55 先準備日 K，09:01 開始看
 NEAR_PX, NEAR_VOL = 0.98, 0.6         # 快到了：價格到門檻的 98%、量到門檻的 6 成
 MAX_LINES = 40
+KEEP_BARS = 80
 _STATE = {"day": None, "hist": {}, "names": {}, "checked": None, "hits": {}, "error": None, "need": {}, "near": set(), "last_m": None}
 _LOCK = threading.Lock()
 
@@ -45,7 +46,7 @@ def candidates(hist: dict) -> dict:
             continue
         if max(c[-(n - 1):].mean() for n in S5_MAS) >= c[-1] * 1.1:
             continue
-        out[sid] = df
+        out[sid] = df.tail(KEEP_BARS).reset_index(drop=True)   # 只留算得出 60 日線的長度，省記憶體
     return out
 
 

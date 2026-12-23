@@ -1233,6 +1233,13 @@ def _bc_c1(on: dict) -> str:
     return "／".join(_fmt(c1[k]) for k in (0.382, 0.5, 0.618))
 
 
+def _low5_txt(on: dict) -> str:
+    """B224 她 12/23 早「破 38,053＝走 (5)」：已經破了之後怎麼看"""
+    f = _fmt
+    c = on["fix"]["c"]
+    return f"已跌破 {f(c)}（最低 {f(on['low5'])}）＝(5) 破底中：先不進多，等新低點出來；站回 {f(c)} 才當假跌破"
+
+
 def _bc_now(fv: dict, H2: float) -> str:
     """B194 她 12/16 午後：B-B 在 L 落底確立（低點後高點墊高）；B-C 以 B-A 漲幅等幅投射，先走 B-c-1"""
     f = _fmt
@@ -1241,7 +1248,7 @@ def _bc_now(fv: dict, H2: float) -> str:
     if on.get("fix"):                                                 # B222 她 12/23 早
         x = on["fix"]
         return (f"日線 B-C 發展中：{f(bd['L'])}→{f(x['H'])} 初升脈動走完，{f(x['H'])} 起震盪整理（a {f(x['a'])}→b {f(x['b'])}→c {f(x['c'])}）；"
-                + (_leg4_txt(on["leg4"]) if on.get("leg4") else f"跌破 {f(x['c'])}＝整理還沒走完") + f"；{_bc_zones(on)}")
+                + (_low5_txt(on) if on.get("low5") else _leg4_txt(on["leg4"]) if on.get("leg4") else f"跌破 {f(x['c'])}＝整理還沒走完") + f"；{_bc_zones(on)}")
     return (f"日線 B-B 在 {f(bd['L'])} 落底確立（她 12/16 午後；低點後反彈到 {f(on['hh'][1])}、越過低點前的 60 分高點 {f(on['hh'][0])}＝高點墊高，"
             f"低點守在 B-A 回撤 0.886 {f(on['r886'])} 之上）：B-C 起漲，"
             f"先走 B-c-1（B-B 回撤 0.382／0.5／0.618 {_bc_c1(on)}），B-c-1 走完再用回撤、量能、斜率看 B-C-2 回多深；{_bc_zones(on)}")
@@ -1362,6 +1369,12 @@ def _bc_plan(tf: str, price: float, fv: dict, H2: float, ps: Optional[list] = No
     S = (L, "停損", "跌破＝B-B 沒走完")
     nxt = lambda e, *vs: min((v for v in vs if v and v > max(price, e)), default=on["Z1"][0])   # noqa: E731
     x4, l4 = on.get("fix"), on.get("leg4")
+    if x4 and on.get("low5") and tf in ("15m", "30m", "60m"):         # B224：低點破了，三個週期一樣先等，差在看哪一種「站回」
+        c, lo = x4["c"], on["low5"]
+        how = {"15m": f"15 分收盤站回 {f(c)}（假跌破）才短線進", "30m": f"站回 {f(c)} 而且回踩墊高才進", "60m": f"60 分收盤站回 {f(c)} 才重看是不是整理的最後一段"}[tf]
+        x_ = min((v for v in (x4["b"], x4["H"]) if v > max(price, c)), default=on["Z1"][0])
+        return {"tag": "(5) 破底", "t": f"已跌破 {f(c)}（最低 {f(lo)}）：先不進多；{how}｜停損 {f(lo)} 下（{f(c - lo)} 點）｜出 {f(x_)}",
+                "E": (c, "進場", "站回才進"), "S": (lo, "停損", "再破低就出"), "X": (x_, "出場", "整理的上緣")}
     if x4 and l4 and tf in ("15m", "30m", "60m"):                     # B222 她 12/23 早：整理中，分 K 停損放這組低點、進場照 (4) 三層的條件
         c, z2, z3 = x4["c"], l4["z"][0.382], l4["z"][0.5]
         S = (c, "停損", "跌破＝(5) 破底")
@@ -1588,6 +1601,9 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                         kb = max((j for j, q in enumerate(rest) if q["t"] == "H" and j < len(rest) - 1), key=lambda j: rest[j]["p"])
                         bd["on"]["fix"] = {"H": float(aft[kh]["p"]), "a": min(float(q["p"]) for q in rest[:kb] if q["t"] == "L"),
                                            "b": float(rest[kb]["p"]), "c": min(float(q["p"]) for q in rest[kb + 1:] if q["t"] == "L")}
+                        lo_ = min([price] + [float(v) for v in ((sub.get("leg4") or {}).get("L3"), sub.get("live_lo")) if v])
+                        if lo_ < bd["on"]["fix"]["c"] * (1 - 1e-6):       # B224 12/23 10:07：38,053 已經破了（最低 37,833）→ (5) 破底，(4) 三層作廢
+                            bd["on"]["low5"] = round(lo_, 2)
                         l4 = sub.get("leg4")
                         if l4 and abs(l4["L3"] - bd["on"]["fix"]["c"]) < 1e-6:
                             bd["on"]["leg4"] = l4
@@ -1637,9 +1653,13 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                 x, l4 = on["fix"], on.get("leg4")
                 lines.insert(2, f"60 分全圖（她 12/23 早）：{f(fv['bend']['L'])}→{f(x['H'])} 初升脈動走完；{f(x['H'])} 起震盪整理 a {f(x['a'])}→b {f(x['b'])}→c {f(x['c'])}。"
                                 f"最近這組下跌能併進整理＝就算再破 {f(x['c'])} 也可能只是最後一段，之後還有機會推另一組上升；併不進去、走出自己的延續性＝另一組下跌趨勢或其他震盪")
+                if on.get("low5"):
+                    lines.insert(3, _low5_txt(on))
+                    l4 = None
                 if l4:
                     lines.insert(3, _leg4_txt(l4))
-                lines.append(f"做法（她 12/23 早）：看的居多（最後一口也被洗掉）；{f(x['c'])} 起的反彈先當 (4)，後面仍可能有 (5) 破底；"
+                lines.append(f"做法（她 12/23 早）：看的居多；她說破 {f(x['c'])}＝走 (5)，現在已經破了 → 等新低點、回壓墊高再重新評估" if on.get("low5") else
+                             f"做法（她 12/23 早）：看的居多（最後一口也被洗掉）；{f(x['c'])} 起的反彈先當 (4)，後面仍可能有 (5) 破底；"
                              + (f"推到 {_rng(l4['z'][0.5])} 而且回壓墊高，才重新評估是不是新的推升" if l4 else "回壓墊高才重新評估是不是新的推升"))
             elif on and on.get("w3"):                                 # B201 她 12/17 晚：B-c-1 內部、後段三層
                 w3 = on["w3"]
@@ -1821,7 +1841,7 @@ def _five_card(fv: dict, sb: dict, fr: dict, price: float, tile) -> tuple:
                      {"k": "short", "tag": "不空", "t": f"B-C 走完以後接 C 波下跌才空，除非漲過 {_rng(on['Z3'])}；跌破 {f(bd['L'])}＝B-B 沒走完（下看 0.886 {f(on['r886'])}）"}]
             if on.get("fix"):                                         # B222 她 12/23 早：整理中，「先走 B-c-1」換成 (4) 反彈
                 x, l4 = on["fix"], on.get("leg4")
-                plays[1] = {"k": "wait", "tag": "整理中", "t": _leg4_txt(l4) if l4 else f"{f(x['H'])} 起震盪整理 a {f(x['a'])}→b {f(x['b'])}→c {f(x['c'])}，還沒確認走完"}
+                plays[1] = {"k": "wait", "tag": "整理中", "t": _low5_txt(on) if on.get("low5") else _leg4_txt(l4) if l4 else f"{f(x['H'])} 起震盪整理 a {f(x['a'])}→b {f(x['b'])}→c {f(x['c'])}，還沒確認走完"}
         else:
             plays = [{"k": "long", "tag": bp["tag"], "t": bp["t"]},
                      {"k": "wait", "tag": "三個目標", "t": (f"衰竭反攻目標 {tg}" if tg else f"日線 5T{d5}、{f(bd['bb382'])}（B-B 回撤 0.382）")},

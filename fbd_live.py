@@ -111,6 +111,13 @@ def _send_long(send, text: str) -> bool:
 
 
 def _load_hist(day: str) -> tuple:
+    """B224 排隊載入：盤中重開時，假跌破、站上均線、融資維持率會擠在同一分鐘，461MB 不夠用（12/23 網站凍住）→ 跟其他重工作排隊"""
+    import jobs
+    with jobs.heavy("live_hist"):
+        return _load_hist_now(day)
+
+
+def _load_hist_now(day: str) -> tuple:
     """price_cache 全部股票最近 HIST_BARS 根（日期 < day）＋股名：一個 SQL"""
     from price_cache import DB_PATH
     from yahoo_price import get_stock_list

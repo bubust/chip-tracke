@@ -45,3 +45,18 @@ def test_old_version_follows_her_1223():
 def test_her_post_1223():
     her = SW.her_brief(38800.0, [])
     assert her["date"] == "12/23 早" and her["dir"] == 0 and her["fail"] == 38053 and "38,985～39,064" in her["act"]
+
+
+def test_after_38053_broken():
+    """B224 12/23 10:07：最低 37,833 已破 38,053，不能再講「B-c-1 推升中」「站上 38,825 進」"""
+    p30 = P30[:-1] + _p([(39094, H), (38021, L)])
+    waves = {"intra": {"pivots": P60[:-1] + _p([(39094, H)])}, "intra15": {"pivots": P15}, "intra30": {"pivots": p30}}
+    fr = SW.bb_frame(T12, 37884.0, 37694, sub=S._bb_sub(waves, 42587.0, 37884.0, REL), mother=17015.0, ma5=38799.0)
+    assert fr["sub"]["five"]["bend"]["on"]["low5"] == 37884
+    v = SW.bb_tfs(fr, 37884.0, {"15m": P15, "30m": p30, "60m": P60[-8:]})
+    for x in v.values():
+        t, q = x["plays"][0]["t"], x["tiles"]
+        assert "已跌破 38,053" in t and "推升中" not in t
+        assert q["down"]["price"] < q["stop"]["price"] == 38053 < q["up"]["price"]
+    assert len({x["plays"][0]["t"] for x in v.values()}) == 3
+    assert "(5) 破底中" in fr["status"] and "38,765～38,825" not in fr["status"]
