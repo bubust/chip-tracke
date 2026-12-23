@@ -1,4 +1,4 @@
-"""B223 分 K 進場（用戶 12/23：「我在最好的時機進場 停損多少 然後目標多少」）——純函式，回測（research/b223）跟網站共用。
+"""B223 分 K 進場（用戶 12/23：「我在最好的時機進場 停損多少 然後目標多少」）——純函式，只給 research/b223 回測用（沒過，網站沒用它進場）。
 
 一組推動（30 分轉折，`scenario.fourth_leg`）：起點 H0、第 2 段高點 H2、低點 L3，反彈看 0.382／0.5／0.618 三層。
 E15＝15 分收盤站上 0.382 區上緣；E30＝30 分收盤站上 0.5 區上緣、之後 15 分墊高（確認過的低點高於 L3）；E60＝60 分收盤站上 H0；
@@ -10,8 +10,8 @@ from typing import Optional
 
 import numpy as np
 
-from . import engine as E
-from . import scenario as SC
+from wave import engine as E
+from wave import scenario as SC
 
 PS_N = 20             # 30 分轉折只看最近 20 個（跟網站快照 wave_out 一樣長）
 LIFE = 10             # 一組結構第一次看到之後有效幾個交易日

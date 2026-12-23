@@ -11,8 +11,10 @@ import pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "research", "b94"))
-from wave import engine as E, entry as EN, intraday as I  # noqa: E402
+from wave import engine as E, intraday as I  # noqa: E402
+import entry as EN  # noqa: E402
 from run60 import bh, boot  # noqa: E402
 
 I.set_params(json.load(open(os.path.join(ROOT, "wave", "stats.json"), encoding="utf-8")))
