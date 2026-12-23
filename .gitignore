@@ -78,3 +78,5 @@ shioaji.log
 research/b199/data/
 # B223 回測資料（同 B200，git show 86f0b8e:research/b199/data/ 可取回）
 research/b223/data/
+# B226 回測資料（永豐台指期 5 分 K，research/b226/fetch.py 可重抓）
+research/b226/data/

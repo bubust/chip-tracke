@@ -1,0 +1,28 @@
+name: b226-fetch
+on:
+  push:
+    branches: [claude/backtest-redesign-impl-516r4s]
+    paths: ["research/b226/fetch.py"]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q -r requirements.txt
+      - run: mkdir -p chip_data && python research/b226/fetch.py
+        env:
+          SHIOAJI_API_KEY: ${{ secrets.SHIOAJI_API_KEY }}
+          SHIOAJI_SECRET_KEY: ${{ secrets.SHIOAJI_SECRET_KEY }}
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -f research/b226/data/tx5.csv.gz
+          git commit -m "chore: b226 回測資料（台指期 5 分 K）"
+          git pull --rebase origin claude/backtest-redesign-impl-516r4s
+          git push origin HEAD:claude/backtest-redesign-impl-516r4s
