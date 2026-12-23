@@ -80,3 +80,4 @@ research/b199/data/
 research/b223/data/
 # B226 回測資料（永豐台指期 5 分 K，research/b226/fetch.py 可重抓）
 research/b226/data/
+research/b226/data/tx5.csv.gz
