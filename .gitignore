@@ -82,3 +82,5 @@ research/b223/data/
 research/b226/data/
 research/b226/data/tx5.csv.gz
 research/b227/data/
+# B228 研究資料（FinMind 日 K，research/b228/data 可重抓；tx5 同 B226）
+research/b228/data/
