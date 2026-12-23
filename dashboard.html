@@ -1156,6 +1156,7 @@ details.guide .guide-grid { gap: 8px 24px; }
         <strong id="screen-result-title">篩選結果</strong>
         <span id="screen-result-count" style="font-size:.82rem;color:var(--muted);margin-left:8px"></span>
       </div>
+      <span style="margin-left:auto"></span><button class="btn sm ghost" style="font-size:.8rem;padding:5px 12px" onclick="sortScreenBy('industry')" title="同產業排在一起">🏭 依產業排序</button>
       <button class="btn sm" style="font-size:.8rem;padding:5px 12px" onclick="openStrategyBacktest()">🔬 批量回測此策略</button>
     </div>
     <div id="strat-verdict" class="scr-verdict"></div>
@@ -6175,6 +6176,15 @@ let _screenPollTimer = null;
 let _screenAllResults = {};   // {S1: [...], S5: [...], ...}
 let _viewingStrategy  = '';
 let _screenSort = { col: null, dir: 1 };  // 排序狀態
+let _indMap = null, _indLoading = false;  // B221 代號 → 產業
+function _loadIndMap() {
+  if (_indMap || _indLoading) return;
+  _indLoading = true;
+  api('GET', '/api/industry-map')
+    .then(r => { if (r && Object.keys(r).length) { _indMap = r; if (_viewingStrategy) renderScreenTable(_viewingStrategy, _screenAllResults[_viewingStrategy] || []); } })
+    .catch(() => {})
+    .finally(() => { _indLoading = false; });
+}
 let _screenStartTime  = null;  // 掃描開始時間（Date.now()）
 
 const STRATEGY_LABELS = {
@@ -7707,6 +7717,8 @@ function renderScreenTable(strategy, data) {
     + (_hasQ ? `｜⭐ 符合回測建議 ${data.filter(_starOk).length} 支${!_screenSort.col ? '（排前面）' : ''}` : '');
   if (_qRes === null) _getQRes().then(() => { if (_viewingStrategy === strategy) renderScreenTable(strategy, data); });
   if (_optRes === null) _getOptRes().then(() => { if (_viewingStrategy === strategy) renderScreenTable(strategy, data); });
+  _loadIndMap();
+  const _ind = r => (_indMap || {})[r.stock_id] || '';
 
   // 計算跨策略：每支股票還符合哪些其他策略
   const _otherStratMap = {};
@@ -7735,6 +7747,10 @@ function renderScreenTable(strategy, data) {
       const av = val(a) ?? -Infinity, bv = val(b) ?? -Infinity;
       return typeof av === 'string' ? av.localeCompare(bv) * dir : (av - bv) * dir;
     });
+    if (col === 'industry') {          // B221：同產業排在一起（裡面成交金額大的在前），沒有產業的墊底
+      const tv = r => (r.close || 0) * (r.volume || 0);
+      sorted.sort((a, b) => (!_ind(a) - !_ind(b)) || _ind(a).localeCompare(_ind(b), 'zh-TW') * dir || tv(b) - tv(a));
+    }
   }
 
   // 表頭（可點擊排序）
@@ -7742,7 +7758,7 @@ function renderScreenTable(strategy, data) {
     const arrow = _screenSort.col === col ? (_screenSort.dir === 1 ? ' ▲' : ' ▼') : '';
     return `<th${cls ? ` class="${cls}"` : ''}${title ? ` title="${title}"` : ''} style="cursor:pointer;user-select:none" onclick="sortScreenBy('${col}')">${label}${arrow}</th>`;
   }
-  let headRow = `<tr><th>#</th>${th('代號','stock_id')}${th('股名','name')}${th('股價','close')}${th('漲跌%','change_pct')}`;
+  let headRow = `<tr><th>#</th>${th('代號','stock_id')}${th('股名','name')}${th('股價','close')}${th('漲跌%','change_pct')}${th('產業','industry','','點一下同產業排在一起')}`;
   if (_hasQ) headRow += th('⭐ 回測建議', 'qok', '', `5 年回測通過的條件：${_esc(_rules.map(x => x.desc).join('；或 '))}；滑過看每檔符合哪些條件`);
   if (strategy === 'S10')  headRow += `${th('連續漲停','consec_limit_up')}`;
   if (strategy === 'S2')   headRow += `${th('前低（碗底）','prev_low')}${th('第一波','wave_pct')}${th('盤整','base_days')}`;
@@ -7808,6 +7824,7 @@ function renderScreenTable(strategy, data) {
         return row.close + dateSub;
       })()}</td>
       ${pctTd}
+      <td class="muted" style="white-space:nowrap">${_esc(_ind(row)) || '—'}</td>
       ${_hasQ ? _starCell(row, _rules) : ''}
       ${extraTd}
       <td class="muted">${(() => { if (!row.volume) return '—'; const lots = Math.round(row.volume); return lots >= 10000 ? (lots/10000).toFixed(1)+'萬' : lots.toLocaleString('zh-TW'); })()}</td>

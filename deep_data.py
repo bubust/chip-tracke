@@ -156,6 +156,21 @@ def peer_ids(sid: str) -> tuple:
         return None, []
 
 
+def industry_map() -> dict:
+    """{股票代號: 產業名稱}，全市場一次讀完（B221 選股結果的「產業」欄；跟 peer_ids 同一份分類）"""
+    try:
+        from sector.db import SECTOR_DB_PATH
+        c = sqlite3.connect(str(SECTOR_DB_PATH), timeout=5.0)
+        try:
+            rows = c.execute("SELECT m.stock_id, COALESCE(s.sector_name, m.sector_id) FROM stock_sector_map m "
+                             "LEFT JOIN sector_master s USING(sector_id) ORDER BY m.effective_date").fetchall()
+        finally:
+            c.close()
+        return dict(rows)          # 同一檔多筆 → 日期新的蓋掉舊的
+    except Exception:
+        return {}
+
+
 def peer_pe_median(peers, fresh: bool = False) -> tuple:
     """(同產業本益比中位數, 檔數)；PE>0 的不到 5 檔回 (None, n)"""
     pes = []
