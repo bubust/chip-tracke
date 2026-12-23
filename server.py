@@ -4486,6 +4486,13 @@ def api_tape_bars(day: str = ""):
     return tape_live.bars_export(day or datetime.now(tape_live.TW).strftime("%Y%m%d"))
 
 
+@app.get("/api/industry-map")
+def api_industry_map():
+    """選股結果的「產業」欄（B221）"""
+    import deep_data
+    return deep_data.industry_map()
+
+
 @app.get("/api/s5-live/status")
 def api_s5_live_status():
     """📈 盤中站上均線（B218）：今天最後檢查時間、候選數、目前成立清單"""
