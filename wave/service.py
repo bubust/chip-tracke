@@ -1387,11 +1387,15 @@ def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Opti
         pt["wall"] = SC.wall618(p15, 1)
         k_lo = min(range(len(p15)), key=lambda k: p15[k]["p"], default=None)   # B190：15 分最低點之後彈到哪（刺破大牆後有沒有站回過）
         pt["reb5"] = max((q["p"] for q in p15[k_lo + 1:] if q["t"] == "H"), default=None) if k_lo is not None else None
+        k0 = min(range(len(p60)), key=lambda k: p60[k]["p"], default=None)
+        if k0 is not None and (k_lo is None or p15[k_lo]["p"] > p60[k0]["p"] * 1.0005):   # B222：15 分轉折已經看不到那個低點（34,815）→ 用 60 分的，不然「反彈到」會變成最近的小高點
+            pt["reb5"] = max((q["p"] for q in p60[k0 + 1:] if q["t"] == "H"), default=None)
         w30 = waves.get("intra30") or {}                                    # B193 她 12/16 早 T3 上緣 37,093：30 分 K 最後一段跌之前的反彈高點
         p30 = [{"p": float(q["p"]), "t": q["t"]} for q in w30.get("pivots") or []]
         if w30.get("tentative"):
             p30.append({"p": float(w30["tentative"]["p"]), "t": w30["tentative"]["t"]})
         pt["h30"] = SC.h30_before_low(p30)
+        pt["leg4"] = SC.fourth_leg(p30, 1)                                  # B222 她 12/23：最近一組 30 分下跌的 (4) 反彈（引擎 R20 同一個）
         k6 = min(range(len(p60)), key=lambda k: p60[k]["p"], default=None)     # B193 她 12/16 早「收復失土」：最低點之前最低的那個低點
         pt["lo_prev"] = min((q["p"] for q in p60[:k6] if q["t"] == "L"), default=None) if k6 is not None else None
     return pt

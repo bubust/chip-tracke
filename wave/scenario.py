@@ -379,6 +379,34 @@ def wall618(piv: list, s: int = 1) -> Optional[dict]:
     return {"L": L, "H": (h1, h2), "z": (z[0], z[1])}
 
 
+def fourth_leg(piv: list, s: int = 1) -> Optional[dict]:
+    """B222 R20 最近一組分 K 推動的第 4 段反彈（她 12/23：40,074→39,514→39,916→38,053 之後的 (4)；純函式，舊版跟引擎共用）。
+    s＝1（往下的推動、看上方）：最近的低點 L3，往回的反彈高點一路墊高到 H0（起點），H0 後面那個＝第 2 段高點 H2；
+    兩段（H0→L3、H2→L3）各回 0.382／0.5／0.618。s＝-1 反過來。回 {L3, H0, H2, z:{r:(低, 高)}} 或 None"""
+    ta, tb = ("L", "H") if s > 0 else ("H", "L")
+    kl = max((k for k, q in enumerate(piv) if q["t"] == ta), default=None)
+    if kl is None:
+        return None
+    while kl >= 2 and (float(piv[kl - 2]["p"]) - float(piv[kl]["p"])) * s < 0:   # 最近的低點只是墊高的那個 → 往回走到這組真正的最低點
+        kl -= 2
+    L3 = float(piv[kl]["p"])
+    run = []                                                          # 由近到遠
+    for k in range(kl - 1, -1, -1):
+        p = float(piv[k]["p"])
+        if piv[k]["t"] == ta:
+            if (p - L3) * s < 0:                                      # 中間有更低的低點＝不是同一組
+                break
+            continue
+        if run and (p - run[-1]) * s <= 0:
+            break
+        run.append(p)
+    if len(run) < 2 or (run[0] - L3) * s <= 0:
+        return None
+    H0, H2 = run[-1], run[-2]
+    return {"L3": L3, "H0": H0, "H2": H2,
+            "z": {r: tuple(sorted(round(L3 + r * (h - L3), 2) for h in (H0, H2))) for r in (0.382, 0.5, 0.618)}}
+
+
 def five_text(fv: Optional[dict], price: float, ab: Optional[dict] = None) -> str:
     """B185 R16 白話（引擎用）。B190：ab（R14）給了底線，c-5 刺破底線又站回＝B-B 有機會走完（她 12/15 晚），接 R19 的 B-C 目標帶"""
     if not fv:
@@ -535,6 +563,7 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
     v＝12：B190 R19 B-C 推動目標帶（c-5 新低＝B-B 終點候選：＋B-A × 0.382／0.5、B-B 回撤 0.786）。
     v＝13：B193 R0 多級加 30 分轉折（最近 8 個，網站同一套門檻）。
     v＝14：B194 R19 B-C 等幅投射（B-B 終點＋B-A × 0.786／1／1.272）、R14 B-B 極深回撤（B-A 的 0.886）、R14 母段回撤 0.786（她 12/16 午後）。
+    v＝15：B222 R20 最近一組 30 分推動的第 4 段反彈（起點、第 2 段高點各回 0.382／0.5／0.618；她 12/23）。
     回 {levels:[{p, rule, note}], st: structure, alt: 換組的結構, bms: 大中小, flats: 擴張平台}"""
     out = []
     bms = []
@@ -632,6 +661,12 @@ def levels(d_h, d_l, d_c, price: float, b60: Optional[list] = None, dates60: Opt
             cf3x, tn3x = E.state_at(p3x, h3x, l3x, len(c3x) - 1)
             for q in (cf3x + ([tn3x] if tn3x else []))[-8:]:
                 add(q["p"], "R0", "30 分轉折")
+            if v >= 15:                                               # B222 R20（她 12/23）
+                for s_ in (1, -1):
+                    fl4 = fourth_leg(cf3x + ([tn3x] if tn3x else []), s_)
+                    for r_, z_ in ((fl4 or {}).get("z") or {}).items():
+                        for x_ in z_:
+                            add(x_, "R20", f"30 分第 4 段{'反彈' if s_ > 0 else '回檔'} {r_:g}")
         if st and dates60 is not None:
             dd = np.asarray(dates60)
             i_h2, i_x = st["H2"]["i"], st["X"]["i"]
