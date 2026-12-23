@@ -835,7 +835,8 @@ async function renderBubbleChart(sectors) {
 
   const W = Math.max(300, Math.round(leftEl.clientWidth || 640));
   const small = W < 520;
-  const H = Math.round(W * (small ? 0.95 : 0.72));
+  const BAND = small ? 34 : W < 800 ? 108 : 90;          // B220 上下各留一條只放說明框的帶子，泡泡不進去（用戶 12/23）
+  const H = Math.round(W * (small ? 0.95 : 0.72)) + BAND;
   const PAD = small ? { top: 30, right: 12, bottom: 40, left: 42 } : { top: 34, right: 20, bottom: 46, left: 54 };
   const iW = W - PAD.left - PAD.right, iH = H - PAD.top - PAD.bottom;
 
@@ -846,7 +847,8 @@ async function renderBubbleChart(sectors) {
   const xMax = Math.max(3, pctl(r5vals, 0.9) * 1.7);                // B154：放寬範圍，四個角落留給象限說明框
   const yMax = Math.max(5, pctl(r20vals, 0.9) * 1.7);
   const toX = v => PAD.left + ((Math.max(-xMax, Math.min(xMax, v)) + xMax) / (2 * xMax)) * iW;
-  const toY = v => PAD.top + ((yMax - Math.max(-yMax, Math.min(yMax, v))) / (2 * yMax)) * iH;
+  const dTop = PAD.top + BAND, dH = iH - 2 * BAND, dBot = dTop + dH;      // 泡泡跟名稱只能在這個範圍
+  const toY = v => dTop + ((yMax - Math.max(-yMax, Math.min(yMax, v))) / (2 * yMax)) * dH;
   const x0 = toX(0), y0 = toY(0);
   const fmtPct = v => (v >= 0 ? '+' : '') + v.toFixed(1) + '%';
 
@@ -875,7 +877,7 @@ async function renderBubbleChart(sectors) {
       const ddx = b.x - b.ox, ddy = b.y - b.oy, d = Math.hypot(ddx, ddy), lim = b.rad;
       if (d > lim) { b.x = b.ox + ddx / d * lim; b.y = b.oy + ddy / d * lim; }
       b.x = Math.max(PAD.left + b.rad, Math.min(PAD.left + iW - b.rad, b.x));
-      b.y = Math.max(PAD.top + b.rad, Math.min(PAD.top + iH - b.rad, b.y));
+      b.y = Math.max(dTop + b.rad, Math.min(dBot - b.rad, b.y));
     }
   }
 
@@ -897,7 +899,7 @@ async function renderBubbleChart(sectors) {
     ];
     for (const c of cands) {
       const box = { x: c.x, y: c.y, w: tw, h: th };
-      if (box.x < PAD.left || box.x + tw > PAD.left + iW || box.y < PAD.top || box.y + th > PAD.top + iH) continue;
+      if (box.x < PAD.left || box.x + tw > PAD.left + iW || box.y < dTop || box.y + th > dBot) continue;
       if (placed.some(p => overlap(p, box))) continue;
       if (bubbleBoxes.some((bb, k) => bubbles[k] !== b && overlap(bb, box))) continue;
       placed.push(box);
@@ -925,7 +927,7 @@ async function renderBubbleChart(sectors) {
     const w = Math.max(0, (g.right ? PAD.left + iW - x0 : x0 - PAD.left)), h = Math.max(0, g.bottom ? PAD.top + iH - y0 : y0 - PAD.top);
     const bw = Math.min(w - 12, small ? 170 : 330);
     const fs = small ? 10.5 : 13;
-    const box = `<div style="display:inline-block;max-width:${bw}px;background:rgba(13,17,23,.82);border:1px solid color-mix(in srgb, ${q.col} 40%, transparent);border-${g.right ? 'right' : 'left'}:3px solid ${q.col};
+    const box = `<div style="display:inline-block;max-width:${bw}px;background:var(--inset);border:1px solid color-mix(in srgb, ${q.col} 40%, transparent);border-${g.right ? 'right' : 'left'}:3px solid ${q.col};
         border-radius:6px;padding:${small ? '3px 6px' : '6px 9px'};text-align:${g.right ? 'right' : 'left'};line-height:1.4">
       <div style="color:${q.col};font-weight:700;font-size:${fs + 1.5}px">${g.right ? '' : qArrow[q.key] + ' '}${q.name}${g.right ? ' ' + qArrow[q.key] : ''}</div>
       ${small ? '' : `<div style="color:var(--text);font-size:${fs}px">${trend}</div><div style="color:#f0b45a;font-size:${fs - 1}px">${bt}</div>`}</div>`;

@@ -1923,6 +1923,23 @@ async function loadHealth() {
   }
   @media (min-width: 900px) and (max-height: 800px) { #deep-panel > * { zoom:1.1 } }   /* 1366×768 筆電 */
   @media (min-width: 1700px) and (min-height: 950px) { #deep-panel > * { zoom:1.36 } }
+  /* B219 技術分頁：左圖右字（看面板寬度決定並排或上下） */
+  #dp-body { container-type:inline-size }
+  #deep-panel .dp-tk { display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start }
+  #deep-panel .dp-tk-cap { font-size:.72rem;color:var(--muted);margin-bottom:4px }
+  #dp-tk-cv { height:360px;border:1px solid var(--line);border-radius:8px;overflow:hidden }
+  #deep-panel .dp-tk-row { display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:.86rem;line-height:1.65 }
+  #deep-panel .dp-tk-row:last-child { border-bottom:none }
+  #deep-panel .dp-tk-k { color:var(--muted) }
+  #deep-panel .dp-tk-more { margin-top:12px }
+  #deep-panel .dp-tk-more summary { cursor:pointer;color:var(--blue);font-size:.82rem;padding:6px 0 }
+  @container (min-width: 720px) {
+    #deep-panel .dp-tk { grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr) }
+    #deep-panel .dp-tk-chart { position:sticky;top:0 }
+    #dp-tk-cv { height:max(340px, 58vh) }
+  }
+  body.dp-split #deep-panel .dp-tk { grid-template-columns:minmax(0,1fr) }
+  body.dp-split #deep-panel .dp-tk-chart { display:none }   /* 同時看：左邊已經有 K 線 */
   /* K 線／分析切換按鈕 */
   .dp-sw-btn { padding:3px 9px;font-size:.76rem;white-space:nowrap }
   .dp-only { display:none }
@@ -2340,6 +2357,7 @@ function openDeepPanel(stock_id, stock_name, fresh) {
       return;
     }
     _dpData = null;
+    _dpTkDispose();
     dpTab('sum');
   } catch (err) {
     const b = document.getElementById('_js-err-banner');
@@ -2394,6 +2412,7 @@ function _dpRender(d) {
 }
 
 function closeDeepPanel() {
+  _dpTkDispose();
   document.getElementById('deep-panel').classList.remove('dp-open');
   document.getElementById('deep-overlay').style.display = 'none';
   _dpSid = '';
@@ -2405,6 +2424,7 @@ let _dpSplit = false;
 function _dpSetSplit(on) {
   _dpSplit = on;
   document.body.classList.toggle('dp-split', on);
+  _dpTkFit();
   const ov = document.getElementById('deep-overlay');
   if (ov) ov.style.display = !on && document.getElementById('deep-panel').classList.contains('dp-open') ? 'block' : 'none';
 }
@@ -2572,7 +2592,121 @@ function _dpBbSub(bb, b, px) {
   return b ? `上軌 ${_esc(b.upper)}／中 ${_esc(b.mid)}／下軌 ${_esc(b.lower)}` : '上軌 +10／下軌 −10';
 }
 
+// B219（用戶 12/23）：技術分頁＝左邊 K 線（型態直接標在圖上）、右邊幾行白話；原本的數據收進「詳細數據」
 function _dpTech(d) {
+  const t = d.technical || {}, ma = t.ma || {}, r = t.ret || {}, m = t.macd || {}, lv = d.levels || {}, v = d.verdict || {};
+  const tr = (d.patterns || {}).trend, price = lv.price || t.close;
+  const res = [(lv.pressure1 || {}).low, lv.target].find(x => x != null && x > price), sup = (lv.support || {}).price, stop = (lv.stop || {}).price;
+  const pc = x => `<span class="${_dpC(_dpPct(x, price))}">${_dpS(_dpPct(x, price), 1)}%</span>`;
+  const side = x => x ? '<span class="dp-up">上面</span>' : '<span class="dp-dn">下面</span>';
+  const item = (k, body) => `<div class="dp-tk-row"><div class="dp-tk-k">${k}</div><div>${body}</div></div>`;
+  const trend = (tr ? `<b class="${_dpBoxCls(tr.box)}">${_esc(tr.box)}</b>　` : '') +
+    (ma.ma20 != null ? `股價在月線 ${_esc(ma.ma20)} ${side(ma.above_ma20)}` : '') +
+    (ma.ma60 != null ? `、季線 ${_esc(ma.ma60)} ${side(ma.above_ma60)}（季線${ma.ma60_up ? '往上' : '往下'}）` : '');
+  const levels = [
+    res != null ? `壓力 <b class="dp-up">${_esc(res)}</b> ${pc(res)}` : '上面沒有明顯壓力',
+    sup != null ? `支撐 <b class="dp-dn">${_esc(sup)}</b> ${pc(sup)}` : '',
+    stop != null ? (stop > price ? `停損 <b>${_esc(stop)}</b> <span class="dp-dn">已跌破</span>` : `停損 <b>${_esc(stop)}</b> ${pc(stop)}`) : '',
+  ].filter(Boolean).join('<br>');
+  const vr = t.vol20 ? t.volume / t.vol20 : null;
+  const vol = `${vr == null ? '' : `<b>${vr < 0.8 ? '量縮' : vr > 1.5 ? '量增' : '量普通'}</b>　`}今天 ${_dpN(t.volume)} 張` +
+    (t.vol_ratio != null ? `，是昨天的 ${_esc(t.vol_ratio)} 倍` : '') + (vr != null ? `、20 日均量的 ${vr.toFixed(2)} 倍` : '');
+  const mom = `近 5 天 <span class="${_dpC(r['5'])}">${_dpS(r['5'], 1)}%</span>、20 天 <span class="${_dpC(r['20'])}">${_dpS(r['20'], 1)}%</span>、60 天 <span class="${_dpC(r['60'])}">${_dpS(r['60'], 1)}%</span>` +
+    (m.signal ? `<br>MACD：${_esc(m.signal)}` : '');
+  return `<div class="dp-tk">
+    <div class="dp-tk-chart">
+      <div class="dp-tk-cap">日 K　<span style="color:var(--yellow)">━ 月線</span>　<span style="color:var(--purple)">━ 季線</span>　虛線＝型態、頸線、壓力支撐（自動畫的 △）</div>
+      <div id="dp-tk-cv"><div class="dp-note" style="padding:12px">K 線載入中…</div></div>
+    </div>
+    <div class="dp-tk-side">
+      <div class="dp-box">
+        ${item('趨勢', `${trend}<div id="dp-tk-swing" class="dp-mu"></div>`)}
+        ${item('型態', '<div id="dp-tk-pat" class="dp-mu">辨識中…</div>')}
+        ${item('價位', levels)}
+        ${item('量能', vol)}
+        ${item('動能', mom)}
+      </div>
+      <div class="dp-note" style="margin-top:6px">技術分類：<b>${_esc((v.bucket || {}).label || '—')}</b>${t.tech_raw != null ? `（${_esc(t.tech_raw)}／40 分）` : ''}。型態是程式照規則找的，還沒回測 △，不是買賣訊號。</div>
+      <details class="dp-tk-more"><summary>詳細數據（K 線名稱、週 K、回測、MACD…）</summary>${_dpTechDetail(d)}</details>
+    </div>
+  </div>`;
+}
+
+let _dpTk = null, _dpTkSeq = 0;
+function _dpTkDispose() {
+  _dpTkSeq++;
+  if (_dpTk) { try { _dpTk.chart.remove(); } catch (e) {} _dpTk = null; }
+}
+// 面板用 CSS zoom 放大字，圖表放大會讓游標對不準 → 圖自己縮回 1 倍
+function _dpTkFit() {
+  const el = document.getElementById('dp-tk-cv');
+  if (el && el.parentElement) el.style.zoom = 1 / (parseFloat(getComputedStyle(el.closest('#dp-body')).zoom) || 1);
+}
+async function _dpTkMount(d) {
+  const seq = _dpTkSeq, sid = d.stock_id, alive = () => seq === _dpTkSeq && document.getElementById('dp-tk-cv');
+  const say = (id, html) => { const e = document.getElementById(id); if (e) e.innerHTML = html; };
+  let ohlcv;
+  try {
+    const [rows] = await Promise.all([api('GET', `/api/stock/${encodeURIComponent(sid)}/ohlcv?interval=1d`), _loadLWC()]);
+    ohlcv = (rows || []).filter(x => +x.close > 0 && +x.open > 0);
+    if (!alive()) return;
+    if (ohlcv.length < 30) throw new Error('K 線太少');
+  } catch (e) {
+    if (alive()) { say('dp-tk-cv', `<div class="dp-note" style="padding:12px">K 線載不到（${_esc(e.message)}）</div>`); say('dp-tk-pat', '—'); }
+    return;
+  }
+  const el = document.getElementById('dp-tk-cv');
+  el.innerHTML = '';
+  _dpTkFit();
+  const chart = LightweightCharts.createChart(el, { autoSize: true,
+    layout: { background: { color: 'var(--chart-bg)' }, textColor: 'var(--chart-text)', fontSize: 12 },
+    grid: { vertLines: { color: 'var(--chart-grid)' }, horzLines: { color: 'var(--chart-grid)' } },
+    rightPriceScale: { borderColor: 'var(--line)', scaleMargins: { top: 0.1, bottom: 0.2 } },
+    timeScale: { borderColor: 'var(--line)' }, handleScroll: { vertTouchDrag: false } });
+  _dpTk = { chart };
+  const series = chart.addCandlestickSeries({ upColor: '#ef5350', downColor: '#26a69a', borderUpColor: '#ef5350', borderDownColor: '#26a69a',
+    wickUpColor: '#ef5350', wickDownColor: '#26a69a', priceLineVisible: false });
+  series.setData(ohlcv.map(x => ({ time: _rt(x), open: +x.open, high: +x.high, low: +x.low, close: +x.close })));
+  const vs = chart.addHistogramSeries({ priceScaleId: 'v', priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false });
+  chart.priceScale('v').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } });
+  vs.setData(ohlcv.map(x => ({ time: _rt(x), value: +x.volume || 0, color: +x.close >= +x.open ? 'rgba(239,83,80,.4)' : 'rgba(38,166,154,.4)' })));
+  const closes = ohlcv.map(x => +x.close);
+  [[20, '#f59e0b'], [60, '#a855f7']].forEach(([n, color]) => {
+    const ma = _calcMA(closes, n);
+    chart.addLineSeries({ color, lineWidth: 1.5, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false })
+      .setData(ohlcv.map((x, i) => ({ time: _rt(x), value: ma[i] })).filter(p => p.value != null && !isNaN(p.value)));
+  });
+  const lv = d.levels || {}, price = lv.price || closes[closes.length - 1];
+  const line = (p, title, color) => { if (p != null) series.createPriceLine({ price: +p, title, color, lineWidth: 1, lineStyle: 2, axisLabelVisible: true }); };
+  line([(lv.pressure1 || {}).low, lv.target].find(x => x != null && x > price), '壓力', '#ef5350');
+  line((lv.support || {}).price, '支撐', '#26a69a');
+  chart.timeScale().setVisibleLogicalRange({ from: ohlcv.length - (el.clientWidth < 520 ? 60 : 110), to: ohlcv.length + 6 });
+  let res = null;
+  try {
+    res = await api('POST', '/api/smart/analyze', { interval: '1d', bars: ohlcv.map(x => ({ o: +x.open, h: +x.high, l: +x.low, c: +x.close, v: +x.volume || 0 })) });
+  } catch (e) { /* 下面照「辨識失敗」顯示 */ }
+  if (!alive()) return;
+  if (!res || !res.ok) { say('dp-tk-pat', '這次辨識不出型態'); return; }
+  series.attachPrimitive(new _SmartPrimitive(ohlcv, false, { res, cfg: { smart: true, gap: true, vp: false } }));
+  const marks = [];
+  const mark = (i, up, text, color, shape) => { if (ohlcv[i]) marks.push({ time: _rt(ohlcv[i]), position: up ? 'aboveBar' : 'belowBar', color, shape: shape || 'circle', size: 0.6, text }); };
+  const nk = res.neck;
+  if (nk) {
+    const names = { W: ['左底', '右底'], M: ['左頭', '右頭'], HS_bot: ['左肩', '頭', '右肩'], HS_top: ['左肩', '頭', '右肩'] }[nk.kind] || [];
+    nk.pts.forEach((i, k) => mark(i, nk.dir < 0, names[k] || '', '#f59e0b'));
+  }
+  (res.events || []).slice(-3).forEach(e => mark(e.i, e.kind === 'fake_up', e.label, e.kind === 'fake_up' ? '#26a69a' : '#ef5350', e.kind === 'fake_up' ? 'arrowDown' : 'arrowUp'));
+  const kb = ((d.patterns || {}).kbars || []).slice(-1)[0];          // 今天那根：紡錘線沒什麼意思，不標
+  if (kb && !/紡錘/.test(kb.type) && String(kb.date).replace(/-/g, '') === String(ohlcv[ohlcv.length - 1].date).replace(/-/g, '')) mark(ohlcv.length - 1, true, kb.type, '#94a3b8');
+  series.setMarkers(marks.sort((a, b) => (a.time > b.time ? 1 : a.time < b.time ? -1 : 0)));
+  const parts = String(res.summary || '').split('｜').filter(Boolean);
+  say('dp-tk-swing', parts.length ? `高低點：${_esc(parts[0])}` : '');
+  const pats = parts.slice(1);
+  (res.events || []).slice(-2).forEach(e => { const b = ohlcv[e.i]; if (b) pats.push(`${_dpDate(b.date).slice(5)} ${e.label}`); });
+  say('dp-tk-pat', pats.length ? pats.map(x => `<div style="color:var(--text)">• ${_esc(x)}</div>`).join('') : '目前沒有明顯型態');
+}
+
+function _dpTechDetail(d) {
   const t = d.technical || {}, m = t.macd || {}, ma = t.ma || {}, r = t.ret || {}, v = d.verdict || {};
   const maRow = (lbl, val, above) => val == null ? '' : _dpRow(lbl, `${_esc(val)} <span style="font-size:.72rem;font-weight:400" class="${above ? 'dp-up' : 'dp-dn'}">${above ? '站上' : '跌破'}</span>`);
   const bk = v.bucket || {};
@@ -2945,10 +3079,11 @@ function _dpAiHtml() {
 
 function renderDpBody(tab, d) {
   const body = document.getElementById('dp-body');
+  _dpTkDispose();                       // 換分頁／換股：舊的小圖拆掉
   try {
     if (tab === 'sum') body.innerHTML = _dpSum(d);
     else if (tab === 'ai') { _dpAiLoad(d.stock_id); body.innerHTML = _dpAiHtml(); return; }
-    else if (tab === 'tech') body.innerHTML = _dpTech(d);
+    else if (tab === 'tech') { body.innerHTML = _dpTech(d); _dpTkMount(d); }
     else if (tab === 'chip') body.innerHTML = _dpChip(d);
     else if (tab === 'fund') body.innerHTML = _dpFund(d);
     else if (tab === 'fin') body.innerHTML = _dpFin(d);
@@ -8338,7 +8473,8 @@ function _vpCalc(ohlcv, from, to) {             // 價量分布：每根 K 棒�
   return { base, st, vol, max: Math.max(...vol), dg: st < 0.1 ? 2 : st < 1 ? 1 : 0 };
 }
 class _SmartPrimitive {
-  constructor(ohlcv, isIdx) { this.ohlcv = ohlcv; this.isIdx = isIdx; this._vp = null; this._vpKey = ''; }
+  constructor(ohlcv, isIdx, own) { this.ohlcv = ohlcv; this.isIdx = isIdx; this.own = own || null; this._vp = null; this._vpKey = ''; }
+  get cfg() { return this.own ? this.own.cfg : _smartCfg; }   // B219 深度分析的小圖自己帶設定跟結果
   attached(p) { this.chart = p.chart; this.series = p.series; this._req = p.requestUpdate; }
   detached() { this.chart = this.series = this._req = null; }
   update() { if (this._req) this._req(); }
@@ -8356,7 +8492,7 @@ class _SmartPrimitive {
   }
   _x(i) { return this.chart.timeScale().logicalToCoordinate(i); }
   _y(p) { return this.series.priceToCoordinate(p); }
-  _res() { return _smartRes && _smartRes.n === this.ohlcv.length ? _smartRes : null; }
+  _res() { const r = this.own ? this.own.res : _smartRes; return r && r.n === this.ohlcv.length ? r : null; }
   _hw() { return Math.max(1, (this.chart.timeScale().options().barSpacing || 6) / 2); }
   _rect(ctx, x0, x1, y0, y1, fill, stroke, dash) {
     const x = Math.min(x0, x1), y = Math.min(y0, y1), w = Math.abs(x1 - x0), h = Math.max(1, Math.abs(y1 - y0));
@@ -8378,9 +8514,9 @@ class _SmartPrimitive {
   }
   _under(ctx, sz) {
     const r = this._res(), n = this.ohlcv.length, hw = this._hw();
-    if (_smartCfg.vp && !this.isIdx) this._vpBars(ctx, sz);
+    if (this.cfg.vp && !this.isIdx) this._vpBars(ctx, sz);
     if (!r) return;
-    if (_smartCfg.gap) {
+    if (this.cfg.gap) {
       for (const g of r.gaps || []) {
         const x0 = this._x(g.i - 1), x1 = g.fill == null ? sz.width : this._x(g.fill), y0 = this._y(g.hi), y1 = this._y(g.lo);
         if (x0 == null || x1 == null || y0 == null || y1 == null || x1 < 0 || x0 > sz.width) continue;
@@ -8388,7 +8524,7 @@ class _SmartPrimitive {
         this._rect(ctx, x0 - hw, x1 + (open ? 0 : hw), y0, y1, `rgba(${c},${open ? .16 : .06})`, `rgba(${c},${open ? .85 : .35})`, open ? null : [3, 3]);
       }
     }
-    if (_smartCfg.smart && r.box) {
+    if (this.cfg.smart && r.box) {
       const b = r.box, x0 = this._x(b.s), x1 = this._x(b.state === 'in' ? n - 1 : b.e), y0 = this._y(b.top), y1 = this._y(b.bot);
       if (x0 != null && x1 != null && y0 != null && y1 != null) this._rect(ctx, x0 - hw, x1 + hw, y0, y1, 'rgba(56,189,248,.07)', 'rgba(56,189,248,.7)', [6, 4]);
     }
@@ -8413,7 +8549,7 @@ class _SmartPrimitive {
   _over(ctx, sz) {
     this._placed = [];
     this._overSmart(ctx, sz);
-    if (_smartCfg.vp && !this.isIdx && this._vp && this._vp.max) {   // 成交最多的 4 個價位：「17 元 1,000 張」
+    if (this.cfg.vp && !this.isIdx && this._vp && this._vp.max) {   // 成交最多的 4 個價位：「17 元 1,000 張」
       const vp = this._vp, maxW = Math.min(180, sz.width * 0.22);
       vp.vol.map((v, k) => ({ v, k })).filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, sz.width < 520 ? 1 : 4).forEach(({ v, k }) => {   // 手機只標成交最多那一個，免得蓋住 K 棒
         const p = vp.base + k * vp.st, y = this._y(p + vp.st / 2);
@@ -8424,7 +8560,7 @@ class _SmartPrimitive {
   }
   _overSmart(ctx, sz) {
     const r = this._res();
-    if (!r || !_smartCfg.smart) return;
+    if (!r || !this.cfg.smart) return;
     const seg = (a, pa, b, pb, color, alpha, label) => {
       const x0 = this._x(a), x1 = this._x(b), y0 = this._y(pa), y1 = this._y(pb);
       if (x0 == null || x1 == null || y0 == null || y1 == null) return;
