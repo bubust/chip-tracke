@@ -33,7 +33,7 @@ def _index(mkt: str) -> Optional[dict]:
     df = D.load_idx(MKT[mkt][0])
     if df.empty or len(df) < 120:
         try:
-            D.ensure_history(background=True)                         # 櫃買指數第一次：背景從 Yahoo 回補
+            D.ensure_history(background=True)                         # 櫃買指數第一次：背景從櫃買中心回補
         except Exception:      # noqa: BLE001
             pass
         return None
