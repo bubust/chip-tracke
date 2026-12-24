@@ -1663,6 +1663,17 @@ def _vol_live(sym: str) -> Optional[dict]:
     return {"map": mp, "cum": m["cum"], "s": m["s"]}
 
 
+def _tx_at_1330(date: str) -> Optional[float]:
+    """那天 13:30 台指期的價（13:25 那根 5 分 K 的收盤）——跟加權收盤同一個時間才能算價差"""
+    try:
+        y, m, d = (int(x) for x in str(date)[:10].split("-"))
+        t0 = int(datetime(y, m, d, 13, 25, tzinfo=TW).timestamp())
+        r = [x for x in FD.load_bars5("TX", t0) if x[0] == t0 and x[4]]
+        return float(r[0][4]) if r else None
+    except Exception:     # noqa: BLE001
+        return None
+
+
 def _tx_after_hours(last_date: str, night_only: bool = False) -> Optional[dict]:
     """B86 台指期收盤後（週末、夜盤結束到下一個日盤前）：日 K 最後一天 13:45 之後存下來的 5 分 K（夜盤）＝下一個交易日的一部分
     （期交所把夜盤算進下一個交易日）→ 當成「進行中的那根日 K」，現價＝夜盤最後成交（以前週末現價停在日盤收盤，
@@ -1796,7 +1807,7 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         stale_reason = ("盤中即時加權抓不到" if sym == "TWII" else "台指期即時抓不到") + "，顯示最近收盤"
     if sym == "TWII" and now.weekday() < 5 and (now.hour, now.minute) >= (14, 30) and last_date < now.strftime("%Y-%m-%d"):
         stale_reason = f"今天收盤資料還沒進來（最新 {last_date}）"
-    problems = [s for s in D.status() if (s.get("fails") or 0) >= 2]
+    problems = [s for s in D.status() if (s.get("fails") or 0) >= 2 and "twoii" not in str(s.get("src")).lower()]   # B229：櫃買指數跟這頁無關，不算
     night = _night_info(b, now)
     sess = intra.get("sess") if sym == "TX" else None      # B111：台指期的漲跌比「這一盤該比的收盤」（夜盤比當天日盤收、日盤比前一天日盤收）
     if sess:
@@ -1828,16 +1839,18 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         "disclaimer": DISCLAIMER,
     }
     if sym == "TX":
-        tw_px, tw_when = None, None
+        tw_px, tw_when, tx_px, same = None, None, price, True
         if D.is_tw_session(now):
             lt = D.live_taiex()
             if lt and lt.get("c"):
                 tw_px, tw_when = float(lt["c"]), f"加權盤中 {lt.get('time', '')}"
         if tw_px is None and b.get("twii_last"):
             tw_px, tw_when = b["twii_last"]["c"], f"加權 {b['twii_last']['date'][5:]} 收盤"
-        if tw_px:
-            snap["basis"] = {"pts": _f(price - tw_px, 0), "pct": _pct(price, tw_px), "twii": _f(tw_px), "when": tw_when,
-                             "label": "正價差" if price > tw_px else "逆價差"}
+            tx_px, same = _tx_at_1330(b["twii_last"]["date"]), False   # B229：以前拿夜盤的期貨減下午 1:30 收盤的加權（12/23 顯示 +554，同時間其實約 +70）
+        if tw_px and tx_px:
+            snap["basis"] = {"pts": _f(tx_px - tw_px, 0), "pct": _pct(tx_px, tw_px), "twii": _f(tw_px), "live": same,
+                             "when": tw_when if same else f"{b['twii_last']['date'][5:]} 13:30 兩邊同時間",
+                             "label": "正價差" if tx_px > tw_px else "逆價差"}
     try:                                                   # B177 台指選擇權未平倉：最近結算合約的千口地板／天花板（加權、台指期都放）
         from . import optoi as OI
         ow = OI.walls(OI.load(), price)
@@ -1900,6 +1913,9 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         if w15.get("tentative"):
             p15.append({"p": float(w15["tentative"]["p"]), "t": w15["tentative"]["t"]})
         snap["brief"] = BR.build(lv_h, lv_l, lv_c, price, p60, her, p15)
+        if snap["brief"]:                                  # B229 用戶 12/24：進場單換成「轉折之後順勢、不追突破」（加權頁也放台指期這張）
+            from . import turns as TN
+            snap["brief"]["turns"] = TN.block(I.rows5("TX", live_rows if sym == "TX" else None, time.time()), time.time())
     except Exception as e:     # noqa: BLE001
         log.warning(f"[wave] 最上面五塊失敗：{e}")
     # B80 價位梯＋如果…就…＋三條路（每個週期一份）
@@ -1985,17 +2001,29 @@ def _live_day(sym: str) -> Optional[dict]:
     x = FD.live_tx_day()
     if not x:
         return None
-    ref = None
+    ref, when = None, D.tw_now().strftime("%H:%M:%S")
     try:                                                   # B113：報價帶的漲跌基準（＝結算價）；夜盤時順便把當天日盤的結算價存起來
         q = FD.fresh_quote("TX")
         ref = (q or {}).get("ref")
         now = D.tw_now()
+        x, when = _use_quote(x, q, when)
         if ref and now.hour >= 15:                         # 夜盤（當天 15:00 以後）：基準＝今天日盤的結算價
             FD.save_settles({now.strftime("%Y-%m-%d"): ref}, "CNYES_Q")
     except Exception as e:     # noqa: BLE001
         log.info(f"[wave] 報價基準抓不到：{e}")
-    return {"date": x["date"], "o": x["o"], "h": x["h"], "l": x["l"], "c": x["c"], "v": x.get("v"), "time": D.tw_now().strftime("%H:%M:%S"),
+    return {"date": x["date"], "o": x["o"], "h": x["h"], "l": x["l"], "c": x["c"], "v": x.get("v"), "time": when,
             "ref": ref}
+
+
+def _use_quote(x: dict, q: Optional[dict], when: str) -> tuple:
+    """B229：計算用的價跟上面大字同一個來源——以前拿鉅亨日 K 的價、卻標伺服器時間（12/23 23:17 同一頁 37,825 和 37,778 兩個價）。
+    報價是新的（3 分鐘內）→ 收盤用報價、時間用成交時間、最高最低用官方這一盤的補；不新就維持鉅亨日 K"""
+    if not q or q.get("stale_quote") or not q.get("price") or not q.get("ts") or not x.get("c") or abs(q["price"] / x["c"] - 1) > 0.05:
+        return x, when
+    p = float(q["price"])
+    hi = [v for v in (x.get("h"), p, q.get("high")) if v and abs(v / p - 1) < 0.12]
+    lo = [v for v in (x.get("l"), p, q.get("low")) if v and abs(v / p - 1) < 0.12]
+    return {**x, "c": p, "h": max(hi), "l": min(lo)}, FD.tw_dt(q["ts"]).strftime("%H:%M:%S")
 
 
 def snapshot(force: bool = False, sym: str = "TWII") -> dict:
@@ -2066,6 +2094,15 @@ def fill_twii_today() -> int:
     if FD.count_bars5("TWII", s, s + 270 * 60) >= FD.DAY_MIN_BARS["TWII"]:
         return 0
     return FD.backfill_twii_yahoo()
+
+
+def turns_tick() -> None:
+    """B229 排程：盤中每 5 分鐘存一次分 K、把順勢單的進場和出場記下來（沒人開網頁也會記）"""
+    from . import turns as TN
+    if not FD.in_session("TX"):
+        return
+    I.set_params(stats())
+    TN.block(I.rows5("TX", FD.live_bars("TX"), time.time()), time.time())
 
 
 def refresh_all(chips: bool = True) -> dict:

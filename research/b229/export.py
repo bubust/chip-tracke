@@ -16,9 +16,13 @@ base = dict(cond="順60分＋日盤", st=1, tm=12, md=0)
 out = {"src": "research/b229（台指期 5 分 K，2021-07～2026-12-22，點數以 37,800 計）"}
 for k, tg in (("main", 99.), ("tp", .5)):
     v = T.score(cx, s, {**base, "tg": tg}, "2021-07-01", "2027", K=20, full=True)
-    out[k] = {"n": v["n"], "win": round(v["win"], 3), "be": round(v["be"], 3), "pts": round(v["pts"], 1), "rand": round(v["pwin"], 3), "rand_pts": round(v["pret"] * 378, 1), "v": "△",
-              "side": {str(q): [int((v["sd"] == q).sum()), round(float((v["x"][v["sd"] == q] > 0).mean()), 3), round(float(v["x"][v["sd"] == q].mean() * 37800), 1)] for q in (1, -1)}}
+    out[k] = {"n": v["n"], "win": round(v["win"], 2), "be": round(v["be"], 2), "pts": round(v["pts"], 1), "rand": round(v["pwin"], 2), "rand_pts": round(v["pret"] * 378, 1), "v": "△",
+              "side": {str(q): [int((v["sd"] == q).sum()), round(float((v["x"][v["sd"] == q] > 0).mean()), 2), round(float(v["x"][v["sd"] == q].mean() * 37800), 1)] for q in (1, -1)}}
 out["tp"]["u"] = .5
+e = json.load(open(os.path.join(HERE, "results", "exam.json")))[0]      # 只看挑選之後的 2025～2026
+out["oos"] = {"n": int(e["n"]), "win": round(e["win"], 2), "pts": round(e["pts"], 1), "lo": round(e["ci"][0]), "hi": round(e["ci"][1])}
+e = json.load(open(os.path.join(HERE, "results", "exam_2020.json")))[0]  # 從沒看過的 2020 年
+out["y2020"] = {"n": int(e["n"]), "win": round(e["win"], 2), "be": round(e["be"], 2), "pts": round(e["pts"], 1)}
 legs = {}
 for tf in (15, 30, 60):
     x = T.L.agg(b, tf)

@@ -199,7 +199,7 @@
         <span class="bf-now" style="left:${xp}%"><b>現在 ${fmt(B.price)}</b></span></div>
         <div class="bf-mls">${ends[0] && !hideEnd(ends[0]) ? lab(ends[0], 'l') : ''}${rbTop ? '' : lab(rb)}${ends[1] && !hideEnd(ends[1]) ? lab(ends[1], 'r') : ''}</div></div>`;
   }
-  // B197 用戶 12/17「週期按下去好像沒有哪邊有改變」：上面四塊不分週期，所以這裡加一條「你選的週期」，按週期就換
+  // B197 用戶 12/17「週期按下去好像沒有哪邊有改變」：右邊不分週期，所以加一條「你選的週期」，按週期就換
   function tfStrip() {
     const r = ((Array.isArray(S.ladder) ? S.ladder : []).find(x => x && x.tf === st.tf)) || null;
     const T = T_();
@@ -209,21 +209,47 @@
     const bits = [k.price != null ? `${k.side === 'below' ? '跌破' : '站上'} <b>${fmt(k.price)}</b> ${esc(k.kind || '')}` : '',
                   r1.price != null ? `上方 <b>${fmt(r1.price)}</b>` : '', s1.price != null ? `下方 <b>${fmt(s1.price)}</b>` : ''].filter(Boolean);
     return `<div class="bf-card bf-tf"><span class="bf-tfn">🔍 你選的週期：${esc(T.name)}</span>${arrow}<span class="bf-tft">${esc(r.title || '')}</span>
-      <span class="bf-tfb">${bits.join('｜')}</span><span class="bf-dim">上面四塊看日 K、不分週期；這條跟著週期換（細節在下面的列表）</span></div>`;
+      <span class="bf-tfb">${bits.join('｜')}</span><span class="bf-dim">這條跟著週期換（細節在下面的列表）</span></div>`;
   }
-  // B223 用戶 12/23「我在最好的時機進場 停損多少 然後目標多少」「多空都做 不要專注單向」：兩個方向各一張進場單
+  // B229 用戶 12/24「順勢單是轉折之後的順勢 不是突破或跌破的順勢 常常一追就反向」：進場單換成轉折之後才順勢（wave/turns.py）；兩個方向各一張
   const PT_NT = [['小台', 50], ['微台', 10]];                          // 每點幾元
+  const pt = n => Number(n).toLocaleString('en-US');
+  const tsT = (ts, d) => { const x = new Date((+ts + 28800) * 1000), p = v => String(v).padStart(2, '0'); return `${d ? `${x.getUTCMonth() + 1}/${x.getUTCDate()} ` : ''}${p(x.getUTCHours())}:${p(x.getUTCMinutes())}`; };
   function ticketHtml(t) {
-    const ST = { go: ['可以進', 'go'], wait: ['等', 'wt'], no: ['先不進', 'no'] }[t.st] || ['—', 'no'];
-    const pt = n => Number(n).toLocaleString('en-US'), b = t.bt;
-    const nt = S.sym === 'TX' && t.sp ? `<div class="bf-dim">一口停損／目標：${PT_NT.map(([n, k]) => `${n} ${pt(t.sp * k)}／${pt(t.tp * k)} 元`).join('・')}</div>` : '';
-    const tile = (k, v, d, c) => `<div class="bt-x ${c}"><span>${k}</span><b>${fmt(v, 0)}</b><small>${d}</small></div>`;
-    return `<div class="bt-c">
-      <div class="bt-h"><span class="bf-dir ${t.side > 0 ? 'up' : 'dn'}">${esc(t.name)}</span><span class="bt-st ${ST[1]}">${ST[0]}</span><span class="bt-now">${esc(t.now)}</span>${t.against ? '<span class="bf-badge">跟 ③ 方向相反</span>' : ''}</div>
-      ${t.st === 'no' ? '' : `<div class="bt-g">${tile('進場', t.E, esc(t.tf), 'e')}${tile('停損', t.S, `${pt(t.sp)} 點`, 's')}${tile('目標', t.T, `${pt(t.tp)} 點`, 't')}</div>
-        <div class="bf-sub">風報比 1:${esc(t.rr)}・目標＝${esc(t.tn || '')}</div>${nt}`}
-      ${t.next ? `<div class="bf-sub">怎樣才能進：${esc(t.next)}</div>` : ''}
-      ${b ? `<div class="bf-dim">回測 ${b.n} 筆勝率 ${Math.round(b.win * 100)}%（打平要 ${Math.round(b.be * 100)}%，隨便進場 ${Math.round(b.rand * 100)}%）${esc(b.v)}</div>` : ''}</div>`;
+    const ST = { go: ['可以進', 'go'], in: ['進行中', 'go'], wait: ['等', 'wt'], no: ['先不進', 'no'] }[t.st] || ['—', 'no'];
+    const act = t.st === 'go' || t.st === 'in';
+    const tile = (k, v, d, c, id) => `<div class="bt-x ${c}"><span>${k}</span><b>${v}</b><small${id ? ` id="${id}"` : ''}>${d}</small></div>`;
+    const nt = t.sp ? `<div class="bf-dim">一口停損：${PT_NT.map(([n, k]) => `${n} ${pt(t.sp * k)} 元`).join('・')}</div>` : '';
+    const g = !t.E ? '' : `<div class="bt-g">${tile(t.pl != null ? '進場（鎖住）' : '進場', fmt(t.E, 0), t.pl != null ? `現在 ${sgn(t.pl)} 點` : act ? '現價附近' : '收盤過了才進', 'e', t.pl != null ? 'bt-pl' : '')}${tile('停損', fmt(t.S, 0), `${pt(t.sp)} 點`, 's')}${tile('出場', t.out_ts ? tsT(t.out_ts) : '1 小時', '時間到就出', 't')}</div>`;
+    return `<div class="bt-c ${act ? 'on' : ''}">
+      <div class="bt-h"><span class="bf-dir ${t.side > 0 ? 'up' : 'dn'}">${esc(t.name)}</span><span class="bt-st ${ST[1]}">${ST[0]}</span><span class="bt-now">${esc(t.now)}</span></div>
+      ${g}${g ? nt : ''}${t.why ? `<div class="bf-dim">${esc(t.why)}</div>` : ''}${t.next ? `<div class="${g ? 'bf-dim' : 'bf-sub'}">${esc(t.next)}</div>` : ''}</div>`;
+  }
+  function turnsCard(r) {
+    const head = `<div class="bf-k">順勢單 △ <small>台指期・轉折出現之後才順勢進，不追突破</small></div>`;
+    if (!r || !r.ok) return `<div class="bf-card bf-plan">${head}<div class="bf-dim">${esc((r && r.note) || '順勢單先不算')}</div></div>`;
+    const rank = { in: 0, go: 0, wait: 1, no: 2 }, bt = r.bt || {}, m = bt.main, q = bt.tp, oo = bt.oos, y0 = bt.y2020, rec = r.rec || {};
+    const lg = (r.log || []).map(x => `<li><span>${tsT(x.ts, 1)} ${x.side > 0 ? '做多' : '做空'} ${fmt(x.e, 0)} → ${fmt(x.x, 0)}${x.st === 'stop' ? '（停損）' : ''}${x.live ? '' : ' <small>回算</small>'}</span><b style="color:${colorOf(x.pts)}">${sgn(Math.round(x.pts))} 點</b></li>`).join('');
+    const pc = v => Math.round(v * 100);
+    return `<div class="bf-card bf-plan">${head}<div class="bt-w">${[...r.tickets].sort((a, b) => rank[a.st] - rank[b.st]).map(ticketHtml).join('')}</div>
+      ${m ? `<div class="bf-sub">5 年半回測 ${m.n} 筆：勝率 ${pc(m.win)}%（打平要 ${pc(m.be)}%，隨便進場 ${pc(m.rand)}%），每筆平均 ${sgn(Math.round(m.pts))} 點。${y0 ? `但拿沒看過的 2020 年再考，${y0.n} 筆每筆 ${sgn(Math.round(y0.pts))} 點，沒賺。` : ''}還沒過統計門檻，只當參考</div>` : ''}
+      <details class="bf-more"><summary>最近的單、想早點落袋、規則</summary>
+        ${lg ? `<ul class="bt-log">${lg}</ul>` : '<div class="bf-dim">最近沒有出現</div>'}
+        ${rec.n ? `<div class="bf-dim">上線後即時記到 ${rec.n} 筆：勝率 ${pc(rec.win)}%、平均 ${sgn(Math.round(rec.avg))} 點</div>` : '<div class="bf-dim">「回算」＝用存下來的 K 棒重播同一套規則；上線後即時記到的才算真的成績</div>'}
+        ${q ? `<div class="bf-dim">想早點落袋：賺到停損的一半就出 → 勝率 ${pc(q.win)}%（打平要 ${pc(q.be)}%），每筆平均降到 ${sgn(Math.round(q.pts))} 點</div>` : ''}
+        ${oo ? `<div class="bf-dim">只看規則選好之後的 2025～2026 年：${oo.n} 筆、勝率 ${pc(oo.win)}%、每筆 ${sgn(Math.round(oo.pts))} 點；比隨便進場多的部分可能是 ${sgn(oo.lo)}～${sgn(oo.hi)} 點，還不能排除是運氣</div>` : ''}
+        <div class="bf-dim">規則：60 分的方向往上只做多、往下只做空 → 30 分先往反方向走一段 → 5 分 K 收盤轉回來（幅度＝30 分的轉折門檻）→ 下一根開盤進。已經越過前高（低）＝突破了，不追。只做日盤、一次一筆</div></details></div>`;
+  }
+  // B229 用戶 12/24「我想賺其中一段就可以了……每一個波浪大概會有多長 會有幾點」：這一段走了幾點、平常走幾點、照過去還剩幾點
+  function legsCard(r) {
+    const L = (r && r.legs) || [];
+    if (!L.length) return '';
+    const cur = parseInt(st.tf, 10), on = st.tf.endsWith('m') ? cur : 0;
+    return `<div class="bf-card bf-legs"><div class="bf-k">這一段還剩多少 △ <small>台指期・照過去 6 年的中位數，一半會更多、一半會更少</small></div>
+      <div class="lg-w">${L.map(g => { const full = g.gone + (g.left || 0), s = Math.max(full, g.typ); return `<div class="lg-r ${g.tf === on ? 'on' : ''}">
+        <span class="lg-n">${g.tf} 分 <b class="${g.dir > 0 ? 'up' : 'dn'}">${g.dir > 0 ? '↑' : '↓'}</b></span>
+        <span class="lg-b" title="${fmt(g.from, 0)} → ${fmt(g.ext, 0)}"><i class="${g.dir > 0 ? 'up' : 'dn'}" style="width:${g.gone / s * 100}%"></i><u style="left:${g.typ / s * 100}%"></u></span>
+        <span class="lg-t">走了 <b>${pt(g.gone)}</b>・平常 ${pt(g.typ)}・${g.left != null ? `約剩 <b>${pt(g.left)}</b>` : ''} 點</span></div>`; }).join('')}</div></div>`;
   }
   function renderBrief() {
     const el = $('wv-brief'), b = S && S.brief;
@@ -232,22 +258,33 @@
     el.style.display = ''; hero.style.display = 'none';
     const dw = d => d > 0 ? ['偏多', 'up'] : d < 0 ? ['偏空', 'dn'] : ['等', 'wt'];
     const chip = d => { const [t, c] = dw(d); return `<span class="bf-dir ${c}">${t}</span>`; };
-    const h = b.her || {}, sy = b.sys, pl = b.plan, bg = b.badge;
+    const h = b.her || {}, sy = b.sys, bg = b.badge, o = S.open_ref;
+    const open = new Set([...el.querySelectorAll('details[open]')].map(x => x.parentElement.className.split(' ')[1]));   // 每 2 分鐘重畫：點開的不要收起來
+    const main = (sy.checks || []).find(c => c.main && !c.ok);
     const her = h.none ? `<div class="bf-dim">${esc(h.t)}</div>`
-      : `<div class="bf-t">${esc(h.t)}</div><div class="bf-sub">${esc(h.act || '')}</div>${h.fail_t ? `<div class="bf-dim">${esc(h.fail_k || '看錯線')}：${esc(h.fail_t)}</div>` : ''}`
-        + (h.warn ? `<div class="bf-warn">⚠ ${esc(h.warn)}</div>` : '');
-    // B195 用戶 12/17「電腦版格式有問題」：電腦版排成 2×2（① ② 上、③ ④ 下），手機照舊一欄
-    el.innerHTML = `<div class="bf-grid">
-      <div class="bf-card bf-pos"><div class="bf-k">① 現在位階 <small>不分週期・系統只看日 K 轉折自己算</small></div>
-        <div class="bf-title">${esc(b.pos.title)}</div>${briefBar(b)}
-        <div class="bf-lines">${b.pos.lines.map(t => `<div>${esc(t)}</div>`).join('')}</div></div>
-        <div class="bf-card bf-her"><div class="bf-k">② 她怎麼看 ${h.date ? `<small>${esc(h.date)}</small>` : ''}${h.none ? '' : chip(h.dir)}</div>${her}</div>
-        <div class="bf-card bf-sys"><div class="bf-k">③ 系統怎麼看 <small>△</small>${chip(sy.dir)}${bg ? `<span class="bf-badge ${esc(bg.k)}">${esc(bg.t)}</span>` : ''}</div>
-          <div class="bf-t">${esc(sy.label)}</div>
-          <ul class="bf-ck">${sy.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.t)}</li>`).join('')}</ul>
-          ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</div>
-      <div class="bf-card bf-plan"><div class="bf-k">④ 進場單 <small>做多、做空各一張・風報比至少 1:2・還沒有回測贏過隨便進場的方法，只當參考 △</small></div>
-        <div class="bt-w">${(pl.tickets || []).map(ticketHtml).join('')}</div></div></div>${tfStrip()}`;
+      : `${h.warn ? `<div class="bf-warn">⚠ ${esc(h.warn)}</div>` : h.fail_t ? `<div class="bf-sub">${esc(h.fail_k || '看錯線')}：${esc(h.fail_t)}</div>` : ''}
+         <details class="bf-more"><summary>她的完整看法</summary><div class="bf-sub">${esc(h.t)}</div><div class="bf-sub">${esc(h.act || '')}</div>${h.fail_t && h.warn ? `<div class="bf-dim">${esc(h.fail_k || '看錯線')}：${esc(h.fail_t)}</div>` : ''}</details>`;
+    // B229 版面（用戶 12/24「好 修改」）：順勢單 → 這一段還剩多少 → 方向 → 她｜系統 → 加權開盤參考；其他的收進「看細節」和下面的列表
+    el.innerHTML = `<div class="bf-grid">${turnsCard(b.turns)}${legsCard(b.turns)}
+      <div class="bf-card bf-pos"><div class="bf-k">方向 △ <small>只看日 K，不分週期</small>${chip(sy.dir)}</div>
+        <div class="bf-title">${esc(sy.label)}</div>${main ? `<div class="bf-sub">${esc(main.t)}</div>` : ''}
+        <details class="bf-more"><summary>現在在什麼位階</summary><div class="bf-t">${esc(b.pos.title)}</div>${briefBar(b)}
+          <div class="bf-lines">${b.pos.lines.map(t => `<div>${esc(t)}</div>`).join('')}</div></details></div>
+      <div class="bf-two">
+        <div class="bf-card bf-her"><div class="bf-k">她 ${h.date ? `<small>${esc(h.date)}</small>` : ''}${h.none ? '' : chip(h.dir)}</div>${her}</div>
+        <div class="bf-card bf-sys"><div class="bf-k">系統 <small>△</small>${chip(sy.dir)}</div>
+          ${bg ? `<div class="bf-sub">${esc(bg.t)}</div>` : ''}
+          <details class="bf-more"><summary>看哪幾個條件</summary><ul class="bf-ck">${sy.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.t)}</li>`).join('')}</ul>
+          ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</details></div></div>
+      ${o && num(o.gap) != null ? `<div class="bf-card bf-open"><div class="bf-k">下一次加權開盤參考 ✅ <small>看台指期夜盤算的</small></div>
+        <div class="bf-ov"><b style="color:${colorOf(o.gap)}">${o.gap > 0 ? '+' : ''}${o.gap}%</b> <span class="bf-dim">誤差 ±${o.gap_sd}%・夜盤 ${o.night_ret > 0 ? '+' : ''}${o.night_ret}%${o.time ? `（${esc(o.time)}）` : ''}</span></div></div>` : ''}
+      </div>${tfStrip()}`;
+    el.querySelectorAll('details').forEach(x => { x.open = open.has(x.parentElement.className.split(' ')[1]); });
+  }
+  // B229 進行中的單：點數跟著每 15 秒的即時價跳
+  function tickTurn(px) {
+    const e = $('bt-pl'), t = ((((S || {}).brief || {}).turns || {}).tickets || []).find(x => x.pl != null);
+    if (e && t && S.sym === 'TX') e.textContent = `現在 ${sgn(Math.round(t.side * (px - t.E)))} 點`;
   }
 
   function render() {
@@ -296,8 +333,8 @@
     const qRef = q && S.sym === 'TX' && num(q.ref) != null;          // B113 用報價自己帶的基準時，標籤也寫結算價
     if (S.sym === 'TX') asof = `<span class="wv-dim wv-refl">台指期近月${cu ? `；漲跌比 ${esc(qRef ? cu.ref_label.replace('收盤', '結算價') : cu.ref_label)} ${fmt(qRef ? q.ref : cu.ref, 0)}` : '（含夜盤）'}</span> ` + asof;
     if (S.basis) {
-      const pts = q && num(S.basis.twii) != null ? Math.round(px - S.basis.twii) : S.basis.pts;
-      asof += ` <span class="wv-badge" style="background:rgba(148,163,184,.12);color:var(--text);border-color:rgba(148,163,184,.3)" title="台指期 − 加權（${esc(S.basis.when || '')}）">${pts >= 0 ? '正價差' : '逆價差'} ${sgn(pts)} 點</span>`;
+      const pts = q && S.basis.live && num(S.basis.twii) != null ? Math.round(px - S.basis.twii) : S.basis.pts;   // B229 休市時用 13:30 兩邊同時間的，不拿夜盤價去減
+      asof += ` <span class="wv-badge" style="background:rgba(148,163,184,.12);color:var(--text);border-color:rgba(148,163,184,.3)" title="台指期 − 加權（${esc(S.basis.when || '')}）">${pts >= 0 ? '正價差' : '逆價差'} ${sgn(pts)} 點${S.basis.live ? '' : '（加權收盤時）'}</span>`;
     }
     if (S.asof.stale) asof += ` <span class="wv-badge">⚠ ${esc(S.asof.stale_reason || '資料過期')}</span>`;
     if ((S.problems || []).length) asof += ` <span class="wv-badge" title="${esc(S.problems.map(p => p.src + ' 連續失敗 ' + p.fails + ' 次').join('、'))}">⚠ ${S.problems.length} 個資料來源有問題</span>`;
@@ -320,7 +357,7 @@
     if (!S || S.sym !== sym || !isSession(sym) || !shown()) return;
     try {
       const q = await (await fetch(`/api/wave/quote?sym=${encodeURIComponent(sym)}`)).json();
-      if (q && q.ok && sym === st.sym) { QUOTE[sym] = q; paintPrice(); ckTick(q); mainTick(q); }
+      if (q && q.ok && sym === st.sym) { QUOTE[sym] = q; paintPrice(); ckTick(q); mainTick(q); tickTurn(+q.price); }
     } catch (e) { /* 下一輪再試 */ }
   }
 
@@ -1971,13 +2008,16 @@
     pls.forEach(p => { try { candle.removePriceLine(p); } catch (e) { /* 已移除 */ } });
     pls = [];
     const add = (price, color, title, style = 2, width = 1, axis = true) => { if (num(price) != null) pls.push(candle.createPriceLine({ price: Number(price), color, lineWidth: width, lineStyle: style, axisLabelVisible: axis, title })); };
+    const tk = (S.sym === 'TX' && intra && (((S.brief || {}).turns || {}).tickets || []).filter(x => x.E)) || [];   // B229 順勢單的進場、停損畫在圖上
+    tk.forEach(x => { const w = x.st === 'wait'; add(x.E, x.side > 0 ? C.up : C.down, `${x.name}${w ? '等' : '進'}`, w ? 2 : 0, w ? 1 : 2); add(x.S, C.warn, `${x.name}停損`, 2, w ? 1 : 2); });
     const lm = lmOf(st.tf);
     const k = (S.key || {})[T_().lv];
     const short = it => it.t || ({ rule: '換數法', key: '停損', inv: '失效', mother: '母尺', zone: '密集區' }[it.kind]) ||
       (it.kind === 'gate' ? String(it.name || '關卡').replace('第', '').slice(0, 3) : it.side === 'up' ? '壓' : '撐');
     if (lm && lm.items) {
-      lm.items.filter(it => it.side === 'up').slice(-2).forEach(it => add(it.price, C.up, short(it)));
-      lm.items.filter(it => it.side === 'down').slice(0, 2).forEach(it => add(it.price, C.down, short(it)));
+      const lmI = lm.items.filter(it => !(k && it.kind === 'key'));      // B229 停損（轉弱點）下面自己會畫一條，不重複標
+      lmI.filter(it => it.side === 'up').slice(-2).forEach(it => add(it.price, C.up, short(it)));
+      lmI.filter(it => it.side === 'down').slice(0, 2).forEach(it => add(it.price, C.down, short(it)));
     } else {
       const lv = (S.levels || {})[T_().lv] || {};
       (lv.support || []).slice(0, 2).forEach(z => add(z.price, C.down, '撐'));

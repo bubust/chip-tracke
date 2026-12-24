@@ -482,10 +482,17 @@ def parse_taifex_ticks(fh, product: str = "TX") -> dict:
 
 
 def select_tick_month(agg: dict) -> list:
-    """逐筆彙總 → 量最大的月份（日盤＋夜盤合計，跟 fut_daily 同一規則）的 5 分 K [(ts,o,h,l,c,v)]"""
+    """逐筆彙總 → 量最大的月份（日盤＋夜盤合計，跟 fut_daily 同一規則）的 5 分 K [(ts,o,h,l,c,v)]。
+    B229 結算日：近月 13:30 到期。只拿量最大的（下個月）會讓前一晚 15:00 憑空跳一段（12/16 差約 130 點）→ 到期前用近月、13:30 起才換下個月"""
     if not agg:
         return []
     mon = max(agg, key=lambda m: (sum(b[4] for b in agg[m].values()), -int(m)))
+    near = min(agg, key=int)
+    if near != mon and len(agg[near]) >= 100:
+        e = tw_dt(max(agg[near]))
+        if (e.hour, e.minute) in ((13, 20), (13, 25), (13, 30)) and max(agg[mon]) > max(agg[near]):   # 近月做到 13:30 就沒了、下個月還有＝今天結算
+            cut = int(e.replace(hour=13, minute=30, second=0).timestamp())
+            return [(k, *(agg[near] if k < cut else agg[mon])[k]) for k in sorted({k for k in agg[near] if k < cut} | {k for k in agg[mon] if k >= cut})]
     return [(k, *agg[mon][k]) for k in sorted(agg[mon])]
 
 
@@ -508,14 +515,15 @@ def fetch_taifex_day(day: date, get=None) -> list:
 
 # ── 資料庫 ───────────────────────────────────────────────────────────────────
 def save_bars5(sym: str, rows: list, src: str, now_ts: Optional[float] = None) -> int:
-    """只存「已經收完」的 5 分 K（開始時間＋5 分鐘 ≤ 現在）"""
+    """只存「已經收完」的 5 分 K（開始時間＋5 分鐘 ≤ 現在）。B229：期交所逐筆檔（TAIFEX）、用官方高低修過的（FIX）存過的，鉅亨、Yahoo 不能蓋回來"""
     now_ts = time.time() if now_ts is None else now_ts
     rows = [r for r in rows if r[0] + 300 <= now_ts and r[4] is not None]
     if not rows:
         return 0
     with D.db() as c:
         c.executemany("INSERT INTO bars5(sym,ts,o,h,l,c,v,src) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(sym,ts) DO UPDATE SET "
-                      "o=excluded.o,h=excluded.h,l=excluded.l,c=excluded.c,v=excluded.v,src=excluded.src",
+                      "o=excluded.o,h=excluded.h,l=excluded.l,c=excluded.c,v=excluded.v,src=excluded.src "
+                      "WHERE excluded.src='TAIFEX' OR (excluded.src='FIX' AND bars5.src!='TAIFEX') OR COALESCE(bars5.src,'') NOT IN ('TAIFEX','FIX')",
                       [(sym, int(ts), o, h, l, cl, v, src) for ts, o, h, l, cl, v in rows])
     return len(rows)
 
@@ -524,6 +532,62 @@ def load_bars5(sym: str, since_ts: Optional[int] = None) -> list:
     with D.db() as c:
         rs = c.execute("SELECT ts,o,h,l,c,v FROM bars5 WHERE sym=? AND ts>=? ORDER BY ts", (sym, int(since_ts or 0))).fetchall()
     return [tuple(r) for r in rs]
+
+
+def locked_bars5(sym: str, since_ts: float) -> dict:
+    """B229：已經用官方資料定案的 5 分 K {ts: (ts,o,h,l,c,v)}——盤中鉅亨回傳的同一根以這個為準"""
+    try:
+        with D.db() as c:
+            rs = c.execute("SELECT ts,o,h,l,c,v FROM bars5 WHERE sym=? AND ts>=? AND src IN ('TAIFEX','FIX')", (sym, int(since_ts))).fetchall()
+        return {r["ts"]: tuple(r) for r in rs}
+    except Exception:     # noqa: BLE001
+        return {}
+
+
+FIX_AGE = 900         # 收完超過 15 分鐘才定案（鉅亨最後一兩根還會補）
+
+
+def fix_session(rows: list, q: Optional[dict]) -> tuple:
+    """B229 用戶 12/24「好 修改」：鉅亨 5 分 K 會少一根（12/23 夜盤 23:05 沒有，最高少 42 點）、收盤前約 40 秒的成交沒收到
+    （12/23 日盤 37,358，官方 37,391）→ 用期交所 MIS 這一盤的最高、最低、最後成交補。
+    - 官方高（低）比 5 分 K 的還高（低）：中間有缺的那根就補在那裡，沒有缺就放寬最接近的那根（價位對、時間是推測）
+    - 最後成交在收盤前 1 分鐘內：最後一根的收盤改成官方的
+    回 (修好的 rows, 改過的 ts 集合)；q 不是同一盤、差太多（>3%）＝不動"""
+    if not rows or not q or not q.get("ts") or not q.get("price"):
+        return rows, set()
+    s = session_of("TX", q["ts"])
+    if not s:
+        return rows, set()
+    m = {int(r[0]): tuple(r) for r in rows if r[4] is not None}
+    ks = [k for k in sorted(m) if s[1] <= k < s[2]]
+    if len(ks) < 3:
+        return rows, set()
+    ch = set()
+    H, L = max(m[k][2] for k in ks), min(m[k][3] for k in ks)
+    gap = [int(k) for k in range(int(s[1]), int(min(q["ts"] - 300, s[2] - 300)) + 1, 300) if k not in m]
+    gap = gap if len(gap) <= 3 else []                                 # 缺太多＝鉅亨整段沒來，不自己編
+    for hi, v, cur in ((True, q.get("high"), H), (False, q.get("low"), L)):
+        if not v or (v - cur if hi else cur - v) <= 0.5 or abs(v / cur - 1) > 0.03:
+            continue
+        if gap:
+            k = gap[0]
+            if k not in m:
+                pv = max((x for x in ks if x < k), default=None)
+                nx = min((x for x in ks if x > k), default=None)
+                a = m[pv][4] if pv is not None else m[nx][1]
+                b = m[nx][1] if nx is not None else a
+                m[k] = (k, a, max(a, b), min(a, b), b, 0.0)
+        else:
+            k = max(ks, key=lambda x: m[x][2]) if hi else min(ks, key=lambda x: m[x][3])
+        r = m[k]
+        m[k] = (r[0], r[1], max(r[2], float(v)) if hi else r[2], r[3] if hi else min(r[3], float(v)), r[4], r[5])
+        ch.add(k)
+    last = int(s[2] - 300)
+    if last in m and s[2] - 60 <= q["ts"] <= s[2] + 60 and abs(q["price"] / m[last][4] - 1) < 0.01 and q["price"] != m[last][4]:
+        r, p_ = m[last], float(q["price"])
+        m[last] = (r[0], r[1], max(r[2], p_), min(r[3], p_), p_, r[5])
+        ch.add(last)
+    return ([m[k] for k in sorted(m)] if ch else rows), ch
 
 
 def save_fut_daily(df: pd.DataFrame, src: str) -> int:
@@ -637,12 +701,24 @@ def update_fut_chips(full: bool = False) -> int:
     return save_fut_chips(fut_chips_from_finmind(got.get("mtx"), got.get("mtx_inst"), got.get("txo")), "FINMIND")
 
 
-def live_bars(sym: str, get=None) -> list:
-    """鉅亨當前交易日 5 分 K（含盤中最後一根）；收完的順便存檔。失敗回 []"""
+def live_bars(sym: str, get=None, post=None, now_ts: Optional[float] = None) -> list:
+    """鉅亨當前交易日 5 分 K（含盤中最後一根）；收完的順便存檔。失敗回 []。
+    B229 台指期：拿期交所這一盤的最高、最低、最後成交核對，缺的補上；已經用官方資料定案的以官方為準"""
     try:
         rows = fetch_cnyes(sym, "5", days=3, get=get)
         save_bars5(sym, rows, "CNYES")
         D.mark(f"cnyes_{sym.lower()}5", True)
+        if sym == "TX" and rows and (get is None or post is not None):
+            try:
+                lk = locked_bars5("TX", rows[0][0])
+                if lk:
+                    rows = [x for _, x in sorted({**{int(r[0]): r for r in rows}, **lk}.items())]
+                rows, ch = fix_session(rows, fetch_taifex_quote(now_ts, post))
+                if ch:
+                    t0 = (now_ts or time.time()) - FIX_AGE
+                    save_bars5("TX", [r for r in rows if r[0] in ch and r[0] + 300 <= t0], "FIX", now_ts)
+            except Exception as e:     # noqa: BLE001
+                log.info(f"[wave] 5 分 K 用期交所核對：{e}")
         return rows
     except Exception as e:     # noqa: BLE001
         D.mark(f"cnyes_{sym.lower()}5", False, repr(e))
@@ -712,6 +788,33 @@ def incomplete_tx_days(trading_days: list, prev_of: dict) -> list:
     return out
 
 
+def mismatch_tx_days(trading_days: list, prev_of: dict, fd: pd.DataFrame, look: int = 6) -> list:
+    """B229：根數夠、但高／低／收跟期交所日 K 對不上的交易日（最近 look 天）。以前只看根數，收盤前 40 秒沒收到也算完整。
+    那一盤已經全部是逐筆檔（TAIFEX）的就不再抓——結算日日 K 已經換月、分 K 還沒，永遠對不上。
+    用官方高低補過的（FIX）時間是推測的，也換成逐筆檔"""
+    day = {(str(r["date"])[:10], r["sess"]): r for r in fd.to_dict("records")}
+    out = []
+    for d in trading_days[-look:]:
+        y, m, dd = (int(x) for x in d.split("-"))
+        spans = [("day", datetime(y, m, dd, 8, 45, tzinfo=TW).timestamp(), 5 * 3600)]
+        if prev_of.get(d):
+            y, m, dd = (int(x) for x in prev_of[d].split("-"))
+            spans.append(("night", datetime(y, m, dd, 15, 0, tzinfo=TW).timestamp(), 14 * 3600))
+        for sess, t0, n in spans:
+            r = day.get((d, sess))
+            if not r:
+                continue
+            with D.db() as c:
+                b = c.execute("SELECT MAX(h) h, MIN(l) l, SUM(src!='TAIFEX') k, SUM(src='FIX') f FROM bars5 WHERE sym='TX' AND ts>=? AND ts<=?", (int(t0), int(t0 + n))).fetchone()
+                e = c.execute("SELECT c FROM bars5 WHERE sym='TX' AND ts>=? AND ts<=? ORDER BY ts DESC LIMIT 1", (int(t0), int(t0 + n))).fetchone()
+            if b["h"] is None or not b["k"]:
+                continue
+            if b["f"] or max(abs(b["h"] - r["h"]), abs(b["l"] - r["l"]), abs(e["c"] - r["c"])) > 0.5:
+                out.append(d)
+                break
+    return out
+
+
 def backfill_taifex(max_files: int = 5, days: int = 30, get=None) -> int:
     """期交所逐筆檔補近 30 個交易日裡 bars5 不完整的（只看 fut_daily 有日盤的交易日；下載失敗記 src_status，下次排程再試）"""
     if not _bf_lock.acquire(blocking=False):
@@ -722,7 +825,7 @@ def backfill_taifex(max_files: int = 5, days: int = 30, get=None) -> int:
         today = D.tw_now().strftime("%Y-%m-%d")
         tds = [d for d in tds if d < today or D.tw_now().hour >= 16][-days:]
         prev_of = {tds[i]: tds[i - 1] for i in range(1, len(tds))}
-        todo = [d for d in incomplete_tx_days(tds, prev_of) if d in prev_of]   # 第一天沒有前一晚可比，略過
+        todo = [d for d in sorted(set(incomplete_tx_days(tds, prev_of)) | set(mismatch_tx_days(tds, prev_of, fd))) if d in prev_of]   # 第一天沒有前一晚可比，略過
         n = 0
         for d in sorted(todo, reverse=True)[:max_files]:
             try:

@@ -1087,6 +1087,9 @@ async def lifespan(app: FastAPI):
         for _nid, _nm in (("wave_night_close", 10), ("wave_night_close2", 40)):
             _pos_watch.add_job(lambda: _wave_job("night_close"), "cron", day_of_week="tue-sat", hour=5, minute=_nm,
                                id=_nid, replace_existing=True, max_instances=1, coalesce=True)
+        # B229：順勢單——日盤每根 5 分 K 收完看一次（15 點那幾次是把尾盤進場的單記到出場）
+        _pos_watch.add_job(lambda: _wave_job("turns"), "cron", day_of_week="mon-fri", hour="8-15", minute="*/5", second=20,
+                           id="wave_turns", replace_existing=True, max_instances=1, coalesce=True)
         # B83：夜盤中每小時存一次分 K（22:40、23:40 週一～五；00:40～04:40 週二～六）
         _pos_watch.add_job(lambda: _wave_job("night_save"), "cron", day_of_week="mon-fri", hour="22-23", minute=40,
                            id="wave_night_save1", replace_existing=True, max_instances=1, coalesce=True)

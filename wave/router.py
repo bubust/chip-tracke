@@ -176,6 +176,9 @@ def scheduled(kind: str):
                 FD.live_bars("TX")
                 S.snapshot(force=True, sym="TX")
             return
+        if kind == "turns":                               # B229：日盤每 5 分鐘記順勢單
+            S.turns_tick()
+            return
         if kind == "night_save":                          # B83：夜盤每小時存一次分 K（沒人開網頁時夜盤會整段沒存到）
             if FD.in_session("TX"):
                 FD.live_bars("TX")

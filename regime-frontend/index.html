@@ -530,7 +530,7 @@
     .wv-split-l { position: sticky; top: calc(var(--wv-sth, 0px) + 10px); z-index: 1; }
     .wv-topchart #wv-chart { height: calc(100vh - var(--wv-sth, 0px) - 150px); min-height: 460px; max-height: 820px; }
     .wv-split-r .bf-grid { grid-template-columns: minmax(0, 1fr); }
-    .wv-split-r .bf-grid > .bf-card { grid-column: auto; }
+    .wv-split-r .bf-grid > * { grid-column: auto; }
     .wv-split-r .wv-ask { margin-top: 0 !important; }
   }
   @media (max-width: 720px) { .wv-topchart #wv-chart { height: 360px; } }
@@ -543,12 +543,12 @@
   .bf-dim { color: var(--muted); font-size: .8rem; line-height: 1.5; margin-top: 4px; }
   .bf-warn { color: var(--warn); font-size: .85rem; line-height: 1.5; margin-top: 6px; }
   .bf-lines { font-size: .88rem; line-height: 1.7; color: var(--muted); } .bf-lines div:last-child { color: var(--text); font-weight: 600; }
-  /* B195 電腦版 2×2：① 位階｜② 她，③ 系統｜④ 怎麼做（同一列等高）；手機一欄 */
+  /* B229 順勢單 → 這一段還剩多少 → 方向 → 她｜系統 → 開盤參考；900～1100px 排兩欄，左右分欄（1100px 以上）和手機一欄 */
   .bf-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-bottom: 10px; }
   .bf-grid .bf-card { margin: 0; min-width: 0; }
-  @media (min-width: 900px) {                                        /* 上排 1:1、下排 ③ 短 ④ 長 → 4:6，兩排都差不多高 */
+  @media (min-width: 900px) {
     .bf-grid { grid-template-columns: repeat(10, minmax(0, 1fr)); }
-    .bf-pos { grid-column: 1 / 6; } .bf-her { grid-column: 6 / 11; } .bf-sys { grid-column: 1 / 5; } .bf-plan { grid-column: 5 / 11; }
+    .bf-plan { grid-column: 1 / 7; } .bf-legs { grid-column: 7 / 11; } .bf-pos { grid-column: 1 / 5; } .bf-two { grid-column: 5 / 11; } .bf-open { grid-column: 1 / 11; }
   }
   .bf-dir { font-size: .75rem; font-weight: 700; border-radius: 999px; padding: 1px 9px; }
   .bf-dir.up { background: rgba(255,69,58,.18); color: var(--up); } .bf-dir.dn { background: rgba(48,209,88,.18); color: var(--down); }
@@ -568,6 +568,18 @@
   .bt-x { background: var(--card2); border-radius: 10px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; gap: 2px; }
   .bt-x span, .bt-x small { font-size: .78rem; color: var(--muted); } .bt-x b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
   .bt-x.e b { color: var(--accent); }
+  .bt-c.on { border-color: var(--accent); }
+  .bt-log { list-style: none; margin: 8px 0 0; padding: 0; font-size: .85rem; line-height: 1.9; font-variant-numeric: tabular-nums; }
+  .bt-log li { display: flex; justify-content: space-between; gap: 8px; } .bt-log small { color: var(--muted); }
+  .bf-more { margin-top: 8px; } .bf-more summary { cursor: pointer; color: var(--accent); font-size: .85rem; line-height: 1.8; }
+  .bf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+  .bf-ov b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+  .lg-w { display: grid; gap: 4px; }
+  .lg-r { display: grid; grid-template-columns: 58px minmax(50px, 1fr); gap: 2px 10px; align-items: center; padding: 6px 8px; border-radius: 10px; font-size: .88rem; } .lg-r.on { background: var(--card2); }
+  .lg-n { font-weight: 600; white-space: nowrap; } .lg-n .up { color: var(--up); } .lg-n .dn { color: var(--down); }
+  .lg-b { position: relative; height: 8px; border-radius: 4px; background: rgba(134,134,139,.25); } .lg-b i { position: absolute; left: 0; top: 0; height: 100%; border-radius: 4px; }
+  .lg-b i.up { background: var(--up); } .lg-b i.dn { background: var(--down); } .lg-b u { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--text); }
+  .lg-t { grid-column: 2; font-variant-numeric: tabular-nums; }
   .bf-tf { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin-bottom: 10px; border: 1px solid var(--accent-soft); }
   .bf-tfn { font-weight: 700; } .bf-tft { font-weight: 600; } .bf-tfb { font-size: .9rem; } .bf-tf .bf-dim { flex-basis: 100%; margin-top: 0; }
   .bf-tfd { font-size: .85rem; } .bf-tfd.up { color: var(--up); } .bf-tfd.dn { color: var(--down); }
@@ -1399,6 +1411,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261223b223"></script>
+<script src="/regime/static/wave.js?v=20261224b229"></script>
 </body>
 </html>

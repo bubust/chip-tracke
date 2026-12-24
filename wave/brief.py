@@ -350,6 +350,9 @@ def text(b: Optional[dict]) -> list:
     L.append(f"【系統怎麼看（只看轉折，△）】{sy['label']}；" + "；".join(("✓ " if x["ok"] else "✗ ") + x["t"] for x in sy["checks"]))
     if b.get("badge"):
         L.append(f"【她 vs 系統】{b['badge']['t']}" + (f"；{b['badge']['diff']}" if b["badge"].get("diff") else ""))
+    if (b.get("turns") or {}).get("ok"):                              # B229 進場單換成轉折之後的順勢單
+        from . import turns as TN
+        return L + TN.text(b["turns"])
     for t in b["plan"].get("tickets") or []:
         bt = t.get("bt") or {}
         L.append(f"【進場單：{t['name']}{'（跟系統方向相反）' if t['against'] else ''}，△】{t['now']}"

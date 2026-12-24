@@ -25,8 +25,10 @@ def test_desktop_grid_css_and_version():
     html = (ROOT / "regime-frontend" / "index.html").read_text(encoding="utf-8")
     js = (ROOT / "regime-frontend" / "wave.js").read_text(encoding="utf-8")
     assert re.search(r"@media \(min-width: 900px\)\s*\{[^}]*\.bf-grid \{ grid-template-columns: repeat\(10", html)
-    for c in ("bf-pos", "bf-her", "bf-sys", "bf-plan"):
-        assert f".{c} {{ grid-column:" in html and f'class="bf-card {c}"' in js
-    assert 'class="bf-grid"' in js and "bf-two" not in js                 # 四塊放同一個格子（電腦版 2×2、手機一欄）
-    assert "pl.tickets" in js and 'bt-g' in html                         # B223 ④ 改成做多、做空兩張進場單
+    for c in ("bf-pos", "bf-her", "bf-sys", "bf-plan", "bf-legs", "bf-open"):
+        assert f'class="bf-card {c}"' in js                               # B229 順勢單、還剩多少、方向、她、系統、開盤參考
+    for c in ("bf-plan", "bf-legs", "bf-pos", "bf-two", "bf-open"):
+        assert f".{c} {{ grid-column:" in html
+    assert 'class="bf-grid"' in js and 'class="bf-two"' in js
+    assert "r.tickets" in js and "pl.tickets" not in js and 'bt-g' in html   # B229 進場單＝轉折之後的順勢單，突破單不再顯示
     assert re.search(r"wave\.js\?v=2026\d{4}", html)                         # B215 版本號跨月，只看年份
