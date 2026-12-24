@@ -2251,7 +2251,7 @@ function dpTab(t) {
   document.getElementById('dp-body').scrollTop = 0;
 }
 
-function dpRefresh() { if (_dpSid) openDeepPanel(_dpSid, _dpName, true); }
+function dpRefresh() { if (_dpSid) { DeepMore.clear(_dpSid); openDeepPanel(_dpSid, _dpName, true); } }
 
 // 數字小工具：台股慣例 紅＝漲／買超、綠＝跌／賣超
 const _dpN = (v, nd = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('zh-TW', { minimumFractionDigits: nd, maximumFractionDigits: nd });
@@ -2945,75 +2945,6 @@ function _dpChip(d) {
     ${big}${mgHtml}${sbHtml}${mtHtml}`;
 }
 
-function _dpFund(d) {
-  const f = d.valuation || {}, t = d.technical || {};
-  if (f.etf) return _dpMsg('📋', 'ETF 沒有本益比與財報');
-  if (!d.valuation) return _dpMsg('📋', '基本資料暫時無法取得');
-  let judge = '—', jc = 'var(--muted)';
-  if (f.per == null) { judge = '虧損或沒有本益比'; jc = 'var(--yellow)'; }
-  else if (f.pe_vs_peer != null) {
-    const x = f.pe_vs_peer;
-    if (x < 0.8) { judge = `比同產業便宜（本益比是中位數的 ${x} 倍）`; jc = 'var(--red)'; }
-    else if (x <= 1.2) { judge = `跟同產業差不多（${x} 倍）`; jc = 'var(--blue)'; }
-    else { judge = `比同產業貴（${x} 倍）`; jc = 'var(--green)'; }
-  }
-  return `
-    <div class="dp-note" style="margin-bottom:8px">來源：${f.source === 'tpex' ? '櫃買中心' : '證交所'}　本益比日期 ${_esc(f.date || '—')}</div>
-    <div class="dp-grid">
-      ${_dpCell('本益比', f.per != null ? _esc(f.per) : '—', f.peer_pe_median ? `同產業中位數 ${_esc(f.peer_pe_median)}` : '')}
-      ${_dpCell('股價淨值比', f.pbr != null ? _esc(f.pbr) : '—')}
-      ${_dpCell('殖利率', f.dividend_yield != null ? _esc(f.dividend_yield) + '%' : '—')}
-      ${_dpCell('股本', f.capital != null ? _dpN(f.capital, 1) + ' 億' : '—', f.shares != null ? _dpN(f.shares * 1e5) + ' 張' : '')}
-      ${_dpCell('市值', f.market_cap != null ? _dpN(f.market_cap) + ' 億' : '—')}
-      ${_dpCell('52 週位置', t.pos52 != null ? Math.round(t.pos52 * 100) + '%' : '—', t.w52_low != null ? `${_esc(t.w52_low)}～${_esc(t.w52_high)}` : '')}
-    </div>
-    <div class="dp-box" style="margin-top:10px;border-color:color-mix(in srgb, ${jc} 33%, transparent);color:${jc};font-weight:600;font-size:.84rem">估值：${_esc(judge)}</div>
-    <div class="dp-note" style="margin-top:6px">同產業＝產業輪動的分類${f.sector_name ? `（${_esc(f.sector_name)}，${_esc(f.peer_n || 0)} 檔有本益比）` : ''}；本益比是證交所／櫃買每日公布的（近四季 EPS）。</div>`;
-}
-
-function _dpFin(d) {
-  const rv = d.revenue, inc = d.income, eh = d.eps_history, f = d.valuation || {};
-  if (f.etf) return _dpMsg('💰', 'ETF 沒有財報');
-  if (!rv && !inc && !(d.revenue_history || {}).months && !(eh || {}).quarters) return _dpMsg('💰', '沒有營收／財報資料（金融保險業的財報格式不同，或剛上市）');
-  const yi = (v) => `<span class="${_dpC(v)}">${_dpS(v, 1)}%</span>`;
-  const bil = v => v == null ? '—' : (v / 1e5 >= 1 ? _dpN(v / 1e5, 2) + ' 億' : _dpN(v / 1e3, 1) + ' 百萬');   // 千元 → 億
-  const rvHtml = rv ? `<div class="dp-sec">月營收（${_esc(rv.ym || '')}）</div><div class="dp-box">
-      ${_dpRow('當月營收', bil(rv.revenue))}${_dpRow('比上月', yi(rv.mom))}${_dpRow('比去年同月', yi(rv.yoy))}
-      ${_dpRow('今年累計', bil(rv.ytd))}${_dpRow('累計比去年', yi(rv.ytd_yoy))}
-      ${rv.note ? `<div class="dp-note" style="margin-top:4px">${_esc(rv.note)}</div>` : ''}
-      <div class="dp-note" style="margin-top:4px">每月 10 日前公布上個月營收</div></div>` : '';
-  const incHtml = inc ? `<div class="dp-sec">${_esc(inc.label)}（綜合損益表）</div>
-    <div class="dp-grid">
-      ${_dpCell('EPS', inc.eps != null ? _esc(inc.eps) + ' 元' : '—', '', inc.eps > 0 ? 'dp-up' : inc.eps < 0 ? 'dp-dn' : '')}
-      ${_dpCell('毛利率', inc.gross_margin != null ? _esc(inc.gross_margin) + '%' : '—')}
-      ${_dpCell('營益率', inc.op_margin != null ? _esc(inc.op_margin) + '%' : '—')}
-      ${_dpCell('淨利率', inc.net_margin != null ? _esc(inc.net_margin) + '%' : '—')}
-      ${_dpCell('營收', bil(inc.revenue))}
-    </div>` : '';
-  const qs = (eh && eh.quarters) || [];
-  const hasRev = qs.some(q => q.rev != null), hasGm = qs.some(q => q.gm != null);
-  const hasOm = qs.some(q => q.om != null);
-  const qcell = (v, fmt) => `<td>${v == null ? '—' : fmt(v)}</td>`;
-  const ehHtml = qs.length ? `<div class="dp-sec">近 ${qs.length} 季（單季，FinMind）</div><div class="dp-box">
-      <table class="dp-t"><tr><th>季</th><th>EPS</th>${hasRev ? '<th>營收(億)</th>' : ''}${hasGm ? '<th>毛利率</th>' : ''}${hasOm ? '<th>營益率</th>' : ''}</tr>
-      ${qs.slice().reverse().map(q => `<tr><td>${_esc(q.q)}</td><td class="${_dpC(q.eps)}">${_esc(q.eps)}</td>` +
-        (hasRev ? qcell(q.rev, v => _dpN(v, v >= 100 ? 0 : 1)) : '') + (hasGm ? qcell(q.gm, v => _dpN(v, 1) + '%') : '') +
-        (hasOm ? qcell(q.om, v => _dpN(v, 1) + '%') : '') + '</tr>').join('')}</table>
-      ${hasRev ? `<div class="dp-cap" style="margin-top:10px"><span>季營收（億）</span></div>` + _dpBars(qs.map(q => ({ x: q.q, v: q.rev, tip: `${q.q} 營收 ${_dpN(q.rev, 2)} 億・EPS ${q.eps}` })), { h: 70, fmt: v => _dpN(v, v >= 100 ? 0 : 1), label: '季營收' }) : ''}
-      ${hasGm ? `<div class="dp-cap"><span>毛利率（%）</span></div>` + _dpLine(qs.map(q => ({ x: q.q, v: q.gm, tip: `${q.q} 毛利率 ${q.gm == null ? '—' : q.gm + '%'}・營益率 ${q.om == null ? '—' : q.om + '%'}` })), { fmt: v => _dpN(v, 1) + '%', label: '毛利率' }) : ''}
-      ${eh.ttm != null ? _dpRow('近四季 EPS 合計', `${_esc(eh.ttm)} 元`) : ''}${eh.eps_yoy != null ? _dpRow('最新一季 EPS 比去年同季', yi(eh.eps_yoy)) : ''}</div>`
-    : '<div class="dp-note" style="margin-top:10px">近幾季 EPS／毛利率要用 FinMind，今天額度用完時不顯示</div>';
-  const rh = d.revenue_history, ms = (rh && rh.months) || [];
-  const ymLbl = ym => String(ym).slice(2).replace('-', '/');
-  const rhHtml = ms.length >= 3 ? `<div class="dp-sec">近 ${ms.length} 個月營收（FinMind）</div><div class="dp-box">
-      <div class="dp-cap"><span>月營收（億）</span>${rh.is_high ? `<b class="dp-up">最新月營收創 ${_esc(rh.span)} 個月新高</b>` : ''}</div>
-      ${_dpBars(ms.map(x => ({ x: ymLbl(x.ym), v: x.rev, tip: `${x.ym}：${_dpN(x.rev, 2)} 億（年增 ${_dpS(x.yoy, 1)}%）` })), { h: 72, fmt: v => _dpN(v, v >= 100 ? 0 : 1), label: '月營收' })}
-      ${ms.some(x => x.yoy != null) ? `<div class="dp-cap"><span>年增率（%）</span>${rh.yoy3 != null ? `<span>近 3 個月累計 <b class="${_dpC(rh.yoy3)}">${_dpS(rh.yoy3, 1)}%</b></span>` : ''}</div>` +
-        _dpBars(ms.map(x => ({ x: ymLbl(x.ym), v: x.yoy, tip: `${x.ym} 年增 ${_dpS(x.yoy, 1)}%` })), { signed: true, h: 56, fmt: v => _dpS(v, 0) + '%', label: '年增率' }) : ''}
-    </div>` : '';
-  return rvHtml + rhHtml + incHtml + ehHtml;
-}
-
 // 每個 .dp-sec 小標題連同下面的內容包成一組，寬螢幕分兩欄時不會被切開；第一個小標題前的內容橫跨兩欄
 function _dpColumns(body) {
   const nodes = [...body.childNodes];
@@ -3133,31 +3064,7 @@ function renderDpBody(tab, d) {
     else if (tab === 'ai') { _dpAiLoad(d.stock_id); body.innerHTML = _dpAiHtml(); return; }
     else if (tab === 'tech') { body.innerHTML = _dpTech(d); _dpTkMount(d); }
     else if (tab === 'chip') body.innerHTML = _dpChip(d);
-    else if (tab === 'fund') body.innerHTML = _dpFund(d);
-    else if (tab === 'fin') body.innerHTML = _dpFin(d);
-    else if (tab === 'news') {
-      const items = (d.news || {}).items || [];
-      body.innerHTML = !items.length ? _dpMsg('📰', '暫無新聞資料') : items.map(n => {
-        const link = /^https?:\/\//.test(n.link || '') ? n.link : '#';
-        return `<div style="border-bottom:1px solid var(--line);padding:10px 0">
-          <a href="${_esc(link)}" target="_blank" rel="noopener" style="color:var(--text);text-decoration:none;font-size:.85rem;font-weight:500;line-height:1.4">${_esc(n.title || '—')}</a>
-          <div style="font-size:.72rem;color:var(--muted);margin-top:4px">${_esc(n.publisher || '')} · ${_esc(n.date || '')}</div></div>`;
-      }).join('');
-    } else if (tab === 'sec') {
-      const s = d.sector;
-      if (!s) { body.innerHTML = _dpMsg('🔄', '沒有產業資料（需先初始化產業輪動）'); return; }
-      const rk = (r) => r != null && s.total ? `第 ${_esc(r)} 名／${_esc(s.total)}` : '—';
-      const col = r => r == null || !s.total ? '' : r <= s.total / 3 ? 'dp-up' : r > s.total * 2 / 3 ? 'dp-dn' : '';
-      body.innerHTML = `
-        <div class="dp-sec" style="margin-top:0">所屬產業</div>
-        <div style="font-size:1rem;font-weight:600;color:var(--blue)">${_esc(s.sector_name)}</div>
-        <div class="dp-box" style="margin-top:10px">
-          ${_dpRow('5 日強度', rk(s.rank5d), col(s.rank5d))}${_dpRow('20 日強度', rk(s.rank20d), col(s.rank20d))}
-          ${_dpRow('資料日期', _esc(_dpDate(s.date)) + (s.stale ? '（過期，不計分）' : ''))}
-        </div>
-        <div class="dp-note" style="margin-top:6px">強度＝產業等權指數的報酬在所有產業裡的名次（1 最強）。</div>
-        <a href="/sector/" target="_blank" style="display:inline-block;margin-top:10px;color:var(--blue);font-size:.82rem;text-decoration:none">→ 查看產業輪動</a>`;
-    }
+    else if (DeepMore.has(tab)) { DeepMore.render(tab, d); return; }   // 基本／財務／新聞／產業（B238，deep-frontend/deep_more.js）
     _dpColumns(body);
   } catch (err) {
     console.error('[renderDpBody]', err);
@@ -10059,6 +9966,7 @@ async function saveAllStratParams() {
 <script src="/treasury/static/treasury.js?v=20261218b208"></script>
 <script src="/mna/static/mna.js?v=20261218b208"></script>
 <script src="/cb/static/cb.js?v=20261218b208"></script>
+<script src="/deep/static/deep_more.js?v=20261224b238"></script>
 <script src="/tail/static/tail.js?v=20261222b216"></script>
 <script src="/notes/static/notes.js?v=20261223b222"></script>
 <script src="/discuss/static/discuss.js?v=20261218b208"></script>

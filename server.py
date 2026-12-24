@@ -1419,6 +1419,7 @@ app.include_router(mna_router)
 app.mount("/mna/static", StaticFiles(directory=str(BASE_DIR / "mna-frontend")), name="mna_static")
 app.include_router(cb_router)
 app.mount("/cb/static", StaticFiles(directory=str(BASE_DIR / "cb-frontend")), name="cb_static")
+app.mount("/deep/static", StaticFiles(directory=str(BASE_DIR / "deep-frontend")), name="deep_static")
 app.mount("/tail/static", StaticFiles(directory=str(BASE_DIR / "tail-frontend")), name="tail_static")
 app.mount("/notes/static", StaticFiles(directory=str(BASE_DIR / "notes-frontend")), name="notes_static")
 app.include_router(discuss_router)
@@ -2186,7 +2187,7 @@ async def _deep_news(stock_id: str, name: str = "") -> dict:
                     date_str = ""
                     if pub:
                         try:
-                            date_str = parsedate_to_datetime(pub).strftime("%Y-%m-%d")
+                            date_str = parsedate_to_datetime(pub).astimezone(timezone(timedelta(hours=8))).strftime("%Y-%m-%d")     # 台灣時間（B238）
                         except Exception:
                             pass
                     if date_str and date_str < _cut:
@@ -2273,6 +2274,49 @@ async def api_stock_deep_analysis(stock_id: str, fresh: int = 0):
     except Exception as e:
         log.exception(f"[deep-analysis] {sid}: {repr(e)}")
         raise HTTPException(status_code=500, detail=repr(e))
+
+
+@app.get("/api/stock/{stock_id}/deep-more")
+def api_stock_deep_more(stock_id: str, part: str, fresh: int = 0):
+    """深度分析「基本／財務／新聞／產業」的加強資料（B238，deep_more.py）：點到分頁才抓"""
+    import deep_more
+    sid = _check_sid(stock_id)
+    if part not in ("fund", "fin", "news", "sec"):
+        raise HTTPException(400, "part 只能是 fund／fin／news／sec")
+    try:
+        if part == "fin":
+            return JSONResponse(content=_sanitize_for_json(deep_more.fin(sid, bool(fresh))))
+        from yahoo_price import get_stock_list, stock_name_market
+        st = get_stock_list()
+        row = st[st["stock_id"] == sid]
+        name, mkt = (str(row.iloc[0]["stock_name"]), str(row.iloc[0]["type"])) if len(row) else stock_name_market(sid)
+        mkt = str(mkt or "twse")
+        if part == "sec":
+            return JSONResponse(content=_sanitize_for_json(deep_more.sec(sid, mkt, bool(fresh)) or {}))
+        df = _fetch_kline(sid, mkt)
+        days, closes = [], []
+        if df is not None and len(df):
+            for d, c in zip(df["date"].astype(str), df["close"]):
+                d = d.replace("-", "")[:8]
+                if c and c == c:
+                    days.append(f"{d[:4]}-{d[4:6]}-{d[6:]}")
+                    closes.append(float(c))
+        if part == "fund":
+            return JSONResponse(content=_sanitize_for_json(deep_more.fund(sid, closes[-1] if closes else None, dict(zip(days[-10:], closes[-10:])), bool(fresh))))
+        return JSONResponse(content=_sanitize_for_json(deep_more.news(sid, name or sid, days[-70:], closes[-70:], bool(fresh))))
+    except Exception as e:
+        log.exception(f"[deep-more] {sid} {part}")
+        raise HTTPException(status_code=500, detail=f"{type(e).__name__}: {e}")
+
+
+@app.get("/api/stock/{stock_id}/announce")
+def api_stock_announce(stock_id: str, d: str, n: str, m: str):
+    """重大訊息全文（公開資訊觀測站）；d＝enterDate（民國 7 碼）、n＝序號、m＝市場"""
+    import deep_more
+    sid = _check_sid(stock_id)
+    if not (_re_wl.fullmatch(r"\d{7}", d) and _re_wl.fullmatch(r"\d{1,4}", n) and _re_wl.fullmatch(r"[a-z]{2,5}", m)):
+        raise HTTPException(400, "參數不對")
+    return {"text": deep_more.announce_text(sid, d, n, m)}
 
 
 def _deep_sector(stock_id: str, last_price_date: str | None, dates: list) -> dict | None:
