@@ -59,7 +59,9 @@
   }
   function picksHtml() {
     const xs = picks(), d = (_screenMeta || {}).data_date;
-    if (!xs.length) return `<div class="td-load">${d ? '今天沒有股票符合回測有效的條件，不用硬找' : '還沒有掃描結果（每個交易日 18:00 更新）'}</div>`;
+    const good = (window.STRAT_TIERS || {}).good || [], all = _screenAllResults || {};
+    const old = good.some(k => (_starRules(k)[0] || {}).near) && !good.some(k => (all[k] || []).some(x => x.q && x.q.hi != null));   // 上線後還沒重新掃描過
+    if (!xs.length) return `<div class="td-load">${!d ? '還沒有掃描結果（每個交易日 18:00 更新）' : !good.length ? '目前沒有策略考試有過，不用硬找' : old ? '選股條件更新了，下次掃描（每個交易日 18:00）後這裡就會有' : '今天沒有股票符合考試有過的條件，不用硬找'}</div>`;
     return `<div class="td-rows">${xs.slice(0, 8).map(({ r, ks }) => `
       <button type="button" class="td-row" onclick="openChartExternal('${_jsq(r.stock_id)}','${_jsq(r.name || '')}',[],'今天')">
         <span class="n"><b>${E(r.stock_id)}</b> ${E(r.name || '')}</span>
