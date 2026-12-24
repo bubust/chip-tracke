@@ -225,6 +225,14 @@
       ${t.next ? `<div class="bf-sub">怎樣才能進：${esc(t.next)}</div>` : ''}
       ${b ? `<div class="bf-dim">回測 ${b.n} 筆勝率 ${Math.round(b.win * 100)}%（打平要 ${Math.round(b.be * 100)}%，隨便進場 ${Math.round(b.rand * 100)}%）${esc(b.v)}</div>` : ''}</div>`;
   }
+  // B240 用戶 12/24「看看他貼文跟說明都是怎麼進行下單的…怎麼做法比較好」：她的下單步驟＋照做的回測（research/b240/REPORT-fut.md）
+  const RULE_HTML = `<details class="bf-rule"><summary>怎麼下單比較好（照 FANNY 的步驟）</summary>
+    <ol><li><b>先定方向</b>：日線決定做多還是做空，只做那一邊</li>
+      <li><b>等，不追</b>：價位被刺穿、15 分 K 收回來才進。她自己追突破那筆，半夜倒虧 612 點</li>
+      <li><b>停損放在刺出去的尖端外面</b>：先算好會賠幾點，再決定做幾口</li>
+      <li><b>第一個目標先走一半</b>，留的那口停利不要推太緊，太緊反而少賺 △</li></ol>
+    <div class="bf-sub">這是控制風險的紀律，不是會賺的訊號 △。寫成固定規則每次都做：近 6.8 年 3,133 筆，勝率 38%，扣成本平均小賠，跟隨便挑時間進場一樣。</div>
+    <div class="bf-dim">她公開的單子能對 K 線的只有 6 筆：照她的規則 5 勝 1 敗，最保守算 3 勝 3 敗。筆數太少，還不能說勝率高低。</div></details>`;
   function renderBrief() {
     const el = $('wv-brief'), b = S && S.brief;
     const hero = $('wv-hero');
@@ -247,7 +255,7 @@
           <ul class="bf-ck">${sy.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.t)}</li>`).join('')}</ul>
           ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</div>
       <div class="bf-card bf-plan"><div class="bf-k">④ 進場單 <small>做多、做空各一張・風報比至少 1:2・還沒有回測贏過隨便進場的方法，只當參考 △</small></div>
-        <div class="bt-w">${(pl.tickets || []).map(ticketHtml).join('')}</div></div></div>${tfStrip()}`;
+        <div class="bt-w">${(pl.tickets || []).map(ticketHtml).join('')}</div>${S.sym === 'TX' ? RULE_HTML : ''}</div></div>${tfStrip()}`;
   }
 
   function render() {
