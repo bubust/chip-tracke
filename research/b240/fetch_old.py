@@ -18,6 +18,48 @@ SAT = set("20100206 20120204 20120303 20121222 20130223 20130914 20141227 201601
 T0, GAP, FAIL = time.time(), {"tw": 2.2, "tp": 1.6}, {"tw": 0, "tp": 0}
 
 
+def old_inst(fields, rows):
+    """舊格式（證交所 2017-12-15 以前、櫃買 2018-01-12 以前）→ {sid: (外資, 投信, 自營商)}；外資含外資自營商。三個加起來要等於三大法人合計，對不上的列丟掉"""
+    pick = lambda *names: next((fields.index(x) for x in names if x in fields), None)
+    ix = [pick("外資買賣超股數", "外資及陸資淨買股數"), pick("投信買賣超股數", "投信淨買股數"), pick("自營商買賣超股數", "自營淨買股數", "自營商淨買股數"), pick("三大法人買賣超股數")]
+    if None in ix:
+        return {}
+    out, bad = {}, 0
+    for r in rows:
+        try:
+            f, t, d, a = (int(str(r[i]).replace(",", "").strip() or 0) for i in ix)
+        except (ValueError, IndexError):
+            bad += 1; continue
+        if abs(f + t + d - a) > 1:
+            bad += 1; continue
+        out[str(r[0]).strip()] = (f, t, d)
+    if bad > max(3, len(rows) * .02):
+        raise RuntimeError(f"舊格式對不上 {bad}/{len(rows)}")
+    return out
+
+
+def inst_tw(cl, d8):
+    j = cl.get("https://www.twse.com.tw/rwd/zh/fund/T86", params={"date": d8, "selectType": "ALLBUT0999", "response": "json"}).json()
+    if str(j.get("date") or d8) != d8:
+        raise RuntimeError(f"證交所法人日期不符 {j.get('date')}")
+    return old_inst(j.get("fields") or [], j.get("data") or []) if d8 < "20171218" else ns["parse_t86_inst"](j)
+
+
+def inst_tp(cl, d8):
+    y = f"{d8[:4]}/{d8[4:6]}/{d8[6:]}"
+    j = cl.get("https://www.tpex.org.tw/www/zh-tw/insti/" + ("dailyTradeHis" if d8 < "20141201" else "dailyTrade"), params={"type": "Daily", "sect": "EW", "date": y, "response": "json"}).json()
+    if d8 >= "20180115":
+        dd, m = ns["parse_tpex_insti_daily"](j)
+        ok = dd == f"{d8[:4]}-{d8[4:6]}-{d8[6:]}"
+    else:
+        t = next((x for x in j.get("tables") or [] if x.get("fields")), {})
+        dd, m = t.get("date"), old_inst(t.get("fields") or [], t.get("data") or [])
+        ok = dd == f"{int(d8[:4]) - 1911}/{d8[4:6]}/{d8[6:]}"
+    if not ok:
+        raise RuntimeError(f"櫃買法人日期不符 {dd}")
+    return m
+
+
 def one(cl, mkt, kind, d8):
     if kind == "px" and mkt == "tw":
         st, rows, tx = ns["px_tw"](cl, d8)
@@ -30,14 +72,8 @@ def one(cl, mkt, kind, d8):
     if kind == "px":
         rows = ns["px_tp"](cl, d8)
         return (ns["PX_H"], rows) if rows else None
-    y = f"{d8[:4]}/{d8[4:6]}/{d8[6:]}"
     if kind == "inst":
-        if mkt == "tw":
-            m = ns["parse_t86_inst"](cl.get("https://www.twse.com.tw/rwd/zh/fund/T86", params={"date": d8, "selectType": "ALLBUT0999", "response": "json"}).json())
-        else:
-            dd, m = ns["parse_tpex_insti_daily"](cl.get("https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade", params={"type": "Daily", "sect": "EW", "date": y, "response": "json"}).json())
-            if dd != f"{d8[:4]}-{d8[4:6]}-{d8[6:]}":
-                raise RuntimeError(f"櫃買法人日期不符 {dd}")
+        m = (inst_tw if mkt == "tw" else inst_tp)(cl, d8)
         if not m:
             raise RuntimeError("法人空")
         return "inst", m

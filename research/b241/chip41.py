@@ -1,4 +1,4 @@
-"""B241 籌碼型 4 個策略（只有 2021-10～2026-10 有資料）。python chip41.py sig（算訊號＋跟網站函式比對）｜grid（對半輪流驗）"""
+"""B241 籌碼型 4 個策略（只有 2021-10～2026-10 有資料）。python chip41.py［exam］：算訊號＋跟網站函式比對"""
 import os
 import sys
 import time
@@ -16,12 +16,12 @@ SRC = os.path.join(K.SEEN, "b82", "data")
 KEYS = ["S_TRUST5", "S_SHORT_UP", "S_SHORT_EBB", "S_TRUST_DUMP"]
 
 
-def table(P, kind, col):
+def table(P, kind, col, src=SRC):
     """日期×股票；表上沒有＝NaN（網站也是跳過那天）"""
     A = np.full(P["C"].shape, np.nan)
     for t, d in enumerate(P["dates"]):
         for m in ("tw", "tp"):
-            f = os.path.join(SRC, kind, f"{d}.{m}.csv.gz")
+            f = os.path.join(src, kind, f"{d}.{m}.csv.gz")
             if os.path.exists(f):
                 q = pd.read_csv(f, dtype={"stock_id": str}, usecols=["stock_id", col])
                 q = q[q.stock_id.isin(P["set"])].drop_duplicates("stock_id")
@@ -62,11 +62,14 @@ def one(day, h, l, c, tr, sh):
     return S
 
 
-def build():
-    z = np.load(os.path.join(K.HERE, "data", "seen.npz"))
+def build(base="seen"):
+    z = np.load(os.path.join(K.HERE, "data", f"{base}.npz"))
     P = {k: z[k] for k in z.files}
     P["set"] = set(P["sids"])
-    tr, sh = table(P, "inst", "trust"), table(P, "margin", "short")
+    if base == "exam":                                                            # 2012-05～2021-07 只有投信買賣超、沒有融券（補充三）
+        tr, sh = table(P, "inst", "trust", os.path.join(K.HERE, "data")), np.full(P["C"].shape, np.nan)
+    else:
+        tr, sh = table(P, "inst", "trust"), table(P, "margin", "short")
     day = (pd.to_datetime(pd.Series(P["dates"])) - pd.Timestamp("2000-01-01")).dt.days.to_numpy()
     Z = {k: np.zeros(P["C"].shape, bool) for k in KEYS}
     rng, chk = np.random.default_rng(9), []
@@ -93,11 +96,11 @@ def build():
     R["diff"] = R.mine != R.site
     print(R.groupby("k").agg(n=("diff", "size"), 有訊號=("site", "sum"), 不同=("diff", "sum")).to_string())
     print(R[R["diff"]].head(10).to_string())
-    np.savez_compressed(os.path.join(Q.DD, "sig_chip.npz"), **Z)
+    np.savez_compressed(os.path.join(Q.DD, "sig_chip.npz" if base == "seen" else "sig_chip_exam.npz"), **Z)
     print({k: int(v.sum()) for k, v in Z.items()})
 
 
 if __name__ == "__main__":
     t0 = time.time()
-    build()
+    build("exam" if "exam" in sys.argv else "seen")
     print(round(time.time() - t0), "秒")
