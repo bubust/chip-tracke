@@ -112,6 +112,19 @@ def api_best2_fixed825():
         return JSONResponse(content={})
 
 
+EXAM = os.path.join(HERE, "research", "b240", "results", "site.json")
+
+
+@router.get("/api/b240/exam")
+def api_b240_exam():
+    """選股策略「沒看過的 2010～2021」考試結果（research/b240/make_site.py 產生，PLAN-stock.md）"""
+    try:
+        with open(EXAM, encoding="utf-8") as fh:
+            return JSONResponse(content=json.load(fh))
+    except Exception:
+        return JSONResponse(content={})
+
+
 @router.get("/api/best2/strategies")
 def api_best2_strategies():
     """策略篩選每個策略的「5 年回測：原本 vs 改良」（research/best2/report2.py 產生）"""

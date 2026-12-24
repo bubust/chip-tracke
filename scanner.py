@@ -71,7 +71,6 @@ STRATEGY_PARAMS_SCHEMA = {
     "S_FBD": [
         {"key": "min_price",        "label": "最低股價",             "type": "number", "default": 10,  "min": 1,   "max": 500,  "step": 1},
         {"key": "min_vol_lots",     "label": "最低量（張）",          "type": "number", "default": 300, "min": 0,   "max": 5000, "step": 50},
-        {"key": "break_window",     "label": "跌破MA10回溯天數",      "type": "number", "default": 4,   "min": 1,   "max": 10,   "step": 1},
         {"key": "break_vol_ratio",  "label": "跌破當天量≤均量×幾倍",  "type": "number", "default": 2.5, "min": 1,   "max": 5,    "step": 0.5},
         {"key": "vol_ref_days",     "label": "均量參考天數",          "type": "number", "default": 20,  "min": 5,   "max": 60,   "step": 5},
         {"key": "macd_ref_days",    "label": "MACD綠柱縮短比較天數",  "type": "number", "default": 3,   "min": 1,   "max": 8,    "step": 1},
@@ -504,8 +503,8 @@ def screen_s2(prices: dict, names: dict = None, params: dict = None) -> list:
     3. 前低 L1（碗底）：H1 之前 bowl_days 天內的最低點；第一波 H1 ≥ L1 ×（1 + wave_pct%）
     4. 盤整：H1 之後到今天的最低點 L2 > L1（不可以破前低）；盤整期間（不含今天）最高沒超過 H1
     5. 再攻擊：今天收盤 > 盤整期間（不含今天）的最高價
-    停損＝盤整低點 L2（第二隻腳）
-    回測（Yahoo 308 檔大型股、近一年）：每天中位 2 檔；20 天後平均 +8.5%（同期任一股 +6.75%）
+    畫面上的停損＝盤整低點 L2（第二隻腳）；回測用的是固定停損（8% 或 15%）
+    回測：research/b240/REPORT-stock.md（沒看過的 2010～2021 考試）；舊的「20 天後 +8.5%」只有大型股、一年，不要再引用
     """
     from price_levels import pivots, recent_high
     p = params or {}
@@ -828,7 +827,7 @@ def screen_sfbd(prices: dict, names: dict = None, params: dict = None) -> list:
         yst_m10 = float(ma10.iloc[-2])
         if pd.isna(yst_m10) or yst_c >= yst_m10:
             continue
-        # 近 1~break_window 天有一天收盤跌破 MA10
+        # 近 1~break_window 天有一天收盤跌破 MA10（上面已經要求昨天在 MA10 下面，所以找到的一定是昨天；B240 從設定畫面拿掉這一項）
         broke_idx = None
         for i in range(1, break_window + 1):
             if i + 1 > len(closes):

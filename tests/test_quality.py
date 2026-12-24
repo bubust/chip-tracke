@@ -160,3 +160,17 @@ def test_research_rules():
     p1, ci1 = rq.month_boot_p(A, B, ("20240701", "20241231"))
     p2, ci2 = rq.month_boot_p(A, B, ("20240701", "20241231"))
     assert p1 == p2 == 0.0 and ci1 == ci2 and ci1[0] > 0                           # 固定種子可重現
+
+
+def test_hi250_near_year_high_and_split():
+    """B240 離一年高點：一路漲＝離高點很近；中間 1 拆 2 不能被當成跌一半"""
+    up = np.linspace(50, 80, 300)
+    a = Q.stock_metrics(_df(up)).iloc[-1].hi250
+    assert -5 < a <= 0
+    c = up.copy()
+    c[200:] = c[200:] / 2
+    df = _df(c)
+    b = Q.stock_metrics(df).iloc[-1].hi250
+    assert abs(a - b) < 0.6
+    assert np.isnan(Q.stock_metrics(_df(np.linspace(50, 80, 100))).iloc[-1].hi250)
+    assert Q.stock_metrics(_df(np.r_[np.linspace(50, 100, 200), np.linspace(99, 70, 100)])).iloc[-1].hi250 < -25

@@ -37,7 +37,7 @@ VOLR_MIN = 1.5
 EXT_MAX = 1.10
 SECTOR_MIN_MEMBERS = 3
 POOL_MIN_PRICE, POOL_MIN_VOL20, POOL_MIN_BARS = 10.0, 500.0, 120
-COLS = ["close", "ret60", "ret20", "turn20", "bull", "mslope", "pos52", "volr", "ext", "vol20", "bars", "gap60", "pool"]
+COLS = ["close", "ret60", "ret20", "turn20", "bull", "mslope", "pos52", "volr", "ext", "vol20", "bars", "gap60", "pool", "hi250"]
 
 
 def stock_metrics(df: pd.DataFrame) -> pd.DataFrame:
@@ -67,6 +67,9 @@ def stock_metrics(df: pd.DataFrame) -> pd.DataFrame:
         out["bars"] = np.arange(1, len(c) + 1)
         pc = c.shift(1)
         jump = ((c / pc - 1).abs() > 0.105) | ((o / pc - 1).abs() > 0.105)
+        # 離一年高點幾 %（B240）：收盤 ÷ 近 250 天最高價 − 1；分割、減資造成的跳空先接平，除權息沒還原（剛除息的會看起來離高點遠一點）
+        lvl = (c / pc).where((c / pc - 1).abs() > 0.105, 1.0).fillna(1.0).cumprod()
+        out["hi250"] = ((c / lvl) / (h / lvl).rolling(250, min_periods=120).max() - 1) * 100
         out["gap60"] = jump.astype(float).rolling(60, min_periods=1).max().fillna(0) > 0
         out["pool"] = (c >= POOL_MIN_PRICE) & (out["vol20"] >= POOL_MIN_VOL20) & (out["bars"] >= POOL_MIN_BARS) & ~out["gap60"]
     return out
@@ -210,5 +213,7 @@ def annotate(all_results: dict, long_keys: set, tab: Optional[pd.DataFrame] = No
                 continue
             fl = [k for k in FLAGS if bool(flags.at[sid, k])]
             r["q"] = {"score": sum(1 for k in keys if k in fl), "max": len(keys), "flags": fl, "date": day}
+            if pd.notna(tab.at[sid, "hi250"]):
+                r["q"]["hi"] = round(float(tab.at[sid, "hi250"]), 1)
             n += 1
     return {"date": day, "stocks": int(len(tab)), "flagged": n, "taiex_ok": taiex_ok, "keys": keys}
