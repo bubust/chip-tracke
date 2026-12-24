@@ -86,3 +86,4 @@ research/b240/data/
 research/b240/audit/*.npz
 research/b240/audit/*.csv
 research/b240/fanny/
+research/b240/audit/*.json

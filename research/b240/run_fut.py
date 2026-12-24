@@ -12,8 +12,9 @@ import pandas as pd
 import fut as F
 
 OUT = os.path.join(F.HERE, "results")
-RULES = ["T1", "T2", "T3", "T4", "T5", "T6", "T1w"]                  # T1w＝停損放寬到 1 倍 ATR15（非主要）
-EXITS = ["梯", "X1", "X3", "X4", "X5"]
+RULES = ["T1", "T2", "T3", "T4", "T5", "T6", "T1w", "T1@30", "T1@60", "T2@60"]                  # T1w＝停損放寬到 1 倍 ATR15（非主要）
+PRIMARY = {"T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"}
+EXITS = ["梯", "X1", "X3", "X4", "X5", "X6"]
 G = {}
 
 
@@ -124,6 +125,11 @@ def entries(rule, s):
         if rule == "T3":
             x = [r for r in x if G["vr"][r[0]] >= 1.5]
         e = b["e"]
+    elif "@" in rule:
+        bb = G["b" + rule[3:]]
+        x, e = sig_t1(view(bb, s)), bb["e"]
+        if rule == "T2@60":
+            x = [r for r in x if G["tr60"][s][r[0]]]
     elif rule == "T4":
         x, e = sig_t4(view(b, s), G["vr"]), b["e"]
     elif rule == "T5":
@@ -141,10 +147,12 @@ def entries(rule, s):
     return [(e[r[0]] + 1,) + r[1:] for r in x if e[r[0]] + 1 < len(d)]
 
 
-def spec(x, rel, ex, i):
+def spec(x, rel, ex, i, rule=""):
     """把一筆的停損、關卡換成跟進場價的 % 距離（對照組照抄），再換回價格"""
     st, h5, h81, h100, tg, l38, l5b, l81, H1 = (x * (1 + r) for r in rel)
-    n = G["maxn"][ex][i]
+    n = G["maxn"][rule[3:] if "@" in rule else ex][i]
+    if ex == "X6":
+        return -np.inf, dict(maxn=n)
     if ex == "梯":
         return st, dict(ladder=[(h5, "c", l38), (h81, "h", l5b), (h100, "h", l81)], tgt=tg, maxn=n)
     if ex == "X1":
@@ -173,7 +181,7 @@ def one(a):
             def run(j):
                 if rule == "T6":
                     return F.sim(D, j, o[j] * (1 + rel[0]), dict(maxn=G["toclose"][j]), G["forced"])
-                s2, e2 = spec(o[j], rel, ex, j)
+                s2, e2 = spec(o[j], rel, ex, j, rule)
                 return F.sim(D, j, s2, e2, G["forced"])
             r = run(i)
             if r is None:
@@ -215,10 +223,11 @@ def init(fake=False):
     G["ok"] = (k >= 15) & ~(st & (k >= 270))                            # 開盤 15 分鐘內不進；結算日 13:15 後不進
     ts = d.ts.to_numpy()
     G["maxn"] = {}
-    for ex, sec in {"梯": 72 * 3600, "X1": 72 * 3600, "X3": 3600, "X4": 86400, "X5": 72 * 3600}.items():
+    for ex, sec in {"梯": 72 * 3600, "X1": 72 * 3600, "X3": 3600, "X4": 86400, "X6": 86400, "X5": 72 * 3600, "30": 5 * 86400, "60": 10 * 86400}.items():
         G["maxn"][ex] = np.maximum(np.searchsorted(ts, ts + sec, side="left") - 1 - np.arange(n), 0)   # 只算到那個時間之前開盤的 K 棒
     b = F.bars(d, 15)
-    G.update(d=d, b15=b, b60=F.bars(d, 60), vr=F.vol_ratio(b), S=S)
+    G.update(d=d, b15=b, b60=F.bars(d, 60), b30=F.bars(d, 30), vr=F.vol_ratio(b), S=S)
+    G["tr60"] = {s: trend60(G["b60"], G["b60"], s) for s in (1, -1)}
     G["tr"] = {s: trend60(G["b60"], b, s) for s in (1, -1)}
     A = [d[c].to_numpy(float) for c in "ohlc"]
     G["px"] = {1: tuple(A), -1: (-A[0], -A[2], -A[1], -A[3])}
@@ -329,9 +338,17 @@ def main():
         R.append(dict(rule=r, s=int(s), ex=e, n=len(g), win=float((g.y > 0).mean()), y=float(g.y.mean() * 100), ctl=float(g.ctl.mean() * 100), d=m * 100, lo=lo * 100, hi=hi * 100, p=p,
                       pts=float((g.pts - F.COST * g.px).mean()), d2=float((g.y - g.ctl2).mean() * 100), h1=float(h1.mean() * 100), h2=float(h2.mean() * 100), yrs=f"{(yy[(yy.index >= 2021) & (yy.index <= 2025)] > 0).sum()}/5",
                       mdd=float((cum - cum.cummax()).min() * 100), streak=mx, risk=float(g.risk.median() * 100), hrs=float(g.bars.mean() / 12), why=g.why.value_counts(normalize=True).round(2).to_dict()))
-    main_ = [i for i, r in enumerate(R) if r["ex"] in ("梯", "日") and r["rule"] != "T1w"]
+    main_ = [i for i, r in enumerate(R) if r["ex"] in ("梯", "日") and r["rule"] in PRIMARY]
     for i, q in zip(main_, bh([R[i]["p"] for i in main_])):
         R[i]["q"] = float(q)
+    if not fake:
+        W = T[T.rule == "T1"].pivot_table(index=["s", "i"], columns="ex", values="y").reset_index()
+        W["ym"] = G["d"].ym.to_numpy()[W.i]
+        for s in (1, -1):
+            for e in EXITS[1:]:
+                w = W[W.s == s].dropna(subset=[e, "梯"])
+                m, lo, hi, p = boot(w[e] - w["梯"], w.ym)
+                print(f"出場配對 {'多' if s > 0 else '空'} {e}－梯：{len(w)} 筆 {m * 100:+.3f}% [{lo * 100:+.3f},{hi * 100:+.3f}] p{p:.3f}")
     json.dump(R, open(os.path.join(OUT, f"fut{'_fake' if fake else ''}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     pd.set_option("display.width", 220, "display.max_columns", 30, "display.unicode.east_asian_width", True)
     print(pd.DataFrame(R).drop(columns=["why"]).round(3).to_string())

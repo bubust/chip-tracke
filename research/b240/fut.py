@@ -12,7 +12,7 @@ from wave import engine as E, intraday as I  # noqa: E402
 
 B232 = os.path.join(os.path.dirname(ROOT), "chip-b232", "research")
 COST = .0002                                 # 來回 0.02%（現在 3.8 萬點約 7.6 點）
-CFG = {15: E.INTRA15, 60: E.INTRA}
+CFG = {15: E.INTRA15, 30: E.INTRA30, 60: E.INTRA}
 
 
 def load5():
