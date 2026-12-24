@@ -13,6 +13,8 @@ src = open(os.path.join(HERE, "..", "b82", "fetch_all.py"), encoding="utf-8").re
 ns = {"__file__": os.path.join(HERE, "..", "b82", "fetch_all.py"), "__name__": "b82f"}
 src = src.replace("D = os.path.join(HERE, 'data')", f"D = {D!r}")
 exec(compile(src, "fetch_all", "exec"), ns)
+# 補行交易的星期六（證交所每月交易日表查的；一開始漏抓，開考前補上）
+SAT = set("20100206 20120204 20120303 20121222 20130223 20130914 20141227 20160130 20160604 20160910 20170218 20170603 20170930 20180331 20181222".split())
 T0, GAP, FAIL = time.time(), {"tw": 2.2, "tp": 1.6}, {"tw": 0, "tp": 0}
 
 
@@ -50,7 +52,7 @@ def worker(mkt):
             d8 = d.strftime("%Y%m%d")
             d -= datetime.timedelta(days=1)
             closed, path = os.path.join(D, "px", f"{d8}.{mkt}.closed"), os.path.join(D, kind, f"{d8}.{mkt}.csv.gz")
-            if datetime.date(int(d8[:4]), int(d8[4:6]), int(d8[6:])).weekday() >= 5 or os.path.exists(path) or os.path.exists(closed):
+            if (datetime.date(int(d8[:4]), int(d8[4:6]), int(d8[6:])).weekday() >= 5 and d8 not in SAT) or os.path.exists(path) or os.path.exists(closed):
                 continue
             for a in range(4):
                 try:
