@@ -1,0 +1,29 @@
+                n  有訊號  不同
+k                         
+S1_10         821  322   0
+S1_20         798  312   0
+S1_60         601  169   0
+S1_SHORT      833  338   0
+S5            847  349   0
+S_BB1         847  475   0
+S_BEST        661  199   0
+S_DANGER      512  133   0
+S_DBREAK      796  160   0
+S_GAP_BOTTOM  351    8   0
+S_KDJ_DIV     826  401   0
+S_KDJ_HIGH    755  266   0
+S_LIMIT_OPEN  416   43   0
+S_MA_ALLDOWN  850  354   0
+S_NBREAK      806  374   0
+S_RS_STRONG   622  241   0
+S_RS_WEAK     698  315   0
+S_THUNDER     843  453   0
+S_W60_BREAK   846  423   0
+S_WMACD       832  413   1
+S_XIANREN     680  213   0
+            k   sid      date  mine   site   same
+6698  S_WMACD  5243  20240918  True  False  False
+
+real	0m40.695s
+user	0m0.015s
+sys	0m0.015s

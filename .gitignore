@@ -87,3 +87,5 @@ research/b240/audit/*.npz
 research/b240/audit/*.csv
 research/b240/fanny/
 research/b240/audit/*.json
+# B241 訊號快取（research/b241/sig41.py 可重算）
+research/b241/data/
