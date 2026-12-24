@@ -144,19 +144,19 @@ def prep(b):
     return cx
 
 
-def entries(cx, rel, d0, d1, every=False):
+def entries(cx, rel, d0, d1, every=False, big="60分", tf=30):
     """順／逆 60 分、30 分轉折、日盤；every＝全部訊號（給「一次一筆、自己的出場」用），不然用抱 1 小時一次一筆的清單"""
     b = cx["b"]
-    i, s, ext = cx["sg"][30]
+    i, s, ext = cx["sg"][tf]
     if every:
-        m = (cx["big"]["60分"][i] * s * rel > 0) & (b.date[i] >= d0) & (b.date[i] < d1) & (b.sess[i] == 1)
+        m = (cx["big"][big][i] * s * rel > 0) & (b.date[i] >= d0) & (b.date[i] < d1) & (b.sess[i] == 1)
     else:
-        m = np.isin(i, R.trades(cx, ("60分", 30, "抱1小時", "日盤", rel), d0, d1)["i"])
+        m = np.isin(i, R.trades(cx, (big, tf, "抱1小時", "日盤", rel), d0, d1)["i"])
     i, s, ext = i[m], s[m], ext[m]
     e, LS = b.o[np.minimum(i + 1, len(b.c) - 1)], cx["LS"]
     c = np.stack([np.where(s > 0, u[i], d[i]) for u, d in zip(LS["up"], LS["dn"])] + [ext * (1 + s * cx["typ"][i])])
     c = np.where(s * (c - e) > 0, s * c, np.inf)                       # 只看進場價前方的關卡，最近的那個
-    return dict(i=i, sd=s, ext=ext, u=cx["P"][30]["U"][i], tgt=s * c.min(0), ym=np.array([z[:7] for z in b.date[i]]), yr=cx["yr"][i])
+    return dict(i=i, sd=s, ext=ext, u=cx["P"][tf]["U"][i], tgt=s * c.min(0), ym=np.array([z[:7] for z in b.date[i]]), yr=cx["yr"][i])
 
 
 ENDS = ("1小時", "2小時", "日盤收盤", "60分也轉才抱到收盤", "抱到60分反轉")

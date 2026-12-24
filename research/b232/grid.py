@@ -1,4 +1,4 @@
-"""B232 移動停利大範圍測試（PLAN.md）。python research/b232/run.py → results/res.json；run.py fake a b → 假行情"""
+"""B232 移動停利大範圍測試（PLAN.md）。python research/b232/grid.py → results/res.json；grid.py fake a b → 假行情"""
 import json
 import os
 import sys
@@ -72,8 +72,8 @@ def look(x, u, g):
     return [float((x[a] <= 0).mean()), float(r[b].mean() / g[b].mean()), float(r[c].mean()) if c.any() else 0.]
 
 
-def practice(cx, rel):
-    v = W.entries(cx, rel, *TRAIN)
+def practice(cx, rel, **k):
+    v = W.entries(cx, rel, *TRAIN, **k)
     E = {e: W.end_of(cx, v, e) for e in ENDS}
     g, base = groups(cx, v), W.go(cx, v, E[ENDS[0]], {})[0]
     ys, b0, out = np.unique(v["yr"]), look(base, v["u"], g), []
@@ -113,9 +113,9 @@ def dd(x):
     return float((np.maximum.accumulate(q) - q).max() * P0)
 
 
-def exam(cx, rel, d0, d1, picks):
-    v = W.entries(cx, rel, d0, d1)
-    va = W.entries(cx, rel, d0, d1, every=True)
+def exam(cx, rel, d0, d1, picks, **k):
+    v = W.entries(cx, rel, d0, d1, **k)
+    va = W.entries(cx, rel, d0, d1, every=True, **k)
     b, u, g = cx["b"], v["u"], groups(cx, v)
     base = W.go(cx, v, W.end_of(cx, v, ENDS[0]), {})[0]
     out, rng = {}, np.random.default_rng(5)
