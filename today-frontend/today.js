@@ -110,7 +110,7 @@
     const set = (id, h) => { const el = $(id); if (el && el.innerHTML !== h) el.innerHTML = h; };
     if (!$('td-mkt')) root.innerHTML = `
       <section class="card td-card td-wide"><div class="td-h"><h3>大盤</h3><a onclick="switchTab('regime')">看大盤解析 →</a></div><div id="td-mkt"></div></section>
-      <section class="card td-card"><div class="td-h"><h3>今天可以看的股票</h3><span>考試有過＋離一年高點 10% 內</span></div><div id="td-pick"></div></section>
+      <section class="card td-card"><div class="td-h"><h3>今天可以看的股票</h3><span>考試有過＋離一年高點 5% 內</span></div><div id="td-pick"></div></section>
       <section class="card td-card"><div class="td-h"><h3>清單裡要處理的</h3><span>停損、目標</span></div><div id="td-watch"></div></section>
       <section class="td-wide td-steps" id="td-steps" aria-label="現在該看哪一頁"></section>`;
     set('td-mkt', marketHtml()); set('td-pick', picksHtml()); set('td-watch', watchHtml()); set('td-steps', stepsHtml());

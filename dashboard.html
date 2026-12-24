@@ -7036,9 +7036,41 @@ const _examOn = () => !!(_exam && _exam.base === 'exam' && _exam.strategies && O
 const _examRows = k => (_examOn() && _exam.strategies[k]) || [];
 const _examOk = k => _examRows(k).filter(x => x.ok);
 const _examWarn = k => _examOn() && (_exam.warn || []).includes(k);       // 單筆有過、照著做帳戶卻沒賺 → 不放進 ✅
-const _examNear = () => _examRows('ANY').some(x => x.ok);            // 「離一年高點 10% 以內」這個條件本身有沒有過
+const _examNear = () => _examRows('ANY').some(x => x.ok);            // 「離一年高點附近才買」這個條件本身有沒有過
+// ── B241 每個策略怎麼買賣比較好：三段年份輪流驗（research/b241/PLAN.md）──
+const _b41 = () => (_examOn() && _exam.b241) || null;
+const _nearPct = () => ((_b41() || {}).rule || {}).near || 10;
 const _exP = (v, d = 1) => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + '%';
+function _b41Line(k) {
+  const B = _b41(), b = (B.best || {})[k], f = (B.fail || {})[k], e = (B.exit || {})[k], or = 'style="color:var(--orange)"';
+  if (b) {
+    const head = b.ok ? '<b style="color:var(--up)">✅ 三段年份都贏過隨便挑</b>　<span class="muted">2011～2026 行情</span>'
+      : `<b ${or}>△ ${b.good ? '有贏過隨便挑，但只有 5 年資料' : '沒有明顯贏過隨便挑'}</b>　<span class="muted">2021～2026 行情</span>`;
+    return `<div>${head}</div><div><b>買</b>：${_esc(B.rule.buy)}（⭐ 的）</div><div><b>賣</b>：${_esc(B.rule.sell)}</div>
+    <div>勝率 <b>${b.win.toFixed(0)}%</b>（隨便挑 ${b.cwin.toFixed(0)}%）、每筆 <b style="${_f825c(b.y)}">${_exP(b.y)}</b>（隨便挑 ${_exP(b.c)}）、照做一年約 <b style="${_f825c(b.cagr)}">${_exP(b.cagr)}</b>（大盤含息 ${_exP(b.short ? B.tr[2] : B.tra)}）、中間最慘 ${_exP(b.mdd, 0)}</div>${(B.note || {})[k] ? `<div class="muted">${_esc(B.note[k])}</div>` : ''}`;
+  }
+  if (e) {
+    const yr = e.years < 15 ? '，只有 5 年資料 △' : '，15 年、三段年份都一樣';
+    const h = e.v === 'ok' ? `<b style="color:var(--up)">✅ 有用的警告：手上有的可以減碼</b><div>出現後 60 天，平均比差不多的股票<b>少漲 ${Math.abs(e.d).toFixed(1)} 個百分點</b>（${e.n.toLocaleString()} 次${yr}）</div>`
+      : e.v === 'bad' ? `<b ${or}>✗ 看到不用賣</b><div>出現後 60 天，平均反而比差不多的股票<b>多漲 ${Math.abs(e.d).toFixed(1)} 個百分點</b>（${e.n.toLocaleString()} 次${yr}）</div>`
+        : `<b ${or}>△ 看不出差別</b><div>出現後 60 天，跟差不多的股票漲跌一樣（${e.n.toLocaleString()} 次${yr}）</div>`;
+    return h + (e.short0 ? '<div class="muted">拿來放空不行：32 種放空做法，沒有一種三段年份都賺。</div>' : '');
+  }
+  if (f) return `<div><b ${or}>△ 沒找到好做法</b>　<span class="muted">2011～2026 行情</span></div><div>2,464 種買賣做法都試了，換年份驗：照做一年約 <b style="${_f825c(f.cagr)}">${_exP(f.cagr)}</b>（大盤含息 ${_exP(B.tra)}），沒有穩定贏過隨便挑。</div>`;
+  if ((B.none || []).includes(k)) return '<div class="muted">沒有舊資料，測不了。先當參考 △</div>';
+  return '';
+}
+function _b41Html(k) {
+  const B = _b41(), xs = B && (B.rules || {})[k];
+  if (!xs || !xs.length) return '';
+  const cs = v => v.map(x => `<td class="num">${_exP(x)}</td>`).join('');
+  return `<div class="tbl-wrap"><table style="font-size:.82rem"><thead><tr><th>怎麼做（照做一年賺多少）</th>${B.period.map(p => `<th>${p}</th>`).join('')}<th>平均</th><th>最慘</th><th>勝率</th><th>隨便挑</th><th>每筆</th><th>筆數</th></tr></thead><tbody>
+    ${xs.map(x => `<tr${x.rec ? ' style="font-weight:700"' : ''}><td>${x.rec ? '👉 ' : ''}${_esc(x.name)}</td>${cs(x.by)}<td class="num" style="${_f825c(x.avg)};font-weight:700">${_exP(x.avg)}</td><td class="num muted">${_exP(x.mdd, 0)}</td><td class="num">${x.win}%</td><td class="num muted">${x.cwin}%</td><td class="num">${_exP(x.y)}</td><td class="num">${x.n.toLocaleString()}</td></tr>`).join('')}
+    <tr class="muted"><td>大盤含息，買了放著</td>${cs(B.tr)}<td class="num">${_exP(B.tra)}</td><td colspan="5"></td></tr></tbody></table></div>
+    <div class="muted" style="font-size:.76rem;margin-top:4px">照做＝同時最多 10 檔、每檔一成資金、訊號太多就隨機挑（跑 200 次取中間，運氣好壞可以差 ±5 個百分點）；隔天開盤買、買賣成本合計 0.8%。👉 是所有策略平均起來「賺得多又跌得少」的那條；單看一個策略，別條高幾個百分點多半是運氣（每個策略各挑各的試過 2,464 種，換年份驗沒有比大家用同一條好）。這條是看過三段成績才選的，實際大概會再差一點。</div>`;
+}
 function _examLine(k) {
+  if (_b41()) return _b41Line(k);
   const xs = _examRows(k);
   if (!xs.length) return '';
   const ok = _examOk(k), cg = y => y.cagr ?? -999;
@@ -7062,7 +7094,7 @@ function _renderStratVerdict(s) {
   const el = document.getElementById('strat-verdict');
   if (!el) return;
   const lines = [];
-  if (s === 'S5') { el.innerHTML = '<div class="muted">△ 12/22 條件改過（站上 5／10／20／60 日線、量 1.5 倍），舊的 5 年回測不算數，新條件還沒回測。成交量要大於 300 張。盤中 09:01～13:30 每 20 秒看一次（全部股票每分鐘一次、快到的每 20 秒），新符合的推 Telegram。</div>'; return; }
+  if (s === 'S5' && !_b41()) { el.innerHTML = '<div class="muted">△ 12/22 條件改過（站上 5／10／20／60 日線、量 1.5 倍），舊的 5 年回測不算數，新條件還沒回測。成交量要大於 300 張。盤中 09:01～13:30 每 20 秒看一次（全部股票每分鐘一次、快到的每 20 秒），新符合的推 Telegram。</div>'; return; }
   const x = ((_f825 || {}).strategies || {})[s];
   const ex = _examLine(s);
   if (ex) { el.innerHTML = ex; return; }                          // 有考試結果就只講這個，以前的回測收在下面「回測細節」
@@ -7083,7 +7115,7 @@ function _renderStratVerdict(s) {
   });
   el.innerHTML = lines.map(l => `<div>${l}</div>`).join('');
 }
-let _sdTab = 'exam', _sdOpen = false;
+let _sdTab = 'b41', _sdOpen = false;
 async function _renderStratResearch(strategy) {
   const el = document.getElementById('strat-research');
   if (!el) return;
@@ -7092,13 +7124,15 @@ async function _renderStratResearch(strategy) {
   await Promise.all([_getF825(), _getQRes(), _getOptRes(), _getExam()]);
   if (strategy !== _viewingStrategy) return;      // 等資料時已經換了別的策略
   _renderStratVerdict(strategy);
-  if (strategy === 'S5') { el.innerHTML = ''; return; }          // B218 條件改過，舊研究不適用
   const tabs = [];
-  const e = _examHtml(strategy); if (e) tabs.push(['exam', '🎓 沒看過的行情考試', e]);
+  const n = _b41Html(strategy); if (n) tabs.push(['b41', '🧪 哪種做法好', n]);
+  if (strategy !== 'S5') {                                       // B218 S5 條件改過，舊研究不適用
+  const e = _examHtml(strategy); if (e) tabs.push(['exam', '🎓 第一次考試', e]);
   const f = _f825StratHtml(strategy); if (f) tabs.push(['f825', '8%／25% 回測', f]);
   const o = _optStratHtml(strategy) + _qualityStratHtml(strategy); if (o) tabs.push(['opt', '優化研究', o]);
   const b2 = _best2StratHtml(strategy); if (b2) tabs.push(['best2', '原本 vs 改良', b2]);
   const c = _courseResearchHtml(strategy); if (c) tabs.push(['course', '講義版本', c]);
+  }
   if (!tabs.length) { el.style.display = 'none'; el.innerHTML = ''; return; }
   const cur = tabs.find(t => t[0] === _sdTab) ? _sdTab : tabs[0][0];
   el.style.display = 'block';
@@ -7198,7 +7232,7 @@ let _qRes = null;
 function _starRules(strategy) {
   const out = [];
   if (_examNear() && !_SCR_BEAR.includes(strategy) && !_SHORT_KEYS.includes(strategy))      // B240 考過的條件優先，其他舊條件收進「回測細節」
-    return [{ near: true, desc: '離一年高點 10% 以內', test: r => !!(r.q && r.q.hi != null && r.q.hi >= -10) }];
+    return [{ near: true, desc: `離一年高點 ${_nearPct()}% 以內`, test: r => !!(r.q && r.q.hi != null && r.q.hi >= -_nearPct()) }];
   const b1 = _qB1(strategy);
   if (b1) out.push({ desc: b1.desc, test: r => _qMeets(r, b1) });
   _optPassed(strategy).filter(y => y.fam === 'chip' || y.fam === 'rev')
@@ -7209,7 +7243,7 @@ function _starCell(row, rules) {
   if (rules[0] && rules[0].near) {
     const h = row.q && row.q.hi;
     return h == null ? '<td class="muted" title="重新掃描後才有">—</td>'
-      : `<td class="num" style="white-space:nowrap" title="現在股價比近一年最高價低 ${Math.abs(h)}%">${h >= -10 ? `<b style="color:var(--up)">⭐ ${_exP(h, 0)}</b>` : `<span class="muted">${_exP(h, 0)}</span>`}</td>`;
+      : `<td class="num" style="white-space:nowrap" title="現在股價比近一年最高價低 ${Math.abs(h)}%">${h >= -_nearPct() ? `<b style="color:var(--up)">⭐ ${_exP(h, 0)}</b>` : `<span class="muted">${_exP(h, 0)}</span>`}</td>`;
   }
   if (!row.q && !row.o) return '<td class="muted" title="重新掃描後才有">—</td>';
   const ok = rules.filter(x => x.test(row));
@@ -7418,7 +7452,7 @@ window.STRAT_TIERS = { good: [] };                                  // 首頁「
 async function _loadTiers() {
   const S = (await _getF825()).strategies || {};
   await Promise.all([_getQRes(), _getOptRes(), _getExam()]);
-  const good = _examOn() ? Object.keys(_exam.strategies).filter(k => STRATEGY_SHORT[k] && _examOk(k).length && !_examWarn(k))
+  const good = _b41() ? Object.keys(_b41().best).filter(k => STRATEGY_SHORT[k] && _b41().best[k].ok) : _examOn() ? Object.keys(_exam.strategies).filter(k => STRATEGY_SHORT[k] && _examOk(k).length && !_examWarn(k))
     : Object.keys(S).filter(k => STRATEGY_SHORT[k] && S[k].beats_random && ((S[k].oos || {}).mean ?? -1) > 0);
   window.STRAT_TIERS = { good, S, exam: _examOn() ? _exam : null };
   return window.STRAT_TIERS;
@@ -7437,12 +7471,14 @@ async function _scrLabSplit() {
     if (!k) return;
     G[T.good.includes(k) ? 'good' : top || KEEP.has(k) ? 'keep' : _SCR_BEAR.includes(k) ? 'bear' : 'lab'].push(el);
   });
+  const ex = (_b41() || {}).exit || {}, use = G.bear.filter(x => (ex[x.dataset.s] || {}).v === 'ok');       // B241 有用的警告排前面
+  G.bear = [...use, ...G.bear.filter(x => !use.includes(x))];
   const sec = (h, sub, xs) => { const d = document.createElement('div'); d.className = 'stg'; d.innerHTML = `<div class="stg-h">${h}<small>${sub}</small></div>`;
     const b = document.createElement('div'); b.className = 'stg-b'; b.append(...xs); d.appendChild(b); return d; };
   const fold = (id, h, sub, xs) => { const d = document.createElement('details'); d.id = id; d.className = 'stg'; d.innerHTML = `<summary class="stg-h">${h}<small>${sub}</small></summary>`;
     const b = document.createElement('div'); b.className = 'stg-b'; b.append(...xs); d.appendChild(b); return d; };
-  bar.append(sec(T.exam ? '✅ 考試有過' : '✅ 回測贏過隨便挑', T.exam && T.good.every(k => _examOk(k).every(x => x.near) || _examNear()) ? '挑離一年高點 10% 以內的' : '先看這幾個', G.good), sec('📌 常用', '還沒證明比較好 △', G.keep),
-    fold('scr-lab', `🧪 實驗中 ${G.lab.length} 個`, '沒贏過隨便挑或沒回測', G.lab), fold('scr-bear', `⛔ 做空、出場 ${G.bear.length} 個`, '手上有的要注意', G.bear));
+  bar.append(sec(T.exam ? '✅ 考試有過' : '✅ 回測贏過隨便挑', T.exam && T.good.every(k => _examOk(k).every(x => x.near) || _examNear()) ? `挑離一年高點 ${_nearPct()}% 以內的` : '先看這幾個', G.good), sec('📌 常用', '還沒證明比較好 △', G.keep),
+    fold('scr-lab', `🧪 實驗中 ${G.lab.length} 個`, '沒贏過隨便挑或沒回測', G.lab), fold('scr-bear', `⛔ 做空、出場 ${G.bear.length} 個`, use.length ? `前 ${use.length} 個是有用的警告` : '手上有的要注意', G.bear));
   if (_viewingStrategy) { const el = bar.querySelector(`[data-s="${_viewingStrategy}"]`), d = el && el.closest('details'); if (d) d.open = true; }
 }
 function _f825StratHtml(strategy) {
@@ -7873,7 +7909,7 @@ function renderScreenTable(strategy, data) {
   const _starOk = r => _rules.some(x => x.test(r));
   const _hasQ = _rules.length > 0 && data.some(r => r.q || r.o);
   document.getElementById('screen-result-count').textContent = `共 ${data.length} 支`
-    + (_hasQ ? `｜⭐ ${_rules[0].near ? '離一年高點 10% 以內' : '符合回測建議'} ${data.filter(_starOk).length} 支${!_screenSort.col ? '（排前面）' : ''}` : '');
+    + (_hasQ ? `｜⭐ ${_rules[0].near ? _rules[0].desc : '符合回測建議'} ${data.filter(_starOk).length} 支${!_screenSort.col ? '（排前面）' : ''}` : '');
   if (_qRes === null) _getQRes().then(() => { if (_viewingStrategy === strategy) renderScreenTable(strategy, data); });
   if (_optRes === null) _getOptRes().then(() => { if (_viewingStrategy === strategy) renderScreenTable(strategy, data); });
   if (_exam === null) _getExam().then(() => { if (_viewingStrategy === strategy) renderScreenTable(strategy, data); });
@@ -7920,7 +7956,7 @@ function renderScreenTable(strategy, data) {
     return `<th${cls ? ` class="${cls}"` : ''}${title ? ` title="${title}"` : ''} style="cursor:pointer;user-select:none" onclick="sortScreenBy('${col}')">${label}${arrow}</th>`;
   }
   let headRow = `<tr><th>#</th>${th('代號','stock_id')}${th('股名','name')}${th('股價','close')}${th('漲跌%','change_pct')}${th('產業','industry','','點一下同產業排在一起')}`;
-  if (_hasQ) headRow += _rules[0].near ? th('離一年高點', 'qhi', '', '⭐＝離近一年最高價 10% 以內，考試有過，排在前面') : th('⭐ 回測建議', 'qok', '', `5 年回測通過的條件：${_esc(_rules.map(x => x.desc).join('；或 '))}；滑過看每檔符合哪些條件`);
+  if (_hasQ) headRow += _rules[0].near ? th('離一年高點', 'qhi', '', `⭐＝離近一年最高價 ${_nearPct()}% 以內，考試有過，排在前面`) : th('⭐ 回測建議', 'qok', '', `5 年回測通過的條件：${_esc(_rules.map(x => x.desc).join('；或 '))}；滑過看每檔符合哪些條件`);
   if (strategy === 'S10')  headRow += `${th('連續漲停','consec_limit_up')}`;
   if (strategy === 'S2')   headRow += `${th('前低（碗底）','prev_low')}${th('第一波','wave_pct')}${th('盤整','base_days')}`;
   if (strategy === 'S_WARRANT_TOP') headRow += `${th('認購額(萬)','call_turnover_wan')}${th('認購/認售比','cp_ratio')}`;
@@ -10149,7 +10185,7 @@ async function saveAllStratParams() {
 <script src="/deep/static/deep_more.js?v=20261224b238"></script>
 <script src="/tail/static/tail.js?v=20261222b216"></script>
 <script src="/notes/static/notes.js?v=20261223b222"></script>
-<script src="/today/static/today.js?v=20261224b240"></script>
+<script src="/today/static/today.js?v=20261224b241"></script>
 <script src="/discuss/static/discuss.js?v=20261218b208"></script>
 </body>
 </html>
