@@ -36,7 +36,7 @@ hi=H.rolling(250,min_periods=120).max().to_numpy()
 near=adj["C"]>=hi*.95
 lo,mid=250,int(np.searchsorted(dates,"20160101"))
 for k in sys.argv[1:]:
-    q=(n[k] if k in n.files else b["sig_"+k])&pool&near; res={}; tr=[]
+    q=(n[k] if k in n.files else np.load("data/sig_chip_exam.npz")[k] if k.startswith("S_TRUST") else b["sig_"+k])&pool&near; res={}; tr=[]
     for s in range(S):
         end=-1
         for t in np.where(q[mid:T-1,s])[0]+mid:

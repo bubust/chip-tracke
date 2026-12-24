@@ -7042,15 +7042,15 @@ const _b41 = () => (_examOn() && _exam.b241) || null;
 const _nearPct = () => ((_b41() || {}).rule || {}).near || 10;
 const _exP = (v, d = 1) => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + '%';
 function _b41Line(k) {
-  const B = _b41(), b = (B.best || {})[k], f = (B.fail || {})[k], e = (B.exit || {})[k], or = 'style="color:var(--orange)"';
+  const B = _b41(), b = (B.best || {})[k], f = (B.fail || {})[k], e = (B.exit || {})[k], O = (B.own || {})[k] || B, or = 'style="color:var(--orange)"';
   if (b) {
-    const head = b.ok ? '<b style="color:var(--up)">✅ 三段年份都贏過隨便挑</b>　<span class="muted">2011～2026 行情</span>'
+    const head = b.ok ? '<b style="color:var(--up)">✅ 三段年份都贏過隨便挑</b>　<span class="muted">' + (O.since || 2011) + '～2026 行情</span>'
       : `<b ${or}>△ ${b.good ? '有贏過隨便挑，但只有 5 年資料' : '沒有明顯贏過隨便挑'}</b>　<span class="muted">2021～2026 行情</span>`;
     return `<div>${head}</div><div><b>買</b>：${_esc(B.rule.buy)}（⭐ 的）</div><div><b>賣</b>：${_esc(B.rule.sell)}</div>
-    <div>勝率 <b>${b.win.toFixed(0)}%</b>（隨便挑 ${b.cwin.toFixed(0)}%）、每筆 <b style="${_f825c(b.y)}">${_exP(b.y)}</b>（隨便挑 ${_exP(b.c)}）、照做一年約 <b style="${_f825c(b.cagr)}">${_exP(b.cagr)}</b>（大盤含息 ${_exP(b.short ? B.tr[2] : B.tra)}）、中間最慘 ${_exP(b.mdd, 0)}</div>${(B.note || {})[k] ? `<div class="muted">${_esc(B.note[k])}</div>` : ''}`;
+    <div>勝率 <b>${b.win.toFixed(0)}%</b>（隨便挑 ${b.cwin.toFixed(0)}%）、每筆 <b style="${_f825c(b.y)}">${_exP(b.y)}</b>（隨便挑 ${_exP(b.c)}）、照做一年約 <b style="${_f825c(b.cagr)}">${_exP(b.cagr)}</b>（大盤含息 ${_exP(b.short ? B.tr[2] : O.tra)}）、中間最慘 ${_exP(b.mdd, 0)}</div>${(B.note || {})[k] ? `<div class="muted">${_esc(B.note[k])}</div>` : ''}`;
   }
   if (e) {
-    const yr = e.years < 15 ? '，只有 5 年資料 △' : '，15 年、三段年份都一樣';
+    const yr = e.years < 10 ? `，只有 ${e.years} 年資料 △` : `，${e.years} 年、三段年份都一樣`;
     const h = e.v === 'ok' ? `<b style="color:var(--up)">✅ 有用的警告：手上有的可以減碼</b><div>出現後 60 天，平均比差不多的股票<b>少漲 ${Math.abs(e.d).toFixed(1)} 個百分點</b>（${e.n.toLocaleString()} 次${yr}）</div>`
       : e.v === 'bad' ? `<b ${or}>✗ 看到不用賣</b><div>出現後 60 天，平均反而比差不多的股票<b>多漲 ${Math.abs(e.d).toFixed(1)} 個百分點</b>（${e.n.toLocaleString()} 次${yr}）</div>`
         : `<b ${or}>△ 看不出差別</b><div>出現後 60 天，跟差不多的股票漲跌一樣（${e.n.toLocaleString()} 次${yr}）</div>`;
@@ -7061,12 +7061,12 @@ function _b41Line(k) {
   return '';
 }
 function _b41Html(k) {
-  const B = _b41(), xs = B && (B.rules || {})[k];
+  const B = _b41(), xs = B && (B.rules || {})[k], O = B && ((B.own || {})[k] || B);
   if (!xs || !xs.length) return '';
   const cs = v => v.map(x => `<td class="num">${_exP(x)}</td>`).join('');
-  return `<div class="tbl-wrap"><table style="font-size:.82rem"><thead><tr><th>怎麼做（照做一年賺多少）</th>${B.period.map(p => `<th>${p}</th>`).join('')}<th>平均</th><th>最慘</th><th>勝率</th><th>隨便挑</th><th>每筆</th><th>筆數</th></tr></thead><tbody>
+  return `<div class="tbl-wrap"><table style="font-size:.82rem"><thead><tr><th>怎麼做（照做一年賺多少）</th>${O.period.map(p => `<th>${p}</th>`).join('')}<th>平均</th><th>最慘</th><th>勝率</th><th>隨便挑</th><th>每筆</th><th>筆數</th></tr></thead><tbody>
     ${xs.map(x => `<tr${x.rec ? ' style="font-weight:700"' : ''}><td>${x.rec ? '👉 ' : ''}${_esc(x.name)}</td>${cs(x.by)}<td class="num" style="${_f825c(x.avg)};font-weight:700">${_exP(x.avg)}</td><td class="num muted">${_exP(x.mdd, 0)}</td><td class="num">${x.win}%</td><td class="num muted">${x.cwin}%</td><td class="num">${_exP(x.y)}</td><td class="num">${x.n.toLocaleString()}</td></tr>`).join('')}
-    <tr class="muted"><td>大盤含息，買了放著</td>${cs(B.tr)}<td class="num">${_exP(B.tra)}</td><td colspan="5"></td></tr></tbody></table></div>
+    <tr class="muted"><td>大盤含息，買了放著</td>${cs(O.tr)}<td class="num">${_exP(O.tra)}</td><td colspan="5"></td></tr></tbody></table></div>
     <div class="muted" style="font-size:.76rem;margin-top:4px">照做＝同時最多 10 檔、每檔一成資金、訊號太多就隨機挑（跑 200 次取中間，運氣好壞可以差 ±5 個百分點）；隔天開盤買、買賣成本合計 0.8%。👉 是所有策略平均起來「賺得多又跌得少」的那條；單看一個策略，別條高幾個百分點多半是運氣（每個策略各挑各的試過 2,464 種，換年份驗沒有比大家用同一條好）。這條是看過三段成績才選的，實際大概會再差一點。</div>`;
 }
 function _examLine(k) {

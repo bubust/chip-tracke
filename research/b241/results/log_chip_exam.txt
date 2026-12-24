@@ -1,0 +1,15 @@
+                n  有訊號  不同
+k                         
+S_SHORT_EBB   388    0   0
+S_SHORT_UP    388    0   0
+S_TRUST5      399   12   0
+S_TRUST_DUMP  400   13   0
+Empty DataFrame
+Columns: [k, sid, date, mine, site, diff]
+Index: []
+{'S_TRUST5': 19530, 'S_SHORT_UP': 0, 'S_SHORT_EBB': 0, 'S_TRUST_DUMP': 11727}
+46 秒
+
+real	0m47.437s
+user	0m0.000s
+sys	0m0.046s
