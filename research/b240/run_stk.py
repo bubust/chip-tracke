@@ -89,7 +89,7 @@ def index(base, dates):
     return tx.drop_duplicates("date").set_index("date").close.reindex(dates).ffill()
 
 
-def chips(P, d):
+def chips(P, d, raw=False):
     """外資、投信當天買賣超（張數不重要，只看正負）→ 連買天數"""
     dates, sids = P["dates"], P["sids"]
     F, T_ = np.full(P["C"].shape, np.nan), np.full(P["C"].shape, np.nan)
@@ -110,7 +110,14 @@ def chips(P, d):
         for t in range(len(a)):
             out[t] = np.where(a[t] > 0, (out[t - 1] if t else 0) + 1, 0)
         return out
+    if raw:
+        return T_, run(T_), have
     return run(F), run(T_), have
+
+
+def trust(P, d):
+    """投信當天買賣超（股）、連買天數、哪幾天有資料"""
+    return chips(P, d, raw=True)
 
 
 def main():

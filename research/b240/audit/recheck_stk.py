@@ -33,7 +33,13 @@ def tick_of(x):
 
 def floor_tick(raw):
     t = tick_of(raw)
-    return np.floor(raw / t + 1e-9) * t
+    return np.round(np.floor(raw / t + 1e-9) * t, 6)     # 取到 6 位（同網站 round(…,6)），避免 39.400000000000006 這種浮點誤差
+
+
+def ceil_tick(raw):
+    # 跌停價進位（實際收盤在跌停的日子：落在進位價 9179 次、捨去價 9 次，見 2026-12-24 檢驗；計畫第 9 節沒寫跌停取整）
+    t = tick_of(raw)
+    return np.round(np.ceil(raw / t - 1e-9) * t, 6)
 
 
 # ───────── 網站 price_levels.pivots 的等價版（高點；只看 i、左 k 根、右 k 根）
@@ -180,7 +186,7 @@ def stock_flags(dt, o, h, l, c, v, ed, er, cal):
     LD = np.full(n, np.nan)
     if n > 1:
         LU[1:] = floor_tick(c[:-1] / M[1:] * 1.10)        # 漲停＝（前一日實際收盤 ÷ 當天倍數）× 1.1，取整
-        LD[1:] = floor_tick(c[:-1] / M[1:] * 0.90)
+        LD[1:] = ceil_tick(c[:-1] / M[1:] * 0.90)           # 跌停：進位（見 ceil_tick）
     S = pd.Series
     ret = np.full(n, np.nan)
     if n > 1:
