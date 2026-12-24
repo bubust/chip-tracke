@@ -80,6 +80,15 @@ def trades(sig, R, X, lo, hi):
     return np.array(out, int).reshape(-1, 2)
 
 
+def index(base, dates):
+    """加權指數收盤，對齊到 dates"""
+    tx = pd.read_csv(os.path.join(K.HERE, "data", "taiex.csv") if base == "exam" else os.path.join(K.SEEN, "b82", "data", "taiex.csv"), names=["date", "close"], dtype=str)
+    tx["date"] = tx.date.str.replace("-", "")
+    tx["close"] = pd.to_numeric(tx.close, errors="coerce")
+    tx = tx.dropna().sort_values("date")                                          # 檔案沒有標題列、也沒照日期排
+    return tx.drop_duplicates("date").set_index("date").close.reindex(dates).ffill()
+
+
 def chips(P, d):
     """外資、投信當天買賣超（張數不重要，只看正負）→ 連買天數"""
     dates, sids = P["dates"], P["sids"]
@@ -124,11 +133,7 @@ def main():
     out["自由人"] = ma10_exit(P, *A, lup, ldn, pool, low=A[2], cap=60)
     print("每一格的買賣結果好了", round(time.time() - t0))
     med = np.nanmedian(np.where(pool, tv, np.nan), axis=1)
-    tx = pd.read_csv(os.path.join(K.HERE, "data", "taiex.csv") if exam else os.path.join(K.SEEN, "b82", "data", "taiex.csv"), names=["date", "close"], dtype=str)
-    tx["date"] = tx.date.str.replace("-", "")
-    tx["close"] = pd.to_numeric(tx.close, errors="coerce")
-    tx = tx.dropna().sort_values("date")                                          # 檔案沒有標題列、也沒照日期排
-    ix = tx.drop_duplicates("date").set_index("date").close.reindex(dates).ffill()
+    ix = index("exam" if exam else "seen", dates)
     m60 = ix.rolling(60).mean()
     # 非主要：恐慌日（股票池裡 ≥5% 的股票出現負乖離訊號）隔天買「股票池隨便一檔」的平均，只列數字
     pc = (sig["S_BIAS"] & pool).sum(axis=1) / np.maximum(pool.sum(axis=1), 1)

@@ -7838,7 +7838,7 @@ function renderScreenTable(strategy, data) {
   // 計算跨策略：每支股票還符合哪些其他策略
   const _otherStratMap = {};
   for (const [sk, sv] of Object.entries(_screenAllResults || {})) {
-    if (sk === strategy || !STRATEGY_SHORT[sk]) continue;   // 已刪除策略的舊快取不顯示
+    if (sk === strategy || sk === 'S_VOLROLL' || !STRATEGY_SHORT[sk]) continue;   // 已刪除策略的舊快取不顯示；底部量滾量已併進平地一聲雷，不重複算
     for (const sr of (sv || [])) {
       if (!_otherStratMap[sr.stock_id]) _otherStratMap[sr.stock_id] = [];
       _otherStratMap[sr.stock_id].push(sk);
