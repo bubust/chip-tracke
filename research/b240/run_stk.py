@@ -13,7 +13,7 @@ from run_fut import bh, boot
 
 MODE = sys.argv[1] if len(sys.argv) > 1 else "seen"                                     # seen｜exam｜seen_chip｜exam_chip
 BASE = MODE.split("_")[0]
-EX = {"甲": (.08, .25, 250), "乙": (.15, .25, 60), "丙": (9., 9., 60), "丁": (.08, 9., 250), "只拿掉停損": (9., .25, 250), "只放寬停損": (.15, .25, 250)}
+EX = {"甲": (.08, .25, 250), "乙": (.15, .25, 60), "丙": (9., 1e9, 60), "丁": (.08, 1e9, 250), "只拿掉停損": (9., .25, 250), "只放寬停損": (.15, .25, 250)}
 MAIN = ["甲", "乙", "丙", "丁"]
 STR = ["S2", "S10", "S_BIAS", "S_BREAKBOTTOM", "S_KDJ_LOW", "S_RSI_OS", "S_RSI_HOT", "S_STRONG", "S_FIB", "S1", "S_FBD"]
 
