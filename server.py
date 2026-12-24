@@ -2747,13 +2747,22 @@ async def api_watchlist_summary():
         if ms is not None:
             latest_prices[sid]["mslope"], latest_prices[sid]["ms"] = ms["slope"], ms
 
-    added_px = _added_prices(rows)
+    added_px = await asyncio.to_thread(_added_prices, rows)
+
+    # B240：籌碼歷史一檔要連一次 Supabase。以前一檔一檔等、而且等的時候整個網站停住（31 檔要好幾秒）→ 改成 6 檔同時在背景讀
+    _lim = asyncio.Semaphore(6)
+
+    async def _hist(sid):
+        async with _lim:
+            return await asyncio.to_thread(load_stock_history, sid)
+    hist_map = dict(zip(stock_ids, await asyncio.gather(*[_hist(x) for x in stock_ids])))
+    _tm["hist"] = _time.time()
 
     result = []
     for r in rows:
         sid  = r["stock_id"]
         name = names.get(sid, "")
-        records = load_stock_history(sid)
+        records = hist_map.get(sid) or []
         price_info = latest_prices.get(sid, {})
         item: dict = {
             "stock_id":   sid,
@@ -2869,7 +2878,7 @@ async def api_watchlist_summary():
     _t_end = _time.time()
     print(f"[wl-summary] n={len(stock_ids)} sb={_tm['sb'] - _tm['t0']:.2f}s local={_tm['local'] - _tm['sb']:.2f}s "
           f"yahoo={_tm['yahoo'] - _tm['local']:.2f}s({len(_ask)}/{len(need_yahoo)}) rt={_tm['rt'] - _tm['yahoo']:.2f}s "
-          f"rest={_t_end - _tm['rt']:.2f}s total={_t_end - _tm['t0']:.2f}s")
+          f"hist={_tm['hist'] - _tm['rt']:.2f}s rest={_t_end - _tm['hist']:.2f}s total={_t_end - _tm['t0']:.2f}s")
 
     # ── 問題三：若有無籌碼資料的股票，且距上次更新超過 6 小時，自動背景更新 ──
     no_data_ids = [item["stock_id"] for item in result if not item.get("has_data")]
