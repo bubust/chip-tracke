@@ -13,7 +13,7 @@ import scanner as SC  # noqa: E402
 import scanner_course as CO  # noqa: E402
 import course2 as C2  # noqa: E402
 
-FN = {"S1": SC.screen_s1, "S2": SC.screen_s2, "S10": SC.screen_s10, "S_BIAS": CO.screen_bias, "S_BREAKBOTTOM": CO.screen_breakbottom, "S_KDJ_LOW": CO.screen_kdj_low,
+FN = {"S1": SC.screen_s1, "S2": SC.screen_s2, "S10": SC.screen_s10, "S_FBD": SC.screen_sfbd, "S_BIAS": CO.screen_bias, "S_BREAKBOTTOM": CO.screen_breakbottom, "S_KDJ_LOW": CO.screen_kdj_low,
       "S_RSI_OS": CO.screen_rsi_os, "S_RSI_HOT": CO.screen_rsi_hot, "S_STRONG": C2.screen_strong, "S_FIB": C2.screen_fib}
 G = {}
 

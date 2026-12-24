@@ -32,7 +32,7 @@
     const risk = (a.risks || [])[0];
     const old = (snap.asof || {}).stale ? '（資料較舊）' : '';
     return `<div class="td-mk">
-      <div class="td-eyebrow">${E(snap.name || '台指期')} <b style="color:${col(snap.chg_pct)}">${num(snap.price)}　${pct(snap.chg_pct)}</b>${E(old)}</div>
+      <div class="td-eyebrow">${E(snap.name || '台指期')} <b style="color:${col(snap.chg_pct)}">${num(snap.price)}　${Math.abs(snap.chg_pct) > 10.5 ? '漲跌等昨收更新' : pct(snap.chg_pct)}</b>${E(old)}</div>
       <h2>${E(head)}</h2>
       <div class="td-3">
         <div><span>建議持股</span><b>${r.lo != null ? `${E(r.lo)}～${E(r.hi)}%` : '—'}</b><small>規則推的，當紀律參考 △</small></div>

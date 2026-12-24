@@ -199,6 +199,9 @@ def signals(o, h, l, c, v, raw, up):
             a = max(0, t - 499)
             q[t] = scanner.held_prev_low(c[a:t + 1]) and not scanner.broke_prior_low(h[a:t + 1], l[a:t + 1], float(c[t]), 60)
         S["S1"] = q
+        # 假跌破
+        S["S_FBD"] = (T >= 64) & (raw > 10) & (v >= 300) & (m10 > m60) & (a3 < 0) & (a3 > lag(a3, 3)) & (c > o) & (c > m10) & (c1 < lag(m10)) \
+            & ~(lag(v) > sma(v, 20) * 2.5) & (c > c1)
         S["S_STRONG"] = course2.sig_strong(o, h, l, c, v, **course2.LIVE_PARAMS["S_STRONG"])[0] & pr
         S["S_FIB"] = course2.sig_fib(o, h, l, c, v, **course2.LIVE_PARAMS["S_FIB"])[0] & pr
         # 加條件
@@ -207,7 +210,7 @@ def signals(o, h, l, c, v, raw, up):
     return S
 
 
-NAMES = ["S2", "S10", "S_BIAS", "S_BREAKBOTTOM", "S_KDJ_LOW", "S_RSI_OS", "S_RSI_HOT", "S_STRONG", "S_FIB", "S1", "BIAS_OK", "near20", "up5"]
+NAMES = ["S2", "S10", "S_BIAS", "S_BREAKBOTTOM", "S_KDJ_LOW", "S_RSI_OS", "S_RSI_HOT", "S_STRONG", "S_FIB", "S1", "S_FBD", "BIAS_OK", "near20", "up5"]
 
 
 def panel_signals(P, adj=True, cols=None):

@@ -1,4 +1,4 @@
-"""B240 選股考卷（規則見 PLAN-stock.md）。python run_stk.py seen｜exam
+"""B240 選股考卷（規則見 PLAN-stock.md）。python run_stk.py seen｜exam｜seen_chip｜exam_chip
 seen＝2021-10～2026-10 看過的資料，只用來確認程式跟以前的數字對得上；exam＝2010～2021-07，只開一次。"""
 import json
 import os
@@ -11,10 +11,11 @@ import pandas as pd
 import stk as K
 from run_fut import bh, boot
 
-MODE = sys.argv[1] if len(sys.argv) > 1 else "seen"
+MODE = sys.argv[1] if len(sys.argv) > 1 else "seen"                                     # seen｜exam｜seen_chip｜exam_chip
+BASE = MODE.split("_")[0]
 EX = {"甲": (.08, .25, 250), "乙": (.15, .25, 60), "丙": (9., 9., 60), "丁": (.08, 9., 250), "只拿掉停損": (9., .25, 250), "只放寬停損": (.15, .25, 250)}
 MAIN = ["甲", "乙", "丙", "丁"]
-STR = ["S2", "S10", "S_BIAS", "S_BREAKBOTTOM", "S_KDJ_LOW", "S_RSI_OS", "S_RSI_HOT", "S_STRONG", "S_FIB", "S1"]
+STR = ["S2", "S10", "S_BIAS", "S_BREAKBOTTOM", "S_KDJ_LOW", "S_RSI_OS", "S_RSI_HOT", "S_STRONG", "S_FIB", "S1", "S_FBD"]
 
 
 def ma10_exit(P, O, H, L, C, lup, ldn, need, low=None, cap=250):
@@ -79,9 +80,33 @@ def trades(sig, R, X, lo, hi):
     return np.array(out, int).reshape(-1, 2)
 
 
+def chips(P, d):
+    """外資、投信當天買賣超（張數不重要，只看正負）→ 連買天數"""
+    dates, sids = P["dates"], P["sids"]
+    F, T_ = np.full(P["C"].shape, np.nan), np.full(P["C"].shape, np.nan)
+    have = np.zeros(len(dates), bool)
+    for t, x in enumerate(dates):
+        fs = [os.path.join(d, f"{x}.{m}.csv.gz") for m in ("tw", "tp")]
+        if not all(map(os.path.exists, fs)):
+            continue
+        q = pd.concat([pd.read_csv(f, dtype={"stock_id": str}) for f in fs])
+        q = q[q.stock_id.isin(set(sids))].drop_duplicates("stock_id")
+        j = np.searchsorted(sids, q.stock_id.to_numpy())
+        F[t], T_[t] = 0, 0                                                       # 表上沒有＝那天沒有買賣
+        F[t, j], T_[t, j] = pd.to_numeric(q.foreign), pd.to_numeric(q.trust)
+        have[t] = True
+
+    def run(a):
+        out = np.zeros(a.shape, int)
+        for t in range(len(a)):
+            out[t] = np.where(a[t] > 0, (out[t - 1] if t else 0) + 1, 0)
+        return out
+    return run(F), run(T_), have
+
+
 def main():
     t0 = time.time()
-    exam = MODE == "exam"
+    exam, chip = MODE.startswith("exam"), MODE.endswith("_chip")
     if exam:
         P = K.load(K.files_exam(), os.path.join(K.HERE, "data", "ev", "events_old.csv"), os.path.join(K.HERE, "data", "exam.npz"))
     else:
@@ -90,7 +115,7 @@ def main():
     print(MODE, dates[0], dates[-1], P["C"].shape, "原因不明的跳空", int(P["U"].sum()), round(time.time() - t0))
     A = [P[k] * P["G"] for k in "OHLC"]
     lo, hi = (0, len(dates) - 2) if exam else (np.searchsorted(dates, "20240701"), np.searchsorted(dates, "20261020"))
-    sig, pool, lup, ldn, tv = K.panel_par(P, os.path.join(K.HERE, "data", f"{MODE}.npz"))
+    sig, pool, lup, ldn, tv = K.panel_par(P, os.path.join(K.HERE, "data", f"{BASE}.npz"))
     print("訊號好了", round(time.time() - t0))
     ret = pd.DataFrame(A[3]).ffill().pct_change(fill_method=None).to_numpy()
     sd = pd.DataFrame(ret).rolling(20, min_periods=15).std().to_numpy()
@@ -122,9 +147,17 @@ def main():
     U["負乖離＋止跌確認×乙"] = (sig["BIAS_OK"], "乙")
     U["負乖離或破底翻×乙"] = (sig["S_BIAS"] | sig["S_BREAKBOTTOM"], "乙")
     U["自由人2009"] = (sig["up5"] & first3[:, None], "自由人")
-    main_ = [k for k in U if k.split("×")[-1] in MAIN or "×" not in k]
+    P2 = {}
+    if chip:                                                                         # 第二階段：籌碼加分條件，自己一組檢定
+        f3, t2, have = chips(P, os.path.join(K.HERE, "data", "inst") if exam else os.path.join(K.SEEN, "b82", "data", "inst"))
+        print("有法人資料的天數", int(have.sum()), dates[have][0], dates[have][-1])
+        ca, cb = (f3 >= 3) & (t2 >= 2), (f3 >= 3) & (t2 >= 1)
+        U = {"W底＋外資連買3＋投信連買2×甲": (sig["S2"] & ca, "甲"), "假跌破＋投信買＋外資連買3×甲": (sig["S_FBD"] & cb, "甲")}
+        P2 = dict(zip(U, (ca, cb)))
+        U.update({"W底（同一段、不加條件）×甲": (sig["S2"] & have[:, None], "甲"), "假跌破（同一段、不加條件）×甲": (sig["S_FBD"] & have[:, None], "甲")})
+    main_ = list(P2) if chip else [k for k in U if k.split("×")[-1] in MAIN or "×" not in k]
     above = (ix >= m60).to_numpy()
-    for e in MAIN:
+    for e in ([] if chip else MAIN):
         U[f"負乖離（加權在季線上）×{e}"] = (sig["S_BIAS"] & above[:, None], e)
         U[f"負乖離（加權在季線下）×{e}"] = (sig["S_BIAS"] & ~above[:, None], e)
     ym, yr = np.array([int(d[:6]) for d in dates]), np.array([int(d[:4]) for d in dates])
@@ -137,7 +170,7 @@ def main():
             print(nm, "筆數太少", len(tr))
             continue
         rng = np.random.default_rng(2400 + i)
-        c1, c2, w1 = (np.full(len(tr), np.nan) for _ in range(3))
+        c1, c2, w1, c3 = (np.full(len(tr), np.nan) for _ in range(4))
         order = np.argsort(tr[:, 0], kind="stable")
         tr = tr[order]
         for t in np.unique(tr[:, 0]):
@@ -147,6 +180,9 @@ def main():
                 a = cand[cand != s]
                 if len(a):
                     c2[q] = R[t, rng.choice(a, min(5, len(a)), replace=False)].mean()
+                    g = a[P2[nm][t, a]] if nm in P2 else []
+                    if len(g):
+                        c3[q] = R[t, rng.choice(g, min(5, len(g)), replace=False)].mean()
                     b = a[(sd[t, a] >= .8 * sd[t, s]) & (sd[t, a] <= 1.2 * sd[t, s])]
                     if len(b):
                         z = R[t, rng.choice(b, min(5, len(b)), replace=False)]
@@ -161,7 +197,7 @@ def main():
         day = d.groupby(w.t).mean()
         yy = d.groupby(w.yr).mean()
         rows.append(dict(name=nm, main=nm in main_, n=len(T), win=(y > 0).mean(), y=y.mean(), med=np.median(y), cwin=w.w1.mean(), c1=w.c1.mean(), c2=np.nanmean(c2),
-                         d=m, lo=a, hi=b, p=p, d2=float(np.nanmean(y - c2)), h1=d[w.h].mean(), h2=d[~w.h].mean(), day=day.mean(), days=len(day), yrs=f"{(yy > 0).sum()}/{len(yy)}",
+                         d=m, lo=a, hi=b, p=p, d2=float(np.nanmean(y - c2)), d3=float(np.nanmean(y - c3)) if np.isfinite(c3).any() else np.nan, h1=d[w.h].mean(), h2=d[~w.h].mean(), day=day.mean(), days=len(day), yrs=f"{(yy > 0).sum()}/{len(yy)}",
                          hold=float((T.x - T.t).mean()), worst=float(np.percentile(y, 5))))
     Z = pd.DataFrame(rows)
     Z["q"] = np.nan
@@ -172,7 +208,7 @@ def main():
     pd.to_pickle(keep, os.path.join(K.HERE, "data", f"stk_{MODE}_trades.pkl"))
     pd.set_option("display.width", 250, "display.max_columns", 40, "display.max_rows", 200, "display.unicode.east_asian_width", True)
     S = Z.copy()
-    for c in ("win", "y", "med", "cwin", "c1", "c2", "d", "lo", "hi", "d2", "h1", "h2", "day", "worst"):
+    for c in ("win", "y", "med", "cwin", "c1", "c2", "d", "lo", "hi", "d2", "d3", "h1", "h2", "day", "worst"):
         S[c] = (S[c] * 100).round(2)
     print(S.drop(columns=["p"]).round(3).to_string())
     pd.Series(pool.sum(axis=1), index=yr).groupby(level=0).mean().round(0).to_frame("每天股票池檔數").to_csv(os.path.join(K.HERE, "results", f"pool_{MODE}.csv"))
