@@ -773,13 +773,41 @@ def get_scan_status() -> dict:
     }
 
 
+def drop_stale_rows(results: dict, mutate: bool = False) -> dict:
+    """B227：最後一根日 K 不是最新交易日的命中（資料沒補到、等於拿前一天當今天）一律拿掉。
+    最新交易日 ＝ 所有命中裡最晚的 last_date；要有過半數的命中在那天才動手（全市場都缺資料時不誤砍）。
+    mutate=True 就地改（掃描結束時用），否則回傳新 dict（讀取時用）。"""
+    dates = [str(r.get("last_date") or "") for v in results.values() if isinstance(v, list)
+             for r in v if isinstance(r, dict) and len(str(r.get("last_date") or "")) == 8]
+    if not dates:
+        return results if mutate else {k: list(v) if isinstance(v, list) else v for k, v in results.items()}
+    ref = max(dates)
+    if sum(1 for d in dates if d == ref) * 2 < len(dates):
+        return results if mutate else {k: list(v) if isinstance(v, list) else v for k, v in results.items()}
+    def _ok(r):
+        d = str(r.get("last_date") or "") if isinstance(r, dict) else ""
+        return len(d) != 8 or d >= ref
+    out = {}
+    for k, v in results.items():
+        if not isinstance(v, list):
+            out[k] = v
+            continue
+        keep = [r for r in v if _ok(r)]
+        if mutate:
+            v[:] = keep
+            out[k] = v
+        else:
+            out[k] = keep
+    return out
+
+
 def get_scan_results() -> dict:
     with _results_lock:
         raw = _scan_status["results"]
         if not raw:
             return {}
         # list(v) 複製各策略 list，避免 JSON 序列化時被 retry thread 同步 append 造成 RuntimeError
-        return {k: list(v) for k, v in raw.items()}
+        return drop_stale_rows({k: list(v) for k, v in raw.items()}, mutate=True)
 
 
 def set_strategy_results(key: str, rows: list) -> None:
@@ -955,6 +983,7 @@ async def run_market_scan(strategy_params: dict = None):
         print(f"[SCAN] 第一輪完成：yahoo_ok={_scan_status['yahoo_ok']}, yahoo_fail={_scan_status['yahoo_fail']}, 命中={_first_pass_hits}, "
               f"達目標日 {_scan_cache_target_date}={_scan_status['target_hits']}")
         # 第一輪結束立即存檔，不管後續 retry/S_WARRANT_TOP 是否成功
+        drop_stale_rows(all_results, mutate=True)    # B227：最後一根不是最新交易日的命中不算
         _scan_status["results"] = all_results
         _save_scan_cache(all_results)
         if _first_pass_hits == 0 and _scan_status["yahoo_ok"] > 0:
@@ -1089,6 +1118,7 @@ async def run_market_scan(strategy_params: dict = None):
         }
 
         # 重試後更新存檔（含重試新增的命中）
+        drop_stale_rows(all_results, mutate=True)
         _scan_status["results"] = all_results
         _save_scan_cache(all_results)
         try:
