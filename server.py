@@ -3351,6 +3351,34 @@ _INDEX_NAMES = {
     "te":    "電子近",
 }
 
+_IDX_LIVE: dict = {}          # {sym: (時間, 即時那根)}
+
+
+def _index_official(key: str, interval: str) -> list:
+    """加權／櫃買官方日 K＋今天即時那根；還沒有資料 → []"""
+    from wave import data as WD
+    sym, rows = "TWII" if key == "taiex" else "TWOII", None
+    try:
+        now = WD.tw_now()
+        last = WD.last_date(sym)
+        if not last or (now.date() - datetime.strptime(last, "%Y-%m-%d").date()).days > 12:
+            if sym == "TWOII":
+                WD.ensure_history(background=True)
+                return []
+            rows = WD.fetch_yahoo(sym, int(_time.time()) - 1100 * 86400)            # 加權的資料庫太舊：先用 Yahoo，分週、分月的方法一樣
+            last = rows[-1][0]
+        live, today = None, now.strftime("%Y-%m-%d")
+        if last < today and now.weekday() < 5 and now.hour >= 9:
+            t, live = _IDX_LIVE.get(sym, (0, None))
+            if _time.time() - t > 15:
+                live = WD.live_index(sym)
+                _IDX_LIVE[sym] = (_time.time(), live)
+        return WD.index_bars(sym, interval, live, rows=rows)
+    except Exception as e:
+        log.warning(f"[index] {key} 官方日 K：{type(e).__name__} {e}")
+        return []
+
+
 @app.get("/api/index/{key}/ohlcv")
 def api_index_ohlcv(key: str, interval: str = "1d"):
     """回傳指數/期貨近月 OHLCV 資料（供 K 線圖使用），支援多週期"""
@@ -3358,6 +3386,12 @@ def api_index_ohlcv(key: str, interval: str = "1d"):
     sym = _INDEX_YAHOO_MAP.get(key)
     if not sym:
         raise HTTPException(status_code=404, detail=f"Unknown index key: {key}")
+    if key in ("taiex", "otc") and interval in ("1d", "3d", "1wk", "1mo"):      # B239：官方日 K（volume＝成交金額，億）
+        rows = _index_official(key, interval)
+        if rows:
+            return rows
+    if key == "otc":                                                         # Yahoo 已經沒有櫃買指數
+        raise HTTPException(status_code=404, detail="上櫃指數資料準備中，約 1 分鐘後再試" if interval in ("1d", "3d", "1wk", "1mo") else "上櫃指數只有日、週、月 K")
     UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
     now = int(_time.time())
     _ICFG = {

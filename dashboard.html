@@ -551,6 +551,7 @@ details.guide[open]>summary::before{content:'▾ ';}
   /* ⇅ 兩檔對比（B65） */
   .cmp-bar { display:flex; align-items:center; gap:8px; padding:8px 14px; border-bottom:1px solid var(--inset); flex-wrap:wrap; }
   .cmp-bar input { width:130px; background:var(--inset); border:1px solid var(--line); color:var(--text); border-radius:6px; padding:4px 8px; }
+  .cmp-bar .btn.ghost.active { background:var(--accent) !important; color:#fff !important; }
   .cmp-pane { flex:1; min-height:0; display:flex; flex-direction:column; border-bottom:1px solid var(--line); }
   .cmp-head { display:flex; align-items:center; gap:10px; padding:4px 14px; font-size:.9rem; color:var(--text); flex-wrap:wrap; background:var(--inset); }
   .cmp-head .rng { font-size:.8rem; color:var(--muted); }
@@ -8988,8 +8989,9 @@ function _fmtN(v, d=2) {
   return (v === null || v === undefined || isNaN(v)) ? '—' : (+v).toFixed(d);
 }
 
-function _fmtVol(lots) {
+function _fmtVol(lots, isIdx) {
   if (!lots || isNaN(lots)) return '—';
+  if (isIdx) return Math.round(lots).toLocaleString('zh-TW') + ' 億';           // 大盤的量＝成交金額（B239）
   if (lots >= 10000) return (lots / 10000).toFixed(1) + '萬張';
   return Math.round(lots).toLocaleString('zh-TW') + '張';
 }
@@ -9119,7 +9121,7 @@ async function openChart(stockId, savedRange = null) {
     const _dirBadge = stockId.startsWith('__idx_') ? '' :
       ` <span title="方向分數（1空→10多）：BB位置+籌碼訊號+均線趨勢" style="font-size:.72rem;padding:1px 8px;border-radius:8px;border:1px solid color-mix(in srgb, ${_dirColor} 27%, transparent);background:color-mix(in srgb, ${_dirColor} 9%, transparent);color:${_dirColor};margin-left:4px">🎯 ${_dirScore} ${_dirLabel}</span>`;
 
-    title.innerHTML = `${stockId}${_chartStockName ? ' ' + _chartStockName : ''}` + _dirBadge + (stockId.startsWith('__idx_') ? '' : distBadge(stockId)) +
+    title.innerHTML = `${stockId.startsWith('__idx_') ? '' : stockId}${_chartStockName ? ' ' + _chartStockName : ''}` + _dirBadge + (stockId.startsWith('__idx_') ? '' : distBadge(stockId)) +
       (_trading ? ' <span style="font-size:.72rem;color:var(--green);background:rgba(34,197,94,.12);padding:1px 8px;border-radius:8px;border:1px solid rgba(34,197,94,.3)">● 盤中</span>' : '');
 
     container.style.display = 'flex';
@@ -9267,7 +9269,7 @@ async function openChart(stockId, savedRange = null) {
     const vLeg = _mkLegend(vEl);
     function updateVLeg(idx) {
       const i = Math.min(Math.max(idx, 0), n - 1);
-      vLeg.innerHTML = `<span style="color:var(--muted)">成交量：${_fmtVol(ohlcv[i].volume)}</span>`;
+      vLeg.innerHTML = `<span style="color:var(--muted)">${/^__idx_(taiex|otc)$/.test(_chartStockId) && ['1d', '3d', '1wk', '1mo'].includes(_chartInterval) ? `成交金額：${_fmtVol(ohlcv[i].volume, true)}` : `成交量：${_fmtVol(ohlcv[i].volume)}`}</span>`;
     }
     updateVLeg(n - 1);
 
@@ -9386,30 +9388,64 @@ async function openChart(stockId, savedRange = null) {
 }
 
 // ── ⇅ 兩檔上下對比（B65）：各自 K 線＋MA5/20/60＋成交量；時間軸用「日期」同步（停牌日不同也不會錯位），十字線依日期對到另一張 ──
-const _cmp = { a: '', b: '', iv: '1d', charts: [], panes: [], syncing: false };
+// B239：可以跟加權／櫃買比；沒指定另一檔時，自動帶這檔所屬的大盤（上市→加權、上櫃→櫃買）
+const CMP_IDX = { TWII: { key: 'taiex', name: '加權指數' }, TWOII: { key: 'otc', name: '櫃買指數' } };
+const _cmp = { a: '', b: '', iv: '1d', charts: [], panes: [], syncing: false, auto: '', tok: 0, mkt: {} };
+function _cmpCode(v) {
+  v = String(v || '').trim();
+  if (/^(加權(指數)?|大盤|上市|twii|taiex|__idx_taiex)$/i.test(v)) return 'TWII';
+  if (/^(櫃買(指數)?|上櫃(指數)?|otc|twoii|__idx_otc)$/i.test(v)) return 'TWOII';
+  return v.startsWith('__idx_') ? '' : v;
+}
+async function _cmpMarket(sid) {                         // 這檔是哪邊的 → 'TWII'（上市）／'TWOII'（上櫃）
+  if (!_cmp.mkt[sid]) {
+    const h = (await api('GET', `/api/search?q=${encodeURIComponent(sid)}`).catch(() => []) || []).find(x => x.stock_id === sid);
+    if (!h) return 'TWII';
+    if (h.name) _chartNames[sid] = _chartNames[sid] || h.name;
+    _cmp.mkt[sid] = h.type === 'tpex' ? 'TWOII' : 'TWII';
+  }
+  return _cmp.mkt[sid];
+}
+function _cmpFill() {                                    // 把現在比的兩檔寫回輸入框、按鈕亮起來、講一句為什麼是這個大盤
+  const show = v => CMP_IDX[v] ? CMP_IDX[v].name : v;
+  document.getElementById('cmp-in-a').value = show(_cmp.a);
+  document.getElementById('cmp-in-b').value = show(_cmp.b);
+  document.querySelectorAll('.cmp-ix').forEach(x => x.classList.toggle('active', x.dataset.s === _cmp.a || x.dataset.s === _cmp.b));
+  const s = CMP_IDX[_cmp.a] ? _cmp.b : _cmp.a, m = _cmp.mkt[s];
+  document.getElementById('cmp-why').textContent = _cmp.auto && m ? `${s} 是${m === 'TWOII' ? '上櫃' : '上市'}股票，自動帶${CMP_IDX[m].name}` : '';
+}
+async function _cmpSet(a, b) {
+  const tok = ++_cmp.tok, blank = v => !v || (_cmp.auto && v === _cmp.auto);   // 空的，或上次自動帶的大盤 → 跟著股票換
+  if (a && !CMP_IDX[a] && blank(b)) { b = await _cmpMarket(a); if (tok !== _cmp.tok) return; _cmp.auto = b; }
+  else if (b && !CMP_IDX[b] && blank(a)) { a = await _cmpMarket(b); if (tok !== _cmp.tok) return; _cmp.auto = a; }
+  else { _cmp.auto = ''; if (CMP_IDX[a] && !b) b = a === 'TWII' ? 'TWOII' : 'TWII'; }      // 大盤圖按對比 → 加權跟櫃買比
+  _cmp.a = a; _cmp.b = b;
+  _cmpFill();
+  if (a && b) { _cmpRender(); return; }
+  _cmpClear();
+  document.getElementById('cmp-a').innerHTML = `<div class="muted" style="padding:20px">在上面輸入${a ? '下面那檔的' : ''}代號，按「對比」${a ? '' : '（只填一檔就會自動跟它的大盤比）'}</div>`;
+  setTimeout(() => document.getElementById(a ? 'cmp-in-b' : 'cmp-in-a').focus(), 50);
+}
 function openCompare(a, b) {
-  _cmp.a = String(a || '').trim(); _cmp.b = String(b || '').trim();
-  document.getElementById('cmp-in-a').value = _cmp.a;
-  document.getElementById('cmp-in-b').value = _cmp.b;
   document.getElementById('cmp-modal').style.display = 'flex';
   document.body.style.overflow = 'hidden';
-  if (_cmp.a && _cmp.b) _cmpRender();
-  else {
-    _cmpClear();
-    document.getElementById('cmp-a').innerHTML = `<div class="muted" style="padding:20px">在上面輸入${_cmp.a ? '下面那檔的' : '兩檔的'}代號，按「對比」</div>`;
-    setTimeout(() => document.getElementById(_cmp.a ? 'cmp-in-b' : 'cmp-in-a').focus(), 50);
-  }
+  _cmp.auto = '';
+  _cmpClear();
+  _cmpSet(_cmpCode(a), _cmpCode(b));
 }
 function closeCompare() {
+  _cmp.tok++;
   _cmpClear();
   document.getElementById('cmp-modal').style.display = 'none';
   if (document.getElementById('chart-modal').style.display !== 'flex') document.body.style.overflow = '';
 }
 function cmpApply() {
-  _cmp.a = document.getElementById('cmp-in-a').value.trim();
-  _cmp.b = document.getElementById('cmp-in-b').value.trim();
-  if (!_cmp.a || !_cmp.b) return;
-  _cmpRender();
+  _cmpSet(_cmpCode(document.getElementById('cmp-in-a').value), _cmpCode(document.getElementById('cmp-in-b').value));
+}
+function cmpIdx(s) {                                     // 手動選加權／櫃買：換掉大盤那格（兩格都是股票就換下面）
+  const a = _cmpCode(document.getElementById('cmp-in-a').value), b = _cmpCode(document.getElementById('cmp-in-b').value);
+  _cmp.auto = '';
+  if (CMP_IDX[a] && b && !CMP_IDX[b]) _cmpSet(s, b); else if (a !== s) _cmpSet(a, s);
 }
 function cmpSwap() {
   const a = document.getElementById('cmp-in-a'), b = document.getElementById('cmp-in-b');
@@ -9422,11 +9458,14 @@ function cmpInterval(iv) {
   if (_cmp.a && _cmp.b) _cmpRender();
 }
 function _cmpClear() {
+  (_cmp.ro || []).forEach(o => o.disconnect());          // 先停掉大小監看，不然圖拿掉後還會去改它（Object is disposed）
+  _cmp.ro = [];
   _cmp.charts.forEach(c => { try { c.remove(); } catch (e) {} });
   _cmp.charts = []; _cmp.panes = [];
   ['cmp-a', 'cmp-b'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
 }
 async function _cmpName(sid) {
+  if (CMP_IDX[sid]) return CMP_IDX[sid].name;
   if (_chartNames[sid]) return _chartNames[sid];
   try {
     const hits = await api('GET', `/api/search?q=${encodeURIComponent(sid)}`);
@@ -9437,20 +9476,21 @@ async function _cmpName(sid) {
 }
 async function _cmpRender() {
   _cmpClear();
-  const ids = [_cmp.a, _cmp.b];
+  const ids = [_cmp.a, _cmp.b], tok = _cmp.tok = _cmp.tok + 1;
+  const url = s => (CMP_IDX[s] ? `/api/index/${CMP_IDX[s].key}/ohlcv` : `/api/stock/${encodeURIComponent(s)}/ohlcv`) + `?interval=${_cmp.iv}`;
   ['cmp-a', 'cmp-b'].forEach(id => document.getElementById(id).innerHTML = '<div class="muted" style="padding:20px"><span class="spinner"></span> 載入中…</div>');
   try {
     await _loadLWC();
     const [da, db, na, nb] = await Promise.all([
-      api('GET', `/api/stock/${encodeURIComponent(ids[0])}/ohlcv?interval=${_cmp.iv}`),
-      api('GET', `/api/stock/${encodeURIComponent(ids[1])}/ohlcv?interval=${_cmp.iv}`),
-      _cmpName(ids[0]), _cmpName(ids[1])]);
+      api('GET', url(ids[0])), api('GET', url(ids[1])), _cmpName(ids[0]), _cmpName(ids[1])]);
+    if (tok !== _cmp.tok) return;                       // 等資料時已經換別檔或關掉
     const data = [da || [], db || []], names = [na, nb];
     ['cmp-a', 'cmp-b'].forEach((pid, k) => _cmpPane(pid, ids[k], names[k], data[k]));
     // 時間軸同步（用日期）
     _cmp.charts.forEach((ch, k) => {
       ch.timeScale().subscribeVisibleTimeRangeChange(rg => {
         _cmp.panes[k].updRange(rg);
+        _cmpDiff();
         if (_cmp.syncing || !rg) return;
         _cmp.syncing = true;
         try { _cmp.charts[1 - k].timeScale().setVisibleRange(rg); } catch (e) {}
@@ -9480,8 +9520,16 @@ async function _cmpRender() {
       _cmp.charts[1].timeScale().setVisibleRange({ from, to });
     }
   } catch (e) {
+    if (tok !== _cmp.tok) return;
+    _cmpClear();
     document.getElementById('cmp-a').innerHTML = `<div class="muted" style="padding:20px">載入失敗：${_esc(e.message)}</div>`;
   }
+}
+function _cmpDiff() {                                    // 畫面上這段，上面比下面強還是弱
+  const el = document.getElementById('cmp-diff'), [p, q] = _cmp.panes;
+  if (!el || !p || !q || p.rng.pct == null || q.rng.pct == null) { if (el) el.textContent = ''; return; }
+  const x = p.rng.pct - q.rng.pct, nm = CMP_IDX[_cmp.b] ? CMP_IDX[_cmp.b].name : '下面那檔';
+  el.innerHTML = `比${nm}<b style="color:${x >= 0 ? '#ef5350' : '#26a69a'}">${x >= 0 ? '強' : '弱'} ${Math.abs(x).toFixed(1)} 個百分點</b>`;
 }
 function _cmpKey(t) { return typeof t === 'object' && t ? `${t.year}-${String(t.month).padStart(2, '0')}-${String(t.day).padStart(2, '0')}` : String(t); }
 function _cmpPane(pid, sid, name, ohlcv) {
@@ -9489,9 +9537,10 @@ function _cmpPane(pid, sid, name, ohlcv) {
   const last = ohlcv[ohlcv.length - 1], prev = ohlcv[ohlcv.length - 2];
   const chg = last && prev ? (last.close / prev.close - 1) * 100 : null;
   const col = v => v == null || v === 0 ? 'var(--text)' : v > 0 ? '#ef5350' : '#26a69a';
-  host.innerHTML = `<div class="cmp-head"><a style="cursor:pointer;color:var(--accent);font-weight:800" onclick="closeCompare();openChart('${sid}')" title="開完整 K 線">${_esc(sid)} ${_esc(name || '')}</a>
+  const ix = CMP_IDX[sid], go = ix ? `openIndexChart('${ix.key}','${ix.name}')` : `openChart('${_esc(sid)}')`, rng = { pct: null };
+  host.innerHTML = `<div class="cmp-head"><a style="cursor:pointer;color:var(--accent);font-weight:800" onclick="closeCompare();${go}" title="開完整 K 線">${ix ? ix.name : `${_esc(sid)} ${_esc(name || '')}`}</a>
     ${last ? `<span>收 <b style="color:${col(chg)}">${_fmtN(last.close)}</b> <b style="color:${col(chg)}">${chg == null ? '' : (chg > 0 ? '+' : '') + chg.toFixed(2) + '%'}</b></span>` : '<span class="muted">沒有資料</span>'}
-    <span class="rng" id="${pid}-rng"></span></div><div class="cmp-chart" id="${pid}-c"></div>`;
+    <span class="rng" id="${pid}-rng"></span>${pid === 'cmp-a' ? '<span class="rng" id="cmp-diff"></span>' : ''}</div><div class="cmp-chart" id="${pid}-c"></div>`;
   const el = document.getElementById(`${pid}-c`);
   const ch = LightweightCharts.createChart(el, {
     width: el.offsetWidth, height: el.offsetHeight,
@@ -9501,7 +9550,9 @@ function _cmpPane(pid, sid, name, ohlcv) {
     timeScale: { borderColor: 'var(--line)' },
   });
   _cmp.charts.push(ch);
-  new ResizeObserver(() => { try { ch.applyOptions({ width: el.offsetWidth, height: el.offsetHeight }); } catch (e) {} }).observe(el);
+  const ro = new ResizeObserver(() => { try { ch.applyOptions({ width: el.offsetWidth, height: el.offsetHeight }); } catch (e) {} });
+  ro.observe(el);
+  _cmp.ro.push(ro);
   const s = ch.addCandlestickSeries({ upColor: '#ef5350', downColor: '#26a69a', borderUpColor: '#ef5350', borderDownColor: '#26a69a',
     wickUpColor: '#ef5350', wickDownColor: '#26a69a', priceLineVisible: false, lastValueVisible: true });
   s.setData(ohlcv.map(r => ({ time: _rt(r), open: r.open, high: r.high, low: r.low, close: r.close })));
@@ -9526,7 +9577,7 @@ function _cmpPane(pid, sid, name, ohlcv) {
     const pc = i > 0 ? ohlcv[i - 1].close : null;
     const c2 = pc ? (r.close / pc - 1) * 100 : null;
     leg.innerHTML = `<span style="color:var(--muted)">${String(r.date).slice(0, 4)}/${String(r.date).slice(4, 6)}/${String(r.date).slice(6, 8)}</span>　開 <b>${_fmtN(r.open)}</b>　高 <b>${_fmtN(r.high)}</b>　低 <b>${_fmtN(r.low)}</b>　收 <b style="color:${col(c2)}">${_fmtN(r.close)}</b>` +
-      (c2 != null ? `　<b style="color:${col(c2)}">${c2 > 0 ? '+' : ''}${c2.toFixed(2)}%</b>` : '') + `　<span style="color:var(--muted)">量 ${_fmtVol(r.volume)}</span><br>` +
+      (c2 != null ? `　<b style="color:${col(c2)}">${c2 > 0 ? '+' : ''}${c2.toFixed(2)}%</b>` : '') + (ix && !r.volume ? '' : `　<span style="color:var(--muted)">${ix ? '成交' : '量'} ${_fmtVol(r.volume, !!ix)}</span>`) + '<br>' +
       `<span style="color:var(--ma5)">MA5:${_fmtN(mas[0][i])}</span>　<span style="color:var(--ma20)">MA20:${_fmtN(mas[1][i])}</span>　<span style="color:var(--ma60)">MA60:${_fmtN(mas[2][i])}</span>`;
   };
   const rngEl = document.getElementById(`${pid}-rng`);
@@ -9534,12 +9585,13 @@ function _cmpPane(pid, sid, name, ohlcv) {
     if (!rg || !rngEl) return;
     const f = _cmpKey(rg.from), t = _cmpKey(rg.to);
     const inR = ohlcv.filter(r => { const k = _cmpKey(_rt(r)); return k >= f && k <= t; });
+    rng.pct = null;
     if (inR.length < 2) { rngEl.textContent = ''; return; }
-    const p = (inR[inR.length - 1].close / inR[0].close - 1) * 100;
+    const p = rng.pct = (inR[inR.length - 1].close / inR[0].close - 1) * 100;
     rngEl.innerHTML = `區間 ${String(inR[0].date).slice(4, 6)}/${String(inR[0].date).slice(6, 8)}～${String(inR[inR.length - 1].date).slice(4, 6)}/${String(inR[inR.length - 1].date).slice(6, 8)}：<b style="color:${col(p)}">${p > 0 ? '+' : ''}${p.toFixed(1)}%</b>`;
   };
   updLeg(null);
-  _cmp.panes.push({ series: s, byTime, updLeg, updRange });
+  _cmp.panes.push({ series: s, byTime, updLeg, updRange, rng });
 }
 
 function closeChart() {
@@ -9936,14 +9988,19 @@ async function saveAllStratParams() {
     <div class="cmp-bar">
       <strong class="cmp-title" style="color:var(--text)">⇅ 兩檔上下對比</strong>
       <input id="cmp-in-a" placeholder="上：代號" onkeydown="if(event.key==='Enter')cmpApply()">
-      <input id="cmp-in-b" placeholder="下：代號，例 2303" onkeydown="if(event.key==='Enter')cmpApply()">
+      <input id="cmp-in-b" placeholder="下：代號，空白＝大盤" onkeydown="if(event.key==='Enter')cmpApply()">
       <button class="btn sm" onclick="cmpApply()">對比</button>
+      <span style="display:flex;gap:3px">
+        <button class="btn sm ghost chart-period-btn cmp-ix" data-s="TWII" onclick="cmpIdx('TWII')" title="跟加權指數比" style="padding:2px 8px;font-size:.75rem">加權</button>
+        <button class="btn sm ghost chart-period-btn cmp-ix" data-s="TWOII" onclick="cmpIdx('TWOII')" title="跟櫃買指數比" style="padding:2px 8px;font-size:.75rem">櫃買</button>
+      </span>
       <button class="btn sm ghost" onclick="cmpSwap()" title="上下交換">⇅ 交換</button>
       <span style="display:flex;gap:3px">
         <button class="btn sm ghost chart-period-btn cmp-iv active" data-iv="1d" onclick="cmpInterval('1d')" style="padding:2px 8px;font-size:.75rem">日</button>
         <button class="btn sm ghost chart-period-btn cmp-iv" data-iv="1wk" onclick="cmpInterval('1wk')" style="padding:2px 8px;font-size:.75rem">週</button>
       </span>
-      <span class="muted cmp-hint" style="font-size:.75rem">拖曳、縮放、十字線兩張一起動；標題的「區間」＝畫面上第一根到最後一根的漲跌</span>
+      <span id="cmp-why" style="font-size:.78rem;color:var(--accent)"></span>
+      <span class="muted cmp-hint" style="font-size:.75rem">拖曳、縮放兩張一起動；「區間」＝畫面上這段的漲跌</span>
       <span style="flex:1"></span>
       <button class="btn sm ghost" onclick="closeCompare()">✕<span class="cmp-hint"> 關閉</span></button>
     </div>

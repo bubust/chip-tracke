@@ -1,5 +1,5 @@
 """B74 資料層（PLAN-B74 §3）：chip_data/wave.db（持久磁碟）
-- idx_daily：TWII、SOX、IXIC、GSPC、N225、KS11、TWD 日 K。初次 Yahoo 2000 起；加權 Yahoo 失敗 → 證交所 MI_5MINS_HIST 每月回補
+- idx_daily：TWII、TWOII（櫃買中心官方，B239）、SOX、IXIC、GSPC、N225、KS11、TWD 日 K。初次 Yahoo 2000 起；加權 Yahoo 失敗 → 證交所 MI_5MINS_HIST 每月回補
 - 每天：Yahoo 近 25 天；加權最近 2 個月用證交所官方開高低收覆蓋；只存「收完」的 K 棒（市場還沒收盤的今天那根不存）
 - mkt_chips：FinMind 外資／投信／自營（億元）、外資台指期淨未平倉（口）、融資金額（億元）；
   FinMind 失敗 → 外資現貨用證交所 BFI82U、期貨用總經面板已抓的 FOREIGN_FUTURES_NET；融資沒有備援（照實標暫缺）
@@ -211,19 +211,109 @@ def backfill_twii_twse(start_year: int = 2000):
         y, m = (y, m + 1) if m < 12 else (y + 1, 1)
 
 
+# ── 櫃買指數（B239：Yahoo 把 ^TWOII 下架了 → 櫃買中心官方，一個月一個請求）──────────
+def parse_tpex_hist(j: dict, amt: Optional[dict] = None) -> list:
+    """indexInfo/inx → [(date, o, h, l, c, 成交金額元)]；amt＝{日期: 元}"""
+    out = []
+    num = lambda s: float(str(s).replace(",", ""))
+    for row in ((j.get("tables") or [{}])[0].get("data") or []) if isinstance(j, dict) else []:
+        try:
+            d = str(row[0]).replace("/", "-")
+            out.append((d, num(row[1]), num(row[2]), num(row[3]), num(row[4]), (amt or {}).get(d)))
+        except Exception:     # noqa: BLE001
+            continue
+    return out
+
+
+def parse_tpex_amt(j: dict) -> dict:
+    """afterTrading/tradingIndex（日期民國、金額仟元）→ {日期: 成交金額元}"""
+    out = {}
+    for row in ((j.get("tables") or [{}])[0].get("data") or []) if isinstance(j, dict) else []:
+        try:
+            y, m, d = str(row[0]).split("/")
+            out[f"{int(y) + 1911:04d}-{int(m):02d}-{int(d):02d}"] = float(str(row[2]).replace(",", "")) * 1000
+        except Exception:     # noqa: BLE001
+            continue
+    return out
+
+
+def fetch_tpex_month(ym: date, get=None) -> list:
+    get = get or (lambda url, params: httpx.get(url, params=params, headers={**UA, "Referer": "https://www.tpex.org.tw/"}, timeout=20, follow_redirects=True))
+    p = {"date": ym.strftime("%Y/%m/01"), "response": "json"}
+    base = "https://www.tpex.org.tw/www/zh-tw/"
+    j = get(base + "indexInfo/inx", p).json()
+    try:
+        amt = parse_tpex_amt(get(base + "afterTrading/tradingIndex", p).json())
+    except Exception:     # noqa: BLE001
+        amt = {}                             # 沒有成交金額也要有 K 線
+    return [r for r in parse_tpex_hist(j, amt) if r[0][:7] == ym.strftime("%Y-%m")]
+
+
+def update_tpex_official(months: int = 2, get=None, pause: float = 2.0, skip_full: bool = False) -> int:
+    """櫃買指數最近 months 個月，新的月份先抓（剛上線時圖馬上有東西看）；skip_full＝已經有 15 天以上的舊月份跳過"""
+    today, n = tw_now().date(), 0
+    with db() as c:
+        have = {r[0]: r[1] for r in c.execute("SELECT substr(date,1,7), COUNT(*) FROM idx_daily WHERE sym='TWOII' GROUP BY 1").fetchall()}
+    for k in range(months):
+        y, m = today.year, today.month - k
+        while m <= 0:
+            y, m = y - 1, m + 12
+        if skip_full and k and have.get(f"{y:04d}-{m:02d}", 0) >= 15:
+            continue
+        try:
+            rows = fetch_tpex_month(date(y, m, 1), get)
+            save_idx("TWOII", rows, "TPEX")
+            n += len(rows)
+            mark("tpex_hist", True)
+        except Exception as e:     # noqa: BLE001
+            mark("tpex_hist", False, repr(e))
+        time.sleep(pause)
+    return n
+
+
+def index_bars(sym: str, interval: str = "1d", live: Optional[dict] = None, n: int = 500, rows: Optional[list] = None) -> list:
+    """加權／櫃買的日、週、月 K（給 K 線圖，格式同個股 /ohlcv；volume＝成交金額，億）；live＝今天還沒進資料庫的那根；rows＝不讀資料庫、直接用這份（fetch_yahoo 的格式）"""
+    df = load_idx(sym) if rows is None else pd.DataFrame(rows, columns=["date", "o", "h", "l", "c", "v"]).dropna()
+    if df.empty:
+        return []
+    df = df.iloc[-1300:].copy()
+    if sym == "TWII":
+        from . import voldata as VD
+        try:
+            amt = VD.load_turnover()
+        except Exception:     # noqa: BLE001
+            amt = {}
+        df["v"] = df["date"].map(amt)
+    if live and live.get("date", "") > df["date"].iloc[-1] and live.get("c"):
+        df.loc[len(df) + 10000] = {"date": live["date"], "o": live["o"], "h": live["h"], "l": live["l"], "c": live["c"], "v": None}
+    df["v"] = (pd.to_numeric(df["v"], errors="coerce").fillna(0) / 1e8).round(0)
+    rule = {"3d": "3D", "1wk": "W", "1mo": "ME"}.get(interval)            # 跟個股 /ohlcv 同樣的分法，日期才對得起來
+    if rule:
+        df = df.set_index(pd.to_datetime(df["date"])).resample(rule).agg({"o": "first", "h": "max", "l": "min", "c": "last", "v": "sum"}).dropna(subset=["c"])
+        df["date"] = df.index.strftime("%Y-%m-%d")
+    return [{"date": r.date.replace("-", ""), "open": round(r.o, 2), "high": round(r.h, 2), "low": round(r.l, 2), "close": round(r.c, 2), "volume": r.v}
+            for r in df.tail(n).itertuples()]
+
+
 def count_idx(sym: str) -> int:
     with db() as c:
         return c.execute("SELECT COUNT(*) FROM idx_daily WHERE sym=?", (sym,)).fetchone()[0]
 
 
+_hist_lock = threading.Lock()
+
+
 def ensure_history(background: bool = True):
-    """沒有歷史就回補（Yahoo 2000 起；加權失敗改證交所）"""
+    """沒有歷史就回補（Yahoo 2000 起；加權失敗改證交所；櫃買指數用櫃買中心近 3 年）"""
     need = [s for s in SYMS if count_idx(s) < 500]
-    if not need:
+    if not need or not _hist_lock.acquire(blocking=False):                 # 已經有一條在補了
         return False
 
     def _run():
-        for s in need:
+        for s in sorted(need, key=lambda x: x != "TWOII"):
+            if s == "TWOII":
+                update_tpex_official(36, skip_full=True)
+                continue
             try:
                 save_idx(s, fetch_yahoo(s, BACKFILL_START), "YAHOO")
                 mark(f"yahoo_{s}", True)
@@ -232,16 +322,23 @@ def ensure_history(background: bool = True):
                 if s == "TWII":
                     backfill_twii_twse()
             time.sleep(1)
+    def _go():
+        try:
+            _run()
+        finally:
+            _hist_lock.release()
     if background:
-        threading.Thread(target=_run, daemon=True).start()
+        threading.Thread(target=_go, daemon=True).start()
     else:
-        _run()
+        _go()
     return True
 
 
 def update_indices(days: int = 25):
     p1 = int(time.time()) - days * 86400
     for s in SYMS:
+        if s == "TWOII":                     # Yahoo 沒有了，下面用官方
+            continue
         try:
             save_idx(s, fetch_yahoo(s, p1), "YAHOO")
             mark(f"yahoo_{s}", True)
@@ -249,6 +346,7 @@ def update_indices(days: int = 25):
             mark(f"yahoo_{s}", False, repr(e))
         time.sleep(0.5)
     update_twse_official(2)
+    update_tpex_official(2)
 
 
 # ── 籌碼 ─────────────────────────────────────────────────────────────────────
@@ -374,6 +472,11 @@ def ensure_chips_history(background: bool = True):
 
 
 # ── 讀取 ─────────────────────────────────────────────────────────────────────
+def last_date(sym: str) -> Optional[str]:
+    with db() as c:
+        return c.execute("SELECT MAX(date) FROM idx_daily WHERE sym=? AND c IS NOT NULL", (sym,)).fetchone()[0]
+
+
 def load_idx(sym: str) -> pd.DataFrame:
     with db() as c:
         rows = c.execute("SELECT date,o,h,l,c,v FROM idx_daily WHERE sym=? AND c IS NOT NULL ORDER BY date", (sym,)).fetchall()
@@ -425,13 +528,18 @@ def _age_ok(m: dict) -> bool:
         return False
 
 
-def _mis_taiex() -> Optional[dict]:
+def live_index(sym: str) -> Optional[dict]:
+    """加權／櫃買現在的開高低收（盤中、或收盤後官方日表還沒出來時用）"""
+    return live_taiex() if sym == "TWII" else _mis_taiex("otc_o00.tw")
+
+
+def _mis_taiex(ch: str = "tse_t00.tw") -> Optional[dict]:
     try:
         base = "https://mis.twse.com.tw"
         with httpx.Client(timeout=8, verify=False, follow_redirects=True, headers={**UA, "Accept-Language": "zh-TW"}) as c:
             r = c.get(f"{base}/stock/api/getStockInfo.jsp",
                       headers={"Referer": f"{base}/stock/index.jsp", "X-Requested-With": "XMLHttpRequest"},
-                      params={"ex_ch": "tse_t00.tw", "json": "1", "delay": "0"})
+                      params={"ex_ch": ch, "json": "1", "delay": "0"})
             it = (r.json().get("msgArray") or [{}])[0]
         z = float(it.get("z"))
         d = str(it.get("d") or "")
