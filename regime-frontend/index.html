@@ -569,6 +569,9 @@
   .bt-x span, .bt-x small { font-size: .78rem; color: var(--muted); } .bt-x b { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
   .bt-x.e b { color: var(--accent); }
   .bt-c.on { border-color: var(--accent); }
+  .bt-x.p b { color: var(--muted); }
+  .bt-rel { font-size: .75rem; font-weight: 700; border-radius: 6px; padding: 1px 8px; border: 1px solid var(--border); color: var(--muted); } .bt-rel.w { color: var(--text); border-color: var(--text); }
+  .bt-dir { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; margin-bottom: 8px; font-weight: 600; } .bt-dir .up { color: var(--up); } .bt-dir .dn { color: var(--down); } .bt-dir .bf-dim { margin: 0; font-weight: 400; }
   .bt-log { list-style: none; margin: 8px 0 0; padding: 0; font-size: .85rem; line-height: 1.9; font-variant-numeric: tabular-nums; }
   .bt-log li { display: flex; justify-content: space-between; gap: 8px; } .bt-log small { color: var(--muted); }
   .bf-more { margin-top: 8px; } .bf-more summary { cursor: pointer; color: var(--accent); font-size: .85rem; line-height: 1.8; }
@@ -1411,6 +1414,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261224b229"></script>
+<script src="/regime/static/wave.js?v=20261224b231"></script>
 </body>
 </html>

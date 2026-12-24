@@ -220,25 +220,32 @@
     const act = t.st === 'go' || t.st === 'in';
     const tile = (k, v, d, c, id) => `<div class="bt-x ${c}"><span>${k}</span><b>${v}</b><small${id ? ` id="${id}"` : ''}>${d}</small></div>`;
     const nt = t.sp ? `<div class="bf-dim">一口停損：${PT_NT.map(([n, k]) => `${n} ${pt(t.sp * k)} 元`).join('・')}</div>` : '';
-    const g = !t.E ? '' : `<div class="bt-g">${tile(t.pl != null ? '進場（鎖住）' : '進場', fmt(t.E, 0), t.pl != null ? `現在 ${sgn(t.pl)} 點` : act ? '現價附近' : '收盤過了才進', 'e', t.pl != null ? 'bt-pl' : '')}${tile('停損', fmt(t.S, 0), `${pt(t.sp)} 點`, 's')}${tile('出場', t.out_ts ? tsT(t.out_ts) : '1 小時', '時間到就出', 't')}</div>`;
+    const g = t.pre ? `<div class="bt-g">${tile(t.side > 0 ? '先拉回到' : '先反彈到', fmt(t.pre, 0), '附近或更深', 'p')}${tile(t.side > 0 ? '再轉上來' : '再轉下去', pt(t.need), '點才進', 'p')}${tile('停損', pt(t.sp), '點', 'p')}</div>` : !t.E ? '' : `<div class="bt-g">${tile(t.pl != null ? '進場（鎖住）' : '進場', fmt(t.E, 0), t.pl != null ? `現在 ${sgn(t.pl)} 點` : act ? '現價附近' : '收盤過了才進', 'e', t.pl != null ? `bt-pl${t.side}` : '')}${tile('停損', fmt(t.S, 0), `${pt(t.sp)} 點`, 's')}${tile('出場', t.out_ts ? tsT(t.out_ts) : '1 小時', '時間到就出', 't')}</div>`;
+    const bt = (((S.brief || {}).turns || {}).bt) || {}, B = t.rel > 0 ? bt.fwd : bt.rev, pc = v => Math.round(v * 100);
+    const btl = !B ? '' : `<div class="bf-dim">回測 ${pt(B.n)} 筆：勝率 ${pc(B.win)}%（打平要 ${pc(B.be)}%），每筆 ${sgn(Math.round(B.pts))} 點（2021～24 ${sgn(B.parts[0])}、2025～26 ${sgn(B.parts[1])}、2020 ${sgn(B.parts[2])}）${t.rel > 0 ? '' : '，長期沒賺'}</div>`;
     return `<div class="bt-c ${act ? 'on' : ''}">
-      <div class="bt-h"><span class="bf-dir ${t.side > 0 ? 'up' : 'dn'}">${esc(t.name)}</span><span class="bt-st ${ST[1]}">${ST[0]}</span><span class="bt-now">${esc(t.now)}</span></div>
-      ${g}${g ? nt : ''}${t.why ? `<div class="bf-dim">${esc(t.why)}</div>` : ''}${t.next ? `<div class="${g ? 'bf-dim' : 'bf-sub'}">${esc(t.next)}</div>` : ''}</div>`;
+      <div class="bt-h"><span class="bf-dir ${t.side > 0 ? 'up' : 'dn'}">${esc(t.name)}</span><span class="bt-rel ${t.rel > 0 ? 'w' : ''}">${t.rel > 0 ? '順大方向' : '逆大方向'}</span><span class="bt-st ${ST[1]}">${ST[0]}</span><span class="bt-now">${esc(t.now)}</span></div>
+      ${g}${g ? nt : ''}${t.why ? `<div class="bf-dim">${esc(t.why)}</div>` : ''}${t.next ? `<div class="${g ? 'bf-dim' : 'bf-sub'}">${esc(t.next)}</div>` : ''}${btl}</div>`;
   }
+  // B231 用戶 12/24「多空都要 不要只顯示多……看大做小」：兩張都有價位；大（60 分）小（30 分）方向寫在最上面
   function turnsCard(r) {
-    const head = `<div class="bf-k">順勢單 △ <small>台指期・轉折出現之後才順勢進，不追突破</small></div>`;
+    const head = `<div class="bf-k">看大做小 △ <small>台指期・大的看 60 分，小的（30 分）轉折出現才進，不追突破</small></div>`;
     if (!r || !r.ok) return `<div class="bf-card bf-plan">${head}<div class="bf-dim">${esc((r && r.note) || '順勢單先不算')}</div></div>`;
-    const rank = { in: 0, go: 0, wait: 1, no: 2 }, bt = r.bt || {}, m = bt.main, q = bt.tp, oo = bt.oos, y0 = bt.y2020, rec = r.rec || {};
-    const lg = (r.log || []).map(x => `<li><span>${tsT(x.ts, 1)} ${x.side > 0 ? '做多' : '做空'} ${fmt(x.e, 0)} → ${fmt(x.x, 0)}${x.st === 'stop' ? '（停損）' : ''}${x.live ? '' : ' <small>回算</small>'}</span><b style="color:${colorOf(x.pts)}">${sgn(Math.round(x.pts))} 點</b></li>`).join('');
-    const pc = v => Math.round(v * 100);
-    return `<div class="bf-card bf-plan">${head}<div class="bt-w">${[...r.tickets].sort((a, b) => rank[a.st] - rank[b.st]).map(ticketHtml).join('')}</div>
-      ${m ? `<div class="bf-sub">5 年半回測 ${m.n} 筆：勝率 ${pc(m.win)}%（打平要 ${pc(m.be)}%，隨便進場 ${pc(m.rand)}%），每筆平均 ${sgn(Math.round(m.pts))} 點。${y0 ? `但拿沒看過的 2020 年再考，${y0.n} 筆每筆 ${sgn(Math.round(y0.pts))} 點，沒賺。` : ''}還沒過統計門檻，只當參考</div>` : ''}
+    const rank = t => (t.st === 'in' || t.st === 'go' ? 0 : 2) + (t.rel > 0 ? 0 : 1), bt = r.bt || {}, q = bt.tp, oo = bt.oos, gw = (bt.grow || {})['30分逆'], rec = r.rec || {};
+    const lg = (r.log || []).map(x => `<li><span>${tsT(x.ts, 1)} ${x.side > 0 ? '做多' : '做空'}<small>（${x.rel > 0 ? '順' : '逆'}）</small> ${fmt(x.e, 0)} → ${fmt(x.x, 0)}${x.st === 'stop' ? '（停損）' : ''}${x.live ? '' : ' <small>回算</small>'}</span><b style="color:${colorOf(x.pts)}">${sgn(Math.round(x.pts))} 點</b></li>`).join('');
+    const pc = v => Math.round(v * 100), ar = d => d > 0 ? '<b class="up">↑ 往上</b>' : d < 0 ? '<b class="dn">↓ 往下</b>' : '－';
+    const rl = [['1', '順'], ['-1', '逆']].filter(([k]) => (rec[k] || {}).n).map(([k, n]) => `${n} ${rec[k].n} 筆、勝率 ${pc(rec[k].win)}%、平均 ${sgn(Math.round(rec[k].avg))} 點`).join('；');
+    return `<div class="bf-card bf-plan">${head}
+      <div class="bt-dir"><span>大（60 分）${ar(r.dir60)}</span><span>小（30 分）${ar(r.dir30)}</span>${r.turn60 ? `<span class="bf-dim">60 分${r.dir60 > 0 ? '跌破' : '站上'} ${fmt(r.turn60, 0)}，大方向才算轉</span>` : ''}</div>
+      <div class="bt-w">${[...r.tickets].sort((a, b) => rank(a) - rank(b)).map(ticketHtml).join('')}</div>
+      <div class="bf-dim">兩種都還沒過統計門檻，只當參考</div>
       <details class="bf-more"><summary>最近的單、想早點落袋、規則</summary>
         ${lg ? `<ul class="bt-log">${lg}</ul>` : '<div class="bf-dim">最近沒有出現</div>'}
-        ${rec.n ? `<div class="bf-dim">上線後即時記到 ${rec.n} 筆：勝率 ${pc(rec.win)}%、平均 ${sgn(Math.round(rec.avg))} 點</div>` : '<div class="bf-dim">「回算」＝用存下來的 K 棒重播同一套規則；上線後即時記到的才算真的成績</div>'}
-        ${q ? `<div class="bf-dim">想早點落袋：賺到停損的一半就出 → 勝率 ${pc(q.win)}%（打平要 ${pc(q.be)}%），每筆平均降到 ${sgn(Math.round(q.pts))} 點</div>` : ''}
-        ${oo ? `<div class="bf-dim">只看規則選好之後的 2025～2026 年：${oo.n} 筆、勝率 ${pc(oo.win)}%、每筆 ${sgn(Math.round(oo.pts))} 點；比隨便進場多的部分可能是 ${sgn(oo.lo)}～${sgn(oo.hi)} 點，還不能排除是運氣</div>` : ''}
-        <div class="bf-dim">規則：60 分的方向往上只做多、往下只做空 → 30 分先往反方向走一段 → 5 分 K 收盤轉回來（幅度＝30 分的轉折門檻）→ 下一根開盤進。已經越過前高（低）＝突破了，不追。只做日盤、一次一筆</div></details></div>`;
+        <div class="bf-dim">${rl ? `上線後即時記到：${rl}` : '「回算」＝用存下來的 K 棒重播同一套規則；上線後即時記到的才算真的成績'}</div>
+        ${gw ? `<div class="bf-dim">大的是從小的開始嗎：30 分跟 60 分反著轉 ${pt(gw[0])} 次，有 ${pc(gw[1])}% 後來 60 分也跟著轉。但看到小的轉時路已經走了一大半，純隨機也有 ${pc(gw[2])}%，所以逆著做沒有比較賺</div>` : ''}
+        ${q ? `<div class="bf-dim">順的想早點落袋：賺到停損的一半就出 → 勝率 ${pc(q.win)}%（打平要 ${pc(q.be)}%），每筆平均降到 ${sgn(Math.round(q.pts))} 點</div>` : ''}
+        ${oo ? `<div class="bf-dim">順的只看規則選好之後的 2025～2026 年：${oo.n} 筆、勝率 ${pc(oo.win)}%、每筆 ${sgn(Math.round(oo.pts))} 點；比隨便進場多的部分可能是 ${sgn(oo.lo)}～${sgn(oo.hi)} 點，還不能排除是運氣</div>` : ''}
+        <div class="bf-dim">規則：30 分先往反方向走一段 → 5 分 K 收盤轉回來（幅度＝30 分的轉折門檻）→ 下一根開盤進，停損同一個幅度，抱 1 小時出。跟 60 分同方向＝順，相反＝逆（賭大的跟著轉）。已經越過前高（低）＝突破了，不追。只做日盤，順、逆各自一次一筆</div></details></div>`;
   }
   // B229 用戶 12/24「我想賺其中一段就可以了……每一個波浪大概會有多長 會有幾點」：這一段走了幾點、平常走幾點、照過去還剩幾點
   function legsCard(r) {
@@ -283,8 +290,8 @@
   }
   // B229 進行中的單：點數跟著每 15 秒的即時價跳
   function tickTurn(px) {
-    const e = $('bt-pl'), t = ((((S || {}).brief || {}).turns || {}).tickets || []).find(x => x.pl != null);
-    if (e && t && S.sym === 'TX') e.textContent = `現在 ${sgn(Math.round(t.side * (px - t.E)))} 點`;
+    if (S.sym !== 'TX') return;
+    ((((S || {}).brief || {}).turns || {}).tickets || []).forEach(t => { const e = $(`bt-pl${t.side}`); if (e && t.pl != null) e.textContent = `現在 ${sgn(Math.round(t.side * (px - t.E)))} 點`; });
   }
 
   function render() {

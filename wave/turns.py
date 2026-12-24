@@ -1,10 +1,13 @@
 """B229 順勢單：轉折出現之後、順著新方向才進場，不追突破（用戶 12/24：「順勢單是轉折之後的順勢 不是突破或跌破的順勢 常常一追就反向」）
 
+B231 用戶 12/24：「多空都要 不要只顯示多 因為大的趨勢都是從小的趨勢開始 看大做小」→ 兩個方向都有單、都有價位：
+- 順大方向（rel=1）：下面的規則。逆大方向（rel=-1）：同一套，只是 30 分轉的方向跟 60 分相反（小的先轉，賭大的跟著轉）；回測長期小賠，照實寫。
+
 規則（research/b229，考試前就固定；回測 △：2025～26 年每筆 +16 點、從沒看過的 2020 年每筆 −2 點，沒有過關）：
-- 方向看 60 分：60 分轉折確認後的那一段往上就只做多、往下就只做空。
+- 大的看 60 分：60 分轉折確認後的那一段往上，做多＝順、做空＝逆；往下相反。
 - 30 分先往反方向走一段（拉回），5 分 K 收盤從那段的最低點回升 1U（做空相反）＝30 分轉折出現 → 下一根 5 分 K 開盤進。
   U＝30 分 K 自己的轉折門檻（跟網站波浪同一個，會跟著波動變）。已經越過這段拉回的起點＝突破了，不追。
-- 只做日盤的訊號；停損 1U；不設目標，抱 1 小時（12 根 5 分 K）出；一次一筆。同一個低點只給一次。
+- 只做日盤的訊號；停損 1U；不設目標，抱 1 小時（12 根 5 分 K）出；順、逆各自一次一筆。同一個低點只給一次。
 進場單的「記憶」＝拿存下來的 5 分 K 從頭重播同一套規則（跟回測同一份程式），不是每次重算一個新價位；進場後的價位另外鎖在 turn_log。
 純函式：replay(rows, now_ts)；rows＝[(ts, o, h, l, c, v)] 5 分 K（可以含還沒收完的最後一根）。"""
 from __future__ import annotations
@@ -102,7 +105,7 @@ def _dir60(s: dict, q: int) -> int:
 
 
 def signals(b: dict, s30: dict, s60: dict) -> tuple:
-    """逐根走一遍 → ([{i, side, ext, u}], 現在 30 分走到哪 {d, ext, piv, done, k, w})。只用 i 以前收完的 K 棒"""
+    """逐根走一遍 → ([{i, side, rel, ext, u}], 現在 30 分走到哪 {d, ext, piv, done, k, w})。只用 i 以前收完的 K 棒"""
     h, l, c = b["h"], b["l"], b["c"]
     at, p, t = s30["at"], s30["p"], s30["t"]
     out, k, ext, w, done, piv = [], -1, None, 0, False, None
@@ -126,8 +129,9 @@ def signals(b: dict, s30: dict, s60: dict) -> tuple:
             ext, w, done = x, q, False
         if not done and d * (ext - c[q]) / ext >= uq[q] and d * (c[q] - piv) > 0:
             done = True
-            if b["day"][q] and _dir60(s60, q) == -d:
-                out.append({"i": q, "side": -d, "ext": float(ext), "u": float(uq[q])})
+            big = _dir60(s60, q)
+            if b["day"][q] and big:
+                out.append({"i": q, "side": -d, "rel": -d * big, "ext": float(ext), "u": float(uq[q])})
     if k < WARM:
         return out, None
     return out, {"d": -int(t[k]), "ext": float(ext), "piv": float(piv), "done": done, "k": k, "w": int(w)}
@@ -136,7 +140,7 @@ def signals(b: dict, s30: dict, s60: dict) -> tuple:
 def walk(b: dict, sg: dict) -> dict:
     """一筆單：下一根開盤進、停損 1U、抱 12 根收盤出。還沒走完＝open。價位都換回當時真正的價（除掉換月比例）"""
     j, s, u, m = sg["i"] + 1, sg["side"], sg["u"], len(b["c"])
-    tr = {"side": s, "sig_ts": int(b["ts"][sg["i"]] + 300), "u": u, "st": "new"}
+    tr = {"side": s, "rel": sg["rel"], "sig_ts": int(b["ts"][sg["i"]] + 300), "u": u, "st": "new"}
     if j >= m:                                                         # 剛收完、下一根還沒開
         return {**tr, "x": None}
     f = b["f"][j]
@@ -196,19 +200,23 @@ def replay(rows: list, now_ts: float) -> dict:
     if not s60 or not s30 or len(s30["at"]) <= WARM:
         return {"ok": False, "note": "5 分 K 還不夠，順勢單先不算"}
     sg, now = signals(b, s30, s60)
-    trades, busy = [], -1
-    for x in sg:
-        if x["i"] < busy:                                              # 上一筆還沒出場：不做（跟回測一樣）
-            continue
-        tr = walk(b, x)
-        trades.append(tr)
-        if tr["st"] in ("open", "new"):
-            break
-        busy = tr["x_i"]
+    trades = []
+    for rel in (1, -1):                                                # 順、逆各自一次一筆（跟回測一樣）
+        busy = -1
+        for x in sg:
+            if x["rel"] != rel or x["i"] < busy:                       # 上一筆還沒出場：不做
+                continue
+            tr = walk(b, x)
+            trades.append(tr)
+            if tr["st"] in ("open", "new"):
+                break
+            busy = tr["x_i"]
+    trades.sort(key=lambda x: x["sig_ts"])
     legs = [y for y in (leg_info(b, s, tf) for tf, s in ((15, s15), (30, s30), (60, s60)) if s) if y]
     d60 = _dir60(s60, b["n"] - 1)
-    out = {"ok": True, "dir60": d60, "trades": trades, "legs": legs, "asof": int(b["ts"][-1])}
+    out = {"ok": True, "dir60": d60, "dir30": now["d"] if now else 0, "trades": trades, "legs": legs, "asof": int(b["ts"][-1])}
     out["tickets"] = [ticket(b, sd, d60, now, s30, s60, trades, now_ts) for sd in (1, -1)]
+    out["turn60"] = turn60(b, s60, d60)
     return out
 
 
@@ -231,13 +239,25 @@ def next_day_open(now_ts: float) -> str:
     return ("明天 " if (d.date() - t.date()).days == 1 else f"{d.month}/{d.day} ") + "08:45"
 
 
+def turn60(b: dict, s60: dict, d60: int) -> Optional[int]:
+    """大的（60 分）現在這一段走到哪個價會確認反轉"""
+    if not d60:
+        return None
+    k = len(s60["p"]) - 1
+    seg = (b["h"] if d60 > 0 else b["l"])[s60["e"][s60["i"][k]] + 1:b["n"]]
+    x = float((np.max if d60 > 0 else np.min)(seg)) if len(seg) else float(b["c"][b["n"] - 1])
+    return round(x * (1 - d60 * float(s60["th"][-1])) / b["f"][-1])
+
+
 def ticket(b: dict, side: int, d60: int, now: Optional[dict], s30: dict, s60: dict, trades: list, now_ts: float) -> dict:
-    """一個方向一張：st＝in 進行中／go 可以進／wait 等／no 不做；E、S 都是真的價位"""
+    """一個方向一張，都有價位（B231「多空都要」）：st＝in 進行中／go 可以進／wait 等；rel＝1 順大方向、-1 逆大方向。
+    E、S＝進場、停損；還不能算進場價的時候給 pre（要先走到哪裡）＋ need（之後要轉幾點）"""
     up, f, q = side > 0, b["f"][-1], b["n"] - 1
-    t = {"side": side, "name": "做多" if up else "做空"}
+    t = {"side": side, "name": "做多" if up else "做空", "rel": 1 if d60 == side else -1}
     u = _u(s30, q)
-    last = trades[-1] if trades else None
-    if last and last["side"] == side and last["st"] in ("open", "new"):
+    last = next((x for x in reversed(trades) if x["side"] == side and x["st"] in ("open", "new")), None)
+    if last:
+        t["rel"] = last["rel"]
         if last["st"] == "new":
             e = b["c"][-1] / f
             return {**t, "st": "go", "now": f"30 分剛{'往上' if up else '往下'}轉，現在可以進", "E": round(e), "S": round(e * (1 - side * u)), "sp": round(e * u), "sig_ts": last["sig_ts"]}
@@ -245,33 +265,26 @@ def ticket(b: dict, side: int, d60: int, now: Optional[dict], s30: dict, s60: di
         fresh = b["ts"][-1] == last["ts"]                              # 進場那根 5 分 K 還在走
         return {**t, "st": "go" if fresh else "in", "E": last["e"], "S": last["s"], "sp": round(abs(last["e"] - last["s"])), "sig_ts": last["sig_ts"], "out_ts": last.get("out_ts"), "pl": round(g),
                 "now": f"{_hm(last['ts'])} 進 {_f(last['e'])}，" + (f"抱到 {_hm(last['out_ts'])}" if last.get("out_ts") else "抱滿 1 小時")}
-    if d60 != side:
-        k = len(s60["p"]) - 1
-        a = s60["e"][s60["i"][k]] + 1
-        seg = (b["h"] if d60 > 0 else b["l"])[a:b["n"]]
-        x = float((np.max if d60 > 0 else np.min)(seg)) if len(seg) else float(b["c"][q])
-        turn = x * (1 - d60 * float(s60["th"][-1])) / f
-        return {**t, "st": "no", "now": f"60 分還在{'往上' if d60 > 0 else '往下'}，不{t['name']}", "next": f"60 分{'跌破' if d60 > 0 else '站上'}約 {_f(turn)} 才會換方向"}
-    if not now:
+    if not now or not d60:
         return {**t, "st": "no", "now": "轉折還不夠，先不算"}
-    ext, way = now["ext"], "低點" if up else "高點"
+    ext, lo, back, turn = now["ext"], "低點" if up else "高點", "拉回" if up else "反彈", "轉上來" if up else "轉下去"
+    pre = lambda v, why: {**t, "st": "wait", "pre": round(v / f), "need": round(v / f * u), "sp": round(v / f * u), **why}   # noqa: E731
     if now["d"] == side:                                               # 30 分已經順著走：等它先拉回一段（30 分反向轉折）
-        rev = ext * (1 - side * u) / f
-        return {**t, "st": "wait", "now": f"30 分已經{'往上' if up else '往下'}走了，不追",
-                "next": f"先{'拉回' if up else '反彈'}到約 {_f(rev)}（離{'高' if up else '低'}點 {_f(ext / f)} 有 {_f(ext / f * u)} 點），再{'往上' if up else '往下'}轉才有下一張單"}
+        rev = ext * (1 - side * u)
+        return pre(rev, {"now": f"30 分已經{'往上' if up else '往下'}走了，不追；等{back}", "why": f"{back}到 {_f(rev / f)} 附近才算 30 分{'往下' if up else '往上'}轉（離{'高' if up else '低'}點 {_f(ext / f)} 有 {_f(ext / f * u)} 點），之後再{turn}才進"})
     trig = ext * (1 + side * u)
     if side * (trig - now["piv"]) >= 0:
-        return {**t, "st": "wait", "now": f"{'拉回' if up else '反彈'}太淺，等下一次", "next": f"{'轉上來' if up else '轉下去'}就已經越過前{'高' if up else '低'} {_f(now['piv'] / f)}＝追突破，不做"}
+        return pre(now["piv"] / (1 + side * u), {"now": f"{back}還太淺，再等", "why": f"現在就{turn}的話已經越過前{'高' if up else '低'} {_f(now['piv'] / f)}＝追突破，不做；要先{back}深一點"})
     if now["done"]:
-        return {**t, "st": "wait", "now": f"{way} {_f(ext / f)} 這次已經轉過了，不補追", "next": f"等 30 分再{'破低' if up else '過高'}、重新{'往上' if up else '往下'}轉"}
+        return pre(ext, {"now": f"{lo} {_f(ext / f)} 這次轉過了，不補追", "why": f"要再{'跌破' if up else '站上'} {_f(ext / f)}、重新{turn}才有下一張"})
     day = FD.session_of("TX", now_ts)
-    hint = None if day and day[0] == "day" else f"只做日盤（夜盤回測沒有用）：{next_day_open(now_ts)} 開始看，{way}和價位會跟著夜盤變"
+    hint = None if day and day[0] == "day" else f"只做日盤（夜盤回測沒有用）：{next_day_open(now_ts)} 開始看，{lo}和價位會跟著夜盤變"
     return {**t, "st": "wait", "now": f"等 5 分 K 收盤{'站上' if up else '跌破'} {_f(trig / f)}", "E": round(trig / f), "S": round(trig / f * (1 - side * u)), "sp": round(trig / f * u),
-            "why": f"60 分{'往上' if up else '往下'}、30 分正在{'拉回' if up else '反彈'}；從{way} {_f(ext / f)} {'回升' if up else '回落'} {_f(ext / f * u)} 點＝轉折出現", **({"next": hint} if hint else {})}
+            "why": f"從{lo} {_f(ext / f)} {'回升' if up else '回落'} {_f(ext / f * u)} 點＝小的（30 分）{turn}", **({"next": hint} if hint else {})}
 
 
 # ── 鎖住已經進場的單（之後 5 分 K 被修正也不改當時的價）────────────────────────
-DDL = ("CREATE TABLE IF NOT EXISTS turn_log (sig_ts INTEGER, side INTEGER, e REAL, s REAL, u REAL, ts INTEGER, x REAL, x_ts INTEGER, st TEXT, pts REAL, live INTEGER, "
+DDL = ("CREATE TABLE IF NOT EXISTS turn_log (sig_ts INTEGER, side INTEGER, rel INTEGER, e REAL, s REAL, u REAL, ts INTEGER, x REAL, x_ts INTEGER, st TEXT, pts REAL, live INTEGER, "
        "created TEXT, PRIMARY KEY (sig_ts, side))")
 
 
@@ -284,8 +297,8 @@ def lock(trades: list, now_ts: float, db=None) -> list:
         for t in trades:
             if t["st"] == "new":
                 continue
-            c.execute("INSERT OR IGNORE INTO turn_log(sig_ts,side,e,s,u,ts,st,live,created) VALUES(?,?,?,?,?,?,?,?,?)",
-                      (t["sig_ts"], t["side"], t["e"], t["s"], t["u"], t["ts"], "open", int(now_ts - t["sig_ts"] <= 900), FD.tw_dt(now_ts).strftime("%Y-%m-%d %H:%M:%S")))
+            c.execute("INSERT OR IGNORE INTO turn_log(sig_ts,side,rel,e,s,u,ts,st,live,created) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                      (t["sig_ts"], t["side"], t["rel"], t["e"], t["s"], t["u"], t["ts"], "open", int(now_ts - t["sig_ts"] <= 900), FD.tw_dt(now_ts).strftime("%Y-%m-%d %H:%M:%S")))
             if t["st"] != "open":
                 r = c.execute("SELECT e,st FROM turn_log WHERE sig_ts=? AND side=?", (t["sig_ts"], t["side"])).fetchone()
                 if r and r["st"] == "open":
@@ -295,9 +308,9 @@ def lock(trades: list, now_ts: float, db=None) -> list:
     return [dict(r) for r in rs]
 
 
-def record(logs: list) -> dict:
-    """上線後即時記到的成績（只算已經出場的）"""
-    p = [r["pts"] for r in logs if r.get("live") and r.get("pts") is not None]
+def record(logs: list, rel: int) -> dict:
+    """上線後即時記到的成績（只算已經出場的；順、逆分開）"""
+    p = [r["pts"] for r in logs if r.get("live") and r.get("pts") is not None and r.get("rel") == rel]
     return {"n": len(p), "win": None if not p else round(sum(1 for x in p if x > 0) / len(p), 3), "avg": None if not p else round(sum(p) / len(p), 1)}
 
 
@@ -316,23 +329,26 @@ def block(rows: list, now_ts: float, db=None) -> dict:
         if k and t["st"] == "in":
             t["pl"] = t["pl"] + round(t["side"] * (t["E"] - k["e"]))
             t.update(E=k["e"], S=k["s"], sp=round(abs(k["e"] - k["s"])))
-    keep = ("sig_ts", "side", "e", "s", "ts", "x", "x_ts", "st", "pts", "live")
-    return {"ok": True, "dir60": r["dir60"], "tickets": r["tickets"], "legs": r["legs"], "log": [{k: x.get(k) for k in keep} for x in logs if x["st"] != "open"][:6],
-            "rec": record(logs), "bt": {k: stats().get(k) for k in ("main", "tp", "oos", "y2020")}}
+    keep = ("sig_ts", "side", "rel", "e", "s", "ts", "x", "x_ts", "st", "pts", "live")
+    return {"ok": True, "dir60": r["dir60"], "dir30": r["dir30"], "turn60": r["turn60"], "tickets": r["tickets"], "legs": r["legs"], "log": [{k: x.get(k) for k in keep} for x in logs if x["st"] != "open"][:8],
+            "rec": {"1": record(logs, 1), "-1": record(logs, -1)}, "bt": {k: stats().get(k) for k in ("fwd", "rev", "tp", "oos", "grow")}}
 
 
 def text(r: Optional[dict]) -> list:
     """給「問問題」的 AI：順勢單的白話"""
     if not r or not r.get("ok"):
         return []
-    L = []
+    L, bt = [], r.get("bt") or {}
+    if r.get("dir60"):
+        L.append(f"【看大做小】大（60 分）{'往上' if r['dir60'] > 0 else '往下'}、小（30 分）{'往上' if (r.get('dir30') or 0) > 0 else '往下'}" + (f"；60 分{'跌破' if r['dir60'] > 0 else '站上'} {_f(r['turn60'])} 大方向才算轉" if r.get("turn60") else ""))
     for t in r["tickets"]:
-        L.append(f"【順勢單：{t['name']}，△】{t['now']}" + (f"；進場 {_f(t['E'])}、停損 {_f(t['S'])}（{t['sp']:,} 點）、不設目標、抱 1 小時就出" if t.get("E") else "")
-                 + (f"；{t['why']}" if t.get("why") else "") + (f"；{t['next']}" if t.get("next") else ""))
-    m, y = (r.get("bt") or {}).get("main"), (r.get("bt") or {}).get("y2020")
-    if m:
-        L.append(f"【順勢單回測 △】台指期 {m['n']} 筆勝率 {m['win'] * 100:.0f}%（打平要 {m['be'] * 100:.0f}%、隨便進場 {m['rand'] * 100:.0f}%），每筆平均 {m['pts']:+.0f} 點"
-                 + (f"；從沒看過的 2020 年 {y['n']} 筆勝率 {y['win'] * 100:.0f}%、每筆 {y['pts']:+.0f} 點（沒賺）" if y else "") + "；沒有過統計門檻，只當參考")
+        L.append(f"【{'順' if t.get('rel') == 1 else '逆'}大方向的單：{t['name']}，△】{t['now']}" + (f"；進場 {_f(t['E'])}、停損 {_f(t['S'])}（{t['sp']:,} 點）、不設目標、抱 1 小時就出" if t.get("E") else "")
+                 + (f"；先到 {_f(t['pre'])}，之後反向轉約 {t['need']:,} 點才進、停損約 {t['sp']:,} 點" if t.get("pre") else "") + (f"；{t['why']}" if t.get("why") else "") + (f"；{t['next']}" if t.get("next") else ""))
+    for k, nm, end in (("fwd", "順", "沒有過統計門檻，只當參考"), ("rev", "逆", "長期沒賺")):
+        v = bt.get(k)
+        if v:
+            L.append(f"【{nm}大方向回測 △】台指期 {v['n']} 筆勝率 {v['win'] * 100:.0f}%（打平要 {v['be'] * 100:.0f}%），每筆平均 {v['pts']:+.0f} 點"
+                     f"（2021～24 {v['parts'][0]:+d}、2025～26 {v['parts'][1]:+d}、2020 {v['parts'][2]:+d}）；{end}")
     for g in r.get("legs") or []:
         L.append(f"【{g['tf']} 分這一段】{'往上' if g['dir'] > 0 else '往下'}走了 {g['gone']:,} 點，平常一段 {g['typ']:,} 點" + (f"，照過去通常還剩約 {g['left']:,} 點" if g.get("left") is not None else ""))
     return L

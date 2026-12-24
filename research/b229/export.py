@@ -23,6 +23,14 @@ e = json.load(open(os.path.join(HERE, "results", "exam.json")))[0]      # 只看
 out["oos"] = {"n": int(e["n"]), "win": round(e["win"], 2), "pts": round(e["pts"], 1), "lo": round(e["ci"][0]), "hi": round(e["ci"][1])}
 e = json.load(open(os.path.join(HERE, "results", "exam_2020.json")))[0]  # 從沒看過的 2020 年
 out["y2020"] = {"n": int(e["n"]), "win": round(e["win"], 2), "be": round(e["be"], 2), "pts": round(e["pts"], 1)}
+r = json.load(open(os.path.join(HERE, "..", "b231", "results", "res.json")))   # B231 順、逆大方向（其他一樣）：三段合起來
+for k, nm in (("fwd", "順"), ("rev", "逆")):
+    v = [r[z][nm + "60分、30分轉折、日盤、抱1小時"] for z in ("2021-07～2024", "2025～2026", "2020")]
+    w, n = sum(z["n"] * z["win"] for z in v), sum(z["n"] for z in v)
+    wa, la = sum(z["n"] * z["win"] * z["w"] for z in v) / w, sum(z["n"] * (1 - z["win"]) * z["l"] for z in v) / (n - w)
+    out[k] = {"n": n, "win": round(w / n, 2), "be": round(-la / (wa - la), 2), "pts": round(sum(z["n"] * z["pts"] for z in v) / n, 1), "parts": [round(z["pts"]) for z in v]}
+g = r["grow"]
+out["grow"] = {k: [g[k][0], round(g[k][1], 2), round(g[k][2], 2)] for k in g}
 legs = {}
 for tf in (15, 30, 60):
     x = T.L.agg(b, tf)

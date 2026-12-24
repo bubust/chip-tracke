@@ -60,14 +60,14 @@ def test_enter_after_turn_not_breakout(rows):
     b = TN.prep(rows, rows[-1][0] + 301)
     s30, s60 = TN.tf_state(b, 30, I.E.INTRA30), TN.tf_state(b, 60, I.E.INTRA)
     sg, _ = TN.signals(b, s30, s60)
-    assert len(sg) >= 8 and {x["side"] for x in sg} == {1, -1}
+    assert len(sg) >= 8 and {(x["side"], x["rel"]) for x in sg} == {(1, 1), (1, -1), (-1, 1), (-1, -1)}   # B231 多空、順逆都有
     for x in sg:
         q, s = x["i"], x["side"]
         c = b["c"][q]
         k = int((s30["at"] <= q).sum()) - 1
         assert s * int(s30["t"][k]) > 0 and s * (s30["p"][k] - c) > 0                 # 反向段的起點還在前面＝沒有突破
         assert s * (c - x["ext"]) / x["ext"] >= x["u"] - 1e-12
-        assert b["day"][q] and TN._dir60(s60, q) == s
+        assert b["day"][q] and TN._dir60(s60, q) * s == x["rel"]
     tr = _all(rows)
     assert len(tr) >= 5
     for t in tr:
@@ -99,7 +99,7 @@ def test_ticket_states_and_memory(rows):
     assert seen[0][0] == "go" and [q[0] for q in seen[1:]] == ["go", "in", "in"]
     assert {q[1] for q in seen[1:]} == {t["e"]}
     done = TN.block(rows[:k + 12], rows[k + 11][0] + 301)
-    assert done["log"][0]["pts"] == t["pts"] and done["log"][0]["live"] == 1 and done["rec"]["n"] == 1
+    assert done["log"][0]["pts"] == t["pts"] and done["log"][0]["live"] == 1 and done["rec"][str(t["rel"])]["n"] == 1
     # 後來 5 分 K 被修正：已經鎖住的進場價不改
     fix = [(r[0], r[1] + 40, r[2] + 40, r[3], r[4], r[5]) if r[0] == t["ts"] else r for r in rows[:k + 13]]
     assert TN.block(fix, rows[k + 12][0] + 301)["log"][0]["e"] == t["e"]
@@ -108,13 +108,14 @@ def test_ticket_states_and_memory(rows):
 def test_tickets_always_explain(rows):
     for n in range(5200, len(rows), 160):
         r = TN.replay(rows[:n], rows[n - 1][0] + 301)
-        assert r["ok"] and [t["side"] for t in r["tickets"]] == [1, -1]
+        assert r["ok"] and [t["side"] for t in r["tickets"]] == [1, -1] and r["dir60"] * r["turn60"]
         for t in r["tickets"]:
-            assert t["now"] and "突破" not in t["now"]
+            assert t["now"] and "突破" not in t["now"] and t["st"] != "no" and t["rel"] in (1, -1)
+            assert t.get("E") or (t["pre"] > 0 and t["need"] > 0 and t["sp"] > 0)      # B231「多空都要」：兩張都有價位
             if t.get("E"):
                 assert t["side"] * (t["E"] - t["S"]) > 0 and t["sp"] == round(abs(t["E"] - t["S"])) or abs(t["sp"] - abs(t["E"] - t["S"])) <= 1
             else:
-                assert t.get("next")
+                assert t.get("why")
         for g in r["legs"]:
             assert g["gone"] > 0 and g["typ"] > 0 and g["left"] >= 0
     assert "轉折" in "".join(TN.text({"ok": True, "tickets": [{"name": "做多", "now": "x", "why": "轉折"}]}))
@@ -135,7 +136,7 @@ def test_brief_text_uses_turns():
     b = BR.build(fx["h"], fx["l"], fx["c"], fx["price"], fx["p60"], None)
     b["turns"] = {"ok": True, "tickets": [{"side": 1, "name": "做多", "now": "等 5 分 K 收盤站上 100", "E": 100, "S": 90, "sp": 10}]}
     t = "\n".join(BR.text(b))
-    assert "順勢單：做多" in t and "抱 1 小時" in t and "進場單：" not in t
+    assert "大方向的單：做多" in t and "抱 1 小時" in t and "進場單：" not in t
 
 
 # ── 價格修正 ────────────────────────────────────────────────────────────────
@@ -206,7 +207,7 @@ def test_price_same_source_and_basis():
 
 
 def test_bt_numbers_and_page():
-    m = TN.stats()["main"]
-    assert m["v"] == "△" and m["n"] > 400 and set(TN.stats()["legs"]) == {"15", "30", "60"}
+    m, v = TN.stats()["fwd"], TN.stats()["rev"]
+    assert m["n"] > 400 and v["n"] > 1000 and len(m["parts"]) == len(v["parts"]) == 3 and set(TN.stats()["legs"]) == {"15", "30", "60"}
     js = (ROOT / "regime-frontend" / "wave.js").read_text(encoding="utf-8")
-    assert "還沒過統計門檻" in js and "不追突破" in js and "美股開盤突破" not in js
+    assert "還沒過統計門檻" in js and "逆大方向" in js and "順大方向" in js and "不追突破" in js and "美股開盤突破" not in js
