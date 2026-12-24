@@ -164,10 +164,6 @@
     .idx-bar { flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .idx-item { min-width: 88px; padding: 4px 10px; }
     /* 策略 tab 列 */
-    #screen-strat-bar { flex-wrap: nowrap !important; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
-    #screen-strat-bar .btn { flex-shrink: 0; white-space: nowrap; min-height: 38px; }
-    #screen-strat-bar { align-items: center; }
-    #screen-strat-bar .strat-divider { flex: 0 0 auto !important; white-space: nowrap; margin: 0 4px !important; color: var(--purple) !important; }
     /* 掃描結果表格 */
     .hide-mobile { display: none !important; }
     /* 設定頁 cards */
@@ -524,9 +520,24 @@ details.guide[open]>summary::before{content:'▾ ';}
   @media (max-width:700px) { .scr-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); } .scr-panel { padding:8px; } }
   @media (max-width:480px) { .scr-badge { flex:1 1 0; min-width:0; font-size:.8rem; } #btn-trigger-gh { min-height:32px !important; padding:4px 8px; font-size:.76rem !important; } }
   #screen-strat-bar { gap:5px !important; }
-  #screen-strat-bar .screen-strat-btn { font-size:.8rem; padding:4px 9px; }
-  #screen-strat-bar .strat-divider { margin-top:2px; font-size:.74rem; }
-  @media (max-width:480px) { #screen-strat-bar .screen-strat-btn { min-height:36px; font-size:.78rem !important; padding:3px 8px; } }
+  /* B240 選股頁：左邊策略清單、右邊股票 */
+  .scr-2col { display:grid; grid-template-columns:272px minmax(0,1fr); gap:14px; align-items:start; margin-bottom:14px; }
+  .scr-2col .card { margin-bottom:0; } .scr-main { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0; }
+  .scr-bar-card { padding:14px 12px !important; position:sticky; top:66px; max-height:calc(100dvh - 82px); overflow-y:auto; }
+  .stg + .stg { margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }
+  .stg-h { font-size:.86rem; font-weight:700; padding:0 8px 6px; } .stg-h small { display:block; font-size:.76rem; font-weight:400; color:var(--muted); }
+  summary.stg-h { cursor:pointer; list-style:none; } summary.stg-h::-webkit-details-marker { display:none; } summary.stg-h::after { content:'展開'; float:right; color:var(--accent); font-weight:500; margin-top:-1.3em; } details[open] > summary.stg-h::after { content:'收起'; } .stg-b { display:flex; flex-direction:column; gap:1px; }
+  #screen-strat-bar .screen-strat-btn { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; text-align:left; font-size:.92rem; font-weight:500 !important;
+    padding:8px 10px; border:0 !important; border-radius:10px; background:transparent; color:var(--text) !important; min-height:36px; }
+  #screen-strat-bar .screen-strat-btn:hover { background:var(--ap-fill2); }
+  #screen-strat-bar .screen-strat-btn.active { background:var(--accent-soft); color:var(--accent) !important; font-weight:700 !important; }
+  #screen-strat-bar .strat-cnt { color:var(--muted); font-size:.84rem; font-variant-numeric:tabular-nums; margin:0; background:none; padding:0; }
+  .scr-more-h { font-weight:700; margin-bottom:4px; }
+  @media (max-width:1000px) {
+    .scr-2col { grid-template-columns:minmax(0,1fr); } .scr-bar-card { position:static; max-height:none; }
+    .stg-b { flex-direction:row; gap:6px; overflow-x:auto; scrollbar-width:none; margin:0 -12px; padding:0 12px 2px; } .stg-b::-webkit-scrollbar { display:none; }
+    #screen-strat-bar .screen-strat-btn { width:auto; flex:0 0 auto; white-space:nowrap; background:var(--ap-fill2); font-size:.86rem; padding:6px 11px; border-radius:999px; }
+  }
   .scr-verdict { font-size:.9rem; line-height:1.6; margin:0 0 8px; }
   .scr-verdict:empty { display:none; }
   .scr-verdict .v2 { color:var(--up); font-weight:700; }
@@ -719,6 +730,55 @@ body.dp-split #chart-depth, body.dp-split #chart-depth-btn { display:none !impor
   #_js-err-banner { bottom: calc(8px + var(--tabbar-h)) !important; }
   .tab iframe { height: calc(100dvh - 110px - var(--tabbar-h)) !important; }
 }
+/* B240 每一頁的標題、說明同一個樣子 */
+h2.pg-t, .pg-t { font-size: 1.35rem !important; font-weight: 700; letter-spacing: -.015em; line-height: 1.3; margin: 0 !important; color: var(--text); }
+.pg-d, .pg-t small, .lk-intro { font-size: .9rem !important; font-weight: 400; color: var(--muted); letter-spacing: 0; }
+/* ── 🏠 今天（B240，today-frontend/today.js）── */
+.td-root { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 1200px; margin: 0 auto; }
+.td-root .card { margin: 0; }
+.td-wide { grid-column: 1 / -1; }
+.td-card { padding: 20px 22px !important; }
+.td-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.td-h h3 { font-size: 1.12rem; font-weight: 700; margin: 0; letter-spacing: -.01em; }
+.td-h span { font-size: .82rem; color: var(--muted); }
+.td-root a { color: var(--accent); cursor: pointer; font-size: .9rem; white-space: nowrap; }
+.td-load { color: var(--muted); padding: 14px 0; font-size: .95rem; }
+.td-eyebrow { font-size: .95rem; color: var(--muted); }
+.td-eyebrow b { font-variant-numeric: tabular-nums; margin-left: 6px; }
+.td-mk h2 { font-size: 1.75rem; line-height: 1.25; margin: 4px 0 14px; letter-spacing: -.02em; }
+.td-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.td-3 > div { background: var(--ap-fill2); border-radius: 14px; padding: 12px 14px; }
+.td-3 span, .td-3 small { display: block; font-size: .82rem; color: var(--muted); }
+.td-3 b { display: block; font-size: 1.45rem; line-height: 1.35; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+.td-mk p { margin: 6px 0 0; font-size: .95rem; line-height: 1.6; color: var(--text); }
+.td-row { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) auto; align-items: center; gap: 10px;
+          padding: 11px 6px; border-top: 1px solid var(--line); font-size: .98rem; }
+.td-row:first-child { border-top: 0; }
+.td-row:hover { background: var(--hover); }
+.td-row:focus-visible, .td-step:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.td-row .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.td-row .g { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.td-row .g i { font-style: normal; font-size: .78rem; background: var(--ap-fill2); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+.td-row .g i.bad { background: var(--tint-red); color: var(--red); } .td-row .g i.good { background: var(--tint-orange); color: var(--orange); } .td-row .g i.warn { background: var(--tint-yellow); }
+.td-row .g small { font-size: .78rem; color: var(--muted); }
+.td-row .p { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.td-row .p em { display: block; font-style: normal; font-size: .82rem; font-weight: 500; }
+.td-foot { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; font-size: .86rem; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; }
+.td-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.td-step { all: unset; box-sizing: border-box; cursor: pointer; background: var(--card); border-radius: 16px; padding: 14px 16px; box-shadow: var(--sh); border: 1.5px solid transparent; }
+.td-step span { display: block; font-size: .84rem; color: var(--muted); }
+.td-step b { display: block; font-size: 1.02rem; margin: 2px 0; }
+.td-step small { font-size: .8rem; color: var(--muted); }
+.td-step.on { border-color: var(--accent); } .td-step.on span { color: var(--accent); font-weight: 600; }
+#hd-gear { display: none; }
+@media (max-width: 900px) { .td-root { grid-template-columns: minmax(0, 1fr); gap: 12px; } .td-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 768px) {
+  #ap-nav.one { display: none; }
+  #hd-gear { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border: 0; border-radius: 999px; background: var(--ap-fill2); font-size: 1rem; cursor: pointer; flex: 0 0 auto; }
+  .td-card { padding: 16px !important; } .td-mk h2 { font-size: 1.35rem; margin-bottom: 10px; }
+  .td-3 { gap: 8px; } .td-3 > div { padding: 10px; } .td-3 b { font-size: 1.12rem; } .td-3 span, .td-3 small { font-size: .75rem; }
+  .td-row { grid-template-columns: minmax(0, 1fr) auto; } .td-row .g { grid-row: 2; grid-column: 1 / -1; }
+}
 /* B208 白底：分組按鈕＝灰軌道上的白色膠囊（像 iPhone 分段控制）、手機底部列白色毛玻璃 */
 [data-theme="light"] #ap-nav .ap-gbtn.on { background: #fff; color: #1D1D1F; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 [data-theme="light"] #ap-nav .ap-subbtn.on { background: rgba(0,0,0,.07); }
@@ -871,6 +931,7 @@ details.guide .guide-grid { gap: 8px 24px; }
   <span class="sub">台股籌碼追蹤</span>
   <div class="pill-status" id="status-pill" onclick="loadPill()">載入中...</div>
   <span id="live-clock" style="margin-left:auto;font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap"></span>
+  <button id="hd-gear" type="button" onclick="switchTab('settings')" title="設定" aria-label="設定">⚙️</button>
   <button id="btn-global-refresh" onclick="globalRefreshAll()" style="margin-left:8px;padding:6px 14px;background:var(--green);border:1px solid var(--green);border-radius:6px;color:#fff;cursor:pointer;font-size:.82rem;white-space:nowrap">🔄<span class="gr-t"> 全系統更新</span></button>
 
 </header>
@@ -899,8 +960,11 @@ details.guide .guide-grid { gap: 8px 24px; }
 
 <main>
 
+<!-- ═══════════════════════ 🏠 今天（B240，today-frontend/today.js） ═══════════════════════ -->
+<div id="tab-today" class="tab active"><div id="td-root" class="td-root"><div class="card td-load">載入中…</div></div></div>
+
 <!-- ═══════════════════════ 觀察清單 ═══════════════════════ -->
-<div id="tab-watchlist" class="tab active">
+<div id="tab-watchlist" class="tab">
 
   <!-- 新增 bar -->
   <div class="card wl-add">
@@ -1085,7 +1149,7 @@ details.guide .guide-grid { gap: 8px 24px; }
   <div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px">
       <div>
-        <div class="section-title" style="margin:0">🏦 法人買賣超排行（上市＋上櫃）</div>
+        <h2 class="pg-t">🏦 法人買賣超排行</h2>
         <details class="guide" style="margin:4px 0"><summary>ℹ️ 欄位說明</summary><div class="guide-body muted" style="font-size:.8rem;line-height:1.6">上面四個按鈕切換排行榜：<b>三大合計</b>（三者相加）、<b>外資</b>、<b>投信</b>、<b>自營商</b>（自行買賣＋避險）；「看」選當天張數、5 日合計或占成交量%。<b>連買／連賣</b>＝各自連續幾天同方向；<b>占量</b>＝買賣超 ÷ 當天成交量（大型股看張數、小型股看占量）。盤後約 16:00 公布。</div></details>
         <div id="scan-meta" class="muted" style="font-size:.78rem;margin-top:2px">還沒載入</div>
       </div>
@@ -1137,18 +1201,13 @@ details.guide .guide-grid { gap: 8px 24px; }
         <div id="screen-progress-bar" style="height:100%;background:var(--accent);transition:width .3s;width:0%"></div>
       </div>
     </div>
-    <div class="scr-tiles">
-      <button type="button" class="scr-tile" data-k="crash" aria-expanded="false" aria-controls="screen-info-panel" onclick="screenTile('crash')"><b>📉 大跌買點</b><span class="t1">載入中…</span><span class="t2"></span></button>
-      <button type="button" class="scr-tile" data-k="course" aria-expanded="false" aria-controls="screen-info-panel" onclick="screenTile('course')"><b>📋 講義訊號</b><span class="t1">載入中…</span><span class="t2"></span></button>
-      <button type="button" class="scr-tile" data-k="f825" aria-expanded="false" aria-controls="screen-info-panel" onclick="screenTile('f825')"><b>📊 回測總表</b><span class="t1">載入中…</span><span class="t2"></span></button>
-      <button type="button" class="scr-tile" data-k="opt" aria-expanded="false" aria-controls="screen-info-panel" onclick="screenTile('opt')"><b>⭐ 優化研究</b><span class="t1">載入中…</span><span class="t2"></span></button>
-    </div>
-    <div id="screen-info-panel" class="scr-panel" role="region" style="display:none"></div>
   </div>
 
+  <!-- B240 左邊挑策略（照回測證據分組）、右邊直接看股票；手機上下排 -->
+  <div class="scr-2col">
   <div class="card scr-bar-card">
     <!-- 策略快篩（掃描前後都顯示；掃描完後顯示各策略命中數） -->
-    <div id="screen-strat-bar" style="display:flex;flex-wrap:wrap;gap:6px">
+    <div id="screen-strat-bar">
       <button class="btn ghost screen-strat-btn" data-s="S_BEST" onclick="viewStrategy('S_BEST')" style="border-color:var(--orange);color:var(--orange);font-weight:700" title="用 5 年官方資料（含 2022 空頭、含下市股、含除權息）回測 18,426 種組合：沒有方法全部過關，這是最接近的（負乖離抄底＋破底翻 3 天內都出現）。每筆勝率高，但帳戶回撤超標；點開看完整說明">🔬 研究候選 <span class="strat-cnt" id="cnt-S_BEST"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S1"       onclick="viewStrategy('S1')" title="小 MACD 柱子在 0 軸上方從谷底縮短、大 MACD(108,216,18) 多頭、今天紅 K；B212 用戶 12/18：十天內破過前低不選——全部用收盤價，低點＝收盤比左右各 2 天都低；新的低點比前一個低、或今天收盤跌破最近的低點＝破前低（⚙️ 參數可改天數）">S1 雙MACD多 <span class="strat-cnt" id="cnt-S1"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S1_SHORT" onclick="viewStrategy('S1_SHORT')">S1空 雙MACD空 <span class="strat-cnt" id="cnt-S1_SHORT"></span></button>
@@ -1190,6 +1249,7 @@ details.guide .guide-grid { gap: 8px 24px; }
     </div>
   </div>
 
+  <div class="scr-main">
   <!-- 篩選說明 / 錯誤區 -->
   <div class="card" id="screen-placeholder" style="text-align:center;padding:36px 20px;color:var(--muted)">
     <div style="font-size:2rem;margin-bottom:12px">🔍</div>
@@ -1257,6 +1317,17 @@ details.guide .guide-grid { gap: 8px 24px; }
     <div id="batch-body"><div style="color:var(--muted);text-align:center;padding:30px">計算中...</div></div>
   </div>
 
+  </div><!-- /scr-main -->
+  </div><!-- /scr-2col -->
+  <div class="card scr-more"><div class="scr-more-h">更多資料</div>
+    <div class="scr-tiles">
+      <button type="button" class="scr-tile" data-k="crash" aria-expanded="false" aria-controls="screen-info-panel" onclick="screenTile('crash')"><b>📉 大跌買點</b><span class="t1">載入中…</span><span class="t2"></span></button>
+      <button type="button" class="scr-tile" data-k="course" aria-expanded="false" aria-controls="screen-info-panel" onclick="screenTile('course')"><b>📋 講義訊號</b><span class="t1">載入中…</span><span class="t2"></span></button>
+      <button type="button" class="scr-tile" data-k="f825" aria-expanded="false" aria-controls="screen-info-panel" onclick="screenTile('f825')"><b>📊 回測總表</b><span class="t1">載入中…</span><span class="t2"></span></button>
+      <button type="button" class="scr-tile" data-k="opt" aria-expanded="false" aria-controls="screen-info-panel" onclick="screenTile('opt')"><b>⭐ 優化研究</b><span class="t1">載入中…</span><span class="t2"></span></button>
+    </div>
+    <div id="screen-info-panel" class="scr-panel" role="region" style="display:none"></div>
+  </div>
 </div><!-- /tab-screen -->
 
 
@@ -1264,8 +1335,8 @@ details.guide .guide-grid { gap: 8px 24px; }
 <div id="tab-treasury" class="tab">
   <div class="card">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
-      <strong style="font-size:1.05rem">🏦 庫藏股追蹤</strong>
-      <span style="font-size:.78rem;color:var(--muted)">公司買回自家股票：董事會決議日、買回期間、預定／已買回張數、價格區間、執行率</span>
+      <h2 class="pg-t">🏦 庫藏股追蹤</h2>
+      <span class="pg-d">公司買回自家股票：董事會決議日、買回期間、預定／已買回張數、價格區間、執行率</span>
       <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn sm" onclick="tbRefresh()">🔄 從公開資訊觀測站更新</button>
         <label class="btn sm ghost" style="cursor:pointer" title="公開資訊觀測站「庫藏股買回資訊彙總」另存的 CSV，或整頁存成 HTML">📥 匯入 CSV／HTML
@@ -1309,8 +1380,8 @@ details.guide .guide-grid { gap: 8px 24px; }
 <div id="tab-mna" class="tab">
   <div class="card">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
-      <strong style="font-size:1.05rem">🤝 收購／併購</strong>
-      <span style="font-size:.78rem;color:var(--muted)">公開收購、合併、股份轉換、減資／增資：收購價、溢價、數量、完全或部分收購、期間＋進場訊號</span>
+      <h2 class="pg-t">🤝 收購／併購</h2>
+      <span class="pg-d">公開收購、合併、股份轉換、減資／增資：收購價、溢價、數量、完全或部分收購、期間＋進場訊號</span>
       <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn sm" onclick="mnaRefresh()">🔄 從公開資訊觀測站更新</button>
         <button class="btn sm ghost" onclick="mnaEdit(null)">＋ 手動新增</button>
@@ -1393,7 +1464,7 @@ details.guide .guide-grid { gap: 8px 24px; }
 <!-- ═══════════════════════ 🔗 連動／處置（PLAN-LINK）═══════════════════════ -->
 <div id="tab-link" class="tab">
   <div class="card lk-top">
-    <div class="lk-title">🔗 股票連動・處置股</div>
+    <h2 class="lk-title pg-t">🔗 股票連動・處置股</h2>
     <div class="lk-intro">用「平常會一起漲跌的股票」找機會：某檔先大漲，看哪些常跟它一起動、今天還沒跟上；處置股則找可以一多一空的配對。數字用前一個交易日收盤算，盤中不更新。</div>
     <div class="lk-seg" role="tablist">
       <button class="lk-segbtn active" data-v="movers" onclick="linkView('movers')">🚀 今天誰先發動</button>
@@ -1497,12 +1568,12 @@ details.guide .guide-grid { gap: 8px 24px; }
   .tp-explain { font-size:.86rem; line-height:1.65; background:var(--card2); border-radius:12px; padding:9px 12px; }
 </style>
 <div id="tab-tape" class="tab">
-  <div class="tp-title">🔥 盤中掛單 <small>找「尾盤偷吃」：有人整天悄悄在買（外盤多、大單一路買），價格卻壓著，可能尾盤被拉上去</small></div>
+  <div class="tp-title pg-t">🔥 盤中掛單 <small>找「尾盤偷吃」：有人整天悄悄在買（外盤多、大單一路買），價格卻壓著，可能尾盤被拉上去</small></div>
   <div id="tape-card"></div>
 </div>
 
 <div id="tab-preopen" class="tab">
-  <div class="card"><div class="section-title">🌅 盤前試撮（08:30～09:00）</div><div id="pre-box"><div class="muted">讀取中…</div></div></div>
+  <div class="card"><h2 class="pg-t">🌅 盤前試撮</h2><div id="pre-box"><div class="muted">讀取中…</div></div></div>
 </div>
 
 <div id="tab-lab" class="tab">
@@ -1558,8 +1629,8 @@ details.guide .guide-grid { gap: 8px 24px; }
 <div id="tab-tail" class="tab">
   <div class="card">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
-      <strong style="font-size:1.05rem">🎯 尾盤追蹤</strong>
-      <span style="font-size:.78rem;color:var(--muted)">13:15「假跌破還成立＋日線低不破低、高過高」的股票，尾盤進場之後的走勢（每天標當時的大盤）</span>
+      <h2 class="pg-t">🎯 尾盤追蹤</h2>
+      <span class="pg-d">13:15「假跌破還成立＋日線低不破低、高過高」的股票，尾盤進場之後的走勢（每天標當時的大盤）</span>
       <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn sm" onclick="tailLoad(true)">🔄 更新報價</button>
         <button class="btn sm ghost" onclick="tailAdd()">＋ 新增</button>
@@ -1617,8 +1688,8 @@ details.guide .guide-grid { gap: 8px 24px; }
 <div id="tab-cb" class="tab">
   <div class="card">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
-      <strong style="font-size:1.05rem">🎫 可轉債篩選</strong>
-      <span style="font-size:.78rem;color:var(--muted)">依老王筆記：合理價、六大流程、兩波時機、好債條件 → 分出「買股票」「買債」、有機會的</span>
+      <h2 class="pg-t">🎫 可轉債篩選</h2>
+      <span class="pg-d">依老王筆記：合理價、六大流程、兩波時機、好債條件 → 分出「買股票」「買債」、有機會的</span>
       <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn sm" onclick="cbRefresh()">🔄 更新資料</button>
       </span>
@@ -1702,8 +1773,8 @@ details.guide .guide-grid { gap: 8px 24px; }
 <div id="tab-discuss" class="tab">
   <div class="card">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
-      <strong style="font-size:1.05rem">💬 戰略討論區</strong>
-      <span style="font-size:.78rem;color:var(--muted)">把跟老大哥的對話貼進來（文字或截圖）：AI 找出在講哪些股票、什麼題材、產業鏈位置、大哥／小弟、同族群，接上戰術中心的資料</span>
+      <h2 class="pg-t">💬 戰略討論區</h2>
+      <span class="pg-d">把跟老大哥的對話貼進來（文字或截圖）：AI 找出在講哪些股票、什麼題材、產業鏈位置、大哥／小弟、同族群，接上戰術中心的資料</span>
     </div>
     <div id="dc-root"><div class="muted" style="padding:20px;text-align:center">載入中...</div></div>
   </div>
@@ -3174,16 +3245,17 @@ function _lazyFrame(id) {
 }
 
 // B179 分組（電腦上面一列、手機底下一排）；每組記住上次看的頁
-const _NAV = [   // B204 照什麼時候用分組；B208 用戶 12/18「圖一這些功能放回來、觀察清單放在盤前的前面」：尾盤追蹤回盤中、產業輪動回研究，實驗室只留回測結論
-  { k: 'watch', ic: '👀', t: '觀察清單', items: [['watchlist', '觀察清單', '清單']] },
+const _NAV = [   // B204 照什麼時候用分組（用戶 12/18）；B208 觀察清單在盤前的前面、尾盤追蹤在盤中、產業輪動在研究；B240 最前面加「今天」、只有一頁的組不再多一排按鈕
+  { k: 'home', ic: '🏠', t: '今天', items: [['today', '今天', '今天']] },
+  { k: 'watch', ic: '👀', t: '觀察清單', s: '清單', items: [['watchlist', '觀察清單', '清單']] },
   { k: 'pre', ic: '🌅', t: '盤前', items: [['regime', '大盤解析', '大盤'], ['preopen', '盤前試撮', '試撮']] },
   { k: 'live', ic: '🔥', t: '盤中', items: [['tape', '盤中掛單', '掛單'], ['regime', '大盤解析', '大盤'], ['tail', '尾盤追蹤', '尾盤']] },
   { k: 'post', ic: '🌙', t: '盤後', items: [['market', '全市場排行', '排行'], ['link', '連動／處置', '連動'], ['treasury', '庫藏股', '庫藏股'], ['mna', '收購併購', '併購'], ['cb', '可轉債', '可轉債']] },
   { k: 'pick', ic: '🔍', t: '選股', items: [['screen', '策略篩選', '篩選'], ['warrant', '權證股期', '權證']] },
   { k: 'study', ic: '📚', t: '研究', items: [['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論'], ['sector', '產業輪動', '產業'], ['relationship', '市場關聯', '關聯']] },
-  { k: 'lab', ic: '🧪', t: '實驗室', items: [['lab', '回測沒通過的', '清單']] },
+  { k: 'lab', ic: '🧪', t: '實驗室', s: '實驗', items: [['lab', '回測沒通過的', '清單']] },
 ];
-let _navCur = 'watchlist';
+let _navCur = 'today';
 let _navGrpCur = null;                                              // B204 大盤解析同時在盤前、盤中：照使用者點的那組亮
 const _navGroupOf = name => { const c = _NAV.find(g => g.k === _navGrpCur);
   return c && c.items.some(x => x[0] === name) ? c : (_NAV.find(g => g.items.some(x => x[0] === name)) || null); };
@@ -3197,14 +3269,15 @@ function switchGroup(k) {
 }
 function renderNav(cur) {
   const g = _navGroupOf(cur);
-  const grpBtns = (cls) => _NAV.map(x => `<button type="button" class="${cls}${g && g.k === x.k ? ' on' : ''}" data-grp="${x.k}" onclick="switchGroup('${x.k}')"><i>${x.ic}</i><span>${x.t}</span></button>`).join('');
+  const grpBtns = (cls) => _NAV.map(x => `<button type="button" class="${cls}${g && g.k === x.k ? ' on' : ''}" data-grp="${x.k}" onclick="switchGroup('${x.k}')"><i>${x.ic}</i><span>${cls === 'ap-tbtn' ? (x.s || x.t) : x.t}</span></button>`).join('');
   const set = `<button type="button" class="ap-gear${cur === 'settings' ? ' on' : ''}" onclick="switchTab('settings')" title="設定"><i>⚙️</i><span>設定</span></button>`;
-  const subs = g ? g.items.map(([n, full, short]) => `<button type="button" class="ap-subbtn${n === cur ? ' on' : ''}" data-tab="${n}" onclick="switchTab('${n}')"><span class="f">${full}</span><span class="s">${short}</span></button>`).join('')
+  const subs = g && g.items.length === 1 ? '' : g ? g.items.map(([n, full, short]) => `<button type="button" class="ap-subbtn${n === cur ? ' on' : ''}" data-tab="${n}" onclick="switchTab('${n}')"><span class="f">${full}</span><span class="s">${short}</span></button>`).join('')
                  : `<span class="ap-subttl">⚙️ 設定</span>`;
   const nav = document.getElementById('ap-nav');
+  if (nav) nav.classList.toggle('one', !!g && g.items.length === 1);
   if (nav) nav.innerHTML = `<div class="ap-gseg">${grpBtns('ap-gbtn')}</div><div class="ap-subs">${subs}</div>${set}`;
   const tb = document.getElementById('ap-tabbar');
-  if (tb) tb.innerHTML = grpBtns('ap-tbtn') + set.replace('ap-gear', 'ap-tbtn');
+  if (tb) tb.innerHTML = grpBtns('ap-tbtn');                         // B240 設定移到手機右上角（底下八格剛好）
 }
 
 function switchTab(name) {
@@ -3235,6 +3308,7 @@ function switchTab(name) {
   if (name === 'preopen') { preLoad(); }
   if (name === 'notes') { _notesInit(); }
   if (name === 'discuss') { discussOnShow(); }
+  if (name === 'today' && window.todayOnShow) { todayOnShow(); }
   if (name !== 'watchlist') { _stopPriceRefreshIfActive(); }
   if (name === 'watchlist') { _autoStartPriceRefresh(); }
 }
@@ -3419,7 +3493,7 @@ async function loadWatchlist() {
     }
     renderWatchlist();
     refreshPricesOnly(true);   // 載入完成後強制刷新一次現價（不受交易時間限制）
-    _autoStartPriceRefresh();  // 盤中自動啟動 5 秒定時刷新
+    if (_navCur === 'watchlist') _autoStartPriceRefresh();  // 盤中自動啟動 5 秒定時刷新（B240 只在看觀察清單時跑；切過去會自己啟動）
   } catch (e) {
     // API 失敗（Render 冷啟動）→ 5 秒後自動重試
     toast('伺服器連線中，5 秒後重試...', true);
@@ -6771,7 +6845,7 @@ async function pollScreenStatus() {
 
 function renderStratBar() {
   const bar = document.getElementById('screen-strat-bar');
-  bar.style.display = 'flex';
+  bar.style.display = '';
   Object.keys(STRATEGY_LABELS).forEach(k => {
     const cnt = (_screenAllResults[k] || []).length;
     const el = document.getElementById('cnt-' + k);
@@ -7295,35 +7369,37 @@ async function loadFixed825Card() {
       加量條件：${_esc(m.vol2 || '')}。
       隨機進場：${_esc(m.random || '')}。8%／25% 的停利比停損遠 3 倍，勝率本來就只有 2～4 成，要看平均每筆和帳戶結果。帳戶：${_esc(m.port || '')}。同期加權年化 ${_f825p(tx.cagr)}、最大回撤 ${_f825p(tx.mdd)}（不含股利）。歷史回測不代表未來。</div>`);
 }
-// B204 用戶 12/18「沒用的東西都存在單獨的頁面」：策略按鈕照 5 年回測總表分——✅（勝過隨機、樣本外平均 > 0）和 S_BEST 留在上面，
-// 其他（△、✗、沒有回測的：做空、權證、力道…）連同分組標題收進最下面「🧪 實驗中」（按鈕還是同一顆，點了照樣能看）
+// B204 用戶 12/18「沒用的東西都存在單獨的頁面」：沒贏過隨機、沒有回測的收進「🧪 實驗中」（按鈕還是同一顆，點了照樣能看）。
+// B240 用戶 12/24「把網站的編排做好一點」：左欄照證據分四組——✅ 回測贏過隨機｜📌 常用（用戶指定留在上面的）｜🧪 實驗中｜⛔ 做空、出場
+const _SCR_BEAR = ['S_DBREAK', 'S_W60_BREAK', 'S_MA_ALLDOWN', 'S_DANGER', 'S_SHORT_EBB', 'S_KDJ_HIGH', 'S_KDJ_DIV', 'S_TRUST_DUMP'];
+window.STRAT_TIERS = { good: [] };                                  // 首頁「今天可以看的股票」用同一份分組
+async function _loadTiers() {
+  const S = (await _getF825()).strategies || {};
+  await Promise.all([_getQRes(), _getOptRes()]);
+  window.STRAT_TIERS = { good: Object.keys(S).filter(k => STRATEGY_SHORT[k] && S[k].beats_random && ((S[k].oos || {}).mean ?? -1) > 0), S };
+  return window.STRAT_TIERS;
+}
 async function _scrLabSplit() {
   const bar = document.getElementById('screen-strat-bar');
   if (!bar || document.getElementById('scr-lab')) return;
-  const F = await _getF825(), S = (F || {}).strategies || {};
-  if (!Object.keys(S).length) return;                               // 讀不到總表就照舊，不亂搬
-  const ok = k => k === 'S_BEST' || (S[k] && S[k].beats_random && ((S[k].oos || {}).mean ?? -1) > 0);
-  const tag = k => !S[k] || !(S[k].oos || {}).n ? '沒回測' : !S[k].beats_random ? '✗' : '△';
-  const lab = document.createElement('details');
-  lab.id = 'scr-lab'; lab.className = 'scr-lab';
-  lab.style.cssText = 'border:1px dashed var(--border2);border-radius:12px;padding:8px 10px;margin-top:8px';
-  const box = document.createElement('div');
-  box.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:8px';
+  const T = await _loadTiers(), S = T.S || {};
+  if (!Object.keys(S).length || document.getElementById('scr-lab')) return;   // 讀不到總表就照舊，不亂搬
   const KEEP = new Set(['S_RS_STRONG', 'S_RS_WEAK']);              // B209 用戶 12/18「這兩個也要把他放回去」：力道選股留在上面
-  let n = 0, top = true;                                            // 用戶 12/18「這幾個放回原本位置」：第一排（分組標題前）的照舊留在上面，只標 ✅／✗／△
+  const G = { good: [], keep: [], lab: [], bear: [] };
+  let top = true;                                                   // 用戶 12/18「這幾個放回原本位置」：第一排（分組標題前）的照舊留在上面
   [...bar.children].forEach(el => {
-    if (el.classList.contains('strat-divider')) top = false;
-    if (el.classList.contains('screen-strat-btn')) {
-      const k = el.dataset.s;
-      if (ok(k)) { el.insertAdjacentHTML('beforeend', ' <span style="color:var(--down);font-size:.75em">✅</span>'); return; }
-      el.insertAdjacentHTML('beforeend', ` <span style="color:var(--muted);font-size:.75em">${tag(k)}</span>`);
-      if (top || KEEP.has(k)) return;
-      box.appendChild(el); n++;
-    } else if (el.classList.contains('strat-divider') && el.dataset.g !== 'rs') box.appendChild(el);
+    if (el.classList.contains('strat-divider')) { top = false; el.remove(); return; }
+    const k = el.dataset.s;
+    if (!k) return;
+    G[T.good.includes(k) ? 'good' : top || KEEP.has(k) ? 'keep' : _SCR_BEAR.includes(k) ? 'bear' : 'lab'].push(el);
   });
-  lab.innerHTML = `<summary style="cursor:pointer;color:var(--muted);font-size:.86rem">🧪 實驗中 ${n} 個（5 年回測沒贏隨機進場、或還沒回測；點開照樣能用）</summary>`;
-  lab.appendChild(box);
-  bar.after(lab);   // B208 放在按鈕列下面（手機的按鈕列是橫向捲動，放裡面會把整列撐高）
+  const sec = (h, sub, xs) => { const d = document.createElement('div'); d.className = 'stg'; d.innerHTML = `<div class="stg-h">${h}<small>${sub}</small></div>`;
+    const b = document.createElement('div'); b.className = 'stg-b'; b.append(...xs); d.appendChild(b); return d; };
+  const fold = (id, h, sub, xs) => { const d = document.createElement('details'); d.id = id; d.className = 'stg'; d.innerHTML = `<summary class="stg-h">${h}<small>${sub}</small></summary>`;
+    const b = document.createElement('div'); b.className = 'stg-b'; b.append(...xs); d.appendChild(b); return d; };
+  bar.append(sec('✅ 回測贏過隨便挑', '先看這幾個', G.good), sec('📌 常用', '還沒證明比較好 △', G.keep),
+    fold('scr-lab', `🧪 實驗中 ${G.lab.length} 個`, '沒贏過隨便挑或沒回測', G.lab), fold('scr-bear', `⛔ 做空、出場 ${G.bear.length} 個`, '手上有的要注意', G.bear));
+  if (_viewingStrategy) { const el = bar.querySelector(`[data-s="${_viewingStrategy}"]`), d = el && el.closest('details'); if (d) d.open = true; }
 }
 function _f825StratHtml(strategy) {
   const x = ((_f825 || {}).strategies || {})[strategy];
@@ -7912,12 +7988,13 @@ async function warmupServer() {
   return false;
 }
 
-renderNav('watchlist');                                              // B179 選單先畫（不用等伺服器）
+renderNav('today');                                              // B179 選單先畫（不用等伺服器）
 (async function init() {
   await warmupServer();
   // B74：指數列、觀察清單一開始就並行（以前要等掃描結果 311KB 下載完、觀察清單 10 秒後才開始抓指數）
   startIndicesRefresh();   // 市場指數列（常駐刷新）
   const _wlPromise = loadWatchlist();
+  _wlPromise.then(() => { if (_navCur === 'today' && window.todayOnShow) todayOnShow(); }).catch(() => {});
   loadDistMap();
   startCacheWarmupPolling();
 
@@ -10026,6 +10103,7 @@ async function saveAllStratParams() {
 <script src="/deep/static/deep_more.js?v=20261224b238"></script>
 <script src="/tail/static/tail.js?v=20261222b216"></script>
 <script src="/notes/static/notes.js?v=20261223b222"></script>
+<script src="/today/static/today.js?v=20261224b240"></script>
 <script src="/discuss/static/discuss.js?v=20261218b208"></script>
 </body>
 </html>

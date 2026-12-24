@@ -1422,6 +1422,7 @@ app.mount("/cb/static", StaticFiles(directory=str(BASE_DIR / "cb-frontend")), na
 app.mount("/deep/static", StaticFiles(directory=str(BASE_DIR / "deep-frontend")), name="deep_static")
 app.mount("/tail/static", StaticFiles(directory=str(BASE_DIR / "tail-frontend")), name="tail_static")
 app.mount("/notes/static", StaticFiles(directory=str(BASE_DIR / "notes-frontend")), name="notes_static")
+app.mount("/today/static", StaticFiles(directory=str(BASE_DIR / "today-frontend")), name="today_static")
 app.include_router(discuss_router)
 from best_routes import router as best_router  # noqa: E402  🏆 研究最佳（PLAN-BEST）
 app.include_router(best_router)
