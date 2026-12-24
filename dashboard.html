@@ -1209,7 +1209,7 @@ details.guide .guide-grid { gap: 8px 24px; }
     <!-- 策略快篩（掃描前後都顯示；掃描完後顯示各策略命中數） -->
     <div id="screen-strat-bar">
       <button class="btn ghost screen-strat-btn" data-s="S_BEST" onclick="viewStrategy('S_BEST')" style="border-color:var(--orange);color:var(--orange);font-weight:700" title="用 5 年官方資料（含 2022 空頭、含下市股、含除權息）回測 18,426 種組合：沒有方法全部過關，這是最接近的（負乖離抄底＋破底翻 3 天內都出現）。每筆勝率高，但帳戶回撤超標；點開看完整說明">🔬 研究候選 <span class="strat-cnt" id="cnt-S_BEST"></span></button>
-      <button class="btn ghost screen-strat-btn" data-s="S1"       onclick="viewStrategy('S1')" title="小 MACD 柱子在 0 軸上方從谷底縮短、大 MACD(108,216,18) 多頭、今天紅 K；B212 用戶 12/18：十天內破過前低不選——全部用收盤價，低點＝收盤比左右各 2 天都低；新的低點比前一個低、或今天收盤跌破最近的低點＝破前低（⚙️ 參數可改天數）">S1 雙MACD多 <span class="strat-cnt" id="cnt-S1"></span></button>
+      <button class="btn ghost screen-strat-btn" data-s="S1"       onclick="viewStrategy('S1')" title="小 MACD 柱子在 0 軸上方從谷底縮短、大 MACD(108,216,18) 多頭、今天紅 K；近期破過前低不選：後面的波段低點比前面低、或收盤跌破最近的前低＝破前低（要看幾天在 ⚙️ 改）">S1 雙MACD多 <span class="strat-cnt" id="cnt-S1"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S1_SHORT" onclick="viewStrategy('S1_SHORT')">S1空 雙MACD空 <span class="strat-cnt" id="cnt-S1_SHORT"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S2"       onclick="viewStrategy('S2')">S2 W底再攻擊 <span class="strat-cnt" id="cnt-S2"></span></button>
       <button class="btn ghost screen-strat-btn" data-s="S5"       onclick="viewStrategy('S5')">S5 站上均線 <span class="strat-cnt" id="cnt-S5"></span></button>
@@ -7035,22 +7035,28 @@ async function _getExam() {
 const _examOn = () => !!(_exam && _exam.base === 'exam' && _exam.strategies && Object.keys(_exam.strategies).length);
 const _examRows = k => (_examOn() && _exam.strategies[k]) || [];
 const _examOk = k => _examRows(k).filter(x => x.ok);
+const _examWarn = k => _examOn() && (_exam.warn || []).includes(k);       // 單筆有過、照著做帳戶卻沒賺 → 不放進 ✅
 const _examNear = () => _examRows('ANY').some(x => x.ok);            // 「離一年高點 10% 以內」這個條件本身有沒有過
 const _exP = (v, d = 1) => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(d) + '%';
 function _examLine(k) {
   const xs = _examRows(k);
   if (!xs.length) return '';
-  const ok = _examOk(k), x = ok.length ? ok.reduce((a, b) => b.lo > a.lo ? b : a) : xs[0];
-  const head = ok.length ? `<b style="color:var(--up)">✅ 考試有過${ok.every(y => y.near) ? '（要加「離一年高點 10% 以內」）' : ''}</b>` : '<b style="color:var(--orange)">△ 考試沒過：跟隨便挑差不多</b>';
-  return `<div>${head}　<span class="muted">拿沒看過的 ${_esc(_exam.period)} 行情考，${x.n.toLocaleString()} 筆</span></div>
-    <div>${x.near ? '離一年高點 10% 以內，' : ''}${_esc(x.ex)}：勝率 <b>${x.win.toFixed(0)}%</b>（隨便挑 ${x.cwin.toFixed(0)}%）、每筆 <b style="${_f825c(x.y)}">${_exP(x.y)}</b>（隨便挑 ${_exP(x.c)}）</div>`;
+  const ok = _examOk(k), cg = y => y.cagr ?? -999;
+  const x = ok.length ? ok.reduce((a, b) => cg(b) > cg(a) ? b : a) : xs[0];          // 有過的裡面挑「照做一年賺最多」的那種賣法
+  const cond = y => (y.near ? '離一年高點 10% 以內、' : '') + (y.need ? y.need + '、' : '');
+  const head = _examWarn(k) ? '<b style="color:var(--orange)">△ 單筆有贏，但照著做帳戶沒賺到</b>'
+    : ok.length ? `<b style="color:var(--up)">✅ 考試有過${ok.every(y => y.near) ? '（要加「離一年高點 10% 以內」）' : ''}</b>` : '<b style="color:var(--orange)">△ 考試沒過：跟隨便挑差不多或更差</b>';
+  return `<div>${head}　<span class="muted">用沒看過的 ${_esc(_exam.period)} 行情考</span></div>
+    <div>${ok.length && !_examWarn(k) ? '怎麼做' : '考的賣法'}：${_esc(cond(x))}${_esc(x.ex)}</div>
+    <div>勝率 <b>${x.win.toFixed(0)}%</b>（隨便挑 ${x.cwin.toFixed(0)}%）、每筆 <b style="${_f825c(x.y)}">${_exP(x.y)}</b>（隨便挑 ${_exP(x.c)}）${x.cagr != null ? `、照做一年約 <b style="${_f825c(x.cagr)}">${_exP(x.cagr)}</b>（加權含息 ${_exP(_exam.tr)}）、中間最慘 ${_exP(x.mdd, 0)}` : ''}</div>${(_exam.note || {})[k] ? `<div class="muted">${_esc(_exam.note[k])}</div>` : ''}`;
 }
 function _examHtml(k) {
   const xs = _examRows(k);
   if (!xs.length) return '';
-  return `<div class="tbl-wrap"><table style="font-size:.82rem"><thead><tr><th>怎麼賣</th><th>筆數</th><th>勝率</th><th>隨便挑</th><th>每筆（扣成本）</th><th>隨便挑</th><th>差多少</th><th>前半／後半</th><th>平均抱</th><th>結果</th></tr></thead><tbody>
-    ${xs.map(x => `<tr><td>${x.near ? '<b>離高點 10% 內</b>＋' : ''}${_esc(x.ex)}</td><td class="num">${x.n.toLocaleString()}</td><td class="num">${x.win.toFixed(0)}%</td><td class="num muted">${x.cwin.toFixed(0)}%</td><td class="num" style="${_f825c(x.y)};font-weight:700">${_exP(x.y)}</td><td class="num muted">${_exP(x.c)}</td><td class="num" title="95% 範圍 ${_exP(x.lo)}～${_exP(x.hi)}">${_exP(x.d)}</td><td class="num">${_exP(x.h1)}／${_exP(x.h2)}</td><td class="num">${x.hold} 天</td><td>${x.ok ? '✅' : '△'}</td></tr>`).join('')}</tbody></table></div>
-    <div class="muted" style="font-size:.76rem;margin-top:4px">規則先寫死才開考，只考一次。「隨便挑」＝同一天、波動差不多的股票，用一樣的賣法。✅ 要：贏的幅度不像運氣、前半和後半都贏、每筆扣成本是賺的、至少 300 筆。隔天開盤買；買賣成本合計算 0.8%。</div>`;
+  return `<div class="tbl-wrap"><table style="font-size:.82rem"><thead><tr><th>怎麼賣</th><th>筆數</th><th>勝率</th><th>隨便挑</th><th>每筆（扣成本）</th><th>隨便挑</th><th>差多少</th><th>前半／後半</th><th>平均抱</th><th>照做一年</th><th>最慘</th><th>結果</th></tr></thead><tbody>
+    ${xs.map(x => `<tr><td>${x.near ? '<b>離高點 10% 內</b>＋' : ''}${x.need ? `<b>${_esc(x.need)}</b>＋` : ''}${_esc(x.ex)}</td><td class="num">${x.n.toLocaleString()}</td><td class="num">${x.win.toFixed(0)}%</td><td class="num muted">${x.cwin.toFixed(0)}%</td><td class="num" style="${_f825c(x.y)};font-weight:700">${_exP(x.y)}</td><td class="num muted">${_exP(x.c)}</td><td class="num" title="95% 範圍 ${_exP(x.lo)}～${_exP(x.hi)}">${_exP(x.d)}</td><td class="num">${_exP(x.h1)}／${_exP(x.h2)}</td><td class="num">${x.hold} 天</td><td class="num">${_exP(x.cagr)}</td><td class="num muted">${_exP(x.mdd, 0)}</td><td>${x.ok ? '✅' : '△'}</td></tr>`).join('')}</tbody></table></div>
+    ${xs.some(x => x.vs != null) ? `<div style="font-size:.8rem;margin-top:4px">老實說：跟<b>同樣離高點 10% 以內</b>的股票隨便挑比，這一招${xs.some(x => x.vlo > 0) ? '只多一點點' : '沒有更好'}。有用的主要是「股價在高檔」，策略的用處是幫你把幾百檔縮成十幾檔。</div>` : ''}
+    <div class="muted" style="font-size:.76rem;margin-top:4px">規則先寫死才開考，只考一次。「隨便挑」＝同一天、波動差不多的股票，用一樣的賣法。✅ 要：贏的幅度不像運氣、前半和後半都贏、每筆扣成本是賺的、至少 300 筆。隔天開盤買；買賣成本合計算 0.8%。「照做一年」＝同時最多 10 檔、每檔一成資金、訊號太多就隨機挑，跑 30 次取中間，從 2010 年底開始算；同期加權含息一年 ${_exP(_exam.tr)}、不含息 ${_exP((_exam.taiex || {}).cagr)}（中間最慘 ${_exP((_exam.taiex || {}).mdd, 0)}）。</div>`;
 }
 function _renderStratVerdict(s) {
   const el = document.getElementById('strat-verdict');
@@ -7412,7 +7418,7 @@ window.STRAT_TIERS = { good: [] };                                  // 首頁「
 async function _loadTiers() {
   const S = (await _getF825()).strategies || {};
   await Promise.all([_getQRes(), _getOptRes(), _getExam()]);
-  const good = _examOn() ? Object.keys(_exam.strategies).filter(k => STRATEGY_SHORT[k] && _examOk(k).length)
+  const good = _examOn() ? Object.keys(_exam.strategies).filter(k => STRATEGY_SHORT[k] && _examOk(k).length && !_examWarn(k))
     : Object.keys(S).filter(k => STRATEGY_SHORT[k] && S[k].beats_random && ((S[k].oos || {}).mean ?? -1) > 0);
   window.STRAT_TIERS = { good, S, exam: _examOn() ? _exam : null };
   return window.STRAT_TIERS;
@@ -7435,7 +7441,7 @@ async function _scrLabSplit() {
     const b = document.createElement('div'); b.className = 'stg-b'; b.append(...xs); d.appendChild(b); return d; };
   const fold = (id, h, sub, xs) => { const d = document.createElement('details'); d.id = id; d.className = 'stg'; d.innerHTML = `<summary class="stg-h">${h}<small>${sub}</small></summary>`;
     const b = document.createElement('div'); b.className = 'stg-b'; b.append(...xs); d.appendChild(b); return d; };
-  bar.append(sec('✅ 回測贏過隨便挑', '先看這幾個', G.good), sec('📌 常用', '還沒證明比較好 △', G.keep),
+  bar.append(sec(T.exam ? '✅ 考試有過' : '✅ 回測贏過隨便挑', T.exam && T.good.every(k => _examOk(k).every(x => x.near) || _examNear()) ? '挑離一年高點 10% 以內的' : '先看這幾個', G.good), sec('📌 常用', '還沒證明比較好 △', G.keep),
     fold('scr-lab', `🧪 實驗中 ${G.lab.length} 個`, '沒贏過隨便挑或沒回測', G.lab), fold('scr-bear', `⛔ 做空、出場 ${G.bear.length} 個`, '手上有的要注意', G.bear));
   if (_viewingStrategy) { const el = bar.querySelector(`[data-s="${_viewingStrategy}"]`), d = el && el.closest('details'); if (d) d.open = true; }
 }
@@ -7858,8 +7864,8 @@ function renderScreenTable(strategy, data) {
     const lb = strategy === 'S1' ? ((_screenAllResults || {}).S1_LOWBRK || []) : [];
     _lb.style.display = strategy === 'S1' ? 'block' : 'none';
     if (strategy === 'S1') _lb.innerHTML = !_screenAllResults || !('S1_LOWBRK' in _screenAllResults)
-      ? '<span class="muted">⚠ 十天內破過前低的不選（收盤價算）；下次掃描後這裡會列出「符合雙 MACD 但被這條刷掉」的股票</span>'
-      : `<span class="muted">⚠ 十天內破過前低的不選（收盤價算：低點＝收盤比左右各 2 天都低；⚙️ 參數可改天數、設 0 不檢查）。${lb.length ? `符合雙 MACD 但被這條刷掉 <b>${lb.length}</b> 檔：` : '這次沒有被這條刷掉的：今天就是沒有股票符合雙 MACD 條件。'}</span>`
+      ? '<span class="muted">⚠ 近期破過前低的不選；下次掃描後這裡會列出「符合雙 MACD 但被這條刷掉」的股票</span>'
+      : `<span class="muted">⚠ 近期破過前低的不選（後面的波段低點比前面低、或收盤跌破最近的前低；要看幾天在 ⚙️ 改，設 0 不檢查）。${lb.length ? `符合雙 MACD 但被這條刷掉 <b>${lb.length}</b> 檔：` : '這次沒有被這條刷掉的：今天就是沒有股票符合雙 MACD 條件。'}</span>`
         + lb.map(x => `<a style="cursor:pointer;color:var(--accent);margin-right:10px;white-space:nowrap" onclick="openChartExternal('${_esc(x.stock_id)}', '${_esc(x.name || '')}', [], 'S1 破前低')">${_esc(x.stock_id)} ${_esc(x.name || '')}</a>`).join('');
   }
   _renderStratResearch(strategy);
@@ -7920,7 +7926,7 @@ function renderScreenTable(strategy, data) {
   if (strategy === 'S_WARRANT_TOP') headRow += `${th('認購額(萬)','call_turnover_wan')}${th('認購/認售比','cp_ratio')}`;
   if (strategy === 'S_XIANREN') headRow += `${th('盤整箱','box_high')}${th('仙人指路','probe_vol_ratio')}${th('之後盤整','pause_days')}${th('今天','today_vol_ratio')}${th('距上影線頂','dist_top_pct')}`;
   if (strategy === 'S_THUNDER') headRow += `${th('階段','stage')}${th('突破點','base_top')}${th('第一段高','first_high')}${th('回檔低','pullback_low')}${th('目標價','target')}`;
-  if (COURSE_COLS[strategy]) headRow += COURSE_COLS[strategy].map(([lab, key]) => th(lab, key)).join('') + '<th>提醒</th>';
+  if (COURSE_COLS[strategy]) headRow += COURSE_COLS[strategy].map(([lab, key]) => th(lab, key)).join('') + (_examRows(strategy).length ? '<th title="講義原本寫的出場；考試比較好的賣法看上面「怎麼做」">講義提醒</th>' : '<th>提醒</th>');
   headRow += `${th('成交量(張)','volume')}${th('成交金額','turnover','hide-mobile')}${th('BB位置','bb_score','hide-mobile')}${th('重疊策略','overlap','hide-mobile','此股票同時符合的其他策略，點擊依重疊數量排序')}<th>操作</th></tr>`;
   document.getElementById('screen-thead').innerHTML = headRow;
 
