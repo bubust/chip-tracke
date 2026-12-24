@@ -584,6 +584,11 @@ details.guide[open]>summary::before{content:'▾ ';}
 .dq-cols { display:flex; flex-direction:column; flex:1; min-height:0; } .dq-tkw { display:flex; flex-direction:column; flex:1; min-height:0; }
 #chart-body { flex:1; min-height:0; display:flex; }
 #chart-tv-container { flex:1; min-width:0; overflow:hidden; }
+/* B228 上一檔／下一檔搬到圖的左右兩邊中間 */
+#chart-tv-wrap { flex:1; min-width:0; min-height:0; display:flex; position:relative; }
+.chart-nav-float { position:absolute; top:46%; z-index:30; padding:10px 8px !important; min-height:0 !important; opacity:.55; background:var(--card) !important; border:1px solid var(--border) !important; }
+.chart-nav-float:hover:not(:disabled) { opacity:1; }
+.chart-nav-float:disabled { opacity:.15; }
 #chart-depth { display:none; width:clamp(300px, 29vw, 520px); flex-shrink:0; border-left:1px solid var(--line); background:var(--inset); flex-direction:column; min-height:0; font-size:.9rem; font-variant-numeric:tabular-nums; }
 #chart-modal-box.depth-on #chart-depth { display:flex; }
 .dq-h { display:flex; align-items:baseline; gap:6px; padding:8px 10px 4px; font-weight:700; color:var(--text); }
@@ -9923,8 +9928,6 @@ async function saveAllStratParams() {
   <div id="chart-modal-box" style="background:var(--inset);border-radius:var(--radius);width:min(calc(100vw - 16px),2000px);height:calc(100vh - 16px);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 12px 60px #000c">
     <!-- 第一行：導航 + 標題 + 時間週期 + 觀察清單/回測/關閉 -->
     <div id="chart-head" style="display:flex;align-items:center;padding:8px 16px;border-bottom:1px solid var(--inset);flex-shrink:0;gap:6px;flex-wrap:wrap">
-      <button id="chart-prev-btn" class="btn sm ghost" onclick="chartNav(-1)" title="上一檔" style="padding:4px 10px">◀</button>
-      <button id="chart-next-btn" class="btn sm ghost" onclick="chartNav(+1)" title="下一檔" style="padding:4px 10px">▶</button>
       <strong id="chart-modal-title" style="font-size:.95rem;flex:1;color:var(--text);text-align:center"></strong>
       <span id="chart-head-tools">
       <span id="chart-period-bar" style="display:flex;gap:3px;align-items:center">
@@ -10010,7 +10013,11 @@ async function saveAllStratParams() {
     <!-- 最近一次站回 MA10：是不是 🪤 假跌破、哪個條件沒過（_fbdNote）-->
     <div id="chart-fbd-note" style="display:none;padding:4px 16px;font-size:.82rem;line-height:1.5;background:var(--inset);border-bottom:1px solid var(--inset);flex-shrink:0"></div>
     <div id="chart-body">
-      <div id="chart-tv-container"></div>
+      <div id="chart-tv-wrap">
+        <div id="chart-tv-container"></div>
+        <button id="chart-prev-btn" class="btn sm chart-nav-float" onclick="chartNav(-1)" title="上一檔" style="left:6px">◀</button>
+        <button id="chart-next-btn" class="btn sm chart-nav-float" onclick="chartNav(+1)" title="下一檔" style="right:6px">▶</button>
+      </div>
       <aside id="chart-depth" aria-label="五檔掛單和成交明細"></aside>
     </div>
   </div>
