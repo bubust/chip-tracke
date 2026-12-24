@@ -1,5 +1,5 @@
-"""B229 她 12/24：37,272 起向上脈動、三道分歧（舊版）
-python -m pytest tests/test_b229_her1224.py -q（不連網）"""
+"""B240 她 12/24：37,272 起向上脈動、三道分歧（舊版）
+python -m pytest tests/test_b240_her1224.py -q（不連網）"""
 import stock_wave as SW
 from tests.test_b185_c4 import H, L, REL, T12, _p
 from tests.test_b201_her1217 import LONG

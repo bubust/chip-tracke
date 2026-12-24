@@ -1241,7 +1241,7 @@ def _low5_txt(on: dict) -> str:
 
 
 def _up3_txt(on: dict) -> str:
-    """B229 她 12/24：整理的 c 起算向上脈動，三個劇本（B-C-3 主升／W-X-Y 的 X 反彈／大型收斂三角形的 C 腿）方向一樣，差在推到哪裡——三道分歧"""
+    """B240 她 12/24：整理的 c 起算向上脈動，三個劇本（B-C-3 主升／W-X-Y 的 X 反彈／大型收斂三角形的 C 腿）方向一樣，差在推到哪裡——三道分歧"""
     f = _fmt
     x, u = on["fix"], on["up3"]
     return (f"{f(x['c'])} 起向上脈動（她 12/24；整理 a {f(x['a'])}→b {f(x['b'])}→c {f(x['c'])} 走完）：先站上 {f(x['a'])}＝否決 {f(x['b'])} 下來空方還能擴延，"
@@ -1385,7 +1385,7 @@ def _bc_plan(tf: str, price: float, fv: dict, H2: float, ps: Optional[list] = No
         return {"tag": "(5) 破底", "t": f"已跌破 {f(c)}（最低 {f(lo)}）：先不進多；{how}｜停損 {f(lo)} 下（{f(c - lo)} 點）｜出 {f(x_)}",
                 "E": (c, "進場", "站回才進"), "S": (lo, "停損", "再破低就出"), "X": (x_, "出場", "整理的上緣")}
     u3 = on.get("up3")
-    if x4 and u3 and tf in ("15m", "30m", "60m"):                     # B229 她 12/24：三個週期各管一道分歧；停損放進場價下面最近的墊高低點
+    if x4 and u3 and tf in ("15m", "30m", "60m"):                     # B240 她 12/24：三個週期各管一道分歧；停損放進場價下面最近的墊高低點
         c = x4["c"]
         e, tag, why, xs = {"15m": (x4["a"], "否決空方", f"15 分收盤站上 {f(x4['a'])} 才進", (u3["r5"], u3["D1"][0])),
                            "30m": (u3["D1"][1], "第一道分歧", f"站上 {_rng(u3['D1'])} 而且回踩墊高才進", (u3["D2"][0],)),
@@ -1627,7 +1627,7 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                         if lo_ < bd["on"]["fix"]["c"] * (1 - 1e-6):       # B224 12/23 10:07：38,053 已經破了（最低 37,833）→ (5) 破底，(4) 三層作廢
                             bd["on"]["low5"] = round(lo_, 2)
                         fx = bd["on"]["fix"]
-                        if "low5" not in bd["on"] and abs(float(HER_POST.get("c_low") or 0) - fx["c"]) < 1e-6:   # B229 她 12/24：整理的 c 走完，c 起算向上脈動
+                        if "low5" not in bd["on"] and abs(float(HER_POST.get("c_low") or 0) - fx["c"]) < 1e-6:   # B240 她 12/24：整理的 c 走完，c 起算向上脈動
                             c4 = max((float(q["p"]) for q in rest[kb + 1:] if q["t"] == "H" and float(q["p"]) < fx["b"] * 0.99), default=None)   # b→c 途中最後一個大反彈（c-4 39,094）
                             r5, r6 = (round(fx["c"] + k * (fx["b"] - fx["c"]), 2) for k in (0.5, 0.618))
                             z1 = sorted([r6] + ([c4] if c4 and c4 > r5 else []))
@@ -1738,7 +1738,7 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
 HER_POST = {
     "date": "12/24 早＋盤中", "cut": "2026-12-24T07:00", "dir": 1, "E": 37850.0, "fail": 37272.0, "fail_k": "起算低點",
     "z_far": (43311.0, 43944.0), "z_low": 34815.0,                     # B202 第三層（母級 B-C 遠端）照她寫的；z_low＝她這組的 B-B 低點，結構換了就不用
-    "c_low": 37272.0,                                                  # B229 她說整理走完的那個低點：網站轉折的 c 等於它才用三道分歧
+    "c_low": 37272.0,                                                  # B240 她說整理走完的那個低點：網站轉折的 c 等於它才用三道分歧
     "t": "三種劇本現在都往上：37,272 起向上脈動，差在推到哪——① 主軸 B-C-3 主升 ② W-X-Y 的 X 反彈 ③ 大型收斂三角形。她覺得盤面不夠強，②③ 機率高一點",
     "act": "多單 37,850 上車；38,400 站上＝淘汰空方；第一道 38,950～39,200、第二道 40,040～40,111、第三道 41,992～42,587；過了才看 43,311～43,944",
     "fail_t": "三種都從 37,272 起算，破了就要重看（她沒寫停損）；第一道推不動、爆量長上影，提防回測 37,500～37,800 打雙底",
