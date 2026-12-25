@@ -43,7 +43,7 @@ for k in range(20, len(days) - 1):
         if x:
             print("鎖住不記", d, round(x["mv"], 2))
         continue
-    r = {"date": d, "side": x["side"], "mv": x["mv"], "e": x["e"]}
+    r = {"date": d, "side": x["side"], "mv": x["mv"], "e": x["e"], "atr": x["atr"], "path": [[z[j] / x["e"] for z in b if x["t0"] <= z[0] < x["end_ts"]] for j in (2, 3, 4)]}
     for s in (1, -1):
         w = B.walk(b, s, x["atr"], x["t0"], x["end_ts"], x["e"], True)
         r[s] = B.ret(s, x["e"], w[0]) if w else np.nan
@@ -64,8 +64,9 @@ print("  成績差比較多的：", both[abs(both.net - both.net_r) > 5e-4][["da
 for a, z, nm in (("2020-06-01", "2023-12-31", "找的那段"), ("2024-01-01", "2026-12-22", "考試那段"), ("2026-12-23", "2027-12-31", "之後")):
     v, al = S[(S.date >= a) & (S.date <= z)], T[(T.date >= a) & (T.date <= z)]
     if len(v):
-        ctl = np.mean([(al[r["side"]] > 0).mean() for _, r in v.iterrows()])
-        dw = np.array([(r["net"] > 0) - (al[r["side"]] > 0).mean() for _, r in v.iterrows()])
+        G = {y: list(w.path) for y, w in al.groupby(al.date.str[:4])}
+        cw = np.array([np.mean([B._wins(p, r["side"], r["atr"]) for p in G[r["date"][:4]]]) for _, r in v.iterrows()])   # 跟考試一樣：同一年每一天、同方向、同樣停損停利
+        ctl, dw = cw.mean(), (v.net > 0).to_numpy() - cw
         ym = v.date.str[:7].to_numpy()
         u = np.unique(ym)
         G = [dw[ym == i] for i in u]

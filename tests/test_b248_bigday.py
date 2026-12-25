@@ -123,15 +123,15 @@ def test_record_live_then_result(monkeypatch):
     _put(ds[:-1], [b for b in bars if b[0] < B._at(ds[-2], 14)])
     FD.save_bars5("TX", [b for b in bars if b[0] < t], "CNYES", 9e9)
     assert B.lock(at(d, 10, 46), [b for b in bars if b[0] <= t]) >= 1
-    r = B._rows("SELECT * FROM bigday_log WHERE date=?", (d,))[0]
+    r = B._rows("SELECT * FROM bigday_rec WHERE date=?", (d,))[0]
     assert r["side"] == 1 and r["e"] == 40800 and r["done"] == 0
     k = B.block(at(d, 10, 47))
     assert k["asof"] == d and k["last"]["x"] is None and k["last"]["live"] and not k["last"]["late"] and k["rec"]["n"] == 0
     FD.save_bars5("TX", bars, "TAIFEX", 9e9)
     assert B.lock(at(d, 13, 50)) == 0
-    r2 = B._rows("SELECT * FROM bigday_log WHERE date=?", (d,))[0]
+    r2 = B._rows("SELECT * FROM bigday_rec WHERE date=?", (d,))[0]
     assert (r2["e"], r2["atr"], r2["created"]) == (r["e"], r["atr"], r["created"]) and r2["done"] == 1
-    assert r2["lw"] == 2 and r2["lx"] == pytest.approx(40800 * (1 + .25 * r["atr"]))
+    assert r2["why"] == 2 and r2["x"] == pytest.approx(40800 * (1 + .25 * r["atr"]))
     k = json.loads(json.dumps(B.block(at(d, 14)), ensure_ascii=False))
     assert k["rec"]["n"] == 1 and k["rec"]["win"] == 1 and k["last"]["why"] == 2 and k["last"]["pts"] > 0
     assert k["next"]["dn"] < k["next"]["base"] < k["next"]["up"] and k["next"]["from"] == d
@@ -150,10 +150,26 @@ def test_missed_day_is_filled_later(monkeypatch):
 
 
 def test_only_after_start_counts():
-    row = lambda d, side, lx, sx, lk=0: {"date": d, "side": side, "e": 100., "atr": .02, "mv": 1.2 * side, "lx": lx, "lw": 0, "lt": 0, "sx": sx, "sw": 0, "st": 0, "done": 1, "lk": lk, "created": d + " 10:46:00"}   # noqa: E731
-    r = B.record([row("2026-12-24", 1, 101, 101), row("2026-12-28", 1, 101, 101), row("2026-12-29", 0, 99, 99), row("2026-12-30", 0, 99, 99), row("2026-12-31", 0, 101, 101), row("2027-01-04", 0, 110, 110, 1)])
-    assert r["n"] == 1 and r["days"] == 4 and r["win"] == 1 and r["ctl"] == .5
-    assert B.record([row("2026-12-24", 1, 101, 101)]) == {"n": 0, "days": 0}
+    flat, up, dn = ([[1.0001] * 36, [.9999] * 36, [1.0] * 36], [[1.02] * 36, [1.0] * 36, [1.01] * 36], [[1.0] * 36, [.98] * 36, [.99] * 36])
+    row = lambda d, side, x, p, lk=0: {"date": d, "side": side, "e": 100., "atr": .02, "mv": 1.2 * side, "x": x, "why": 0, "xt": 0, "path": json.dumps(p), "done": 1, "lk": lk, "created": d + " 10:46:00"}   # noqa: E731
+    r = B.record([row("2026-12-24", 1, 101, up), row("2026-12-28", 1, 100.5, up), row("2026-12-29", 0, None, dn), row("2026-12-30", 0, None, flat), row("2026-12-31", 0, None, up), row("2027-01-04", 0, None, up, 1)])
+    assert r["n"] == 1 and r["days"] == 4 and r["win"] == 1 and r["ctl"] == .5                  # 4 天裡 2 天照做會賺；鎖住那天、上線前不算
+    assert B.record([row("2026-12-24", 1, 101, up)]) == {"n": 0, "days": 0}
+
+
+def test_control_uses_same_rule_as_trade():
+    """對照的輸贏跟真的記一筆用同一套規則：隨機走勢 400 組，結果都一樣"""
+    import random
+    g = random.Random(8)
+    for _ in range(400):
+        p, q, e = 1.0, [], 40000.0
+        for i in range(36):
+            o = p
+            p *= 1 + g.gauss(0, .002)
+            q.append((i * 300, o * e, max(o, p) * (1 + abs(g.gauss(0, .001))) * e, min(o, p) * (1 - abs(g.gauss(0, .001))) * e, p * e, 1))
+        for side in (1, -1):
+            x, _, _ = B.walk(q, side, .02, 0, 36 * 300, e, True)
+            assert (B.ret(side, e, x) > 0) == B._wins([[b[k] / e for b in q] for k in (2, 3, 4)], side, .02)
 
 
 def test_wiring(monkeypatch):

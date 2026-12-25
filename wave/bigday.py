@@ -1,8 +1,8 @@
 """B248 台指期「大漲大跌日順著做」：只記錄、不當進場單（規則和判定方式寫死在 PLAN-B248.md，上線後不改）
 
 10:45 時離昨天日盤收盤已經走超過一天份（日 K 含夜盤、最近 14 天平均高低差，只用到昨天）→ 順著做到日盤收盤，停損半天份、停利四分之一天份。
-每個交易日都存一列（沒訊號也存），同時算那天 10:45 做多、做空各會怎樣 → 「隨便進場」的對照。
-純函式：daily、fill、day_info、walk；lock() 寫進 bigday_log（進場資料記了就不改，出場補上後也不改）。跟研究逐筆比對：research/b248/check.py"""
+每個交易日都存一列（沒訊號也存）和 10:45 以後的走勢 → 「隨便進場」的對照＝同方向、同樣停損停利套到同期每一天（跟考試同一種算法）。
+純函式：daily、fill、day_info、walk；lock() 寫進 bigday_rec（進場資料記了就不改，出場補上後也不改）。跟研究逐筆比對：research/b248/check.py"""
 from __future__ import annotations
 
 import json
@@ -21,8 +21,8 @@ START = "2026-12-28"          # 這天起的都算上線後的成績；之前的
 N_ATR, SL, TP, COST = 14, .5, .25, .0002
 LOCK = .09                    # 離昨收 9% 以上而且 5 分鐘都不動＝鎖住
 BACK = 40                     # 第一次上線往回算幾個交易日
-DDL = ("CREATE TABLE IF NOT EXISTS bigday_log (date TEXT PRIMARY KEY, atr REAL, pc REAL, px REAL, mv REAL, lk INTEGER, side INTEGER, e REAL, end_ts INTEGER, "
-       "lx REAL, lw INTEGER, lt INTEGER, sx REAL, sw INTEGER, st INTEGER, done INTEGER DEFAULT 0, created TEXT)")
+DDL = ("CREATE TABLE IF NOT EXISTS bigday_rec (date TEXT PRIMARY KEY, atr REAL, pc REAL, px REAL, mv REAL, lk INTEGER, side INTEGER, e REAL, end_ts INTEGER, "
+       "x REAL, why INTEGER, xt INTEGER, path TEXT, done INTEGER DEFAULT 0, created TEXT)")
 _lock = threading.Lock()
 _cache: dict = {"t": 0.0, "data": None}
 
@@ -165,7 +165,7 @@ def lock(now: Optional[datetime] = None, live: Optional[list] = None, live_ref=N
     ts, today = now.timestamp(), now.strftime("%Y-%m-%d")
     with D.db() as c:
         c.execute(DDL)
-    have = {r["date"]: r["done"] for r in _rows("SELECT date,done FROM bigday_log")}
+    have = {r["date"]: r["done"] for r in _rows("SELECT date,done FROM bigday_rec")}
     days = daily(_rows("SELECT date,sess,contract,h,l,c,ref_close FROM fut_daily WHERE date>=? AND date<=? ORDER BY date", ((now - timedelta(days=130)).strftime("%Y-%m-%d"), today)))
     if len(days) < N_ATR + 2:
         return 0
@@ -191,22 +191,22 @@ def lock(now: Optional[datetime] = None, live: Optional[list] = None, live_ref=N
         if not x:
             continue
         with D.db() as c:
-            c.execute("INSERT OR IGNORE INTO bigday_log(date,atr,pc,px,mv,lk,side,e,end_ts,created) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            c.execute("INSERT OR IGNORE INTO bigday_rec(date,atr,pc,px,mv,lk,side,e,end_ts,created) VALUES(?,?,?,?,?,?,?,?,?,?)",
                       (d, x["atr"], x["pc"], x["px"], x["mv"], x["lk"], x["side"], x["e"], x["end_ts"], now.strftime("%Y-%m-%d %H:%M:%S")))
         n += 1
-    for r in _rows("SELECT * FROM bigday_log WHERE done=0"):
-        q = [b for b in bars if _at(r["date"], 10, 45) <= b[0] < r["end_ts"]]
-        got = {}
-        for s, p in ((1, "l"), (-1, "s")):
-            if r[p + "x"] is None:
-                w = walk(q, s, r["atr"], _at(r["date"], 10, 45), r["end_ts"], r["e"], ts > r["end_ts"] + 60)
-                if w:
-                    got.update({p + "x": w[0], p + "w": w[1], p + "t": w[2]})
+    for r in _rows("SELECT * FROM bigday_rec WHERE done=0"):
+        t0, got = _at(r["date"], 10, 45), {}
+        q = [b for b in bars if t0 <= b[0] < r["end_ts"]]
+        closed = ts > r["end_ts"] + 60 and bool(q) and q[-1][0] >= r["end_ts"] - 900
+        if r["side"] and r["x"] is None:
+            w = walk(q, r["side"], r["atr"], t0, r["end_ts"], r["e"], closed)
+            if w:
+                got.update(x=w[0], why=w[1], xt=w[2])
+        if closed and (len(q) >= 28 or r["lk"]):                                # 收盤後把 10:45 以後的走勢存起來（當「隨便進場」的對照）
+            got.update(path=json.dumps([[round(b[k] / r["e"], 6) for b in q] for k in (2, 3, 4)]), done=1)
         if got:
-            r.update(got)
-            got["done"] = int(r["lx"] is not None and r["sx"] is not None)
             with D.db() as c:
-                c.execute(f"UPDATE bigday_log SET {','.join(k + '=?' for k in got)} WHERE date=?", (*got.values(), r["date"]))
+                c.execute(f"UPDATE bigday_rec SET {','.join(k + '=?' for k in got)} WHERE date=?", (*got.values(), r["date"]))
     return n
 
 
@@ -235,24 +235,35 @@ def tick(now: Optional[datetime] = None) -> int:
 
 # ── 給網頁 ───────────────────────────────────────────────────────────────────
 def _trade(r: dict, px: Optional[float] = None) -> dict:
-    p = "l" if r["side"] > 0 else "s"
-    x = r[p + "x"]
+    x = r["x"]
     v = x if x is not None else px
     return {"date": r["date"], "side": r["side"], "mv": round(r["mv"], 2), "e": round(r["e"]), "stop": round(r["e"] * (1 - r["side"] * SL * r["atr"])), "target": round(r["e"] * (1 + r["side"] * TP * r["atr"])),
-            "x": None if x is None else round(x), "why": r[p + "w"], "t": None if x is None else FD.tw_dt(r[p + "t"] + 300).strftime("%H:%M"),
+            "x": None if x is None else round(x), "why": r["why"], "t": None if x is None else FD.tw_dt(r["xt"] + 300).strftime("%H:%M"),
             "pts": None if v is None else round(ret(r["side"], r["e"], v) * r["e"]), "pct": None if v is None else round(ret(r["side"], r["e"], v) * 100, 2),
             "live": r["date"] >= START, "late": r["date"] >= START and r["created"][:16] > f"{r['date']} 11:30"}
 
 
+def _wins(path: list, side: int, atr: float) -> bool:
+    """那天 10:45 同方向進、停損停利用 atr 算，扣成本有沒有賺（同一根兩邊都碰到算停損）"""
+    h, l, c = path
+    for a, b in zip(h, l):
+        if (b <= 1 - SL * atr) if side > 0 else (a >= 1 + SL * atr):
+            return False
+        if (a >= 1 + TP * atr) if side > 0 else (b <= 1 - TP * atr):
+            return True
+    return side * (c[-1] - 1) - COST > 0
+
+
 def record(rows: list) -> dict:
-    """上線後的成績＋同一段時間隨便一天同方向照樣做的勝率"""
+    """上線後的成績＋同期每一天同方向、同樣停損停利照做的勝率"""
     v = [r for r in rows if r["date"] >= START and r["done"] and not r["lk"]]
-    s = [_trade(r) for r in v if r["side"]]
+    s = [(r, _trade(r)) for r in v if r["side"]]
     if not s:
         return {"n": 0, "days": len(v)}
-    win = {d: sum(ret(d, r["e"], r["lx" if d > 0 else "sx"]) > 0 for r in v) / len(v) for d in (1, -1)}
-    return {"n": len(s), "days": len(v), "win": round(sum(x["pct"] > 0 for x in s) / len(s), 3), "ctl": round(sum(win[x["side"]] for x in s) / len(s), 3),
-            "pct": round(sum(x["pct"] for x in s) / len(s), 2), "pts": round(sum(x["pts"] for x in s) / len(s)), "sum": sum(x["pts"] for x in s)}
+    P = [json.loads(r["path"]) for r in v]
+    n = len(s)
+    return {"n": n, "days": len(v), "win": round(sum(x["pct"] > 0 for _, x in s) / n, 3), "ctl": round(sum(_wins(p, r["side"], r["atr"]) for r, _ in s for p in P) / n / len(P), 3),
+            "pct": round(sum(x["pct"] for _, x in s) / n, 2), "pts": round(sum(x["pts"] for _, x in s) / n), "sum": sum(x["pts"] for _, x in s)}
 
 
 def block(now: Optional[datetime] = None) -> dict:
@@ -260,7 +271,7 @@ def block(now: Optional[datetime] = None) -> dict:
     today = now.strftime("%Y-%m-%d")
     with D.db() as c:
         c.execute(DDL)
-    rows = _rows("SELECT * FROM bigday_log ORDER BY date DESC")
+    rows = _rows("SELECT * FROM bigday_rec ORDER BY date DESC")
     if not rows:
         return {"ok": False, "note": "還沒有記錄（台指期資料下載完、下一個交易日 10:46 開始記）"}
     last = rows[0]
