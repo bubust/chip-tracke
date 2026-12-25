@@ -2,7 +2,7 @@
 link_routes.py — 🔗 連動／處置股 API（PLAN-LINK）
 - GET  /api/link/stock/{sid}：這檔的連動股（相關係數、同產業、股價比值、偏差率、誰領先、今天漲跌）
 - GET  /api/link/movers：今天各產業「先發動」＋跟進候選（10 分鐘快取）
-- GET  /api/disposal/today：處置中／今天出關／快被處置＋雙刀候選（30 分鐘快取）
+- GET  /api/disposal/today：處置中／今天出關／快被處置＋雙刀買點、回測成績（30 分鐘快取）
 - GET  /api/link/research：研究結論（research/link/results/*_summary.json 的重點）
 - POST /api/link/refresh：重算連動股（每天 18:00 掃描後排程也會跑）
 研究（research/link）結論：跟進第二名、處置雙刀都沒有通過有效標準 → 依計畫不推 Telegram，只在網頁上顯示並標「回測沒有優勢」。
@@ -83,7 +83,21 @@ def api_link_movers():
 @router.get("/api/disposal/today")
 def api_disposal_today(force: int = 0):
     d = disposal.today(force=bool(force))
-    return JSONResponse(content=_clean({**d, "research": _research().get("disposal")}))
+    days = (_research().get("disposal") or {}).get("relative_days")
+    return JSONResponse(content=_clean({**d, "days": days, "record": _knife_record()}))
+
+
+def _knife_record() -> dict:
+    """處置股三把刀的回測成績（research/b247）：C 雙刀、B 多刀、A1／A2 空刀；now＝2021～現在、old＝2012～2020"""
+    out = {}
+    for k, f in (("now", "result.json"), ("old", "result_old.json")):
+        try:
+            with open(os.path.join(HERE, "research", "b247", "results", f), encoding="utf-8") as fh:
+                q = json.load(fh)["rules"]
+            out[k] = {x: {i: q[x].get(i) for i in ("n", "win", "avg", "worst", "hold", "ctl", "tag")} for x in ("C", "B", "A1", "A2")}
+        except Exception:
+            out[k] = {}
+    return out
 
 
 def _load(name):

@@ -123,6 +123,9 @@ const NOTES = [
     stop: '不參與／出場' },
 
   // ── 事件 ──
+  { cat: 'e', dir: 'long', title: '處置股：被關之前別追，被關之後找買點', go: ['@disp'], isNew: true,
+    pts: ['處置是<b>外力</b>：外力讓股票跌過頭，關完價格容易回到原來的位置（12/12、12/13 課程）。', '<b>雙刀</b>：被關第 2 天起，比走勢最像的同伴便宜 3% 以上 → 6 成買它、4 成放空同伴；差距回到平常兩邊一起出。回測 ✅ 219 次賺 71%、平均 +2.7%。', '<b>多刀</b>：再加位階 < 4、月線斜率 > 1 → 只買它，漲 10% 先賣。回測 ✅ 但只有 44 次。', '<b>空刀</b>：被關第一天開盤放空，最近 5 年差不多打平 △。', '最好的買點：大盤漲、同族群漲，只有它因為被關沒漲。大家一起跌的那天不算。', '鎖跌停時看委賣慢慢變少、大單連續吃掉才買 ✍️ 盤中手動看。'],
+    stop: '出關第一天開盤賣（漲停除外）；第一筆不超過資金 10%，先想好要賠多少再決定買多少' },
   { cat: 'e', dir: 'long', title: '可轉債（CB）套利與現股連動', go: ['@cb'],
     pts: ['理論價值＝現股股價 ÷ 轉換價格 × 100。', '市價 &gt; 理論價值（溢價）＝大戶搶購 CB，強烈看好現股（CB 是現股的領先指標）。', '現股高檔且融券大增＝CB 持有者用融券鎖利。', '兩波：定價完成後（開放轉換前有拉抬）、快到期前；發行前公司常壓低股價。', '面額 100 保底：股災時 CB 跌近 100 是極高安全邊際買點。'] },
   { cat: 'e', dir: 'long', title: '企業收購套利：100% 收購＋高溢價', go: ['@mna'],
@@ -286,6 +289,7 @@ function _noteLabel(k) {
   if (k === '@regime') return '大盤解析（多層浪名）';
   if (k === '@mna') return '收購併購分頁';
   if (k === '@sector') return '產業輪動分頁';
+  if (k === '@disp') return '處置股分頁';
   return (typeof STRATEGY_SHORT !== 'undefined' && STRATEGY_SHORT[k]) || k;
 }
 
@@ -392,6 +396,7 @@ function notesGo(k) {
   if (k === '@cb') { switchTab('cb'); return; }
   if (k === '@mna') { switchTab('mna'); return; }
   if (k === '@sector') { switchTab('sector'); return; }
+  if (k === '@disp') { switchTab('disp'); return; }
   if (k === '@regime') { switchTab('regime'); return; }
   switchTab('screen');
   setTimeout(() => { viewStrategy(k); document.getElementById('screen-result-card')?.scrollIntoView({ behavior: 'smooth' }); }, 50);

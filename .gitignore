@@ -89,3 +89,6 @@ research/b240/fanny/
 research/b240/audit/*.json
 # B241 訊號快取（research/b241/sig41.py 可重算）
 research/b241/data/
+
+# B247 處置雙刀回測的股價快取
+research/b247/data/
