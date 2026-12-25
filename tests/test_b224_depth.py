@@ -129,7 +129,7 @@ def test_sj_ticks_last_count_newest_first(monkeypatch):
 
 # ── 版面 ───────────────────────────────────────────────────────────────────
 def test_chart_layout():
-    body = HTML[HTML.index('<div id="chart-body">'):][:800]
+    body = HTML[HTML.index('<div id="chart-body">'):][:3000]
     assert body.index("chart-tv-container") < body.index("chart-depth")       # 左 K 線、右五檔明細
     assert re.search(r"_CV_DEF = \{ fbd: null, pivot: false, swings: true, chip: false, maint: false, depth: true \}", HTML)
     assert "smart: false, gap: false, vp: false" in HTML

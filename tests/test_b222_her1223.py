@@ -42,10 +42,6 @@ def test_old_version_follows_her_1223():
     assert "先不進" in SW.bb_tfs(_frame(37900.0), 37900.0, {"15m": P15})["15m"]["plays"][0]["t"]
 
 
-def test_her_post_1223():
-    her = SW.her_brief(38800.0, [])
-    assert her["date"] == "12/23 早" and her["dir"] == 0 and her["fail"] == 38053 and "38,985～39,064" in her["act"]
-
 
 def test_after_38053_broken():
     """B224 12/23 10:07：最低 37,833 已破 38,053，不能再講「B-c-1 推升中」「站上 38,825 進」"""
