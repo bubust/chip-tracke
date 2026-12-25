@@ -44,31 +44,21 @@
     </div>`;
   }
 
-  // 今天可以看的股票：只放回測贏過隨便挑的策略（分組在 STRAT_TIERS），同一檔被好幾招選到的排前面
+  // 今天可以看的股票＝選股頁的「🆕 新選股法：全部合起來」，同一檔被好幾招選到的排前面
   function picks() {
-    const all = _screenAllResults || {}, by = {};
-    for (const k of (window.STRAT_TIERS || {}).good || []) {
-      const rules = _starRules(k);                               // 這個策略有回測通過的加分條件 → 只列符合的
-      for (const r of (all[k] || []).filter(x => !rules.length || rules.some(y => y.test(x)))) {
-        const x = by[r.stock_id] = by[r.stock_id] || { r, ks: [] };
-        if (!x.ks.includes(k)) x.ks.push(k);
-      }
-    }
-    const tv = x => (x.r.close || 0) * (x.r.volume || 0);
-    return Object.values(by).sort((a, b) => b.ks.length - a.ks.length || tv(b) - tv(a));
+    const tv = r => (r.close || 0) * (r.volume || 0);
+    return _rowsOf('N_ALL').sort((a, b) => b.ks.length - a.ks.length || tv(b) - tv(a)).map(r => ({ r, ks: r.ks }));
   }
   function picksHtml() {
-    const xs = picks(), d = (_screenMeta || {}).data_date;
-    const good = (window.STRAT_TIERS || {}).good || [], all = _screenAllResults || {};
-    const old = good.some(k => (_starRules(k)[0] || {}).near) && !good.some(k => (all[k] || []).some(x => x.q && x.q.hi != null));   // 上線後還沒重新掃描過
-    if (!xs.length) return `<div class="td-load">${!d ? '還沒有掃描結果（每個交易日 18:00 更新）' : !good.length ? '目前沒有策略考試有過，不用硬找' : old ? '選股條件更新了，下次掃描（每個交易日 18:00）後這裡就會有' : '今天沒有股票符合考試有過的條件，不用硬找'}</div>`;
+    const xs = picks(), d = (_screenMeta || {}).data_date, good = _newKeys();
+    if (!xs.length) return `<div class="td-load">${!d ? '還沒有掃描結果（每個交易日 18:00 更新）' : !good.length ? '目前沒有策略考試有過，不用硬找' : _newStale() ? '新選股法剛上線，下次掃描（每個交易日 18:00）後這裡就會有' : '今天沒有股票符合新選股法，不用硬找'}</div>`;
     return `<div class="td-rows">${xs.slice(0, 8).map(({ r, ks }) => `
       <button type="button" class="td-row" onclick="openChartExternal('${_jsq(r.stock_id)}','${_jsq(r.name || '')}',[],'今天')">
         <span class="n"><b>${E(r.stock_id)}</b> ${E(r.name || '')}</span>
         <span class="g">${ks.slice(0, 2).map(k => `<i>${E(STRATEGY_SHORT[k] || k)}</i>`).join('')}${ks.length > 2 ? `<i>＋${ks.length - 2}</i>` : ''}</span>
         <span class="p">${num(r.close, r.close < 100 ? 2 : 1)}<em style="color:${col(r.change_pct)}">${pct(r.change_pct)}</em></span>
       </button>`).join('')}</div>
-      <div class="td-foot">共 ${xs.length} 檔${d ? `・${E(_ymdLabel(d))} 收盤` : ''}　<a onclick="switchTab('screen')">看全部 →</a></div>`;
+      <div class="td-foot">共 ${xs.length} 檔${d ? `・${E(_ymdLabel(d))} 收盤` : ''}　<a onclick="switchTab('screen');viewStrategy('N_ALL')">看全部 →</a></div>`;
   }
 
   function watchHtml() {
@@ -110,7 +100,7 @@
     const set = (id, h) => { const el = $(id); if (el && el.innerHTML !== h) el.innerHTML = h; };
     if (!$('td-mkt')) root.innerHTML = `
       <section class="card td-card td-wide"><div class="td-h"><h3>大盤</h3><a onclick="switchTab('regime')">看大盤解析 →</a></div><div id="td-mkt"></div></section>
-      <section class="card td-card"><div class="td-h"><h3>今天可以看的股票</h3><span>考試有過＋離一年高點 5% 內</span></div><div id="td-pick"></div></section>
+      <section class="card td-card"><div class="td-h"><h3>今天可以看的股票</h3><span>🆕 新選股法</span></div><div id="td-pick"></div></section>
       <section class="card td-card"><div class="td-h"><h3>清單裡要處理的</h3><span>停損、目標</span></div><div id="td-watch"></div></section>
       <section class="td-wide td-steps" id="td-steps" aria-label="現在該看哪一頁"></section>`;
     set('td-mkt', marketHtml()); set('td-pick', picksHtml()); set('td-watch', watchHtml()); set('td-steps', stepsHtml());

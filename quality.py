@@ -217,3 +217,47 @@ def annotate(all_results: dict, long_keys: set, tab: Optional[pd.DataFrame] = No
                 r["q"]["hi"] = round(float(tab.at[sid, "hi250"]), 1)
             n += 1
     return {"date": day, "stocks": int(len(tab)), "flagged": n, "taiex_ok": taiex_ok, "keys": keys}
+
+
+def fill_near_high(results: Optional[dict] = None, conn=None, bars: int = 300) -> dict:
+    """重開機後：記憶體裡的掃描結果，有 q 但還沒有「離一年高點」（q.hi）的補上，算法跟掃描時同一個 stock_metrics；只讀用得到的股票、不重掃"""
+    import sqlite3
+    from datetime import datetime, timedelta
+    lock = None
+    if results is None:
+        from yahoo_price import _results_lock as lock, _scan_status
+        if _scan_status.get("running"):
+            return {"skip": "掃描中"}
+        with lock:
+            results = {k: list(v or []) for k, v in (_scan_status.get("results") or {}).items()}
+    todo = {}
+    for rows in results.values():
+        for r in rows or []:
+            q = r.get("q") if isinstance(r, dict) else None
+            if q and q.get("hi") is None and q.get("date"):
+                todo.setdefault((str(r.get("stock_id")), str(q["date"])), []).append(q)
+    if not todo:
+        return {"filled": 0}
+    own = conn is None
+    if own:
+        from price_cache import DB_PATH
+        conn = sqlite3.connect(str(DB_PATH), timeout=30)
+    n = 0
+    try:
+        for (sid, day), qs in todo.items():
+            since = (datetime.strptime(day, "%Y%m%d") - timedelta(days=int(bars * 1.6))).strftime("%Y%m%d")
+            g = pd.DataFrame(conn.execute("SELECT date, open, high, low, close, volume FROM price_daily WHERE stock_id = ? AND date >= ? AND date <= ? ORDER BY date",
+                                          (sid, since, day)).fetchall()[-bars:], columns=["date", "open", "high", "low", "close", "volume"])
+            g = g[pd.to_numeric(g["close"], errors="coerce") > 0].reset_index(drop=True)
+            if g.empty or str(g["date"].iloc[-1]) != day:
+                continue
+            hi = stock_metrics(g)["hi250"].iloc[-1]
+            if pd.isna(hi):
+                continue
+            for q in qs:                       # 只多一個欄位，讀的人看到有或沒有都不會錯
+                q["hi"] = round(float(hi), 1)
+            n += 1
+    finally:
+        if own:
+            conn.close()
+    return {"filled": n, "todo": len(todo)}

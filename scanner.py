@@ -71,6 +71,7 @@ STRATEGY_PARAMS_SCHEMA = {
     "S_FBD": [
         {"key": "min_price",        "label": "最低股價",             "type": "number", "default": 10,  "min": 1,   "max": 500,  "step": 1},
         {"key": "min_vol_lots",     "label": "最低量（張）",          "type": "number", "default": 300, "min": 0,   "max": 5000, "step": 50},
+        {"key": "break_window",     "label": "跌破MA10回溯天數",      "type": "number", "default": 4,   "min": 1,   "max": 10,   "step": 1},
         {"key": "break_vol_ratio",  "label": "跌破當天量≤均量×幾倍",  "type": "number", "default": 2.5, "min": 1,   "max": 5,    "step": 0.5},
         {"key": "vol_ref_days",     "label": "均量參考天數",          "type": "number", "default": 20,  "min": 5,   "max": 60,   "step": 5},
         {"key": "macd_ref_days",    "label": "MACD綠柱縮短比較天數",  "type": "number", "default": 3,   "min": 1,   "max": 8,    "step": 1},
@@ -827,7 +828,7 @@ def screen_sfbd(prices: dict, names: dict = None, params: dict = None) -> list:
         yst_m10 = float(ma10.iloc[-2])
         if pd.isna(yst_m10) or yst_c >= yst_m10:
             continue
-        # 近 1~break_window 天有一天收盤跌破 MA10（上面已經要求昨天在 MA10 下面，所以找到的一定是昨天；B240 從設定畫面拿掉這一項）
+        # 近 1~break_window 天有一天收盤跌破 MA10（上面已經要求昨天在 MA10 下面，所以找到的一定是昨天，這一項調了結果不會變）
         broke_idx = None
         for i in range(1, break_window + 1):
             if i + 1 > len(closes):
