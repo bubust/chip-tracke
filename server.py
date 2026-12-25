@@ -1082,6 +1082,10 @@ async def lifespan(app: FastAPI):
         for _wk, _wh, _wm in (("premarket", 8, 20), ("close", 13, 45), ("intraday_close", 13, 50), ("chips", 16, 30), ("margin", 21, 40)):
             _pos_watch.add_job(lambda _k=_wk: _wave_job(_k), "cron", day_of_week="mon-fri", hour=_wh, minute=_wm,
                                id=f"wave_{_wk}", replace_existing=True, max_instances=1, coalesce=True)
+        # B248 台指期大漲大跌日記錄：10:45 那根開盤後記（抓不到就再試兩次，記過就不會重複）
+        for _bh, _bm in ((10, 46), (10, 52), (11, 5)):
+            _pos_watch.add_job(lambda: _wave_job("bigday"), "cron", day_of_week="mon-fri", hour=_bh, minute=_bm,
+                               id=f"wave_bigday_{_bh}{_bm:02d}", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=300)
         # B140：過熱／恐慌收盤後固定抓（以前只在全系統更新時抓，常常漏掉、箭頭比錯天）
         for _oh_h, _oh_m in ((13, 45), (14, 30)):
             _pos_watch.add_job(lambda: fill_mi5mins(days=7), "cron", day_of_week="mon-fri", hour=_oh_h, minute=_oh_m,
