@@ -10,7 +10,7 @@ from playwright.async_api import async_playwright
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8789"
 OUT = sys.argv[2] if len(sys.argv) > 2 else None
 HTML = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dashboard.html"), encoding="utf-8").read()
-TABS = ["today", "watchlist", "regime", "preopen", "tape", "tail", "market", "link", "treasury", "mna", "cb", "screen", "warrant", "notes", "discuss", "sector", "relationship", "lab", "settings"]
+TABS = ["today", "watchlist", "regime", "preopen", "tape", "tail", "market", "link", "treasury", "mna", "cb", "screen", "disp", "warrant", "notes", "discuss", "sector", "relationship", "lab", "settings"]
 
 
 async def run(b, w, h, theme):
@@ -34,7 +34,7 @@ async def run(b, w, h, theme):
     await pg.evaluate("switchTab('screen')")
     await pg.wait_for_selector("#scr-lab", state="attached", timeout=20000)
     n = await pg.evaluate("[...document.querySelectorAll('#screen-strat-bar .screen-strat-btn')].map(x=>x.dataset.s)")
-    ck("策略按鈕一顆不少、沒有重複", len(n) == len(set(n)) and set(n) == set(re.findall(r'screen-strat-btn" data-s="(\w+)"', HTML)), len(n))
+    ck("策略按鈕一顆不少、沒有重複", len(n) == len(set(n)) and {x for x in n if not x.startswith("N_")} == set(re.findall(r'screen-strat-btn" data-s="(\w+)"', HTML)), len(n))
     keep = ["S1", "S1_SHORT", "S2", "S5", "S10", "S_FBD", "S_THUNDER", "S_XIANREN", "S_WARRANT_TOP", "S_RS_STRONG", "S_RS_WEAK"]
     ck("用戶指定的第一排和力道選股不用展開就看得到", await pg.evaluate(f"{keep}.every(k=>{{const e=document.querySelector(`[data-s=\"${{k}}\"].screen-strat-btn`);return e&&!e.closest('details')}})"))
     await pg.evaluate("viewStrategy('S10')")

@@ -11,7 +11,7 @@ from playwright.async_api import async_playwright
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8782").rstrip("/")
 OUT = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != "-" else None
 LOCAL = "127.0.0.1" in BASE or "localhost" in BASE
-TABS = ["watchlist", "market", "screen", "tail", "warrant", "regime", "sector", "relationship", "link", "treasury", "mna", "cb", "notes", "discuss"]
+TABS = ["watchlist", "market", "screen", "disp", "tail", "warrant", "regime", "sector", "relationship", "link", "treasury", "mna", "cb", "notes", "discuss"]
 IFR = {"warrant": "/warrant/", "regime": "/regime/", "sector": "/sector/", "relationship": "/relationship/"}
 fails = []
 

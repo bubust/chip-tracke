@@ -7,7 +7,7 @@
   const num = (v, d = 0) => v == null || !isFinite(v) ? '—' : Number(v).toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d });
   const col = v => v > 0 ? 'var(--up)' : v < 0 ? 'var(--down)' : 'var(--muted)';
   const pct = v => v == null || !isFinite(v) ? '—' : `${v > 0 ? '+' : ''}${Number(v).toFixed(2)}%`;
-  let snap = null, snapAt = 0, snapErr = '', timer = null;
+  let snap = null, snapAt = 0, snapErr = '', timer = null, disp = null, dispAt = 0;
 
   // 今天的時段：每一段告訴你該看哪一頁（時間都是台灣時間）
   const STEPS = [
@@ -61,6 +61,19 @@
       <div class="td-foot">共 ${xs.length} 檔${d ? `・${E(_ymdLabel(d))} 收盤` : ''}　<a onclick="switchTab('screen');viewStrategy('N_ALL')">看全部 →</a></div>`;
   }
 
+  // 處置股有買點或該賣時才多一行（B247）
+  function dispHtml() {
+    const A = (disp && disp.active) || [], O = (disp && disp.releasing) || [], f = k => A.concat(O).filter(r => (r.k || {}).act === k);
+    const say = (xs, t) => xs.length ? `${t} ${xs.slice(0, 3).map(r => E(r.name)).join('、')}${xs.length > 3 ? ` 等 ${xs.length} 檔` : ''}` : '';
+    const m = [say(f('buy'), '可以買'), say(f('sell'), '該賣')].filter(Boolean).join('；');
+    return m ? `<div class="td-foot" id="td-disp">處置股：下次開盤${m}　<a onclick="switchTab('disp')">看怎麼做 →</a></div>` : '';
+  }
+  async function loadDisp() {
+    if (Date.now() - dispAt < 600000) return;
+    dispAt = Date.now();
+    try { disp = await apiOnce('/api/disposal/today', 600000); render(); } catch (e) { /* 讀不到就不顯示這一行 */ }
+  }
+
   function watchHtml() {
     const ws = _wlData || [];
     if (!ws.length) return `<div class="td-load">清單是空的　<a onclick="switchTab('watchlist')">去新增 →</a></div>`;
@@ -103,7 +116,7 @@
       <section class="card td-card"><div class="td-h"><h3>今天可以看的股票</h3><span>🆕 新選股法</span></div><div id="td-pick"></div></section>
       <section class="card td-card"><div class="td-h"><h3>清單裡要處理的</h3><span>停損、目標</span></div><div id="td-watch"></div></section>
       <section class="td-wide td-steps" id="td-steps" aria-label="現在該看哪一頁"></section>`;
-    set('td-mkt', marketHtml()); set('td-pick', picksHtml()); set('td-watch', watchHtml()); set('td-steps', stepsHtml());
+    set('td-mkt', marketHtml()); set('td-pick', picksHtml() + dispHtml()); set('td-watch', watchHtml()); set('td-steps', stepsHtml());
   }
 
   async function loadSnap() {
@@ -119,6 +132,7 @@
   window.todayOnShow = function () {
     render();
     loadSnap();
+    loadDisp();
     if (typeof _loadTiers === 'function') _loadTiers().then(render).catch(() => {});
     if (typeof _loadLevels === 'function') _loadLevels().then(render).catch(() => {});
     clearInterval(timer);

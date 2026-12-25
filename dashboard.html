@@ -490,6 +490,47 @@ details.guide[open]>summary::before{content:'▾ ';}
   .lk-sub { border:1px solid var(--border); border-radius:var(--radius); padding:10px 12px; margin-top:10px; background:var(--card2); }
   .lk-sub-h { display:flex; align-items:center; gap:8px; font-weight:700; margin-bottom:6px; }
   .lk-count { font-size:.72rem; color:var(--muted); font-weight:600; background:var(--inset); border-radius:999px; padding:0 8px; }
+  /* B247 處置股：一句結論、四個大數字（＝四個分頁）、一檔一行，點開才看怎麼做 */
+  .dsp-card { max-width:1080px; margin-inline:auto; }
+  .dsp-h { font-size:1.5rem; font-weight:800; line-height:1.4; margin:0; }
+  .dsp-p { font-size:1rem; color:var(--muted); line-height:1.65; margin:6px 0 16px; max-width:720px; }
+  .dsp-tiles { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+  .dsp-tile { all:unset; box-sizing:border-box; cursor:pointer; background:var(--inset); border:1.5px solid transparent; border-radius:14px; padding:12px 14px; }
+  .dsp-tile:focus-visible { outline:2px solid var(--accent); }
+  .dsp-tile b { display:block; font-size:1.7rem; line-height:1.2; font-variant-numeric:tabular-nums; }
+  .dsp-tile span { display:block; font-size:.98rem; font-weight:700; }
+  .dsp-tile small { display:block; font-size:.84rem; color:var(--muted); }
+  .dsp-tile.on { border-color:var(--accent); }
+  .dsp-g { display:grid; grid-template-columns:minmax(140px,1fr) minmax(170px,1.2fr) minmax(190px,1.4fr) 18px; gap:14px; align-items:center; }
+  .dsp-cap { font-size:.84rem; color:var(--muted); padding:0 12px 6px; }
+  .dsp-row { border-top:1px solid var(--border); }
+  .dsp-row > summary { list-style:none; cursor:pointer; padding:13px 12px; font-size:1.02rem; }
+  .dsp-row > summary::-webkit-details-marker { display:none; }
+  .dsp-row > summary:hover, .dsp-row[open] > summary { background:var(--inset); }
+  .dsp-row > summary .go { color:var(--muted); text-align:center; }
+  .dsp-row[open] > summary .go { transform:rotate(90deg); }
+  .dsp-id { color:var(--accent); font-weight:700; cursor:pointer; }
+  .dsp-hot { color:var(--orange); font-weight:700; }
+  .dsp-b { padding:2px 12px 16px; background:var(--inset); font-size:.98rem; line-height:1.8; }
+  .dsp-b ol { margin:4px 0 8px; padding-left:1.4em; max-width:680px; }
+  .dsp-ck { display:flex; flex-wrap:wrap; gap:2px 22px; margin-bottom:6px; }
+  .dsp-ck i { font-style:normal; color:var(--muted); } .dsp-ck .y { font-weight:700; }
+  .dsp-act { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
+  .dsp-more { width:100%; margin-top:8px; }
+  .dsp-none { padding:20px 12px; color:var(--muted); border-top:1px solid var(--border); }
+  .dsp-doc { margin-top:20px; border-top:1px solid var(--border); padding-top:12px; }
+  .dsp-doc > summary { cursor:pointer; color:var(--muted); font-size:.95rem; }
+  .dsp-doc h4 { margin:18px 0 4px; font-size:1.02rem; } .dsp-doc p { font-size:.96rem; line-height:1.75; max-width:720px; margin:4px 0; }
+  .dsp-doc td, .dsp-doc th { padding:7px 10px; font-size:.92rem; }
+  @media (max-width:700px) {
+    .dsp-h { font-size:1.3rem; }
+    .dsp-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    .dsp-cap { display:none; }
+    .dsp-g { grid-template-columns:auto 1fr 14px; gap:3px 12px; }
+    .dsp-g .c2 { text-align:right; }
+    .dsp-g .c3 { grid-column:1 / 3; grid-row:2; font-size:.92rem; }
+    .dsp-g .go { grid-column:3; grid-row:1; }
+  }
   /* ⚠出貨日徽章、📋 講義訊號卡（B66） */
   .dist-badge { margin-left:4px; font-size:.72rem; color:var(--orange); border:1px solid #f59e0b66; background:#f59e0b18; border-radius:3px; padding:0 4px; white-space:nowrap; cursor:help; }
   .cs-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:10px; margin-top:8px; }
@@ -1463,14 +1504,16 @@ details.guide .guide-grid { gap: 8px 24px; }
   <iframe id="relationship-iframe" src="" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
 </div>
 
-<!-- ═══════════════════════ 🔗 連動／處置（PLAN-LINK）═══════════════════════ -->
+<!-- ═══════════════════════ ⛓ 處置股（B247，選股底下）═══════════════════════ -->
+<div id="tab-disp" class="tab"><div class="card dsp-card" id="dsp-root"><div class="muted">載入中…</div></div></div>
+
+<!-- ═══════════════════════ 🔗 連動（PLAN-LINK）═══════════════════════ -->
 <div id="tab-link" class="tab">
   <div class="card lk-top">
-    <h2 class="lk-title pg-t">🔗 股票連動・處置股</h2>
-    <div class="lk-intro">用「平常會一起漲跌的股票」找機會：某檔先大漲，看哪些常跟它一起動、今天還沒跟上；處置股則找可以一多一空的配對。數字用前一個交易日收盤算，盤中不更新。</div>
+    <h2 class="lk-title pg-t">🔗 股票連動</h2>
+    <div class="lk-intro">用「平常會一起漲跌的股票」找機會：某檔先大漲，看哪些常跟它一起動、今天還沒跟上。數字用前一個交易日收盤算，盤中不更新。</div>
     <div class="lk-seg" role="tablist">
       <button class="lk-segbtn active" data-v="movers" onclick="linkView('movers')">🚀 今天誰先發動</button>
-      <button class="lk-segbtn" data-v="disp" onclick="linkView('disp')">⛓ 處置股雙刀</button>
       <button class="lk-segbtn" data-v="query" onclick="linkView('query')">🔍 查某檔的連動股</button>
     </div>
   </div>
@@ -1479,12 +1522,6 @@ details.guide .guide-grid { gap: 8px 24px; }
       <span class="lk-tag same">同產業</span>＝同一個產業；<span class="lk-tag cross">常一起動</span>＝不同產業但走勢很像（例如同集團、上下游）。</div></details>
     <div id="link-research-follow" style="font-size:.82rem;margin-bottom:8px"></div>
     <div id="link-movers"><div class="muted">載入中…</div></div>
-  </div>
-  <div id="lk-view-disp" class="card lk-view" style="display:none">
-    <details class="guide lk-howto-d"><summary>ℹ️ 怎麼看</summary><div class="lk-howto"><b>怎麼看</b>：處置股＝漲太兇被交易所限制（分盤撮合、預收款券）。講義「雙刀」＝處置前放空處置股、買進高相關又比較便宜的配對股；出關後反過來。</div></details>
-    <div id="link-disp-date" class="muted" style="font-size:.8rem;margin-bottom:6px"></div>
-    <div id="link-research-disp" style="font-size:.82rem;margin-bottom:8px"></div>
-    <div id="link-disposal"><div class="muted">載入中…</div></div>
   </div>
   <div id="lk-view-query" class="card lk-view" style="display:none">
     <div class="lk-qbar">
@@ -3252,8 +3289,8 @@ const _NAV = [   // B204 照什麼時候用分組（用戶 12/18）；B208 觀�
   { k: 'watch', ic: '👀', t: '觀察清單', s: '清單', items: [['watchlist', '觀察清單', '清單']] },
   { k: 'pre', ic: '🌅', t: '盤前', items: [['regime', '大盤解析', '大盤'], ['preopen', '盤前試撮', '試撮']] },
   { k: 'live', ic: '🔥', t: '盤中', items: [['tape', '盤中掛單', '掛單'], ['regime', '大盤解析', '大盤'], ['tail', '尾盤追蹤', '尾盤']] },
-  { k: 'post', ic: '🌙', t: '盤後', items: [['market', '全市場排行', '排行'], ['link', '連動／處置', '連動'], ['treasury', '庫藏股', '庫藏股'], ['mna', '收購併購', '併購'], ['cb', '可轉債', '可轉債']] },
-  { k: 'pick', ic: '🔍', t: '選股', items: [['screen', '策略篩選', '篩選'], ['warrant', '權證股期', '權證']] },
+  { k: 'post', ic: '🌙', t: '盤後', items: [['market', '全市場排行', '排行'], ['link', '股票連動', '連動'], ['treasury', '庫藏股', '庫藏股'], ['mna', '收購併購', '併購'], ['cb', '可轉債', '可轉債']] },
+  { k: 'pick', ic: '🔍', t: '選股', items: [['screen', '策略篩選', '篩選'], ['disp', '處置股', '處置'], ['warrant', '權證股期', '權證']] },
   { k: 'study', ic: '📚', t: '研究', items: [['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論'], ['sector', '產業輪動', '產業'], ['relationship', '市場關聯', '關聯']] },
   { k: 'lab', ic: '🧪', t: '實驗室', s: '實驗', items: [['lab', '回測沒通過的', '清單']] },
 ];
@@ -3300,6 +3337,7 @@ function switchTab(name) {
   if (name === 'sector') _lazyFrame('sector-iframe');
   if (name === 'relationship') { const rf2 = document.getElementById('relationship-iframe'); if (rf2 && !rf2.dataset.loaded) { rf2.dataset.loaded = '1'; rf2.src = '/relationship/'; } }
   if (name === 'link') { linkOnShow(); }
+  if (name === 'disp') { dispOnShow(); }
   if (name === 'market') { _mktOnShow(); }
   if (name === 'screen') { loadCrashCard(); loadCourseCard(); loadFixed825Card().then(_scrLabSplit, () => {}); loadOptCard(); _tileRender(); }
   if (name === 'treasury') { tbOnShow(); }
@@ -5125,7 +5163,7 @@ function _rfReloadTabs() {
   try { _mktLoadedAt = 0; } catch (e) {}
   try { _tailLoaded = 0; } catch (e) {}
   const act = (document.querySelector('.tab.active') || {}).id || '';
-  const onShow = { 'tab-treasury': 'tbOnShow', 'tab-mna': 'mnaOnShow', 'tab-cb': 'cbOnShow', 'tab-link': 'linkOnShow', 'tab-market': '_mktOnShow', 'tab-tail': 'tailOnShow', 'tab-tape': 'tapeLoad', 'tab-preopen': 'preLoad' }[act];
+  const onShow = { 'tab-treasury': 'tbOnShow', 'tab-mna': 'mnaOnShow', 'tab-cb': 'cbOnShow', 'tab-link': 'linkOnShow', 'tab-disp': 'dispOnShow', 'tab-market': '_mktOnShow', 'tab-tail': 'tailOnShow', 'tab-tape': 'tapeLoad', 'tab-preopen': 'preLoad' }[act];
   if (onShow && typeof window[onShow] === 'function') { try { window[onShow](); } catch (e) {} }
 }
 
@@ -7574,11 +7612,11 @@ function _linkStock(id, name, list, src) {
 function linkOnShow() {
   if (Date.now() - _linkLoaded < 5 * 60 * 1000) return;
   _linkLoaded = Date.now();
-  _linkLoadMovers(); _linkLoadDisposal();
+  _linkLoadMovers();
 }
 function linkView(v) {
   document.querySelectorAll('.lk-segbtn').forEach(b => b.classList.toggle('active', b.dataset.v === v));
-  ['movers', 'disp', 'query'].forEach(k => { const el = document.getElementById('lk-view-' + k); if (el) el.style.display = k === v ? '' : 'none'; });
+  ['movers', 'query'].forEach(k => { const el = document.getElementById('lk-view-' + k); if (el) el.style.display = k === v ? '' : 'none'; });
   if (v === 'query') setTimeout(() => document.getElementById('link-q')?.focus(), 50);
 }
 function linkQueryOf(sid) { linkView('query'); document.getElementById('link-q').value = sid; linkQuery(sid); }
@@ -7633,40 +7671,86 @@ async function _linkLoadMovers() {
         <div class="lk-list" style="margin-top:8px">${noC.map(row).join('')}</div></details>` : '');
   } catch (e) { el.innerHTML = `<div class="muted">載入失敗：${_esc(e.message)}</div>`; }
 }
-function _pairChips(ps) {
-  if (!ps || !ps.length) return '<span class="muted">—</span>';
-  return ps.map(p => `${_linkStock(p.id, p.name, ps, '雙刀配對')} <small class="muted">相關 ${p.corr}｜偏差 </small><small style="${_lcol(p.dev)}">${_lp(p.dev)}</small>`).join('<br>');
-}
-async function _linkLoadDisposal() {
-  const el = document.getElementById('link-disposal');
+// ⛓ 處置股（B247）：被關之後找比同伴便宜的買，出關就賣。買點由後端照 research/b247 的規則算（disposal_knife.py）
+let _disp = null, _dispAt = 0, _dispTab = '', _dispMore = false;
+const _DISP_N = 8;                                            // 每一頁先列幾檔
+const _DISP_T = [['buy', '可以買', '比同伴便宜太多'], ['lock', '處置中', '等它變便宜'], ['sell', '出關、該賣', '有買的下次開盤賣'], ['near', '快被關', '先別追高']];
+function dispOnShow() { if (!_disp || Date.now() - _dispAt > 5 * 60 * 1000) _dispLoad(); }
+async function _dispLoad() {
   try {
-    const d = await api('GET', '/api/disposal/today');
-    document.getElementById('link-disp-date').textContent = `資料 ${d.date || ''}，更新 ${d.updated || ''}`;
-    const rdt = (d.research && d.research.relative_days) || [];
-    document.getElementById('link-research-disp').innerHTML = _researchBox(d.research, '處置股') + (rdt.length ? `
-      <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:600">📅 處置前後每天的平均漲跌／紅 K 比例（5 年、樣本內外很接近）</summary>
-      <div class="tbl-wrap"><table style="font-size:.78rem;text-align:center"><tr><th>相對日</th>${rdt.map(x => `<th>${x.rel}</th>`).join('')}</tr>
-      <tr><td>第一次處置</td>${rdt.map(x => `<td style="${_lcol(x.first_mean)}">${_lp(x.first_mean)}<br><small class="muted">${x.first_red != null ? Math.round(x.first_red * 100) + '%紅' : ''}</small></td>`).join('')}</tr>
-      <tr><td>再次處置</td>${rdt.map(x => `<td style="${_lcol(x.repeat_mean)}">${_lp(x.repeat_mean)}<br><small class="muted">${x.repeat_red != null ? Math.round(x.repeat_red * 100) + '%紅' : ''}</small></td>`).join('')}</tr></table></div>
-      <div class="muted" style="font-size:.74rem">當天收盤對前一天收盤（含除權息）。這是事後觀察（探索性），不是驗證過的買賣規則。</div></details>` : '');
-    const tbl = (rows, cols) => rows.length ? `<div class="tbl-wrap"><table class="lk-tbl"><thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${cols.map(c => `<td>${c[1](r)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '<div class="lk-empty">（無）</div>';
-    const md = x => x ? `${x.slice(4, 6)}/${x.slice(6, 8)}` : '';
-    const all = (d.active || []).concat(d.releasing || []).concat(d.near || []).map(x => ({ id: x.stock_id, name: x.name }));
-    const nearR = (d.near || []).filter(x => x.risk);
-    const sec2 = d.second || [];
-    const dres = (((_courseRes || {}).items || {}).disp2 || {}).text || '';
-    el.innerHTML = `
-      <div class="lk-sub"><div class="lk-sub-h">🎯 二次處置候選（第一次處置後連漲 5 天）<span class="lk-count">${sec2.length}</span></div>
-      ${tbl(sec2, [['股票', r => _linkStock(r.stock_id, r.name, all, '二次處置候選')], ['狀態', r => `<span class="lk-badge old">${_esc(r.status)}</span>`], ['處置期間', r => `${md(r.start)}～${md(r.end)}`], ['5 天漲幅', r => `<span style="color:var(--up)">${_lp(r.up5)}</span>`], ['收盤', r => r.close]])}
-      <div class="cs-note">講義：第一次處置沒跌、又連漲 5 天 → 容易被二次處置，可在門檻附近找空點。${dres ? '5 年研究：' + _esc(dres) : ''}</div></div>
-      <div class="lk-sub"><div class="lk-sub-h">⚠ 快被處置（注意股累計）<span class="lk-count">${nearR.length}</span></div>
-      ${tbl(nearR, [['股票', r => _linkStock(r.stock_id, r.name, all, '快被處置')], ['連續注意', r => r.consec + ' 天'], ['10 日內', r => r.n10 + ' 次'], ['30 日內', r => r.n30 + ' 次'], ['提醒', r => `<span class="lk-badge warn">${_esc(r.hint || '')}</span>`], ['雙刀候選（同產業高相關）', r => _pairChips(r.pairs)]])}</div>
-      <div class="lk-sub"><div class="lk-sub-h">⛓ 處置中／明天開始<span class="lk-count">${(d.active || []).length}</span></div>
-      ${tbl(d.active || [], [['股票', r => _linkStock(r.stock_id, r.name, all, '處置股')], ['狀態', r => `<span class="lk-badge ${/明天/.test(r.status || '') ? 'new' : 'old'}">${_esc(r.status || '')}</span>`], ['期間', r => `${md(r.start)}～${md(r.end)}`], ['第幾次', r => `${_esc(r.times)}${r.first ? '' : ' <span class="lk-badge warn">再犯</span>'}`], ['撮合', r => _esc(r.freq || '')], ['雙刀候選', r => _pairChips(r.pairs)]])}</div>
-      <div class="lk-sub"><div class="lk-sub-h">🔓 今天出關（明天恢復正常交易）<span class="lk-count">${(d.releasing || []).length}</span></div>
-      ${tbl(d.releasing || [], [['股票', r => _linkStock(r.stock_id, r.name, all, '出關股')], ['期間', r => `${md(r.start)}～${md(r.end)}`], ['第幾次', r => _esc(r.times)], ['配對', r => _pairChips(r.pairs)]])}</div>
-      <div class="muted" style="font-size:.75rem;margin-top:8px">偏差率＝處置股 ÷ 配對股 的股價比值，跟 60 日平均比：正＝處置股相對貴（講義：處置前找正偏差放空、出關後找負偏差買）。處置期間委託要預收款券，散戶多半空不到，放空請自己評估。</div>`;
-  } catch (e) { el.innerHTML = `<div class="muted">載入失敗：${_esc(e.message)}</div>`; }
+    _disp = await api('GET', '/api/disposal/today');
+    _dispAt = Date.now();
+    if (!_dispTab || !_dispRows(_dispTab).length) _dispTab = _dispRows('buy').length ? 'buy' : _dispRows('sell').some(r => (r.k || {}).act === 'sell') ? 'sell' : _dispRows('lock').length ? 'lock' : 'near';
+    _dispDraw();
+  } catch (e) { document.getElementById('dsp-root').innerHTML = `<div class="muted">載入失敗：${_esc(e.message)}</div>`; }
+}
+function _dispRows(t) {
+  const d = _disp || {}, A = d.active || [], O = d.releasing || [], act = r => (r.k || {}).act;
+  if (t === 'buy') return A.filter(r => act(r) === 'buy');
+  if (t === 'sell') return A.filter(r => act(r) === 'sell').concat(O);
+  if (t === 'lock') return A.filter(r => act(r) !== 'buy' && act(r) !== 'sell').sort((a, b) => (act(b) === 'hold') - (act(a) === 'hold'));
+  const n = (d.near || []).filter(r => r.risk), has = new Set(n.concat(A).map(r => r.stock_id));
+  return n.concat((d.second || []).filter(r => !has.has(r.stock_id)).map(r => ({ ...r, again: true })));
+}
+function dispTab(t) { _dispTab = t; _dispMore = false; _dispDraw(); }
+function dispMore() { _dispMore = true; _dispDraw(); }
+function _dispStock(id, name, plain) {
+  const n = String(name || '').replace(/['"\\<>&]/g, '');
+  const ls = JSON.stringify(_dispRows(_dispTab).map(x => ({ id: x.stock_id, name: x.name || '' }))).replace(/"/g, '&quot;');
+  return `<span class="dsp-id" title="看 K 線" data-l="${ls}" onclick="event.preventDefault();event.stopPropagation();openChartExternal('${id}','${n}',JSON.parse(this.dataset.l),'處置股')">${plain ? '' : id + ' '}${_esc(name || '')}</span>`;
+}
+const _dispMd = x => x ? `${+x.slice(4, 6)}/${+x.slice(6, 8)}` : '';
+const _dispPct = x => `${Math.round(Math.abs(x) * 100)}%`;
+function _dispPeer(k) {                                        // 跟同伴比：貴還是便宜
+  if (!k) return '<span class="muted">還沒算好</span>';
+  if (k.why) return `<span class="muted">${_esc(k.why)}</span>`;
+  if (!k.peer) return '<span class="muted">找不到夠像的同伴</span>';
+  const d = k.dev;
+  return `${Math.abs(d) < .01 ? '跟' : '比'} ${_esc(k.peer.name || k.peer.id)} ${Math.abs(d) < .01 ? '差不多' : d < 0 ? `<b>便宜 ${_dispPct(d)}</b>` : `貴 ${_dispPct(d)}`}`;
+}
+function _dispBody(t, r) {
+  const k = r.k || {}, p = k.peer, tr = k.trade, L = [];
+  const ck = (ok, name, v, need) => `<span class="${ok ? 'y' : ''}">${ok ? '✓' : '・'} ${name} ${v} <i>（要 ${need}）</i></span>`;
+  if (t === 'near') L.push(r.again ? `第一次處置 ${_dispMd(r.start)}～${_dispMd(r.end)}，之後連漲 5 天（共 ${_dispPct(r.up5)}），容易再被關。` : `10 天內被點名 ${r.n10} 次，30 天內 ${r.n30} 次。${_esc(r.hint || '')}。`);
+  else L.push(`${_dispMd(r.start)}～${_dispMd(r.end)}，${_esc(r.times || '')}${k.fall != null ? `。被關到現在${k.fall < 0 ? '跌' : '漲'} ${_dispPct(k.fall)}` : ''}`);
+  if (t === 'lock' || t === 'buy') if (k.pos != null) L.push(`<div class="dsp-ck">${ck(k.dev != null && k.dev < -.03, '跟同伴比', k.dev == null ? '沒得比' : `${k.dev < 0 ? '便宜' : '貴'} ${_dispPct(k.dev)}`, '便宜 3% 以上')}${ck(k.pos < 4, '位階', k.pos, '4 以下')}${ck(k.slope > 1, '月線斜率', k.slope, '1 以上')}</div>`);
+  if (t === 'buy' && p) L.push(`<b>怎麼做</b><ol><li>下次開盤用 6 成的錢買 ${_esc(r.name)}，4 成放空 ${_esc(p.name)}。</li><li>差距回到平常，隔天開盤兩邊一起出。</li><li>一直沒回來，${_dispMd(r.end)} 是最後一天，出關那天開盤賣掉。</li></ol>`
+    + (k.long ? '三個條件都中：也可以只買不放空，漲 10% 先賣。' : '只買不放空的話，賺賠都會大很多。'));
+  if (tr) L.push(`照規則 ${_dispMd(tr.date)} 開盤 ${tr.px} 買，到現在 <b style="${_lcol(tr.ret)}">${_lp(tr.ret)}</b>；加上放空 ${_esc((k.since.peer || {}).name || '同伴')}，合起來 <b style="${_lcol(tr.both)}">${_lp(tr.both)}</b>。${tr.hit ? `${_dispMd(tr.hit)} 漲過 10%，只買的人該先賣了。` : ''}`);
+  return `<div class="dsp-b">${L.map(x => `<div>${x}</div>`).join('')}<div class="dsp-act">${p ? `<button class="btn sm ghost" onclick="openCompare('${r.stock_id}','${p.id}')">跟 ${_esc(p.name || p.id)} 對比 K 線</button>` : ''}<button class="btn sm ghost" onclick="openDeepPanel('${r.stock_id}','${String(r.name || '').replace(/['"\\<>&]/g, '')}')">深度分析</button></div></div>`;
+}
+function _dispDraw() {
+  const el = document.getElementById('dsp-root'), d = _disp, t = _dispTab, nm = xs => xs.slice(0, 3).map(r => _esc(r.name)).join('、') + (xs.length > 3 ? ` 等 ${xs.length} 檔` : '');
+  const rows = _dispRows(t), show = _dispMore ? rows : rows.slice(0, _DISP_N), buy = _dispRows('buy'), sell = _dispRows('sell').filter(r => (r.k || {}).act === 'sell');
+  const rec = d.record || {}, C = (rec.now || {}).C, w = x => x ? `10 次賺 ${Math.round(x.win * 10)} 次，平均 ${_lp(x.avg)}` : '';
+  const state = r => { const k = r.k || {};
+    if (t === 'near') return r.again ? `關過一次，又連漲 5 天` : r.consec >= 3 ? `<span class="dsp-hot">隨時可能</span>，連 ${r.consec} 天被點名` : '再被點名 1 次就可能';
+    if (t === 'sell') return r.status === '今天出關' ? '關完了' : '差距回到平常了';
+    return `${r.status === '明天開始' ? `${_dispMd(r.start)} 開始` : k.day ? `第 ${k.day} 天` : '處置中'}，關到 ${_dispMd(r.end)}`; };
+  const third = r => { const k = r.k || {}, tr = k.trade;
+    if (t === 'sell') return tr && k.act === 'sell' ? `照規則買的 <b style="${_lcol(tr.both)}">${_lp(tr.both)}</b>，下次開盤出` : '<span class="muted">沒到過買點，不用理</span>';
+    if (k.act === 'hold') return `有買的抱著 <b style="${_lcol(tr.both)}">${_lp(tr.both)}</b>`;
+    return _dispPeer(r.k); };
+  const old = document.querySelector('.dsp-doc'), T = d.days || [];
+  const recRow = (n, k, note) => { const a = (rec.now || {})[k], b = (rec.old || {})[k], c = x => x ? `${x.n} 次，賺 ${Math.round(x.win * 100)}%<br>平均 <b style="${_lcol(x.avg)}">${_lp(x.avg)}</b>，最慘 ${_lp(x.worst)}` : '—'; return `<tr><td><b>${n}</b><br><span class="muted">${note}</span></td><td>${c(a)}</td><td>${c(b)}</td></tr>`; };
+  el.innerHTML = `
+    <h2 class="dsp-h">${buy.length ? `下次開盤可以買 ${nm(buy)}` : sell.length ? `下次開盤該賣 ${nm(sell)}` : '處置股今天沒有買點，不用硬找'}</h2>
+    <div class="dsp-p">${buy.length ? `被關之後，比同伴便宜太多。以前這樣做，${w(C)}${C ? `，最慘賠 ${_dispPct(C.worst)}` : ''}。` : `被關之後，要比走勢最像的同伴便宜 3% 以上才買。${C ? `以前這樣做，${w(C)}。` : ''}`}</div>
+    <div class="dsp-tiles" role="tablist">${_DISP_T.map(([k, n, s]) => `<button type="button" role="tab" aria-selected="${k === t}" class="dsp-tile${k === t ? ' on' : ''}" onclick="dispTab('${k}')"><b>${_dispRows(k).length}</b><span>${n}</span><small>${s}</small></button>`).join('')}</div>
+    ${rows.length ? `<div class="dsp-g dsp-cap"><span>股票</span><span>現在怎樣</span><span>${t === 'sell' ? '成績' : '跟走勢最像的同伴比'}</span><span></span></div>` : ''}
+    ${show.map(r => `<details class="dsp-row"><summary class="dsp-g"><span>${_dispStock(r.stock_id, r.name)}</span><span class="c2">${state(r)}</span><span class="c3">${third(r)}</span><span class="go">›</span></summary>${_dispBody(t, r)}</details>`).join('') || `<div class="dsp-none">${t === 'buy' ? '今天沒有。最近平均一星期 1～2 次。' : '今天沒有'}</div>`}
+    ${rows.length > show.length ? `<button class="btn ghost dsp-more" onclick="dispMore()">再看 ${rows.length - show.length} 檔</button>` : ''}
+    <details class="dsp-doc"${old && old.open ? ' open' : ''}><summary>做法、回測成績、要小心的事（${_dispMd(d.date || '')} 收盤）</summary>
+      <h4>一句話</h4><p>被關之前別追，被關之後找便宜的買，出關就賣。處置是外力，關完價格容易回到原來的位置。</p>
+      <h4>回測成績（已扣手續費和稅）</h4>
+      <div class="tbl-wrap"><table><thead><tr><th>做法</th><th>2021 到現在</th><th>2012～2020</th></tr></thead><tbody>
+      ${recRow('雙刀 ✅', 'C', '買便宜的處置股、空同伴')}${recRow('多刀 ✅', 'B', '三個條件都中，只買')}${recRow('空刀 △ 初犯', 'A1', '比同伴貴，第一天開盤空')}${recRow('空刀 △ 累犯', 'A2', '同上，不是第一次被關')}</tbody></table></div>
+      <p>空刀最近幾年差不多打平，所以這頁不叫你放空處置股。</p>
+      <h4>要小心</h4><p>處置期間好幾分鐘才撮合一次，買賣要先付錢，實際成交會比回測差。2026 年 8 月起處置從 10 天縮成 5 天，縮短後到 12/24 只有 29 組，平均 +1.9%。2019 年以前也只有 28 組，平均 +0.6%。每次最好不要超過資金的 10%。</p>
+      <h4>名詞</h4><p><b>同伴</b>：同產業、最近 60 天走勢最像、自己沒被關的那一檔。<b>便宜</b>：兩檔股價相除，跟 60 天平均比。<b>位階</b>：月線是 0、布林上軌是 10，數字越小越低。<b>月線斜率</b>：月線一天上升股價的百分之幾，1 以上算強。</p>
+      ${T.length ? `<h4>處置前後每天平均漲跌</h4><div class="tbl-wrap"><table style="text-align:center"><tr><th></th>${T.map(x => `<th>${x.rel}</th>`).join('')}</tr>
+      ${[['第一次', 'first'], ['再次', 'repeat']].map(([n, k]) => `<tr><td>${n}</td>${T.map(x => `<td style="${_lcol(x[k + '_mean'])}">${_lp(x[k + '_mean'])}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}
+    </details>`;
 }
 async function linkQuery(sid) {
   sid = (sid || document.getElementById('link-q').value || '').trim();
@@ -10233,8 +10317,8 @@ async function saveAllStratParams() {
 <script src="/cb/static/cb.js?v=20261218b208"></script>
 <script src="/deep/static/deep_more.js?v=20261224b238"></script>
 <script src="/tail/static/tail.js?v=20261222b216"></script>
-<script src="/notes/static/notes.js?v=20261224b240"></script>
-<script src="/today/static/today.js?v=20261225b243"></script>
+<script src="/notes/static/notes.js?v=20261225b247"></script>
+<script src="/today/static/today.js?v=20261225b247"></script>
 <script src="/discuss/static/discuss.js?v=20261218b208"></script>
 </body>
 </html>
