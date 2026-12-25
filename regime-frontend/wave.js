@@ -2118,6 +2118,36 @@
     }, 6000);
   }
 
+  // ── B248 大漲大跌日記錄（台指期）：只記錄，不是進場單 ──
+  let bdOpen = new Set();
+  async function loadBigday() {
+    let d;
+    try { d = await (await fetch('/api/wave/bigday')).json(); } catch (e) { return; }
+    const el = $('wv-bigday'), rv = $('wv-rv-bigday');
+    if (!el) return;
+    if (!d || !d.ok) { rv.textContent = '還沒開始'; el.innerHTML = `<div class="wv-dim">${esc((d && d.note) || '記錄暫時讀不到')}</div>`; return; }
+    const L = d.last, N = d.next, R = d.rec || {}, X = (d.bt || {}).exam || {}, F = (d.bt || {}).find || {};
+    const when = d.asof === d.today ? '今天' : md(d.asof) + ' ', dir = s => s > 0 ? '做多' : '做空', col = (v, t) => `<span style="color:${colorOf(v)}">${t}</span>`, pc = v => `${Math.round(v * 100)}%`;
+    const why = { 0: '收盤出', 1: '停損', 2: '停利' }, walked = `${d.mv > 0 ? '漲' : '跌'}了 ${fmt(Math.abs(d.mv), 1)} 天份`;
+    const head = L ? (L.x == null ? `${when}有：10:45 從 ${fmt(L.e)} ${dir(L.side)}${L.pts != null ? `，現在 ${col(L.pts, sgn(L.pts) + ' 點')}` : ''}` : `${when}有：${dir(L.side)}，${why[L.why]}，${col(L.pts, sgn(L.pts) + ' 點')}`)
+      : d.lk ? `${when}沒記：鎖在${d.mv > 0 ? '漲停' : '跌停'}，追不到` : `${when}沒有：10:45 只${walked}`;
+    rv.textContent = L ? `${when}${dir(L.side)} ${L.x == null ? '進行中' : sgn(L.pts) + ' 點'}` : `${when}沒有`;
+    const line = L && L.x == null ? `停損 ${fmt(L.stop)}、停利 ${fmt(L.target)}，都沒碰到就收盤出。` : N ? `${N.from < d.asof ? '今天的門檻是' : '下一次 10:45 要'}漲過 <b>${fmt(N.up)}</b> 或跌破 <b>${fmt(N.dn)}</b>${N.from < d.asof ? '。' : ' 才記一筆。'}` : '';
+    const bad = Object.entries(X.yr || {}).filter(([, v]) => v < 0).map(([y]) => y).join('、');
+    const rows = (d.log || []).map(t => `<tr><td>${md(t.date)} ${dir(t.side)}${t.live ? '' : ' <small>回算</small>'}${t.late ? ' <small>補記</small>' : ''}</td><td>${fmt(t.e)} → ${fmt(t.x)} <small>${why[t.why]}</small></td><td>${col(t.pts, sgn(t.pts) + ' 點')}</td></tr>`).join('');
+    el.innerHTML = `<div class="bd-h">${head}</div><div class="bd-p">${line}</div>
+      <div class="bd-3"><div><b>${R.n || 0}</b><span>上線後次數</span></div><div><b>${R.n ? pc(R.win) : '—'}</b><span>賺的比例</span></div><div><b>${R.n ? col(R.pts, sgn(R.pts)) : '—'}</b><span>平均點數</span></div></div>
+      <div class="bd-p">△ <b>只記錄，不是進場單。</b>舊資料考 ${X.n} 次賺 ${pc(X.win)}（隨便進場 ${pc(X.ctl)}），但扣成本每次平均只有 ${sgn(X.pct, 2)}%${bad ? `，${bad} 年是賠的` : ''}。滿 ${d.bt.judge} 次再判定，大約兩年。${R.n ? `上線後同一段時間隨便進場是 ${pc(R.ctl)}。` : ''}</div>
+      <details data-k="rule"><summary>怎麼記</summary><ul>
+        <li><b>一天份</b>＝台指期最近 14 天平均一天走多少${N ? `，現在約 ${fmt(N.one)} 點` : ''}。</li>
+        <li>10:45 離昨天收盤已經漲超過一天份 → 記做多；跌超過一天份 → 記做空。</li>
+        <li>停損半天份${N ? `（約 ${fmt(N.stop)} 點）` : ''}、停利四分之一天份${N ? `（約 ${fmt(N.target)} 點）` : ''}，都沒碰到就收盤出。</li>
+        <li>鎖在漲停、跌停的日子追不到，不記。</li>
+        <li>考試每年平均：${Object.entries(X.yr || {}).map(([y, v]) => `${y} 年 ${sgn(v, 2)}%`).join('、')}；最慘一次 ${sgn(X.worst, 1)}%。</li></ul></details>
+      <details data-k="log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">「回算」是上線以前補算的，不算進成績。點數已扣成本。</div>` : ''}</details>`;
+    el.querySelectorAll('details').forEach(x => { x.open = bdOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) bdOpen.add(x.dataset.k); else bdOpen.delete(x.dataset.k); }; });
+  }
+
   // ── 分頁 ──
   // B178 原本的分頁改成列：「看劇本 →」這類連結＝打開那一列、捲過去
   function setTab(tab) {
@@ -2209,8 +2239,9 @@
     document.querySelectorAll('#wv-list details.ap-row[data-row]').forEach(d => { d.open = OPEN.has(d.dataset.row); });
     load(false);
     loadPanel();
+    loadBigday();
     // 盤中每 2 分鐘；總經分頁沒在看（iframe 藏起來）就不抓（PLAN-B77 C2）
-    setInterval(() => { if (isSession(st.sym) && shown()) load(false); }, 120000);
+    setInterval(() => { if (isSession(st.sym) && shown()) load(false); if (isSession('TX') && shown()) loadBigday(); }, 120000);
     // B158 問問題：用這一頁的快照當資料，AI 回答＋建議（同一個商品、週期；最近 3 題當上下文）
     // B160 用戶「我上次問的問題要幫我保留下來」：問答存在伺服器，打開就載入以前的（新的在前；超過 5 題收起來）
     const TFN = t => (TF[t] || {}).name || t;

@@ -85,6 +85,13 @@ def api_quote(sym: str = "TWII"):
     return S.quote(sym)
 
 
+@router.get("/api/wave/bigday")
+def api_bigday():
+    """B248 台指期「大漲大跌日順著做」記錄（只記錄、不是進場單）"""
+    from . import bigday as BD
+    return BD.cached()
+
+
 @router.get("/api/wave/status")
 def api_status():
     with D.db() as c:
@@ -166,15 +173,27 @@ def api_panel_job(jid: str):
 
 
 # ── 排程與推播用 ──────────────────────────────────────────────────────────────
+def _bigday():
+    try:
+        from . import bigday as BD
+        BD.tick()
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[wave] 大漲大跌日記錄失敗：{e}")
+
+
 def scheduled(kind: str):
     """08:20 國外指數＋台指期夜盤＋重算；13:45 加權收盤；13:50 分 K 存檔；16:30 籌碼＋逐筆檔補分 K＋重算＋AI 圓桌；
-    21:40 融資；05:10、05:40（二～六）夜盤分 K 存檔；夜盤 22:40～04:40 每小時存分 K（B83）"""
+    10:46／10:52／11:05 大漲大跌日記錄（B248）；21:40 融資；05:10、05:40（二～六）夜盤分 K 存檔；夜盤 22:40～04:40 每小時存分 K（B83）"""
     try:
         wd = D.tw_now().weekday()
         if kind == "night_close":
             if 1 <= wd <= 5:
                 FD.live_bars("TX")
                 S.snapshot(force=True, sym="TX")
+            return
+        if kind == "bigday":                             # B248 10:46／10:52／11:05：大漲大跌日記一筆（只記錄、不推播）
+            if wd < 5:
+                _bigday()
             return
         if kind == "night_save":                          # B83：夜盤每小時存一次分 K（沒人開網頁時夜盤會整段沒存到）
             if FD.in_session("TX"):
@@ -190,6 +209,7 @@ def scheduled(kind: str):
                     VD.update_turnover(1)
                 except Exception as e:     # noqa: BLE001
                     log.warning(f"[wave] 收盤存量失敗：{e}")
+                _bigday()                                # B248：今天那筆的結果
                 S.snapshot(force=True, sym="TX")
                 S.snapshot(force=True)
             return
@@ -212,6 +232,7 @@ def scheduled(kind: str):
             except Exception as e:     # noqa: BLE001
                 log.warning(f"[wave] 補量失敗：{e}")
             refresh_job(chips=True)
+            _bigday()                                    # B248：逐筆檔補齊以後，把漏掉的補記
             if P.providers():
                 P.start(S.panel_snapshot, "auto")
         elif kind == "margin":

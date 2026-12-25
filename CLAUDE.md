@@ -38,7 +38,7 @@ node --check regime-frontend/wave.js          # 改前端 JS 後的語法檢查
 - 前端檔回 `no-cache`＋ETag（`tests/test_frontend_cache.py`）；改 JS 時要一起改 HTML 裡 `?v=日期代號` 的版本號（例：`regime-frontend/index.html` 的 `wave.js?v=…`）。
 - 🌊 大盤解析 `wave/`（前端 `regime-frontend/wave.js`）：
   - `engine.py` 純函式：ZigZag（θ＝max(下限, m×ATR%)），只用收完的 K 棒確認轉折（記在 `ci`），`state_at(t)` 保證不偷看；`count_waves` → 主要／替代劇本（浪名、失效價、目標）；`analyze(deg)`。級數：日 K `small/mid/big`，分 K `intra/intra30/intra15`。
-  - `levels.py`（支撐壓力區：`build` 日 K、`build_ultra` 分 K）、`intraday.py`（5 分 K → 15／30／60 分 K 各自數浪）、`futdata.py`（台指期連續月，日盤＋夜盤）、`nest.py`（多層浪名＝她的數法：兩種、三種細微脈動、大中小）、`levelmap.py`（價位梯）、`service.py`（組成一份快照 JSON）、`panel.py`（AI 圓桌：Gemini、Groq、Claude，有金鑰才參加）、`stats.json`（研究結果）。
+  - `levels.py`（支撐壓力區：`build` 日 K、`build_ultra` 分 K）、`intraday.py`（5 分 K → 15／30／60 分 K 各自數浪）、`futdata.py`（台指期連續月，日盤＋夜盤）、`nest.py`（多層浪名＝她的數法：兩種、三種細微脈動、大中小）、`levelmap.py`（價位梯）、`service.py`（組成一份快照 JSON）、`bigday.py`（B248 台指期大漲大跌日記錄，只記錄；規則寫死在 PLAN-B248.md，滿 60 次才判定）、`panel.py`（AI 圓桌：Gemini、Groq、Claude，有金鑰才參加）、`stats.json`（研究結果）。
   - `force.py`（B186 用戶 12/14 的「力道分析」）：每段跟前一段比點數、反彈 0.382～0.9 倍時在 B 的位置看訊號、破底翻／破頂翻等幅測距；大盤解析「💪 力道分析」、選股 `rs_scan.py`（比大盤稍強／稍弱）、觀察清單 `price_levels` 的 neck 共用。回測 △（research/force）。
   - `stock_wave.py`：同一套方法用在個股深度分析；`deep_ai.py` 用 Gemini 寫白話，價位只准用系統算好的。
   - `scenario.py`（B131／B132 推演引擎）：R0～R9 只看轉折算價位（併段、重疊線、整段回撤、母級、等幅、均線、起推底座、箱體、套牢區、換組）＋白話判斷；`snapshot.engine` 給結論卡的「🤖 引擎（新）」和新舊對照價位梯。`stock_wave.py` 裡 B123 起的「她 M/D」樣板＝舊版，跟引擎並排顯示，她發新貼文時照她的看法更新。
