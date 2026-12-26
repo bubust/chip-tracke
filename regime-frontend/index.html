@@ -565,6 +565,12 @@
   #wv-bigday summary, #wv-futlog summary { cursor: pointer; color: var(--accent); font-size: .92rem; line-height: 2.2; } #wv-bigday ul, #wv-futlog ul { margin: 4px 0 8px; padding-left: 1.2em; line-height: 1.8; font-size: .92rem; }
   .bd-t { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; } .bd-t td { padding: 8px 6px 8px 0; border-top: 1px solid var(--border); } .bd-t td:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
   .bd-t small { color: var(--muted); }
+  /* B254 波浪教學：標題旁的按鈕、蓋滿整頁的教學頁 */
+  .wv-learn { border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: .88rem; font-weight: 600; padding: 8px 14px; cursor: pointer; margin-left: -4px; }
+  .wv-sticky.stuck .wv-learn { padding: 4px 12px; }
+  @media (max-width: 640px) { .wv-learn { padding: 8px 10px; margin-left: -2px; } .wv-sticky.stuck .wv-learn { display: none; } }
+  #wv-school { position: fixed; inset: 0; z-index: 1000; background: var(--bg); display: flex; flex-direction: column; } #wv-school[hidden] { display: none; }
+  .sc-bar { padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); border-bottom: 1px solid var(--border); } #wv-school iframe { flex: 1; width: 100%; border: 0; }
   .bd-k { font-size: .85rem; color: var(--muted); } .bd-sep { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
   /* B223 進場單 */
   .bt-w { display: grid; gap: 10px; }
@@ -601,7 +607,7 @@
   <div id="wv-sticky-sentinel"></div>
   <div class="wv-sticky" id="wv-sticky">
   <div class="wv-top">
-    <div class="wv-title">🌊 大盤解析</div>
+    <div class="wv-title">🌊 大盤解析</div><button type="button" class="wv-learn" id="wv-school-btn">波浪教學</button>
     <span class="wv-seg wv-sym"><button data-wv-sym="TWII">加權指數</button><button data-wv-sym="TX" title="台指期近月連續，日 K 含夜盤（15:00～05:00）">台指期</button></span>
     <div id="wv-price">—</div>
     <div id="wv-asof"></div>
@@ -1420,6 +1426,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261227b253"></script>
+<script src="/regime/static/wave.js?v=20261227b254"></script>
 </body>
 </html>

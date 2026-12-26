@@ -1,5 +1,6 @@
-"""B253 台指期兩種單，只記錄、不當進場單（規則和判定方式寫死在 PLAN-B253.md，上線後不改）
+"""B253／B254 台指期三種單，只記錄、不當進場單（規則和判定方式寫死在 PLAN-B253.md、PLAN-B254.md，上線後不改）
 
+move 白天單（當沖、不留倉，B254）：10:30～12:30 離昨收第一次超過平常同一時間的 1.5 倍 → 下一根順著做，停利四分之一天份（200～500 點）、停損半天份（100～1,000 點），13:40 前出。
 night 晚上單（當沖、不留倉）：星期一～四、一天份 ≥ 800 點 → 15:00 做多，停利半天份（夾 200～500 點）、停損兩倍，凌晨 5 點前出。
 fear 恐慌單（最多抱 3 個交易日）：前一天恐慌分數前 20% → 08:45 做多，停利一樣、停損一天份。
 恐慌分數＝期貨比現貨便宜多少、賣權比買權貴多少、賣權未平倉比，跟過去 250 天比的排名（研究：research/b250/rules50.py score、research/b249/opt49.py）。
@@ -20,7 +21,7 @@ import numpy as np
 import pandas as pd
 
 from . import data as D, futdata as FD
-from .bigday import _at, _rows, atr_after, daily, fill, is_settle, near, third_wed
+from .bigday import _at, _need_ref, _rows, atr_after, daily, fill, is_settle, near, prev_close, third_wed
 
 log = logging.getLogger(__name__)
 START = "2026-12-28"                       # 這天起的都算上線後的成績；之前的是回算
@@ -28,6 +29,8 @@ NOW, COST = 38306.0, .0002
 LO, HI, BIG = 200 / NOW, 500 / NOW, 800 / NOW
 CUT = .8                                   # 恐慌分數前 20%
 BACK = 40
+SLOTS = range(105, 230, 5)                 # 白天單看的時間：10:30～12:30 每根 5 分 K（離 08:45 幾分鐘）
+MOVE, USUAL, ENOUGH = 1.5, 14, 12          # 超過平常幾倍、平常＝過去幾天、至少要有幾天的資料
 HERE = Path(__file__).parent
 DDL = ("CREATE TABLE IF NOT EXISTS futlog_rec (kind TEXT, date TEXT, side INTEGER, note TEXT, atr REAL, score REAL, e REAL, tp REAL, sl REAL, t0 INTEGER, end_ts INTEGER, "
        "x REAL, r REAL, why INTEGER, xt INTEGER, created TEXT, PRIMARY KEY (kind, date))",
@@ -112,14 +115,14 @@ def goal(a: float) -> float:
     return min(max(.5 * a, LO), HI)
 
 
-def walk(bars: list, e: float, tp: float, sl: float, closed: bool) -> Optional[tuple]:
-    """做多；→ (出場價, 0 時間到／1 停損／2 停利, 出場那根的時間)；還沒結束回 None"""
-    st, tg = e * (1 - sl), e * (1 + tp)
+def walk(bars: list, e: float, tp: float, sl: float, closed: bool, side: int = 1) -> Optional[tuple]:
+    """→ (出場價, 0 時間到／1 停損／2 停利, 出場那根的時間)；還沒結束回 None"""
+    st, tg = e * (1 - side * sl), e * (1 + side * tp)
     for ts, o, h, l, *_ in bars:
-        if l <= st:
-            return min(st, o), 1, ts
-        if h >= tg:
-            return max(tg, o), 2, ts
+        if (l <= st) if side > 0 else (h >= st):
+            return (min if side > 0 else max)(st, o), 1, ts
+        if (h >= tg) if side > 0 else (l <= tg):
+            return (max if side > 0 else min)(tg, o), 2, ts
     return (bars[-1][4], 0, bars[-1][0]) if closed and bars else None
 
 
@@ -176,6 +179,50 @@ def solid(days: list, k: int) -> bool:
     return all((b - a).days <= 12 for a, b in zip(v, v[1:]))
 
 
+# ── 白天單 ───────────────────────────────────────────────────────────────────
+def by_day(bars: list) -> dict:
+    """日盤的 5 分 K 照日期分好：{日期: {離 08:45 幾分鐘: 那一根}}"""
+    out: dict = {}
+    for b in bars:
+        n, s = divmod(b[0] + 28800, 86400)
+        if 0 <= s // 60 - 525 < 300:
+            out.setdefault(n, {})[s // 60 - 525] = b
+    return {date.fromordinal(719163 + n).isoformat(): v for n, v in out.items()}
+
+
+def base_close(days: list, k: int, d: str, B: dict, today: Optional[dict] = None, live_ref=None) -> Optional[float]:
+    """第 k 天（d 的前一個交易日）日盤收盤，跟 d 同一個月份；昨天是結算日、新月份的價還沒到回 None"""
+    p = days[k]
+    tds = [x["date"] for x in days[max(0, k - 25):k + 1]]
+    if is_settle(p["date"], tds[:-1]):
+        nm = near(d, tds)
+        if p["con"] != nm and not (today and today["ref"] and today["con"] == nm) and not (live_ref and abs(live_ref / p["c"] - 1) < .05):
+            return None
+    return prev_close(days, k, d, list(B.get(p["date"], {}).values()), today, live_ref)
+
+
+def usual(days: list, k: int, B: dict) -> Optional[dict]:
+    """到第 k 天為止 14 天，每個時間離昨收平均多遠 {時間: 比例}；資料不夠回 None"""
+    if k < USUAL:
+        return None
+    rows = []
+    for j in range(k - USUAL + 1, k + 1):
+        g = B.get(days[j]["date"], {})
+        pc = base_close(days, j - 1, days[j]["date"], B, days[j]) if 0 in g and len(g) > 48 else None
+        if pc:
+            rows.append([abs(g[max(m for m in g if m <= s)][4] / pc - 1) for s in SLOTS])
+    return {s: sum(r[i] for r in rows) / len(rows) for i, s in enumerate(SLOTS)} if len(rows) >= ENOUGH else None
+
+
+def signal(g: dict, u: dict, pc: float) -> Optional[tuple]:
+    """g＝那天已經收完的 K 棒 → (哪一根, 方向, 是平常的幾倍)；還沒有回 None"""
+    for s in SLOTS:
+        m = g[s][4] / pc - 1 if s in g else 0.
+        if abs(m) > MOVE * u[s]:
+            return s, 1 if m > 0 else -1, abs(m) / u[s]
+    return None
+
+
 # ── 記錄 ─────────────────────────────────────────────────────────────────────
 def init():
     with D.db() as c:
@@ -225,15 +272,69 @@ def _put(kind: str, d: str, got: dict):
             c.execute(f"UPDATE futlog_rec SET {','.join(k + '=?' for k in got)} WHERE kind=? AND date=? AND x IS NULL", (*got.values(), kind, d))
 
 
-def lock(now: Optional[datetime] = None, live: Optional[list] = None) -> int:
-    """還沒記的補進去、還沒結束的補上出場。live＝盤中抓到的 5 分 K（還沒收完的那根只拿開盤價）"""
+def _days(now: datetime, back: int) -> list:
+    return daily(_rows("SELECT date,sess,contract,h,l,c,ref_close FROM fut_daily WHERE date>=? AND date<=? ORDER BY date", ((now - timedelta(days=back)).strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d"))))
+
+
+def lock_move(now: Optional[datetime] = None, live: Optional[list] = None, live_ref=None) -> int:
+    """白天單：還沒記的補進去、還沒結束的補上出場。live_ref＝報價帶的昨日結算價（昨天是結算日才用）"""
     now = now or D.tw_now()
     ts, today = now.timestamp(), now.strftime("%Y-%m-%d")
     init()
-    days = daily(_rows("SELECT date,sess,contract,h,l,c,ref_close FROM fut_daily WHERE date>=? AND date<=? ORDER BY date", ((now - timedelta(days=130)).strftime("%Y-%m-%d"), today)))
+    days = _days(now, 130)
     if len(days) < 16:
         return 0
-    have = {(r["kind"], r["date"]) for r in _rows("SELECT kind,date FROM futlog_rec")}
+    have = {r["date"] for r in _rows("SELECT date FROM futlog_rec WHERE kind='move'")}
+    since = max((now - timedelta(days=16 if have else 75)).strftime("%Y-%m-%d"), days[14]["date"])
+    bars = [b for b in FD.load_bars5("TX", _at(since, 0) - 45 * 86400) if b[4] is not None]    # 前面多拿 45 天算「平常」
+    if not bars:
+        return 0
+    full = {b[0]: b for b in live or []}
+    full.update((b[0], b) for b in bars)
+    days = fill(days, bars, ts)
+    B, A = by_day(bars), by_day([full[k] for k in sorted(full)])                                # 收完的；再加上還沒收完的那根
+    ds = [x["date"] for x in days]
+    if today > ds[-1] and now.weekday() < 5 and today in A:
+        ds.append(today)
+    n = 0
+    for i in range(max(15, len(ds) - BACK), len(ds)):
+        d, g = ds[i], B.get(ds[i], {})
+        if d in have or d < max(since, min(have, default="")) or not solid(days, i - 1) or (date.fromisoformat(d) - date.fromisoformat(ds[i - 1])).days > 12:
+            continue
+        a, u = atr_after(days, i - 1), usual(days, i - 1, B)
+        pc = base_close(days, i - 1, d, B, days[i] if i < len(days) else None, live_ref if d == today else None)
+        if not (a and u and pc):
+            continue
+        q = signal(g, u, pc)
+        if not q and max(g, default=0) < SLOTS[-1] or sum(s not in g for s in SLOTS if s <= (q[0] if q else SLOTS[-1])) > 2:
+            continue                                                                            # 12:35 還沒到，或中間缺了好幾根：先不判斷
+        if not q:
+            _add("move", d, now, 0, "走得不夠大", atr=a)
+            n += 1
+            continue
+        b = next((A[d][m] for m in sorted(A[d]) if q[0] < m <= q[0] + 15), None)
+        if not b:
+            continue
+        st = is_settle(d, [x for x in ds[:i]][-25:])
+        _add("move", d, now, q[1], atr=a, score=q[2], e=b[1], tp=min(max(.25 * a, LO), HI), sl=min(max(.5 * a, 100 / NOW), 1000 / NOW), t0=b[0], end_ts=_at(d, 13, 30 if st else 40))
+        n += 1
+    for r in _rows("SELECT * FROM futlog_rec WHERE kind='move' AND side<>0 AND x IS NULL"):
+        q = [b for b in bars if r["t0"] <= b[0] < r["end_ts"]]
+        w = walk(q, r["e"], r["tp"], r["sl"], ts > r["end_ts"] + 60 and bool(q) and q[-1][0] >= r["end_ts"] - 900, r["side"])
+        if w:
+            _put("move", r["date"], {"x": w[0], "why": w[1], "xt": w[2], "r": r["side"] * (w[0] / r["e"] - 1) - COST})
+    return n
+
+
+def lock(now: Optional[datetime] = None, live: Optional[list] = None) -> int:
+    """晚上單、恐慌單：還沒記的補進去、還沒結束的補上出場。live＝盤中抓到的 5 分 K（還沒收完的那根只拿開盤價）"""
+    now = now or D.tw_now()
+    ts, today = now.timestamp(), now.strftime("%Y-%m-%d")
+    init()
+    days = _days(now, 130)
+    if len(days) < 16:
+        return 0
+    have = {(r["kind"], r["date"]) for r in _rows("SELECT kind,date FROM futlog_rec WHERE kind<>'move'")}
     since = max((now - timedelta(days=16 if have else 75)).strftime("%Y-%m-%d"), days[14]["date"])
     bars = [b for b in FD.load_bars5("TX", _at(since, 0)) if b[4] is not None]
     if not bars:
@@ -292,24 +393,51 @@ def lock(now: Optional[datetime] = None, live: Optional[list] = None) -> int:
     return n
 
 
+def _live(now: datetime) -> tuple:
+    """→ (盤中最新 5 分 K, 昨日結算價；昨天是結算日、而且正在看白天單的時間才問)"""
+    if not FD.in_session("TX", now):
+        return [], None
+    try:
+        ref = (FD.fresh_quote("TX") or {}).get("ref") if (10, 30) <= (now.hour, now.minute) <= (13, 50) and _need_ref(now) else None
+    except Exception as e:     # noqa: BLE001
+        log.info(f"[futlog] 換月基準：{e}")
+        ref = None
+    return FD.live_bars("TX"), ref
+
+
 def tick(now: Optional[datetime] = None, inputs: bool = False) -> int:
     """排程用：開盤中先抓最新 5 分 K 再記；inputs＝順便補恐慌分數的資料"""
     now = now or D.tw_now()
-    live = FD.live_bars("TX") if FD.in_session("TX", now) else []
+    live, ref = _live(now)
     with _lock:
         init()
         if inputs or not _rows("SELECT 1 FROM fear_in LIMIT 1"):
             update_inputs(now)
-        n = lock(now, live)
+        n = lock(now, live) + lock_move(now, live, ref)
     _cache["t"] = 0.0
+    return n
+
+
+def watch(now: Optional[datetime] = None) -> int:
+    """10:36～12:41 每 5 分鐘：今天的白天單記過了就不再抓報價"""
+    now = now or D.tw_now()
+    init()
+    if _rows("SELECT 1 FROM futlog_rec WHERE kind='move' AND date=?", (now.strftime("%Y-%m-%d"),)):
+        return 0
+    live, ref = _live(now)
+    with _lock:
+        n = lock_move(now, live, ref)
+    if n:
+        _cache["t"] = 0.0
     return n
 
 
 # ── 給網頁 ───────────────────────────────────────────────────────────────────
 def _trade(r: dict, px: Optional[float] = None) -> dict:
-    v = r["r"] if r["r"] is not None else None if px is None else px / r["e"] - 1 - COST
-    st = f"{r['date']} 08:59" if r["kind"] == "fear" else f"{r['date']} 15:30"
-    return {"date": r["date"], "e": round(r["e"]), "stop": round(r["e"] * (1 - r["sl"])), "target": round(r["e"] * (1 + r["tp"])), "x": None if r["x"] is None else round(r["x"]), "why": r["why"],
+    s = r["side"]
+    v = r["r"] if r["r"] is not None else None if px is None else s * (px / r["e"] - 1) - COST
+    st = f"{r['date']} 08:59" if r["kind"] == "fear" else f"{r['date']} 15:30" if r["kind"] == "night" else FD.tw_dt(r["t0"] + 1800).strftime("%Y-%m-%d %H:%M")
+    return {"date": r["date"], "side": s, "at": FD.tw_dt(r["t0"]).strftime("%H:%M"), "e": round(r["e"]), "stop": round(r["e"] * (1 - s * r["sl"])), "target": round(r["e"] * (1 + s * r["tp"])), "x": None if r["x"] is None else round(r["x"]), "why": r["why"],
             "t": None if r["xt"] is None else FD.tw_dt(r["xt"] + 300).strftime("%m/%d %H:%M"), "pts": None if v is None else round(v * r["e"]),
             "live": r["date"] >= START, "late": r["date"] >= START and r["created"][:16] > st}
 
@@ -328,14 +456,15 @@ def block(now: Optional[datetime] = None) -> dict:
         return {"ok": False, "note": "還沒有記錄（台指期資料下載完就開始）"}
     bars = FD.load_bars5("TX", int(ts) - 8 * 86400)
     px = bars[-1][4] if bars else None
-    days = fill(daily(_rows("SELECT date,sess,contract,h,l,c,ref_close FROM fut_daily WHERE date>=? AND date<=? ORDER BY date", ((now - timedelta(days=60)).strftime("%Y-%m-%d"), today))), bars, ts)
+    days = fill(_days(now, 60), bars, ts)
     out = {"ok": True, "start": START, "today": today, "bt": stats()}
-    for k in ("night", "fear"):
+    for k in ("move", "night", "fear"):
         v = [r for r in rows if r["kind"] == k]
         s = [r for r in v if r["side"]]
         act = next((r for r in s if r["x"] is None), None)
         done = [_trade(r) for r in s if r["x"] is not None]
         out[k] = {"now": _trade(act, px) if act else None, "last": done[0] if done else None, "log": done[:12], "rec": record(v)}
+    out["move"]["today"] = next((r["side"] for r in rows if r["kind"] == "move" and r["date"] == today), None)
     a = atr_after(days, len(days) - 1) if days else None
     if a:                                                                      # 下一次（停利停損先用到目前為止的一天份估）
         c0, g = days[-1]["c"], goal(a)
@@ -343,6 +472,12 @@ def block(now: Optional[datetime] = None) -> dict:
         while d.weekday() > 3:
             d += timedelta(days=1)
         out["night"]["next"] = {"date": d.isoformat(), "go": a >= BIG, "one": round(a * NOW), "tp": round(c0 * g), "sl": round(c0 * g * 2)}
+        d = now.date() + timedelta(days=int(out["move"]["today"] is not None or days[-1]["date"] >= today or (now.hour, now.minute) >= (12, 42)))
+        while d.weekday() > 4:
+            d += timedelta(days=1)
+        u = usual(days, len(days) - 1, by_day(FD.load_bars5("TX", int(ts) - 45 * 86400)))
+        out["move"]["next"] = {"date": d.isoformat(), "lo": round(c0 * MOVE * min(u.values())) if u else None, "hi": round(c0 * MOVE * max(u.values())) if u else None,
+                               "tp": round(c0 * min(max(.25 * a, LO), HI)), "sl": round(c0 * min(max(.5 * a, 100 / NOW), 1000 / NOW))}
         S = scores(_rows("SELECT * FROM fear_in ORDER BY date"))
         if S:
             m = max(S)
@@ -359,7 +494,7 @@ def cached(ttl: float = 110) -> dict:
         if FD.in_session("TX", now):
             tick(now)
         d = block(now)
-        if not d["ok"]:                                                        # 第一次上線：先把最近幾十天補算進來
+        if not d["ok"] or not _rows("SELECT 1 FROM futlog_rec WHERE kind='move' LIMIT 1"):      # 第一次上線：先把最近幾十天補算進來
             tick(now)
             d = block(now)
     except Exception as e:     # noqa: BLE001

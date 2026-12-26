@@ -1090,6 +1090,10 @@ async def lifespan(app: FastAPI):
         for _fh, _fm in ((8, 46), (8, 52), (15, 1), (15, 7)):
             _pos_watch.add_job(lambda: _wave_job("futlog"), "cron", day_of_week="mon-fri", hour=_fh, minute=_fm,
                                id=f"wave_futlog_{_fh}{_fm:02d}", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=300)
+        # B254 白天順著大動做：10:30～12:30 每根 5 分 K 收完看一次（今天記過就不再抓報價）
+        for _mh, _mm in ((10, "36-59/5"), (11, "1-59/5"), (12, "1-41/5")):
+            _pos_watch.add_job(lambda: _wave_job("futmove"), "cron", day_of_week="mon-fri", hour=_mh, minute=_mm,
+                               id=f"wave_futmove_{_mh}", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=120)
         # B140：過熱／恐慌收盤後固定抓（以前只在全系統更新時抓，常常漏掉、箭頭比錯天）
         for _oh_h, _oh_m in ((13, 45), (14, 30)):
             _pos_watch.add_job(lambda: fill_mi5mins(days=7), "cron", day_of_week="mon-fri", hour=_oh_h, minute=_oh_m,

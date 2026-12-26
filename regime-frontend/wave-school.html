@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<title>小鴨數浪學堂</title>
+<script src="/theme.js?v=20261218b208"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&display=swap">
+<style>
+:root{color-scheme:light dark;--paper:light-dark(#fff,#0b2a31);--ink:light-dark(#12323a,#eef8f6);--soft:light-dark(#4d6a70,#a9c8c8);--line:light-dark(#d5e3e3,#24505a);
+--sea:light-dark(#0c7f8a,#07404a);--sea2:light-dark(#085d68,#042a32);--sky:light-dark(#ffe9c9,#0f2b44);--sky2:light-dark(#ffb89a,#24506b);--sun:light-dark(#ffd24a,#5a4300);--sunink:light-dark(#3a2a00,#ffeebb);
+--coral:light-dark(#ff8064,#7c2a1a);--coralink:light-dark(#3b0d04,#ffe6de);--up:light-dark(#d3302b,#ff8379);--down:light-dark(#0a7d52,#56d6a4);--card:light-dark(#fff,#103843);--orb:light-dark(#fff3b8,#f4f1de)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:64px}
+body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.65 Huninn,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+h1{font-size:clamp(36px,6vw,52px);line-height:1.1;margin:0;font-weight:700}h2{font-size:clamp(28px,4.4vw,40px);line-height:1.2;margin:0 0 10px;text-wrap:balance}h3{font-size:22px;line-height:1.3;margin:0}
+p{margin:0 0 14px;max-width:36em}b{font-weight:700}svg{display:block;width:100%}
+.band{padding:clamp(34px,5vw,64px) max(5vw,16px)}.in{max-width:1120px;margin:auto}
+.two{display:grid;gap:24px clamp(24px,4vw,56px);grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center}
+.edge{height:34px;margin-top:-33px;position:relative}
+button{font:inherit;font-size:17px;min-height:46px;padding:6px 18px;border:2px solid currentColor;border-radius:99px;background:transparent;color:inherit;cursor:pointer}
+button.on,button.go{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+:is(button,a,input,[tabindex]):focus-visible{outline:3px solid var(--coral);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+nav{background:var(--ink);color:var(--paper);display:flex;overflow-x:auto;gap:6px;padding:6px max(5vw,16px)}nav a{flex:none;color:inherit;text-decoration:none;padding:9px 14px;font-size:16px}
+@media(min-width:901px){nav{position:sticky;top:0;z-index:5}}
+.hero{background:linear-gradient(var(--sky2),var(--sky) 70%);padding-top:clamp(26px,4vw,48px)}.hero .in{width:min(1120px,100% - 2*max(5vw,16px))}h2 span{display:inline-block}.hero p{font-size:20px;margin:10px 0 0;color:var(--ink)}
+.deck{background:var(--sea2);color:#fff;padding:18px max(5vw,16px) 30px;margin-top:-1px}.deck button.go{background:#fff;color:#085d68;border-color:#fff}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:44px;background:transparent;margin:0;cursor:grab}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:9px;background:var(--trk,#ffffff66)}input[type=range]::-moz-range-track{height:10px;border-radius:9px;background:var(--trk,#ffffff66)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:34px;margin-top:-12px;border-radius:50%;background:#ffd24a;border:4px solid #12323a}input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#ffd24a;border:4px solid #12323a}
+.say{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;gap:4px 16px;align-items:start;min-height:112px}.say i{font-style:normal;font-size:44px;line-height:1;width:74px;height:74px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#12323a;grid-row:span 2}.say p{margin:0}
+.sea{background:var(--sea);color:#fff}.sun{background:var(--sun);color:var(--sunink)}.coral{background:var(--coral);color:var(--coralink)}
+.sea button.on{background:#fff;color:#085d68;border-color:#fff}
+.big{font-size:clamp(56px,9vw,92px);line-height:1}
+.panel{background:var(--card);color:var(--ink);border-radius:22px;padding:14px}
+#judge{touch-action:pan-y}#judge .h{cursor:ns-resize;touch-action:none}
+ul{list-style:none;margin:0;padding:0}.rules li{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:9px 0;border-bottom:1px solid var(--line);align-items:start}.rules svg{width:30px;height:30px;margin-top:1px}.rules small{display:block;color:var(--soft);font-size:15px}
+.verdict{font-size:22px;padding:12px 18px;border-radius:18px;margin:14px 0 0;background:light-dark(#dff5ea,#0e4a37)}.verdict.no{background:light-dark(#ffe1db,#5c2318)}
+.cards{display:grid;gap:18px;grid-template-columns:repeat(4,minmax(0,1fr))}.cards .panel{display:flex;flex-direction:column;gap:8px;padding:16px}.cards p{margin:0;font-size:17px;line-height:1.55}.cards header{display:flex;gap:12px;align-items:center;min-height:56px}.cards header svg{width:54px;height:54px;flex:none}.cards header small{display:block;font-size:15px;color:var(--soft)}
+@media(max-width:980px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}@media(max-width:520px){.cards{grid-template-columns:minmax(0,1fr)}body{font-size:17px}}
+.fib{display:flex;align-items:flex-end;gap:8px;height:150px;margin-top:8px}.fib div{flex:1;text-align:center;font-size:16px;line-height:24px}.fib i{display:block;background:light-dark(#0c7f8a,#1f9aa5);border-radius:6px 6px 0 0}
+.opts{display:grid;gap:10px;margin-top:12px}.opts button{text-align:left;border-radius:16px;padding:10px 16px}.opts .yes{background:#dff5ea;color:#0b4a33;border-color:#0a7d52}.opts .nah{background:#ffe1db;color:#6d1708;border-color:#d3302b}
+.bar{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;margin:16px 0}.bar span{display:block;height:44px;border-radius:12px;color:#fff;padding:0 14px;line-height:44px;background:light-dark(#0c7f8a,#1a8591);font-size:20px;white-space:nowrap}.bar.b span{background:light-dark(#6d8287,#54747b)}
+.sheet{display:grid;gap:18px clamp(24px,4vw,56px);grid-template-columns:repeat(2,minmax(0,1fr))}.sheet li{padding:9px 0;border-bottom:1px solid color-mix(in srgb,currentColor 25%,transparent)}@media(max-width:720px){.sheet{grid-template-columns:minmax(0,1fr)}}
+.tiny{font-size:15px;line-height:1.6;color:inherit;opacity:.86;max-width:60em}
+.draw{stroke-dasharray:1;animation:d 1.6s ease-out both}@keyframes d{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.draw{animation:none}}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="gw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25a9ae"/><stop offset="1" stop-color="#085d68"/></linearGradient>
+<linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe067"/><stop offset="1" stop-color="#ffbf1f"/></linearGradient>
+<symbol id="duck" viewBox="0 0 80 72"><path d="M8 40C2 34 3 27 8 24c5 7 12 8 20 7 5-1 8-3 10-6h18c14 6 18 18 14 28-4 9-14 13-30 13S12 60 8 40Z" fill="url(#gd)"/><path d="M12 54c7 9 18 12 30 12 13 0 23-4 27-13 2 11-10 18-29 18-15 0-25-6-28-17Z" fill="#e89a06"/><circle cx="50" cy="20" r="17" fill="url(#gd)"/><path d="M64 18c8-3 14-1 15 3-3 5-10 7-16 5Z" fill="#ff7a2f"/><path d="M64 23c5 1 10 1 15-2-3 5-10 7-16 5Z" fill="#d9560f"/><circle cx="55" cy="15" r="3.4" fill="#12323a"/><circle cx="56.2" cy="13.8" r="1.2" fill="#fff"/><path d="M20 42c8-6 20-6 27 0-3 10-20 13-27 0Z" fill="#f2a90c"/><path d="M38 9c3-5 9-7 14-5" stroke="#fff6c9" stroke-width="3" fill="none" stroke-linecap="round"/></symbol>
+</defs></svg>
+
+<header class="hero" id="go"><div class="in"><h1>小鴨數浪學堂</h1><p>股價像海浪：往前走 5 步，再退 3 步。拉下面的黃色把手，帶小鴨走一次。</p></div>
+<svg id="ride" role="img" aria-label="一條海浪線：往上五步 1 2 3 4 5，再往下三步 A B C，小鴨坐在上面"></svg></header>
+<div class="deck"><div class="in"><input id="t" type="range" min="0" max="800" value="250" aria-label="帶小鴨往前走">
+<div class="two"><div class="say" aria-live="polite"><i id="sn">3</i><h3 id="sh"></h3><p id="sp"></p></div><div class="row"><button id="bk">上一步</button><button id="nx">下一步</button><button id="au" class="go">讓小鴨自己走</button></div></div></div></div>
+
+<nav aria-label="目錄"><a href="#zoom">浪裡有浪</a><a href="#rules">三條規則</a><a href="#rest">休息的樣子</a><a href="#num">退多少</a><a href="#clue">四個線索</a><a href="#line">認錯線</a><a href="#quiz">小測驗</a><a href="#true">準不準</a><a href="#real">真的股市</a><a href="#sheet">小抄</a></nav>
+
+<section class="band sea" id="zoom" style="padding-bottom:70px"><div class="in two"><div><svg id="fr" role="img" aria-label="把浪放大，裡面有更小的浪"></svg></div><div><h2>大浪裡面，還有小浪</h2><p>拿放大鏡靠近看，每一步裡面都藏著更小的步。順著走的步裡有 5 小步，反著走的步裡有 3 小步。</p><div class="big" id="fn">8</div><p id="ft"></p><div class="row" id="fb"></div></div></div></section>
+
+<section class="band" id="rules"><div class="in"><h2><span>你來當小法官：</span><span>三條不能破的規則</span></h2><p>用手指把圓點往上拉、往下拉。只要破了一條，就不能叫做「五步」，要重新數。</p>
+<div class="row" id="pre"></div><div class="two"><div class="panel" style="border:2px solid var(--line)"><svg id="judge" role="group" aria-label="可以拉動的五步圖"></svg></div><div><ul class="rules" id="rl"></ul><div class="verdict" id="vd" aria-live="polite"></div></div></div></div></section>
+
+<svg class="edge" viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--sun)" d="M0 34V18C100 2 200 2 300 18s200 16 300 0 200-16 300 0 200 16 300 0v16Z"/></svg>
+<section class="band sun" id="rest"><div class="in"><h2>休息的時候，有四種樣子</h2><p>走完 5 步會累，要休息。休息大多是 3 步，叫 A、B、C。看它像什麼，就好記了。</p><div class="cards" id="sc"></div></div></section>
+
+<section class="band" id="num"><div class="in two"><div><svg id="fi" role="img" aria-label="第一步往上之後，第二步退回多少"></svg><input id="r" type="range" min="0" max="115" value="62" style="--trk:var(--line)" aria-label="退回多少"></div><div><h2>第 2 步會退多少？</h2><div class="big" id="rn"></div><p id="rt" style="min-height:5em" aria-live="polite"></p><h3>62% 是從哪裡來的</h3><p>這串數字，前兩個加起來就是下一個。後面的數字，前一個除以後一個都差不多是 0.62，像 13 ÷ 21。</p><div class="fib" id="fbn"></div></div></div></section>
+
+<section class="band sea" id="clue"><div class="in"><h2><span>四個小線索，</span><span>幫你看懂現在在哪</span></h2><p>這些是「常常這樣」，不是「一定這樣」。沒做到不算犯規，但要小心一點。</p><div class="cards" id="cl"></div></div></section>
+
+<section class="band coral" id="line"><div class="in two"><div class="panel"><svg id="fu" role="img" aria-label="翻開未來遊戲"></svg></div><div><h2><span>最重要的一課：</span><span>出發前，先畫認錯線</span></h2><p>你數到第 3 步，覺得會往上。可是沒有人知道未來。所以先畫一條線：<b>掉到這裡，就是我數錯了。</b></p><div class="row"><button class="go" id="fx">翻開未來</button><button id="fz">重新玩</button></div><p id="fm" aria-live="polite" style="font-size:20px;min-height:4.8em"></p></div></div></section>
+
+<section class="band" id="quiz"><div class="in"><h2>小測驗：你學會了嗎？</h2><div class="two"><div class="panel" style="border:2px solid var(--line)"><svg id="qz" role="img" aria-label="題目圖"></svg></div><div><h3 id="qq"></h3><div class="opts" id="qo"></div><p id="qa" aria-live="polite" style="margin-top:12px;min-height:3.4em"></p><div class="row"><span id="qs"></span><button class="go" id="qn">下一題</button></div></div></div></div></section>
+
+<svg class="edge" viewBox="0 0 1200 34" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--sea)" d="M0 34V18C100 2 200 2 300 18s200 16 300 0 200-16 300 0 200 16 300 0v16Z"/></svg>
+<section class="band sea" id="true"><div class="in two"><div><h2>老實說：這張地圖準嗎？</h2><p>我們拿 6 個股市指數、26 年的資料來考試，看「先走到目標」還是「先碰到認錯線」，總共考了 4,583 次。</p><p style="font-size:22px">結果跟閉著眼睛挑一天，差不多。</p><p>所以數浪是<b>地圖</b>，不是<b>水晶球</b>。它幫你看懂現在在哪、錯了要在哪裡停，不會告訴你一定賺。</p></div><div class="panel" style="padding:20px"><b>每 1,000 次，先走到目標的有</b><div class="bar">照數浪<span style="width:60.9%">609 次</span></div><div class="bar b">閉著眼睛挑一天<span style="width:60.5%">605 次</span></div><p class="tiny" style="margin:0">加權、標普、那斯達克、費半、日經、韓國，2000 年到 2026 年 12 月 24 日。亂挑也有 605 次，所以 609 次不是數浪的功勞；差的那 4 次，光靠運氣也會有。</p></div></div></section>
+
+<section class="band" id="real"><div class="in"><h2>拿真的加權指數來數數看</h2><p>同一張圖，可以有兩種數法。按按看，名字會換，但<b>認錯線是同一條</b>。</p><div class="row" id="rb"></div><svg id="tw" role="img" aria-label="加權指數 2025 年到 2026 年 12 月的週線"></svg><p id="rx" style="margin-top:12px;font-size:20px" aria-live="polite"></p></div></section>
+
+<section class="band sun" id="sheet"><div class="in"><h2>一張小抄帶回家</h2><div class="sheet"><div><h3>一定要守，破了就重數</h3><ul id="hard"></ul></div><div><h3>常常這樣，不是一定</h3><ul id="soft"></ul></div></div>
+<p class="tiny" style="margin-top:26px">讀了這些做成的：Elliott 1938 年的《The Wave Principle》、Frost 與 Prechter 規則的公開整理、NeoWave 的公開說明，還有五個公開的數浪程式。《Nature's Law》和 Neely、Gorman 的書要買，沒有讀。</p>
+<p class="tiny">紅色是往上、綠色是往下，跟台灣股票的顏色一樣。除了加權指數那張是真的資料（到 2026 年 12 月 24 日），其他圖都是畫來教學的例子。這裡只教怎麼看圖，不是叫你買或賣。</p></div></section>
+
+<script>{
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const fig=(id,k,lo,hi,fn)=>{const el=$(id),d=()=>{const w=el.clientWidth||320,h=Math.round(Math.max(lo,Math.min(hi,w*k)));el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.style.height=h+'px';el.innerHTML=fn(w,h)};const ro=new ResizeObserver(d);ro.observe(el);d();return d};
+const col=(a,b)=>b>a?'var(--up)':'var(--down)';
+const seg=(p,X,Y,sw=5,cls='')=>p.slice(1).map((q,i)=>`<line x1="${X(p[i][0])}" y1="${Y(p[i][1])}" x2="${X(q[0])}" y2="${Y(q[1])}" stroke="${col(p[i][1],q[1])}" stroke-width="${sw}" stroke-linecap="round" ${cls}/>`).join('');
+const tag=(x,y,t,up,r=15)=>`<g transform="translate(${x} ${y+(up?-r-9:r+9)})"><circle r="${r}" fill="#fff" stroke="#12323a" stroke-width="2"/><text text-anchor="middle" y="6" font-size="17" fill="#12323a">${t}</text></g>`;
+const st={};
+
+// 帶小鴨走一次
+const P=[[.03,.12],[.16,.42],[.25,.26],[.45,.8],[.54,.58],[.68,1],[.78,.62],[.86,.78],[.97,.34]],N=['','1','2','3','4','5','A','B','C'];
+const S=[['1','剛出發','大部分的人還不相信會往上，只有幾個人偷偷上船。'],['2','退一步','有人害怕，先跑掉了。水退下去，可是沒有退回起點。'],['3','大浪來了','大家都看見了，搶著上船。這一步通常最長、最有力。'],['4','喘口氣','慢慢晃，有點無聊。但不會退到第 1 步的頭上。'],['5','最後一衝','大家最開心的時候，連沒買過的人都想買。其實力氣變小了。'],['A','咦，掉下來了','很多人以為只是小休息，還在開心。'],['B','騙人的小浪','彈上去一下，大家以為又要漲了。可是這一步不夠力。'],['C','真的退潮','大家終於發現要下船。退完以後，又會有新的一組浪。']];
+let T=st.T??250,raf=0;const at=(t,X,Y)=>{const i=Math.min(7,Math.floor(t/100)),u=t/100-i,a=P[i],b=P[i+1],v=1-u,m=(a[0]+b[0])/2;return[X(v**3*a[0]+3*v*v*u*m+3*v*u*u*m+u**3*b[0]),Y(a[1]+(b[1]-a[1])*(3*u*u-2*u**3)),(Y(b[1])-Y(a[1]))*6*u*v/(X(b[0])-X(a[0]))]};
+let RX,RY;const ride=fig('ride',.42,250,470,(w,h)=>{const X=x=>x*w,Y=y=>h*.84-y*h*.62;RX=X;RY=Y;const c=(a,b)=>{const m=X((a[0]+b[0])/2);return`C${m} ${Y(a[1])} ${m} ${Y(b[1])} ${X(b[0])} ${Y(b[1])}`},all=P.slice(1).map((q,i)=>c(P[i],q)).join(''),head=`M0 ${Y(.1)}L${X(P[0][0])} ${Y(P[0][1])}`,tail=`L${w} ${Y(.3)}V${h}H0Z`;
+const s=P.slice(1).map((q,i)=>`<path d="M${X(P[i][0])} ${Y(P[i][1])}${c(P[i],q)}" fill="none" stroke="${col(P[i][1],q[1])}" stroke-width="6" stroke-linecap="round"/>`).join('');
+const k=Math.min(1.25,w/760+.35),cl=(x,y,z)=>`<path transform="translate(${x} ${y}) scale(${z})" d="M0 30c-14 0-16-20 0-21C4-6 30-8 36 6c14-6 28 6 22 18 0 4-4 6-8 6Z" fill="#fff" opacity=".75"/>`;
+return`<circle cx="${w*.83}" cy="${h*.2}" r="${h*.13}" fill="var(--orb)"/>${cl(w*.1,h*.1,k)}${cl(w*.33,h*.02,k*.8)}<path d="M0 ${h*.72}C${w*.2} ${h*.62} ${w*.35} ${h*.76} ${w*.55} ${h*.68}S${w*.85} ${h*.6} ${w} ${h*.66}V${h}H0Z" fill="#7cc7c4" opacity=".55"/>
+<path d="${head}${all}${tail}" fill="url(#gw)"/><path d="M0 ${h*.93}c${w*.12} -22 ${w*.2} 14 ${w*.34} 0s${w*.2} -18 ${w*.33} 0 ${w*.2} 12 ${w*.33} -4V${h}H0Z" fill="#085d68"/>
+<path d="${head}${all}" fill="none" stroke="#fff" stroke-width="12" stroke-linecap="round" opacity=".9"/><path d="M${X(P[0][0])} ${Y(P[0][1])}${all}" fill="none" stroke="#12323a" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" opacity=".55"/><clipPath id="cp"><rect id="cr" width="0" height="${h}"/></clipPath><g clip-path="url(#cp)">${s}</g>
+${P.slice(1).map((q,i)=>tag(Math.min(w-19,X(q[0])),Y(q[1]),N[i+1],q[1]>P[i][1],16)).join('')}<g id="dk"><use href="#duck" width="${64*k}" height="${58*k}" x="${-32*k}" y="${-52*k}"/></g>`});
+const move=()=>{const[a,b,m]=at(Math.min(T,799.9),RX,RY);$('dk').setAttribute('transform',`translate(${a} ${b}) rotate(${Math.max(-22,Math.min(22,m*16))})`);$('cr').setAttribute('width',a);const q=S[Math.min(7,Math.floor(T/100))];$('sn').textContent=q[0];$('sh').textContent=q[1];if($('sp').textContent!==q[2])$('sp').textContent=q[2];$('t').value=T};
+const rr=new ResizeObserver(()=>requestAnimationFrame(move));rr.observe($('ride'));move();
+const halt=()=>{cancelAnimationFrame(raf);raf=0;$('au').textContent='讓小鴨自己走'};
+$('t').oninput=e=>{halt();T=+e.target.value;move()};$('nx').onclick=()=>{halt();T=Math.min(750,Math.floor(T/100)*100+150);move()};$('bk').onclick=()=>{halt();T=Math.max(50,Math.floor(T/100)*100-50);move()};
+$('au').onclick=()=>{if(raf)return halt();if(T>=790)T=0;$('au').textContent='停一下';let l=performance.now();const f=n=>{T+=Math.min(60,n-l)*(calm?.02:.045);l=n;if(T>=800){T=800;move();return halt()}move();raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)};
+
+// 浪裡有浪
+let lv=st.lv??1;const M=[[.15,.28],[.25,.12],[.6,.72],[.73,.55],[1,1]],C=[[.38,.62],[.62,.3],[1,1]];
+const sub=(a,b,mo,n)=>{if(!n)return[b];let p=a,o=[];(mo?M:C).forEach(([x,y],i)=>{const q=[a[0]+(b[0]-a[0])*x,a[1]+(b[1]-a[1])*y];o.push(...sub(p,q,i%2==0,n-1));p=q});return o};
+const wave=n=>[[0,0],...sub([0,0],[.64,1],true,n),...sub([.64,1],[1,.42],false,n)];
+const FT=['站很遠看：一步往上、一步往下，只有 2 步。','走近一點：5 步加 3 步，就是 8 步。','再靠近：每一步裡面又有小步，變成 34 步。','用放大鏡：變成 144 步。形狀還是一樣！'];
+const fr=fig('fr',.68,230,430,(w,h)=>{const X=x=>24+x*(w-48),Y=y=>h-34-y*(h-84),m=wave(1);return`<rect width="${w}" height="${h}" rx="22" fill="var(--card)"/>${lv>1?`<polyline points="${m.map(p=>X(p[0])+','+Y(p[1])).join(' ')}" fill="none" stroke="var(--line)" stroke-width="12" stroke-linejoin="round"/>`:''}${seg(wave(lv),X,Y,[7,6,4,2.4][lv])}${lv?m.slice(1).map((p,i)=>tag(X(p[0]),Y(p[1]),N[i+1],i%2==0&&i<5||i==6,14)).join(''):''}`});
+const zoom=()=>{fr();$('fn').textContent=[2,8,34,144][lv]+' 步';$('ft').textContent=FT[lv];$('fb').innerHTML=['站很遠','走近','再靠近','放大鏡'].map((t,i)=>`<button data-i="${i}" class="${i==lv?'on':''}" aria-pressed="${i==lv}">${t}</button>`).join('')};$('fb').onclick=e=>{const b=e.target.closest('button');if(b){lv=+b.dataset.i;zoom();$('fb').children[lv].focus()}};zoom();
+
+// 小法官
+const PR=[['標準的五步',[12,38,24,78,60,96]],['第 2 步退過頭',[24,50,10,80,64,96]],['第 3 步最短',[8,48,34,62,54,96]],['第 4 步踩到頭',[10,46,28,78,36,92]],['第 5 步沒力',[10,38,24,88,62,80]]],JX=[0,.17,.31,.58,.73,.96];
+let J=(st.J||PR[0][1]).slice(),JY,JI,drag=0;const ok=v=>`<svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="14" fill="${v===true?'#0a7d52':v===false?'#d3302b':'#e39a00'}"/><path d="${v===true?'M8 16l5 5 10-11':v===false?'M10 10l10 10M20 10L10 20':'M15 7v10M15 21v1'}" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const judge=()=>{const L=i=>Math.abs(J[i]-J[i-1]),a=J[2]>J[0],b=!(L(3)<L(1)&&L(3)<L(5)),c=J[4]>J[1],e=J[5]>J[3],back=Math.round(L(2)/L(1)*100);
+$('rl').innerHTML=[[a,'第 2 步不能退過起點',a?`現在退了第 1 步的 ${back}%`:'退過頭了！那就不是往上走的第一步'],[b,'第 3 步不能是最短的',b?(L(3)>=L(1)&&L(3)>=L(5)?'現在它最長，很有力':'不是最短，可以'):'第 3 步太短，力氣不對'],[c,'第 4 步不能踩到第 1 步的頭',c?'有留空隙，很好':'踩到了！兩步疊在一起'],[e?true:null,'第 5 步有沒有衝過第 3 步？',e?'有衝過去':'沒衝過去：不算犯規，但是代表沒力氣了']].map(q=>`<li>${ok(q[0])}<span>${q[1]}<small>${q[2]}</small></span></li>`).join('');
+const y=a&&b&&c;$('vd').className='verdict'+(y?'':' no');$('vd').textContent=y?'判決：可以叫做「五步」！':'判決：破規則了，這不是五步，要重新數。';
+$('pre').innerHTML=PR.map((p,i)=>`<button data-i="${i}" class="${p[1].join()==J.join()?'on':''}">${p[0]}</button>`).join('')};
+const jl=fig('judge',.7,270,440,(w,h)=>{const X=x=>30+x*(w-60),Y=v=>h-34-v/100*(h-78);JY=Y;JI=y=>(h-34-y)/(h-78)*100;const p=J.map((v,i)=>[JX[i],v]),z=(v,t,bad)=>`<line x1="${X(0)}" x2="${w-12}" y1="${Y(v)}" y2="${Y(v)}" stroke="${bad?'#d3302b':'var(--soft)'}" stroke-width="2" stroke-dasharray="6 6"/><text x="${w-12}" y="${Y(v)+(t[0]=='起'?20:-8)}" text-anchor="end" font-size="15" fill="${bad?'var(--up)':'var(--soft)'}">${t}</text>`;
+return z(J[0],'起點線',J[2]<=J[0])+z(J[1],'第 1 步的頭',J[4]<=J[1])+seg(p,X,Y,6)+p.map(([x,v],i)=>i?`<g class="h" data-i="${i}" tabindex="0" role="slider" aria-label="第 ${i} 步" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v)}" transform="translate(${X(x)} ${Y(v)})"><circle r="26" fill="transparent"/><circle r="17" fill="#ffd24a" stroke="#12323a" stroke-width="3"/><text text-anchor="middle" y="6" font-size="18" fill="#12323a">${i}</text></g>`:`<circle cx="${X(x)}" cy="${Y(v)}" r="7" fill="var(--ink)"/>`).join('')});
+const put=(i,v)=>{const n=[J[i-1],J[i+1]].filter(q=>q!=null);J[i]=i%2?Math.min(100,Math.max(Math.max(...n)+4,v)):Math.max(0,Math.min(Math.min(...n)-4,v));jl();judge()};
+$('judge').onpointerdown=e=>{const g=e.target.closest('.h');if(g){drag=+g.dataset.i;$('judge').setPointerCapture(e.pointerId);e.preventDefault()}};$('judge').onpointermove=e=>{if(drag)put(drag,JI(e.clientY-$('judge').getBoundingClientRect().top))};$('judge').onpointerup=$('judge').onpointercancel=()=>{drag=0};
+$('judge').onkeydown=e=>{const g=e.target.closest('.h'),k={ArrowUp:3,ArrowRight:3,ArrowDown:-3,ArrowLeft:-3}[e.key];if(g&&k){e.preventDefault();const i=+g.dataset.i;put(i,J[i]+k);$('judge').querySelector(`[data-i="${i}"]`).focus()}};
+$('pre').onclick=e=>{const b=e.target.closest('button');if(b){J=PR[b.dataset.i][1].slice();jl();judge()}};judge();
+
+// 休息的樣子、線索
+const mini=(p,o={})=>{const X=x=>14+x*232,Y=y=>146-y*122;return`<svg viewBox="0 0 260 166" aria-hidden="true">${(o.lines||[]).map(l=>`<line x1="${X(l[0])}" y1="${Y(l[1])}" x2="${X(l[2])}" y2="${Y(l[3])}" stroke="var(--soft)" stroke-width="2.5" stroke-dasharray="6 6"/>`).join('')}${o.lead?`<line x1="${X(o.lead[0])}" y1="${Y(o.lead[1])}" x2="${X(p[0][0])}" y2="${Y(p[0][1])}" stroke="var(--line)" stroke-width="6" stroke-linecap="round"/>`:''}${p.slice(1).map((q,i)=>`<line x1="${X(p[i][0])}" y1="${Y(p[i][1])}" x2="${X(q[0])}" y2="${Y(q[1])}" stroke="${col(p[i][1],q[1])}" stroke-width="${o.fat===i?10:5}" stroke-linecap="round"/>`).join('')}${o.out?`<path d="M${X(o.out[0])} ${Y(o.out[1])}L${X(o.out[2])} ${Y(o.out[3])}m-13 3l13 -3l1 13" fill="none" stroke="var(--up)" stroke-width="4" stroke-dasharray="none" stroke-linecap="round" stroke-linejoin="round" opacity=".55"/>`:''}${p.slice(1).map((q,i)=>q[2]?`<text x="${X(q[0])}" y="${Y(q[1])+(q[1]>p[i][1]?-9:20)}" text-anchor="middle" font-size="17" fill="var(--ink)">${q[2]}</text>`:'').join('')}</svg>`};
+const IC={zap:'<path d="M32 3L10 32h14l-4 20 24-31H29Z" fill="#ff8064"/><path d="M32 3L10 32h8L30 8Z" fill="#ffb09c"/>',table:'<path d="M4 16h46v8H4Z" fill="#b8733a"/><path d="M4 16h46v3H4Z" fill="#dc9a5e"/><path d="M10 24h6v24h-6ZM38 24h6v24h-6Z" fill="#8f5527"/>',cone:'<path d="M18 10L52 27 18 44Z" fill="#dc9a5e"/><path d="M18 27H52L18 44Z" fill="#b8733a"/><circle cx="16" cy="27" r="15" fill="#ff9db0"/><circle cx="11" cy="21" r="5" fill="#ffd0d9"/>',train:'<path d="M2 20h20v18H2ZM32 20h20v18H32Z" fill="#0c7f8a"/><path d="M2 20h20v5H2ZM32 20h20v5H32Z" fill="#46b7bd"/><path d="M22 31h10" stroke="#12323a" stroke-width="4"/><g fill="#12323a"><circle cx="8" cy="41" r="5"/><circle cx="17" cy="41" r="5"/><circle cx="38" cy="41" r="5"/><circle cx="47" cy="41" r="5"/></g>'};
+$('sc').innerHTML=[['zap','像閃電','名字叫：鋸齒',[[.24,.92],[.46,.42,'A'],[.64,.66,'B'],[.94,.12,'C']],{lead:[0,.1]},'下、上、下。退得又快又深，中間的 B 彈不回原來的高度。'],['table','像桌子','名字叫：平台',[[.24,.84],[.46,.4,'A'],[.7,.9,'B'],[.94,.34,'C']],{lead:[0,.1]},'退不多，上面下面都差不多高。B 會彈回來，有時還多衝一點點，騙大家。'],['cone','像躺著的甜筒','名字叫：三角形',[[.18,.92],[.34,.24,'A'],[.48,.76,'B'],[.6,.34,'C'],[.71,.64,'D'],[.8,.44,'E']],{lead:[0,.1],out:[.82,.46,.97,.98]},'走 5 小步，越走越窄。走完常常往原來的方向衝出去。它通常在第 4 步或 B 出現。'],['train','像小火車','名字叫：複合修正',[[.16,.94],[.28,.6],[.36,.74],[.48,.4,'第一組'],[.6,.72,'X'],[.72,.36],[.8,.52],[.94,.12,'第二組']],{lead:[0,.1]},'一組休息不夠，用 X 接起來再休息一組。最多接到三組。']].map(q=>`<div class="panel"><header><svg viewBox="0 0 54 54" aria-hidden="true">${IC[q[0]]}</svg><h3>${q[1]}<small>${q[2]}</small></h3></header>${mini(q[3],q[4])}<p>${q[5]}</p></div>`).join('');
+$('cl').innerHTML=[['一個急，一個慢',[[0,.04],[.14,.42,'1'],[.2,.16,'2'],[.42,.84,'3'],[.52,.62],[.6,.78],[.7,.62,'4'],[.94,1,'5']],{},'第 2 步退得又快又深，第 4 步就常常慢慢晃。反過來也可以。'],['走在軌道裡',[[0,.02],[.14,.4,'1'],[.27,.2,'2'],[.5,.72,'3'],[.7,.5,'4'],[.9,.99,'5']],{lines:[[.1,.081,1,.709],[.36,.623,1,1.07]]},'把 2 和 4 連起來，再從 3 畫一條平行線。第 5 步常在那附近停。'],['第 3 步最有力',[[0,.04],[.17,.26,'1'],[.27,.15,'2'],[.58,.86,'3'],[.7,.68,'4'],[.9,.96,'5']],{fat:2},'最長、最陡、最多人一起推的，通常是第 3 步。'],['越走越累',[[0,.06],[.3,.6,'1'],[.44,.34,'2'],[.66,.8,'3'],[.77,.56,'4'],[.93,.9,'5']],{lines:[[.2,.5,1,.94],[.2,.12,1,.75]]},'往上的步一次比一次短，路越走越窄，叫楔形。只有它可以踩到第 1 步的頭。走完常常很快掉下來。']].map(q=>`<div class="panel"><h3>${q[0]}</h3>${mini(q[1],q[2])}<p>${q[3]}</p></div>`).join('');
+
+// 退多少
+let R=st.R??62;const fi=fig('fi',.66,330,400,(w,h)=>{const X=x=>x*w,Y=v=>h-44-v/100*(h-100),low=100-R;return`<rect width="${w}" height="${h}" rx="22" fill="light-dark(#eaf6f5,#103843)"/>${[[38,'退 38%'],[50,'退 50%'],[62,'退 62%'],[100,'起點']].map(q=>`<line x1="${X(.1)}" x2="${X(.95)}" y1="${Y(100-q[0])}" y2="${Y(100-q[0])}" stroke="${q[0]==100?'#d3302b':'var(--soft)'}" stroke-width="2" stroke-dasharray="6 6"/><text x="${X(.95)}" y="${Y(100-q[0])-6}" text-anchor="end" font-size="15" fill="var(--ink)">${q[1]}</text>`).join('')}${seg([[.1,0],[.42,100],[.64,low]],X,Y,7)}${tag(X(.42),Y(100),'1',true)}<use href="#duck" width="58" height="52" x="${X(.64)-29}" y="${Y(low)-46}"/>`});
+const ret=()=>{fi();$('rn').textContent=R+'%';$('rt').textContent=R<24?'只退一點點。力氣很大，或是還沒退完，再等等看。':R<45?'退得很淺。第 4 步比較常退這麼多。':R<=68?'這裡是第 2 步最常見的休息站，大約退一半到六成。':R<86?'退得有點深。還可以，但是要小心了。':R<100?'快要退回起點了！很危險。':'退過起點了。這就不是第 2 步，要重新數。'};$('r').value=R;$('r').oninput=e=>{R=+e.target.value;ret()};ret();
+$('fbn').innerHTML=[1,1,2,3,5,8,13,21].map(n=>`<div>${n}<i style="height:${n*6}px"></i></div>`).join('');
+
+// 認錯線
+let F=null,W=st.W||[0,0];const GO=[[[.5,.72],[.58,.6],[.92,.97]],[[.62,.82],[.72,.7],[.94,.98]],[[.46,.56],[.54,.46],[.7,.78],[.78,.7],[.95,.95]]],NO=[[[.46,.56],[.62,.17]],[[.52,.66],[.76,.17]],[[.44,.5],[.52,.38],[.6,.46],[.72,.17]]];
+const fu=fig('fu',.66,320,420,(w,h)=>{const X=x=>16+x*(w-32),Y=y=>h-20-y*(h-56),b=[[0,.24],[.2,.62],[.36,.42]],p=F&&[b[2],...F[1]];const e=p&&p[p.length-1];return`<rect x="0" y="${Y(.24)}" width="${w}" height="${h-Y(.24)}" fill="#ff8064" opacity=".2" /><line x1="0" x2="${w}" y1="${Y(.24)}" y2="${Y(.24)}" stroke="#d3302b" stroke-width="4"/><text x="${w-10}" y="${h-32}" text-anchor="end" font-size="17" fill="var(--ink)">認錯線：掉到這裡就是數錯了</text>${seg(b,X,Y,6)}${tag(X(.2),Y(.62),'1',true)}${tag(X(.36),Y(.42),'2',false)}${p?p.slice(1).map((q,i)=>`<path class="draw" style="animation-delay:${i*.45}s;animation-duration:.45s" pathLength="1" d="M${X(p[i][0])} ${Y(p[i][1])}L${X(q[0])} ${Y(q[1])}" stroke="${col(p[i][1],q[1])}" stroke-width="6" stroke-linecap="round"/>`).join('')+(F[0]?`<use href="#duck" width="56" height="50" x="${X(e[0])-34}" y="${Y(e[1])-20}"/>`:`<path d="M${X(e[0])-13} ${Y(e[1])-13}l26 26m0 -26l-26 26" stroke="var(--ink)" stroke-width="6" stroke-linecap="round"/>`):`<text x="${X(.7)}" y="${Y(.66)}" text-anchor="middle" font-size="54" fill="var(--soft)">？</text>`}`});
+const FM=()=>{$('fm').innerHTML=(F?F[0]?'這次數對了，第 3 步往上走。':'碰到認錯線了。沒關係，馬上停下來，換一張地圖。':'按「翻開未來」，多按幾次看看。')+(W[0]+W[1]?`<br>數對 ${W[0]} 次，認錯 ${W[1]} 次。這是遊戲，對或錯是電腦丟銅板決定的。${W[1]>1?'錯了就停在線上，不會一直掉下去。':''}`:'')};
+$('fx').onclick=()=>{const g=Math.random()<.5,a=g?GO:NO;F=[g,a[Math.floor(Math.random()*3)]];W[g?0:1]++;fu();FM()};$('fz').onclick=()=>{F=null;W=[0,0];fu();FM()};FM();
+
+// 小測驗
+const O=['第 2 步退過起點了','第 3 步變成最短','第 4 步踩到第 1 步的頭','都沒有破，是標準的五步'],five=v=>v.map((y,i)=>[JX[i],y/100,i?''+i:'']);
+const Q=[['這張圖破了哪一條規則？',five([30,56,14,82,64,96]),O,0,'對，第 2 步掉到起點下面了。'],['這張呢？',five([10,46,30,80,38,94]),O,2,'對，第 4 步掉到第 1 步的頭下面，疊在一起了。'],['再看這張：',five([10,34,22,76,58,92]),O,3,'對，三條都守住了，而且第 3 步最長。'],['這張要看仔細：',five([6,48,36,62,54,98]),O,1,'對，第 3 步比第 1、第 5 步都短。'],['休息的時候走成這樣，像什麼？',[[.02,.1],[.18,.95],[.34,.22,'A'],[.5,.78,'B'],[.64,.36,'C'],[.77,.64,'D'],[.88,.46,'E']],['閃電（鋸齒）','桌子（平台）','躺著的甜筒（三角形）','小火車（複合修正）'],2,'對，五小步越走越窄，是三角形。'],['價格掉到你畫的認錯線，該怎麼做？',[[0,.4],[.25,.75,'1'],[.42,.52,'2'],[.58,.68],[.85,.3]],['再等等，說不定會漲回來','停下來，換一張地圖','把線往下移一點'],1,'對！線是出發前就畫好的，不能偷偷移。']];
+let q=st.q||0,sc=st.sc||0,an=st.an??null;const qz=fig('qz',.66,230,400,(w,h)=>{const X=x=>26+x*(w-52),Y=y=>h-40-y*(h-84),p=(Q[q]||Q[2])[1],z=q<4||q==5?`<line x1="0" x2="${w}" y1="${Y(p[0][1])}" y2="${Y(p[0][1])}" stroke="${q==5?'#d3302b':'var(--line)'}" stroke-width="${q==5?4:2}" stroke-dasharray="${q==5?'none':'6 6'}"/>`:'';return z+seg(p,X,Y,6)+p.map((a,i)=>a[2]?tag(X(a[0]),Y(a[1]),a[2],a[1]>p[i-1][1],14):'').join('')});
+const ask=()=>{qz();const e=q>=Q.length;$('qq').textContent=e?(sc==6?'全部答對！你是數浪小老師了。':sc>3?`答對 ${sc} 題，很棒！`:`答對 ${sc} 題，回去看一次小法官再來。`):`第 ${q+1} 題：${Q[q][0]}`;$('qo').innerHTML=e?'':Q[q][2].map((o,i)=>`<button data-i="${i}" ${an!=null?'disabled':''} class="${an==null?'':i==Q[q][3]?'yes':i==an?'nah':''}">${o}</button>`).join('');$('qa').textContent=e||an==null?'':an==Q[q][3]?Q[q][4]:'差一點點！綠色那個才對。'+Q[q][4].replace(/^對[，！]/,'');$('qn').textContent=e?'再玩一次':q==5?'看成績':'下一題';$('qn').style.visibility=e||an!=null?'visible':'hidden';$('qs').textContent=e?'':`答對 ${sc} 題，共 6 題`};
+$('qo').onclick=e=>{const b=e.target.closest('button');if(b&&an==null){an=+b.dataset.i;if(an==Q[q][3])sc++;ask();$('qn').focus()}};$('qn').onclick=()=>{if(q>=Q.length){q=0;sc=0}else q++;an=null;ask()};ask();
+
+// 真的加權指數（週收盤）
+const D=[22908,23012,23148,23525,23478,23153,23730,23053,22576,21968,22209,21603,21298,19529,19395,19873,20788,20915,21844,21652,21347,21661,22073,22046,22580,22548,22751,23383,23364,23434,24021,24334,23764,24233,24495,25475,25578,25580,26761,27302,27302,27532,28233,27651,27398,26435,27626,27981,28198,27696,28556,29350,30289,31409,31962,32064,31783,33606,35414,33600,33400,33544,33113,32572,35418,36804,38932,38927,41604,41172,42268,44733,45071,44169,46465,44572,46781,45355,42671,43655,43120,44226,45811,45224,46331,46551,46185,47181,48025,48476,49313,47111,46293,39702,43675,36033,39308,40963,36814,38437,38040],V=[[13,17307],[90,49969],[96,35442],[97,42655]];
+const LB=[['A-B-C 三步',['','A','B','C'],'地圖一：這是一次大反彈，走 A、B、C 三步，現在在最後的 C。'],['1-2-3 五步',['','1','2','3'],'地圖二：這是新的五步，1 和 2 走完了，現在在第 3 步。']];let G=st.G||0;
+const tw=fig('tw',.5,300,480,(w,h)=>{const X=i=>8+i/100*(w-70),Y=v=>h-34-(v-14000)/38000*(h-74),n=v=>v.toLocaleString('en-US');return[20000,30000,40000,50000].map(v=>`<line x1="8" x2="${w-54}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${w-4}" y="${Y(v)+5}" text-anchor="end" font-size="14" fill="var(--soft)">${n(v)}</text>`).join('')+[[0,'2025 年 1 月'],[51,'2026 年 1 月'],[100,'12 月']].map(t=>`<text x="${X(t[0])}" y="${h-8}" text-anchor="${t[0]?t[0]>99?'end':'middle':'start'}" font-size="14" fill="var(--soft)">${t[1]}</text>`).join('')+V.slice(1).map((q,i)=>`<line x1="${X(V[i][0])}" y1="${Y(V[i][1])}" x2="${X(q[0])}" y2="${Y(q[1])}" stroke="${col(V[i][1],q[1])}" stroke-width="12" stroke-linecap="round" opacity=".28"/>`).join('')+`<polyline points="${D.map((v,i)=>X(i)+','+Y(v)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2.6" stroke-linejoin="round"/><line x1="${X(8)}" x2="${w-54}" y1="${Y(35442)}" y2="${Y(35442)}" stroke="#d3302b" stroke-width="3"/><text x="${X(8)}" y="${Y(35442)-9}" font-size="16" fill="var(--up)">認錯線 35,442</text>`+V.map((q,i)=>i?tag(X(q[0]),Y(q[1]),LB[G][1][i],i!=2,15):`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="6" fill="var(--ink)"/><text x="${X(q[0])}" y="${Y(q[1])+24}" text-anchor="middle" font-size="15" fill="var(--ink)">起點 17,307</text>`).join('')});
+const real=()=>{tw();$('rb').innerHTML=LB.map((b,i)=>`<button data-i="${i}" class="${i==G?'on':''}" aria-pressed="${i==G}">${b[0]}</button>`).join('');$('rx').textContent=LB[G][2]+' 不管哪一張，掉到 35,442 以下都要重新數。'};$('rb').onclick=e=>{const b=e.target.closest('button');if(b){G=+b.dataset.i;real();$('rb').children[G].focus()}};real();
+
+$('hard').innerHTML=['第 2 步不能退過起點','第 3 步不能是最短的','第 4 步不能踩到第 1 步的頭（楔形可以）','三角形：C 不超過 A、D 不超過 B、E 不超過 C','閃電接閃電：中間的 X 不能退回起點，第二組要走得更遠','橫著走的小火車：X 至少要回到九成'].map(x=>`<li>${x}</li>`).join('');
+$('soft').innerHTML=['第 2 步常退 50% 到 62%，第 4 步常退 24% 到 38%','第 3 步常是第 1 步的 1.6 倍或 2.6 倍長','第 5 步常跟第 1 步一樣長','第 2 步和第 4 步，一個急、一個慢','桌子的 B 常多衝 24% 到 38%，多衝 62% 就很少見','第 5 步沒衝過第 3 步，代表沒力氣了，很少見','相鄰兩步差太多（大小、時間都不到三分之一），就不是同一種大小的浪'].map(x=>`<li>${x}</li>`).join('');
+}</script></body></html>

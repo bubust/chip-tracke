@@ -94,7 +94,7 @@ def api_bigday():
 
 @router.get("/api/wave/futlog")
 def api_futlog():
-    """B253 台指期兩種單（晚上單不留倉、恐慌單最多抱 3 天）記錄（只記錄、不是進場單）"""
+    """B253／B254 台指期三種單（白天單和晚上單不留倉、恐慌單最多抱 3 天）記錄（只記錄、不是進場單）"""
     from . import futlog as FL
     return FL.cached()
 
@@ -196,9 +196,17 @@ def _futlog(inputs: bool = False):
         log.warning(f"[wave] 台指期試單記錄失敗：{e}")
 
 
+def _futmove():
+    try:
+        from . import futlog as FL
+        FL.watch()
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[wave] 白天單記錄失敗：{e}")
+
+
 def scheduled(kind: str):
     """08:20 國外指數＋台指期夜盤＋重算；13:45 加權收盤；13:50 分 K 存檔；16:30 籌碼＋逐筆檔補分 K＋重算＋AI 圓桌；
-    10:46／10:52／11:05 大漲大跌日記錄（B248）；08:46／08:52／15:01／15:07 台指期試單記錄（B253）；21:40 融資；05:10、05:40（二～六）夜盤分 K 存檔；夜盤 22:40～04:40 每小時存分 K（B83）"""
+    10:46／10:52／11:05 大漲大跌日記錄（B248）；08:46／08:52／15:01／15:07 台指期試單記錄（B253）；10:36～12:41 每 5 分鐘看白天單（B254）；21:40 融資；05:10、05:40（二～六）夜盤分 K 存檔；夜盤 22:40～04:40 每小時存分 K（B83）"""
     try:
         wd = D.tw_now().weekday()
         if kind == "night_close":
@@ -210,6 +218,10 @@ def scheduled(kind: str):
         if kind == "futlog":                             # B253 08:46 恐慌單、15:01 晚上單進場（只記錄、不推播）
             if wd < 5:
                 _futlog()
+            return
+        if kind == "futmove":                            # B254 10:36～12:41 每 5 分鐘：白天順著大動做（只記錄、不推播）
+            if wd < 5:
+                _futmove()
             return
         if kind == "bigday":                             # B248 10:46／10:52／11:05：大漲大跌日記一筆（只記錄、不推播）
             if wd < 5:
