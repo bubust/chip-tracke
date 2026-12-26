@@ -695,8 +695,16 @@ def day_start(sym: str, d: str) -> float:
     return datetime(y, m, dd, 9, 0, tzinfo=TW).timestamp() if sym == "TWII" else datetime(y, m, dd, 8, 45, tzinfo=TW).timestamp()
 
 
+def day_gap(d: str) -> bool:
+    """台指期那天日盤中間有沒有漏掉的 5 分 K（B254：鉅亨偶爾漏幾根）；已經用期交所逐筆檔補過的不算漏（那段本來就沒成交）"""
+    s = int(day_start("TX", d))
+    with D.db() as c:
+        rs = c.execute("SELECT ts,src FROM bars5 WHERE sym='TX' AND ts>=? AND ts<? ORDER BY ts", (s, s + 300 * 60)).fetchall()
+    return bool(rs) and all(r["src"] != "TAIFEX" for r in rs) and (rs[-1]["ts"] - s) // 300 + 1 > len(rs)
+
+
 def incomplete_tx_days(trading_days: list, prev_of: dict) -> list:
-    """bars5 裡日盤 < 60 根或夜盤 < 150 根的交易日（夜盤＝前一個交易日 15:00 起 14 小時）"""
+    """bars5 裡日盤太少根、中間有漏，或夜盤 < 150 根的交易日（夜盤＝前一個交易日 15:00 起 14 小時）"""
     out = []
     for d in trading_days:
         ds = day_start("TX", d)
@@ -707,7 +715,7 @@ def incomplete_tx_days(trading_days: list, prev_of: dict) -> list:
             y, m, dd = (int(x) for x in p.split("-"))
             ns = datetime(y, m, dd, 15, 0, tzinfo=TW).timestamp()
             night_n = count_bars5("TX", ns, ns + 14 * 3600)
-        if day_n < DAY_MIN_BARS["TX"] or night_n < NIGHT_MIN_BARS:
+        if day_n < DAY_MIN_BARS["TX"] or night_n < NIGHT_MIN_BARS or day_gap(d):
             out.append(d)
     return out
 
