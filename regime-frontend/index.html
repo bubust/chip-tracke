@@ -562,9 +562,10 @@
   .bd-h { font-size: 1.25rem; font-weight: 700; line-height: 1.5; } .bd-p { font-size: .95rem; line-height: 1.7; margin-top: 4px; }
   .bd-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0; }
   .bd-3 div { background: var(--card2); border-radius: 12px; padding: 10px 6px; text-align: center; } .bd-3 b { display: block; font-size: 1.3rem; font-variant-numeric: tabular-nums; } .bd-3 div > span { font-size: .8rem; color: var(--muted); }
-  #wv-bigday summary { cursor: pointer; color: var(--accent); font-size: .92rem; line-height: 2.2; } #wv-bigday ul { margin: 4px 0 8px; padding-left: 1.2em; line-height: 1.8; font-size: .92rem; }
+  #wv-bigday summary, #wv-futlog summary { cursor: pointer; color: var(--accent); font-size: .92rem; line-height: 2.2; } #wv-bigday ul, #wv-futlog ul { margin: 4px 0 8px; padding-left: 1.2em; line-height: 1.8; font-size: .92rem; }
   .bd-t { width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; } .bd-t td { padding: 8px 6px 8px 0; border-top: 1px solid var(--border); } .bd-t td:last-child { text-align: right; padding-right: 0; white-space: nowrap; }
   .bd-t small { color: var(--muted); }
+  .bd-k { font-size: .85rem; color: var(--muted); } .bd-sep { border: 0; border-top: 1px solid var(--border); margin: 18px 0; }
   /* B223 進場單 */
   .bt-w { display: grid; gap: 10px; }
   .bt-c { border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
@@ -698,6 +699,12 @@
         <br>🔥 <b>過熱</b>／😱 <b>恐慌</b>（最上面）：收盤後證交所算的。過熱＝成交量 ÷ 委買量，≥50% 代表買單被大量吃掉、追漲風險高，&lt;30% 委買多但觀望；恐慌＝成交量 ÷ 委賣量，≥75% 代表賣單幾乎全成交、恐慌殺盤，&lt;50% 賣壓還沒爆發。條上的橘色小線＝警示線。</div>
     </details>
     </div>
+  </details>
+
+  <!-- B253 用戶 12/27「記錄下來……當沖為主 一天不留倉」：只記錄、不是進場單 -->
+  <details class="ap-row" data-row="futlog">
+    <summary><span class="ap-ri">🌙</span><span class="ap-rt">台指期試單記錄</span><span class="ap-rv" id="wv-rv-futlog"></span></summary>
+    <div class="ap-rb"><div class="wv-card" id="wv-futlog"><div class="wv-dim">載入中…</div></div></div>
   </details>
 
   <!-- B248 用戶 12/26「大漲大跌日順著做也放網站記錄」：只記錄、不是進場單 -->
@@ -1413,6 +1420,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261226b248"></script>
+<script src="/regime/static/wave.js?v=20261227b253"></script>
 </body>
 </html>
