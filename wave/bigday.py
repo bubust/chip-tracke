@@ -103,10 +103,12 @@ def atr_after(days: list, k: int) -> Optional[float]:
 
 
 def prev_close(days: list, k: int, d: str, bars: list, today: Optional[dict] = None, live_ref=None) -> float:
-    """第 k 天（d 的前一個交易日）日盤收盤，跟 d 同一個月份的價。平常用同一條 5 分 K 的收盤；前一天是結算日才要換月份"""
+    """第 k 天（d 的前一個交易日）日盤收盤，跟 d 同一個月份的價。用期交所的收盤（B254：盤中抓的 5 分 K 最後一根常差幾十點）；前一天是結算日才要換月份"""
     p = days[k]
     tds = [x["date"] for x in days[max(0, k - 25):k + 1]]
     if not is_settle(p["date"], tds[:-1]):
+        if p["con"] in ("", near(d, tds)):
+            return p["c"]
         a, z = _at(p["date"], 8, 45), _at(p["date"], 13, 45)
         q = [b[4] for b in bars if a <= b[0] < z]
         return q[-1] if len(q) >= 50 else p["c"]

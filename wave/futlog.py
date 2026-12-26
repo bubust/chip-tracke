@@ -319,6 +319,8 @@ def lock_move(now: Optional[datetime] = None, live: Optional[list] = None, live_
         _add("move", d, now, q[1], atr=a, score=q[2], e=b[1], tp=min(max(.25 * a, LO), HI), sl=min(max(.5 * a, 100 / NOW), 1000 / NOW), t0=b[0], end_ts=_at(d, 13, 30 if st else 40))
         n += 1
     for r in _rows("SELECT * FROM futlog_rec WHERE kind='move' AND side<>0 AND x IS NULL"):
+        if (now.date() - date.fromisoformat(r["date"])).days <= 40 and FD.day_gap(r["date"]):      # 中間有漏的 K 棒：等期交所逐筆檔補齊再定結果
+            continue
         q = [b for b in bars if r["t0"] <= b[0] < r["end_ts"]]
         w = walk(q, r["e"], r["tp"], r["sl"], ts > r["end_ts"] + 60 and bool(q) and q[-1][0] >= r["end_ts"] - 900, r["side"])
         if w:

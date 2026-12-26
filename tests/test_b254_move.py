@@ -98,6 +98,30 @@ def test_not_guessed_when_data_missing(ds):
     assert rec("move", D0) is None
 
 
+def test_official_close_beats_last_bar(ds):
+    """昨天 13:40 那根比期交所收盤高 100 點：昨收要用期交所的"""
+    B5 = {ds[-2]: {m: bar(F._at(ds[-2], 8, 45) + m * 60, PX, PX, PX, PX + 100) for m in range(0, 300, 5)}}
+    day = [{"date": d, "c": PX, "con": "202701", "ref": None} for d in ds[:-1]]
+    assert F.base_close(day, len(day) - 1, D0, B5) == PX
+    day[-1]["con"] = "202702"                                                                     # 月份不對才退回用 K 棒
+    assert F.base_close(day, len(day) - 1, D0, B5) == PX + 100
+
+
+def test_result_waits_when_bars_missing_in_the_middle(ds):
+    """11:30～11:40 漏了 3 根（真的有碰到停利）→ 先不定結果，期交所檔補齊後才算停利"""
+    q = _today(_move(27, PX - 200))
+    r = q[34]
+    q[34] = bar(r[0], PX - 200, PX - 195, PX - 900, PX - 220)
+    _save(q[:33] + q[36:])
+    F.lock_move(at(D0, 13, 50))
+    assert rec("move", D0)["side"] == -1 and rec("move", D0)["x"] is None and FD.day_gap(D0) and D0 in FD.incomplete_tx_days([D0], {})
+    FD.save_bars5("TX", q, "TAIFEX", 9e10)
+    F.lock_move(at(D0, 16, 31))
+    assert rec("move", D0)["why"] == 2 and rec("move", D0)["xt"] == q[34][0] and not FD.day_gap(D0)
+    FD.save_bars5("TX", q[:50], "TAIFEX", 9e10)
+    assert not FD.day_gap(D0) and not FD.day_gap("2027-01-10")
+
+
 def test_after_settlement_waits_for_new_month_price():
     """1/20 結算、新月份便宜 1,000 點：1/21 沒走，不能算成跌 1,000 點"""
     z, s = "2027-01-21", "2027-01-20"
