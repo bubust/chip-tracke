@@ -463,9 +463,10 @@ def block(now: Optional[datetime] = None) -> dict:
     for k in ("move", "night", "fear"):
         v = [r for r in rows if r["kind"] == k]
         s = [r for r in v if r["side"]]
-        act = next((r for r in s if r["x"] is None), None)
+        act = next((r for r in s if r["x"] is None and (k != "move" or ts <= r["end_ts"] + 900)), None)      # 白天單收盤 15 分鐘後還沒結果＝在等漏的 K 棒，不算進行中
         done = [_trade(r) for r in s if r["x"] is not None]
         out[k] = {"now": _trade(act, px) if act else None, "last": done[0] if done else None, "log": done[:12], "rec": record(v)}
+    out["move"]["wait"] = sum(r["kind"] == "move" and r["side"] != 0 and r["x"] is None and ts > r["end_ts"] + 900 for r in rows)
     out["move"]["today"] = next((r["side"] for r in rows if r["kind"] == "move" and r["date"] == today), None)
     a = atr_after(days, len(days) - 1) if days else None
     if a:                                                                      # 下一次（停利停損先用到目前為止的一天份估）

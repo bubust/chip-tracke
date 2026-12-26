@@ -115,8 +115,11 @@ def test_result_waits_when_bars_missing_in_the_middle(ds):
     _save(q[:33] + q[36:])
     F.lock_move(at(D0, 13, 50))
     assert rec("move", D0)["side"] == -1 and rec("move", D0)["x"] is None and FD.day_gap(D0) and D0 in FD.incomplete_tx_days([D0], {})
+    k = F.block(at(D0, 14, 5))["move"]
+    assert k["now"] is None and k["wait"] == 1 and F.block(at(D0, 13, 30))["move"]["now"]["date"] == D0      # 收盤後在等資料，不能寫成進行中
     FD.save_bars5("TX", q, "TAIFEX", 9e10)
     F.lock_move(at(D0, 16, 31))
+    assert F.block(at(D0, 16, 32))["move"]["wait"] == 0
     assert rec("move", D0)["why"] == 2 and rec("move", D0)["xt"] == q[34][0] and not FD.day_gap(D0)
     FD.save_bars5("TX", q[:50], "TAIFEX", 9e10)
     assert not FD.day_gap(D0) and not FD.day_gap("2027-01-10")
