@@ -2148,7 +2148,7 @@
     el.querySelectorAll('details').forEach(x => { x.open = bdOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) bdOpen.add(x.dataset.k); else bdOpen.delete(x.dataset.k); }; });
   }
 
-  // ── B253 台指期試單記錄：晚上單（不留倉）、恐慌單（最多抱 3 天）；只記錄，不是進場單 ──
+  // ── B253／B254 台指期試單記錄：白天單、晚上單（不留倉）、恐慌單（最多抱 3 天）；只記錄，不是進場單 ──
   let flOpen = new Set();
   async function loadFutlog() {
     let d;
@@ -2158,33 +2158,54 @@
     if (!d || !d.ok) { rv.textContent = '還沒開始'; el.innerHTML = `<div class="wv-dim">${esc((d && d.note) || '記錄暫時讀不到')}</div>`; return; }
     const col = v => `<span style="color:${colorOf(v)}">${sgn(v)} 點</span>`, pc = v => `${Math.round(v * 100)}%`, why = { 0: '時間到', 1: '停損', 2: '停利' };
     const dn = s => s === d.today ? '今天' : `${md(s)}（${'日一二三四五六'[new Date(s + 'T00:00:00').getDay()]}）`;
-    const N = d.night, F = d.fear, nn = N.next, fn = F.next;
+    const M = d.move, N = d.night, F = d.fear, nn = N.next, fn = F.next, dir = s => s > 0 ? '做多' : '做空';
+    const NAME = { move: '白天順著大動做・不留倉', night: '晚上單・不留倉', fear: '恐慌單・要抱過夜，最多 3 天' }, OUT = { move: '收盤前出', night: '凌晨 5 點前出', fear: '第 3 天收盤出' };
     const one = (k, x) => {                                            // 一種單：現在怎樣＋三個數字＋每一筆
-      const n = x.now, L = x.last, nx = x.next, R = x.rec, B = d.bt[k], ni = k === 'night';
-      const head = n ? `${md(n.date)} ${ni ? '15:00' : '08:45'} 從 ${fmt(n.e)} 做多${n.pts != null ? `，現在 ${col(n.pts)}` : ''}`
-        : !nx ? '資料還沒到' : ni ? (nx.go ? `${dn(nx.date)} 15:00 做多` : '現在波動太小，不做')
+      const n = x.now, L = x.last, nx = x.next, R = x.rec, B = d.bt[k], ni = k === 'night', mv = k === 'move';
+      const head = n ? `${md(n.date)} ${n.at} 從 ${fmt(n.e)} ${dir(n.side)}${n.pts != null ? `，現在 ${col(n.pts)}` : ''}`
+        : !nx ? '資料還沒到' : mv ? `${dn(nx.date)} 10:30～12:30 看要不要做` : ni ? (nx.go ? `${dn(nx.date)} 15:00 做多` : '現在波動太小，不做')
           : nx.score == null ? '沒有單' : nx.go ? '下一個交易日 08:45 做多' : `沒有單：恐慌分數 ${nx.score}，要超過 80`;
-      const line = n ? `停利 ${fmt(n.target)}、停損 ${fmt(n.stop)}，都沒碰到${ni ? '凌晨 5 點前出' : '第 3 天收盤出'}。`
+      const line = n ? `停利 ${fmt(n.target)}、停損 ${fmt(n.stop)}，都沒碰到${OUT[k]}。`
+        : mv ? (nx ? `${nx.lo ? `離昨天收盤超過約 ${fmt(nx.lo)}～${fmt(nx.hi)} 點（時間不同、門檻不同）` : '走得比平常大很多'}就順著做：漲做多、跌做空。停利約 ${fmt(nx.tp)} 點、停損約 ${fmt(nx.sl)} 點，收盤前一定出。` : '')
         : nx && nx.go ? `停利約 ${fmt(nx.tp)} 點、停損約 ${fmt(nx.sl)} 點，${ni ? '凌晨 5 點前一定出' : '最多抱 3 天'}。` : '';
-      const wait = !ni && nx && !n && !nx.ready ? `<div class="wv-dim">分數算到 ${md(nx.from)}，最新一天的還沒公布。</div>` : '';
-      const prev = !n && L ? `<div class="bd-p">上一筆 ${md(L.date)}：${why[L.why]} ${col(L.pts)}</div>` : '';
-      const rows = x.log.map(t => `<tr><td>${md(t.date)}${t.live ? '' : ' <small>回算</small>'}${t.late ? ' <small>補記</small>' : ''}</td><td>${fmt(t.e)} → ${fmt(t.x)} <small>${why[t.why]}</small></td><td>${col(t.pts)}</td></tr>`).join('');
+      const wait = mv ? (x.today === 0 ? '<div class="wv-dim">今天走得不夠大，沒有單。</div>' : '') : !ni && nx && !n && !nx.ready ? `<div class="wv-dim">分數算到 ${md(nx.from)}，最新一天的還沒公布。</div>` : '';
+      const prev = !n && L ? `<div class="bd-p">上一筆 ${md(L.date)}${mv ? ' ' + dir(L.side) : ''}：${why[L.why]} ${col(L.pts)}</div>` : '';
+      const rows = x.log.map(t => `<tr><td>${md(t.date)}${mv ? ' ' + dir(t.side) : ''}${t.live ? '' : ' <small>回算</small>'}${t.late ? ' <small>補記</small>' : ''}</td><td>${fmt(t.e)} → ${fmt(t.x)} <small>${why[t.why]}</small></td><td>${col(t.pts)}</td></tr>`).join('');
       const bad = Object.entries(B.yr || {}).filter(([, v]) => v < 0).map(([y, v]) => `${y} 年平均 ${sgn(v)} 點`).join('、');
-      const old = `舊資料 ${esc(B.t)} 做 ${B.n} 次賺 ${pc(B.win)}（同時間隨便做 ${pc(B.ctl)}），每次平均 ${sgn(B.pts)} 點，最慘一次 ${sgn(B.worst)} 點。`;
-      return `<div class="bd-k">${ni ? '晚上單・不留倉' : '恐慌單・要抱過夜，最多 3 天'}</div><div class="bd-h">${head}</div>${line ? `<div class="bd-p">${line}</div>` : ''}${prev}${wait}
+      const past = mv ? B.old.map(o => `<li>${esc(o[0])}：${fmt(o[1])} 次賺 ${pc(o[2])}（隨便做 ${pc(o[3])}），每次平均 ${sgn(o[4])} 點。</li>`).join('') : '';
+      const old = mv ? `<b>最近 ${esc(B.t)} 台指期：${B.n} 次賺 ${pc(B.win)}（隨便做 ${pc(B.ctl)}），每次平均 ${sgn(B.pts)} 點，是賠的</b>；最慘一次 ${sgn(B.worst)} 點。` : `舊資料 ${esc(B.t)} 做 ${B.n} 次賺 ${pc(B.win)}（同時間隨便做 ${pc(B.ctl)}），每次平均 ${sgn(B.pts)} 點，最慘一次 ${sgn(B.worst)} 點。`;
+      return `<div class="bd-k">${NAME[k]}</div><div class="bd-h">${head}</div>${line ? `<div class="bd-p">${line}</div>` : ''}${prev}${wait}
         <div class="bd-3"><div><b>${R.n || 0}</b><span>上線後次數</span></div><div><b>${R.n ? pc(R.win) : '—'}</b><span>賺的比例</span></div><div><b>${R.n ? `<span style="color:${colorOf(R.pts)}">${sgn(R.pts)}</span>` : '—'}</b><span>平均點數</span></div></div>
-        <details data-k="${k}-old"><summary>以前做起來怎樣</summary><ul><li>${old}</li>${ni ? `<li>但規則是看完成績才挑的；${esc(B.old.t)} 只有 ${B.old.n} 次，平均 ${sgn(B.old.pts)} 點。</li>` : bad ? `<li>${bad}，最近是賠的。</li>` : ''}<li>上線後滿 ${B.judge} 次再判定要不要用。</li></ul></details>
+        <details data-k="${k}-old"><summary>以前做起來怎樣</summary><ul>${past}<li>${old}</li>${mv ? '' : ni ? `<li>但規則是看完成績才挑的；${esc(B.old.t)} 只有 ${B.old.n} 次，平均 ${sgn(B.old.pts)} 點。</li>` : bad ? `<li>${bad}，最近是賠的。</li>` : ''}<li>上線後滿 ${B.judge} 次${mv ? '（約兩年）' : ''}再判定要不要用。</li></ul></details>
         <details data-k="${k}-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">「回算」是上線以前補算的，不算進成績。點數已扣成本。</div>` : ''}</details>`;
     };
-    rv.textContent = N.now ? `晚上單進行中${N.now.pts != null ? ' ' + sgn(N.now.pts) + ' 點' : ''}` : F.now ? `恐慌單進行中${F.now.pts != null ? ' ' + sgn(F.now.pts) + ' 點' : ''}` : fn && fn.go ? '下一個交易日 08:45 做多' : nn && nn.go ? `${dn(nn.date)} 15:00 做多` : '現在沒有單';
-    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b></div>${one('night', N)}<hr class="bd-sep">${one('fear', F)}
+    rv.textContent = M.now ? `白天單進行中${M.now.pts != null ? ' ' + sgn(M.now.pts) + ' 點' : ''}` : N.now ? `晚上單進行中${N.now.pts != null ? ' ' + sgn(N.now.pts) + ' 點' : ''}` : F.now ? `恐慌單進行中${F.now.pts != null ? ' ' + sgn(F.now.pts) + ' 點' : ''}` : fn && fn.go ? '下一個交易日 08:45 做多' : nn && nn.go ? `${dn(nn.date)} 15:00 做多` : '現在沒有單';
+    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b></div>${one('move', M)}<hr class="bd-sep">${one('night', N)}<hr class="bd-sep">${one('fear', F)}
       <details data-k="rule"><summary>怎麼記</summary><ul>
         <li><b>一天份</b>＝台指期最近 14 天平均一天走多少${nn ? `，現在約 ${fmt(nn.one)} 點` : ''}。</li>
+        <li><b>白天順著大動做</b>：10:30～12:30，離昨天收盤的距離超過平常同一時間的 1.5 倍，就順著方向做，一天最多一次。停利四分之一天份（200～500 點），停損半天份。</li>
         <li><b>晚上單</b>：星期一到四，一天份 800 點以上才做。15:00 做多，停利半天份（200～500 點），停損是停利的兩倍。</li>
         <li><b>恐慌單</b>：恐慌分數超過 80，隔天 08:45 做多。停利一樣，停損一天份。</li>
         <li><b>恐慌分數</b>：期貨比現貨便宜多少、賣權比買權貴多少、賣權未平倉有多少，跟過去一年比，0 到 100。</li>
         <li>點數照指數高低等比例調整，同一根 K 棒兩邊都碰到算停損。</li></ul></details>`;
     el.querySelectorAll('details').forEach(x => { x.open = flOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) flOpen.add(x.dataset.k); else flOpen.delete(x.dataset.k); }; });
+  }
+
+  // ── B254 波浪教學（小鴨數浪學堂）：點了才載入，蓋滿整頁；關掉回到原本的地方 ──
+  function school(open) {
+    let w = $('wv-school');
+    if (open && !w) {
+      w = document.createElement('div');
+      w.id = 'wv-school'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', '波浪教學');
+      w.innerHTML = '<div class="sc-bar"><button type="button" class="btn" id="wv-school-x">← 回大盤解析</button></div><iframe src="/regime/static/wave-school.html?v=20261227b254" title="波浪教學"></iframe>';
+      document.body.appendChild(w);
+      $('wv-school-x').onclick = () => school(false);
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && !w.hidden) school(false); });
+    }
+    if (!w) return;
+    w.hidden = !open;
+    document.documentElement.style.overflow = open ? 'hidden' : '';
+    (open ? $('wv-school-x') : $('wv-school-btn')).focus({ preventScroll: true });
   }
 
   // ── 分頁 ──
@@ -2237,6 +2258,7 @@
       if (x && $('wv-root').contains(x)) { e.preventDefault(); setTab(x.dataset.gotoTab || x.dataset.openRow); }
     });
     document.querySelectorAll('[data-wv-deg]').forEach(b => b.onclick = () => { st.degSel = b.dataset.wvDeg; lsSet('wv_deg2', st.degSel); if (S) render(); });
+    $('wv-school-btn').onclick = () => school(true);
     $('wv-alt').onclick = () => { st.alt = !st.alt; if (S) { renderHead(); drawChart(); } };
     document.querySelectorAll('[data-wv-show]').forEach(cb => cb.onchange = () => {
       st.show[cb.dataset.wvShow] = cb.checked;
