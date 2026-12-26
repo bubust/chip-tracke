@@ -2168,7 +2168,7 @@
       const line = n ? `停利 ${fmt(n.target)}、停損 ${fmt(n.stop)}，都沒碰到${OUT[k]}。`
         : mv ? (nx ? `${nx.lo ? `離昨天收盤超過約 ${fmt(nx.lo)}～${fmt(nx.hi)} 點（時間不同、門檻不同）` : '走得比平常大很多'}就順著做：漲做多、跌做空。停利約 ${fmt(nx.tp)} 點、停損約 ${fmt(nx.sl)} 點，收盤前一定出。` : '')
         : nx && nx.go ? `停利約 ${fmt(nx.tp)} 點、停損約 ${fmt(nx.sl)} 點，${ni ? '凌晨 5 點前一定出' : '最多抱 3 天'}。` : '';
-      const wait = mv ? (x.today === 0 ? '<div class="wv-dim">今天走得不夠大，沒有單。</div>' : '') : !ni && nx && !n && !nx.ready ? `<div class="wv-dim">分數算到 ${md(nx.from)}，最新一天的還沒公布。</div>` : '';
+      const wait = mv ? (x.today === 0 ? '<div class="wv-dim">今天走得不夠大，沒有單。</div>' : '') + (x.wait ? `<div class="wv-dim">有 ${x.wait} 筆的 K 棒有漏，等資料補齊再算。</div>` : '') : !ni && nx && !n && !nx.ready ? `<div class="wv-dim">分數算到 ${md(nx.from)}，最新一天的還沒公布。</div>` : '';
       const prev = !n && L ? `<div class="bd-p">上一筆 ${md(L.date)}${mv ? ' ' + dir(L.side) : ''}：${why[L.why]} ${col(L.pts)}</div>` : '';
       const rows = x.log.map(t => `<tr><td>${md(t.date)}${mv ? ' ' + dir(t.side) : ''}${t.live ? '' : ' <small>回算</small>'}${t.late ? ' <small>補記</small>' : ''}</td><td>${fmt(t.e)} → ${fmt(t.x)} <small>${why[t.why]}</small></td><td>${col(t.pts)}</td></tr>`).join('');
       const bad = Object.entries(B.yr || {}).filter(([, v]) => v < 0).map(([y, v]) => `${y} 年平均 ${sgn(v)} 點`).join('、');
