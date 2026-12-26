@@ -92,6 +92,13 @@ def api_bigday():
     return BD.cached()
 
 
+@router.get("/api/wave/futlog")
+def api_futlog():
+    """B253 台指期兩種單（晚上單不留倉、恐慌單最多抱 3 天）記錄（只記錄、不是進場單）"""
+    from . import futlog as FL
+    return FL.cached()
+
+
 @router.get("/api/wave/status")
 def api_status():
     with D.db() as c:
@@ -181,15 +188,28 @@ def _bigday():
         log.warning(f"[wave] 大漲大跌日記錄失敗：{e}")
 
 
+def _futlog(inputs: bool = False):
+    try:
+        from . import futlog as FL
+        FL.tick(inputs=inputs)
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[wave] 台指期試單記錄失敗：{e}")
+
+
 def scheduled(kind: str):
     """08:20 國外指數＋台指期夜盤＋重算；13:45 加權收盤；13:50 分 K 存檔；16:30 籌碼＋逐筆檔補分 K＋重算＋AI 圓桌；
-    10:46／10:52／11:05 大漲大跌日記錄（B248）；21:40 融資；05:10、05:40（二～六）夜盤分 K 存檔；夜盤 22:40～04:40 每小時存分 K（B83）"""
+    10:46／10:52／11:05 大漲大跌日記錄（B248）；08:46／08:52／15:01／15:07 台指期試單記錄（B253）；21:40 融資；05:10、05:40（二～六）夜盤分 K 存檔；夜盤 22:40～04:40 每小時存分 K（B83）"""
     try:
         wd = D.tw_now().weekday()
         if kind == "night_close":
             if 1 <= wd <= 5:
                 FD.live_bars("TX")
+                _futlog()                                # B253：昨晚那筆的結果
                 S.snapshot(force=True, sym="TX")
+            return
+        if kind == "futlog":                             # B253 08:46 恐慌單、15:01 晚上單進場（只記錄、不推播）
+            if wd < 5:
+                _futlog()
             return
         if kind == "bigday":                             # B248 10:46／10:52／11:05：大漲大跌日記一筆（只記錄、不推播）
             if wd < 5:
@@ -210,6 +230,7 @@ def scheduled(kind: str):
                 except Exception as e:     # noqa: BLE001
                     log.warning(f"[wave] 收盤存量失敗：{e}")
                 _bigday()                                # B248：今天那筆的結果
+                _futlog()
                 S.snapshot(force=True, sym="TX")
                 S.snapshot(force=True)
             return
@@ -223,6 +244,7 @@ def scheduled(kind: str):
                 log.warning(f"[wave] 選擇權未平倉失敗：{e}")
         if kind == "premarket":
             refresh_job(chips=False)
+            _futlog(inputs=True)                         # B253：昨天的選擇權還沒補到的話，開盤前最後一次
         elif kind == "close":
             refresh_job(chips=False)
         elif kind == "chips":
@@ -233,10 +255,12 @@ def scheduled(kind: str):
                 log.warning(f"[wave] 補量失敗：{e}")
             refresh_job(chips=True)
             _bigday()                                    # B248：逐筆檔補齊以後，把漏掉的補記
+            _futlog(inputs=True)
             if P.providers():
                 P.start(S.panel_snapshot, "auto")
         elif kind == "margin":
             refresh_job(chips=True)
+            _futlog(inputs=True)
     except Exception as e:     # noqa: BLE001
         log.warning(f"[wave] 排程 {kind} 失敗：{e}")
 

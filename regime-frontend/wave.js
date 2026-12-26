@@ -2148,6 +2148,45 @@
     el.querySelectorAll('details').forEach(x => { x.open = bdOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) bdOpen.add(x.dataset.k); else bdOpen.delete(x.dataset.k); }; });
   }
 
+  // ── B253 台指期試單記錄：晚上單（不留倉）、恐慌單（最多抱 3 天）；只記錄，不是進場單 ──
+  let flOpen = new Set();
+  async function loadFutlog() {
+    let d;
+    try { d = await (await fetch('/api/wave/futlog')).json(); } catch (e) { return; }
+    const el = $('wv-futlog'), rv = $('wv-rv-futlog');
+    if (!el) return;
+    if (!d || !d.ok) { rv.textContent = '還沒開始'; el.innerHTML = `<div class="wv-dim">${esc((d && d.note) || '記錄暫時讀不到')}</div>`; return; }
+    const col = v => `<span style="color:${colorOf(v)}">${sgn(v)} 點</span>`, pc = v => `${Math.round(v * 100)}%`, why = { 0: '時間到', 1: '停損', 2: '停利' };
+    const dn = s => s === d.today ? '今天' : `${md(s)}（${'日一二三四五六'[new Date(s + 'T00:00:00').getDay()]}）`;
+    const N = d.night, F = d.fear, nn = N.next, fn = F.next;
+    const one = (k, x) => {                                            // 一種單：現在怎樣＋三個數字＋每一筆
+      const n = x.now, L = x.last, nx = x.next, R = x.rec, B = d.bt[k], ni = k === 'night';
+      const head = n ? `${md(n.date)} ${ni ? '15:00' : '08:45'} 從 ${fmt(n.e)} 做多${n.pts != null ? `，現在 ${col(n.pts)}` : ''}`
+        : !nx ? '資料還沒到' : ni ? (nx.go ? `${dn(nx.date)} 15:00 做多` : '現在波動太小，不做')
+          : nx.score == null ? '沒有單' : nx.go ? '下一個交易日 08:45 做多' : `沒有單：恐慌分數 ${nx.score}，要超過 80`;
+      const line = n ? `停利 ${fmt(n.target)}、停損 ${fmt(n.stop)}，都沒碰到${ni ? '凌晨 5 點前出' : '第 3 天收盤出'}。`
+        : nx && nx.go ? `停利約 ${fmt(nx.tp)} 點、停損約 ${fmt(nx.sl)} 點，${ni ? '凌晨 5 點前一定出' : '最多抱 3 天'}。` : '';
+      const wait = !ni && nx && !n && !nx.ready ? `<div class="wv-dim">分數算到 ${md(nx.from)}，最新一天的還沒公布。</div>` : '';
+      const prev = !n && L ? `<div class="bd-p">上一筆 ${md(L.date)}：${why[L.why]} ${col(L.pts)}</div>` : '';
+      const rows = x.log.map(t => `<tr><td>${md(t.date)}${t.live ? '' : ' <small>回算</small>'}${t.late ? ' <small>補記</small>' : ''}</td><td>${fmt(t.e)} → ${fmt(t.x)} <small>${why[t.why]}</small></td><td>${col(t.pts)}</td></tr>`).join('');
+      const bad = Object.entries(B.yr || {}).filter(([, v]) => v < 0).map(([y, v]) => `${y} 年平均 ${sgn(v)} 點`).join('、');
+      const old = `舊資料 ${esc(B.t)} 做 ${B.n} 次賺 ${pc(B.win)}（同時間隨便做 ${pc(B.ctl)}），每次平均 ${sgn(B.pts)} 點，最慘一次 ${sgn(B.worst)} 點。`;
+      return `<div class="bd-k">${ni ? '晚上單・不留倉' : '恐慌單・要抱過夜，最多 3 天'}</div><div class="bd-h">${head}</div>${line ? `<div class="bd-p">${line}</div>` : ''}${prev}${wait}
+        <div class="bd-3"><div><b>${R.n || 0}</b><span>上線後次數</span></div><div><b>${R.n ? pc(R.win) : '—'}</b><span>賺的比例</span></div><div><b>${R.n ? `<span style="color:${colorOf(R.pts)}">${sgn(R.pts)}</span>` : '—'}</b><span>平均點數</span></div></div>
+        <details data-k="${k}-old"><summary>以前做起來怎樣</summary><ul><li>${old}</li>${ni ? `<li>但規則是看完成績才挑的；${esc(B.old.t)} 只有 ${B.old.n} 次，平均 ${sgn(B.old.pts)} 點。</li>` : bad ? `<li>${bad}，最近是賠的。</li>` : ''}<li>上線後滿 ${B.judge} 次再判定要不要用。</li></ul></details>
+        <details data-k="${k}-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">「回算」是上線以前補算的，不算進成績。點數已扣成本。</div>` : ''}</details>`;
+    };
+    rv.textContent = N.now ? `晚上單進行中${N.now.pts != null ? ' ' + sgn(N.now.pts) + ' 點' : ''}` : F.now ? `恐慌單進行中${F.now.pts != null ? ' ' + sgn(F.now.pts) + ' 點' : ''}` : fn && fn.go ? '下一個交易日 08:45 做多' : nn && nn.go ? `${dn(nn.date)} 15:00 做多` : '現在沒有單';
+    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b></div>${one('night', N)}<hr class="bd-sep">${one('fear', F)}
+      <details data-k="rule"><summary>怎麼記</summary><ul>
+        <li><b>一天份</b>＝台指期最近 14 天平均一天走多少${nn ? `，現在約 ${fmt(nn.one)} 點` : ''}。</li>
+        <li><b>晚上單</b>：星期一到四，一天份 800 點以上才做。15:00 做多，停利半天份（200～500 點），停損是停利的兩倍。</li>
+        <li><b>恐慌單</b>：恐慌分數超過 80，隔天 08:45 做多。停利一樣，停損一天份。</li>
+        <li><b>恐慌分數</b>：期貨比現貨便宜多少、賣權比買權貴多少、賣權未平倉有多少，跟過去一年比，0 到 100。</li>
+        <li>點數照指數高低等比例調整，同一根 K 棒兩邊都碰到算停損。</li></ul></details>`;
+    el.querySelectorAll('details').forEach(x => { x.open = flOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) flOpen.add(x.dataset.k); else flOpen.delete(x.dataset.k); }; });
+  }
+
   // ── 分頁 ──
   // B178 原本的分頁改成列：「看劇本 →」這類連結＝打開那一列、捲過去
   function setTab(tab) {
@@ -2240,8 +2279,9 @@
     load(false);
     loadPanel();
     loadBigday();
+    loadFutlog();
     // 盤中每 2 分鐘；總經分頁沒在看（iframe 藏起來）就不抓（PLAN-B77 C2）
-    setInterval(() => { if (isSession(st.sym) && shown()) load(false); if (isSession('TX') && shown()) loadBigday(); }, 120000);
+    setInterval(() => { if (isSession(st.sym) && shown()) load(false); if (isSession('TX') && shown()) { loadBigday(); loadFutlog(); } }, 120000);
     // B158 問問題：用這一頁的快照當資料，AI 回答＋建議（同一個商品、週期；最近 3 題當上下文）
     // B160 用戶「我上次問的問題要幫我保留下來」：問答存在伺服器，打開就載入以前的（新的在前；超過 5 題收起來）
     const TFN = t => (TF[t] || {}).name || t;
