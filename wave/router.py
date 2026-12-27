@@ -99,6 +99,13 @@ def api_futlog():
     return FL.cached()
 
 
+@router.get("/api/wave/learn")
+def api_learn():
+    """B261 台指期學習程式：盯盤、記單、每週重學（只記錄、不是進場單）"""
+    from . import learn as LN
+    return LN.cached()
+
+
 @router.get("/api/wave/status")
 def api_status():
     with D.db() as c:
@@ -204,16 +211,44 @@ def _futmove():
         log.warning(f"[wave] 白天單記錄失敗：{e}")
 
 
+def _learn(force: bool = False):
+    try:
+        from . import learn as LN
+        LN.tick(force=force)
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[wave] 學習程式盯盤失敗：{e}")
+
+
+def _study():
+    """B261 先把走完的時段收進考題庫，該重學的才學（每週、每月一次）；重工作要排隊"""
+    try:
+        import jobs
+        from . import learn as LN
+        with jobs.heavy("wave_learn"):
+            LN.tick(force=True)                          # 第一次上線：裡面會先學一次
+            if LN.stale(D.tw_now()):
+                LN.study()
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[wave] 學習程式重學失敗：{e}")
+
+
 def scheduled(kind: str):
     """08:20 國外指數＋台指期夜盤＋重算；13:45 加權收盤；13:50 分 K 存檔；16:30 籌碼＋逐筆檔補分 K＋重算＋AI 圓桌；
-    10:46／10:52／11:05 大漲大跌日記錄（B248）；08:46／08:52／08:57／15:01／15:07／15:12／17:10／19:10／21:10 台指期試單記錄（B253、B258）；10:36～12:41 每 5 分鐘看白天單（B254）；21:40 融資；05:10、05:40（二～六）夜盤分 K 存檔；夜盤 22:40～04:40 每小時存分 K（B83）"""
+    10:46／10:52／11:05 大漲大跌日記錄（B248）；08:46／08:52／08:57／15:01／15:07／15:12／17:10／19:10／21:10 台指期試單記錄（B253、B258）；10:36～12:41 每 5 分鐘看白天單（B254）；開盤中每 5 分鐘學習程式盯盤、二～六 06:05 看要不要重學（B261）；21:40 融資；05:10、05:40（二～六）夜盤分 K 存檔；夜盤 22:40～04:40 每小時存分 K（B83）"""
     try:
         wd = D.tw_now().weekday()
         if kind == "night_close":
             if 1 <= wd <= 5:
                 FD.live_bars("TX")
                 _futlog()                                # B253：昨晚那筆的結果
+                _learn(force=True)                       # B261：昨晚的結果＋昨晚的考題
                 S.snapshot(force=True, sym="TX")
+            return
+        if kind == "learn":                              # B261 開盤中每 5 分鐘：沒有新的看盤點、手上也沒單就直接回來
+            _learn()
+            return
+        if kind == "study":
+            _study()
             return
         if kind == "futlog":                             # B253 08:46 恐慌單、15:01 晚上單進場（只記錄、不推播）
             if wd < 5:
@@ -244,6 +279,7 @@ def scheduled(kind: str):
                     log.warning(f"[wave] 收盤存量失敗：{e}")
                 _bigday()                                # B248：今天那筆的結果
                 _futlog()
+                _learn(force=True)                       # B261：今天的結果＋今天的考題
                 S.snapshot(force=True, sym="TX")
                 S.snapshot(force=True)
             return
@@ -269,6 +305,7 @@ def scheduled(kind: str):
             refresh_job(chips=True)
             _bigday()                                    # B248：逐筆檔補齊以後，把漏掉的補記
             _futlog(inputs=True)
+            _learn(force=True)
             if P.providers():
                 P.start(S.panel_snapshot, "auto")
         elif kind == "margin":

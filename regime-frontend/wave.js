@@ -2208,6 +2208,53 @@
     el.querySelectorAll('details').forEach(x => { x.open = flOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) flOpen.add(x.dataset.k); else flOpen.delete(x.dataset.k); }; });
   }
 
+  // ── B261 台指期學習程式：盯盤、記單、每週重學；先看現在怎樣，細節點開；只記錄，不是進場單 ──
+  let stOpen = new Set();
+  async function loadStudy() {
+    let d;
+    try { d = await (await fetch('/api/wave/learn')).json(); } catch (e) { return; }
+    const el = $('wv-study'), rv = $('wv-rv-study');
+    if (!el) return;
+    if (!d || !d.ok) { rv.textContent = '準備中'; el.innerHTML = `<div class="wv-dim">${esc((d && d.note) || '記錄暫時讀不到')}</div>`; return; }
+    const col = v => `<span style="color:${colorOf(v)}">${sgn(v)} 點</span>`, pc = v => `${Math.round(v * 100)}%`, why = { 0: '時間到', 1: '停損', 2: '停利' };
+    const dir = s => s > 0 ? '做多' : '做空', when = t => { const [a, b] = t.split(' '); return `${a === d.today ? '今天' : `${md(a)}（${'日一二三四五六'[new Date(a + 'T00:00:00').getDay()]}）`} ${b}`; };
+    // 選手：名字、一句話說怎麼想
+    const WHO = {
+      line: ['加分法', '每個線索給一個分數，全部加起來夠高才做。每週重學一次。'],
+      tree: ['是非題法', '一次問 20 個是非題，一題一題加分，總分夠高才做。每月重學一次。'],
+    };
+    const OTHER = { shadow: '長下影隔天做空', move: '順著大動做', tense: '緊張的晚上做多', triple: '小三重底做多', night: '波動大的晚上做多', fear: '恐慌單（抱過夜）' };
+    const one = x => {
+      const [name, how] = WHO[x.key] || [x.name, ''], n = x.now, R = x.rec, B = (d.bt || {})[x.key], L = x.learn[0], P = x.learn[1], lk = d.look && d.look.by[x.key];
+      const tag = n ? `${dir(n.side)}中${n.pts != null ? ' ' + col(n.pts) : ''}` : '現在沒有單';
+      const head = n ? `${n.at} 從 ${fmt(n.e)} ${dir(n.side)}${n.pts != null ? `，現在 ${col(n.pts)}` : ''}` : '';
+      const line = n ? `停利 ${fmt(n.target)}、停損 ${fmt(n.stop)}，都沒碰到 ${n.end} 出。${n.because ? `<br>為什麼：${esc(n.because)}。` : ''}` : lk ? `${when(d.look.at)} 看盤：${lk.side > 0 ? '偏多' : '偏空'}，${lk.go ? '夠好' : '還不夠好，沒做'}。` : '';
+      const judge = x.grade.s === 'trial' ? `實習中：${x.grade.left ? `至少再 ${x.grade.left} 筆才看得出來有沒有用。` : '筆數夠了，但贏得還不夠明顯。'}` : x.grade.s === 'good' ? '通過：勝率和點數都明顯比隨便做好。' : '成績明顯比隨便做差，先別理它。';
+      const rows = x.log.map(t => `<tr><td>${t.at.slice(0, 5).replace(/^0/, '').replace('/0', '/')} ${dir(t.side)}${t.late ? ' <small>補記</small>' : ''}${t.because ? `<br><small>${esc(t.because)}</small>` : ''}</td><td>${fmt(t.e)} → ${fmt(t.x)}<br><small>${why[t.why]}</small></td><td>${col(t.pts)}</td></tr>`).join('');
+      const top = t => `<li><b>${t}偏多的線索</b>：${L.top[t].map(esc).join('、')}。反過來就偏空。</li>`;
+      const fresh = P ? ['白天', '晚上'].flatMap(t => L.top[t].filter(v => !P.top[t].includes(v)).map(v => `${t}「${esc(v)}」偏多`)) : [];
+      const past = B ? `<ul>${B.lines.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<div class="wv-dim">還沒有成績</div>';
+      return `<details class="fl-one" data-k="${x.key}"><summary><b>${name}</b><span${n ? ' class="on"' : ''}>${tag}</span></summary><div class="fl-in">
+        ${head ? `<div class="bd-h">${head}</div>` : ''}${line ? `<div class="bd-p">${line}</div>` : ''}${x.wait ? `<div class="wv-dim">有 ${x.wait} 筆的 K 棒有漏，等資料補齊再算。</div>` : ''}
+        <div class="bd-3"><div><b>${R.n || 0}</b><span>上線後次數</span></div><div><b>${R.n ? pc(R.win) : '—'}</b><span>賺的比例${R.n ? `<br>隨便做 ${pc(R.cw)}` : ''}</span></div><div><b>${R.n ? `<span style="color:${colorOf(R.pts)}">${sgn(R.pts)}</span>` : '—'}</b><span>平均點數${R.n ? `<br>隨便做 ${sgn(R.ca)}` : ''}</span></div></div>
+        <div class="bd-p">${judge}</div>
+        <details data-k="${x.key}-old"><summary>以前做起來怎樣</summary>${past}</details>
+        ${L ? `<details data-k="${x.key}-learn"><summary>它學到什麼</summary><div class="bd-p">${how}</div><ul><li>讀過 ${fmt(L.n)} 題，學到 ${md(L.upto)}。</li>${top('白天')}${top('晚上')}${P ? `<li>${fresh.length ? `跟上一次比，新看重：${fresh.join('、')}` : '跟上一次比，看重的東西沒變'}。</li>` : ''}</ul></details>` : ''}
+        <details data-k="${x.key}-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">點數已扣成本。</div>` : ''}</details></div></details>`;
+    };
+    const live = d.who.filter(x => x.now), nm = x => (WHO[x.key] || [x.name])[0];
+    rv.textContent = live.length ? live.map(x => `${nm(x)}${dir(x.now.side)}${x.now.pts != null ? ` ${sgn(x.now.pts)} 點` : '中'}`).join('、') : '盯盤中，現在沒有單';
+    const B = [...d.who.map(x => ({ t: nm(x), me: 1, ...x.rec })), ...d.board.filter(x => OTHER[x.key]).map(x => ({ t: OTHER[x.key], ...x }))].filter(x => x.n).sort((a, b) => b.pts - a.pts);
+    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b>程式自己盯盤、自己對答案、定期重學。${d.next ? `<br>下一次看盤：${when(d.next)}` : ''}</div>${d.who.map(one).join('')}
+      <details data-k="board"><summary>跟其他做法比${B.length ? '' : '（還沒有成績）'}</summary>${B.length ? `<table class="bd-t">${B.map(x => `<tr><td>${x.me ? `<b>${esc(x.t)}</b>` : esc(x.t)}</td><td>${x.n} 次 <small>賺 ${pc(x.win)}</small></td><td>${col(x.pts)}</td></tr>`).join('')}</table><div class="wv-dim">上線後的平均點數，從高排到低。次數少的時候只是運氣。</div>` : ''}</details>
+      <details data-k="rule"><summary>怎麼盯、怎麼學</summary><ul>
+        <li><b>看盤</b>：白天 08:50～12:35 每 15 分鐘、晚上 15:05～01:35 每半小時看一次，一次看 63 個線索：漲跌多少、離高低點多遠、均線、MACD、三種大小的波段、昨晚美股。</li>
+        <li><b>記單</b>：分數夠高才做，多空都有。一次一筆，一個時段最多兩筆，不留倉。停利 200～500 點、停損 100～1,000 點，看最近波動大小調。</li>
+        <li><b>對答案</b>：收盤後把每個時間點「做多會怎樣、做空會怎樣」都記成考題，下次重學一起讀。</li>
+        <li><b>打分數</b>：每一筆都跟「同一個時間隨便做」比。滿 150 筆，而且勝率和點數都明顯贏，才算通過；明顯輸就叫停。</li></ul></details>`;
+    el.querySelectorAll('details').forEach(x => { x.open = stOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) stOpen.add(x.dataset.k); else stOpen.delete(x.dataset.k); }; });
+  }
+
   // ── B254 波浪教學（小鴨數浪學堂）：點了才載入，蓋滿整頁；關掉回到原本的地方 ──
   function school(open) {
     let w = $('wv-school');
@@ -2319,8 +2366,9 @@
     loadPanel();
     loadBigday();
     loadFutlog();
+    loadStudy();
     // 盤中每 2 分鐘；總經分頁沒在看（iframe 藏起來）就不抓（PLAN-B77 C2）
-    setInterval(() => { if (isSession(st.sym) && shown()) load(false); if (isSession('TX') && shown()) { loadBigday(); loadFutlog(); } }, 120000);
+    setInterval(() => { if (isSession(st.sym) && shown()) load(false); if (isSession('TX') && shown()) { loadBigday(); loadFutlog(); loadStudy(); } }, 120000);
     // B158 問問題：用這一頁的快照當資料，AI 回答＋建議（同一個商品、週期；最近 3 題當上下文）
     // B160 用戶「我上次問的問題要幫我保留下來」：問答存在伺服器，打開就載入以前的（新的在前；超過 5 題收起來）
     const TFN = t => (TF[t] || {}).name || t;
