@@ -1094,6 +1094,12 @@ async def lifespan(app: FastAPI):
         for _mh, _mm in ((10, "36-59/5"), (11, "1-59/5"), (12, "1-41/5")):
             _pos_watch.add_job(lambda: _wave_job("futmove"), "cron", day_of_week="mon-fri", hour=_mh, minute=_mm,
                                id=f"wave_futmove_{_mh}", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=120)
+        # B261 台指期學習程式：開盤中每根 5 分 K 收完盯一次（白天 08:51～13:46、晚上 15:06～隔天 04:56）；星期二～六 06:05 看要不要重學；開機 3 分鐘後補一次（第一次上線要先讀完考題）
+        for _li, _ld, _lh in (("day", "mon-fri", "8-13"), ("eve", "mon-fri", "15-23"), ("night", "tue-sat", "0-4")):
+            _pos_watch.add_job(lambda: _wave_job("learn"), "cron", day_of_week=_ld, hour=_lh, minute="1-59/5", second=15,
+                               id=f"wave_learn_{_li}", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=120)
+        _pos_watch.add_job(lambda: _wave_job("study"), "cron", day_of_week="tue-sat", hour=6, minute=5, id="wave_study", replace_existing=True, max_instances=1, coalesce=True, misfire_grace_time=3600)
+        _pos_watch.add_job(lambda: _wave_job("study"), "date", run_date=datetime.now() + timedelta(minutes=3), id="wave_study_boot", replace_existing=True, misfire_grace_time=600)
         # B140：過熱／恐慌收盤後固定抓（以前只在全系統更新時抓，常常漏掉、箭頭比錯天）
         for _oh_h, _oh_m in ((13, 45), (14, 30)):
             _pos_watch.add_job(lambda: fill_mi5mins(days=7), "cron", day_of_week="mon-fri", hour=_oh_h, minute=_oh_m,
