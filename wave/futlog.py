@@ -1,4 +1,4 @@
-"""B253／B254 台指期三種單，只記錄、不當進場單（規則和判定方式寫死在 PLAN-B253.md、PLAN-B254.md，上線後不改）
+"""B253／B254／B258 台指期六種單，只記錄、不當進場單（規則和判定方式寫死在 PLAN-B253.md、PLAN-B254.md、PLAN-B258.md，上線後不改；B258 三種在 futlog3.py）
 
 move 白天單（當沖、不留倉，B254）：10:30～12:30 離昨收第一次超過平常同一時間的 1.5 倍 → 下一根順著做，停利四分之一天份（200～500 點）、停損半天份（100～1,000 點），13:40 前出。
 night 晚上單（當沖、不留倉）：星期一～四、一天份 ≥ 800 點 → 15:00 做多，停利半天份（夾 200～500 點）、停損兩倍，凌晨 5 點前出。
@@ -336,7 +336,7 @@ def lock(now: Optional[datetime] = None, live: Optional[list] = None) -> int:
     days = _days(now, 130)
     if len(days) < 16:
         return 0
-    have = {(r["kind"], r["date"]) for r in _rows("SELECT kind,date FROM futlog_rec WHERE kind<>'move'")}
+    have = {(r["kind"], r["date"]) for r in _rows("SELECT kind,date FROM futlog_rec WHERE kind IN ('night','fear')")}
     since = max((now - timedelta(days=16 if have else 75)).strftime("%Y-%m-%d"), days[14]["date"])
     bars = [b for b in FD.load_bars5("TX", _at(since, 0)) if b[4] is not None]
     if not bars:
@@ -416,6 +416,11 @@ def tick(now: Optional[datetime] = None, inputs: bool = False) -> int:
         if inputs or not _rows("SELECT 1 FROM fear_in LIMIT 1"):
             update_inputs(now)
         n = lock(now, live) + lock_move(now, live, ref)
+        try:                                                                  # B258 三種單出錯不能拖累原本的
+            from . import futlog3
+            n += futlog3.lock(now, live)
+        except Exception as e:     # noqa: BLE001
+            log.warning(f"[futlog] 三種新單：{e!r}")
     _cache["t"] = 0.0
     return n
 
@@ -438,7 +443,7 @@ def watch(now: Optional[datetime] = None) -> int:
 def _trade(r: dict, px: Optional[float] = None) -> dict:
     s = r["side"]
     v = r["r"] if r["r"] is not None else None if px is None else s * (px / r["e"] - 1) - COST
-    st = f"{r['date']} 08:59" if r["kind"] == "fear" else f"{r['date']} 15:30" if r["kind"] == "night" else FD.tw_dt(r["t0"] + 1800).strftime("%Y-%m-%d %H:%M")
+    st = f"{r['date']} 08:59" if r["kind"] == "fear" else f"{r['date']} 15:30" if r["kind"] == "night" else FD.tw_dt(r["t0"] + (10800 if r["kind"] == "triple" else 1800)).strftime("%Y-%m-%d %H:%M")
     return {"date": r["date"], "side": s, "at": FD.tw_dt(r["t0"]).strftime("%H:%M"), "e": round(r["e"]), "stop": round(r["e"] * (1 - s * r["sl"])), "target": round(r["e"] * (1 + s * r["tp"])), "x": None if r["x"] is None else round(r["x"]), "why": r["why"],
             "t": None if r["xt"] is None else FD.tw_dt(r["xt"] + 300).strftime("%m/%d %H:%M"), "pts": None if v is None else round(v * r["e"]),
             "live": r["date"] >= START, "late": r["date"] >= START and r["created"][:16] > st}
@@ -450,6 +455,7 @@ def record(rows: list) -> dict:
 
 
 def block(now: Optional[datetime] = None) -> dict:
+    from . import futlog3
     now = now or D.tw_now()
     ts, today = now.timestamp(), now.strftime("%Y-%m-%d")
     init()
@@ -460,14 +466,17 @@ def block(now: Optional[datetime] = None) -> dict:
     px = bars[-1][4] if bars else None
     days = fill(_days(now, 60), bars, ts)
     out = {"ok": True, "start": START, "today": today, "bt": stats()}
-    for k in ("move", "night", "fear"):
+    for k in ("move", "night", "fear", *futlog3.KINDS):
         v = [r for r in rows if r["kind"] == k]
         s = [r for r in v if r["side"]]
-        act = next((r for r in s if r["x"] is None and (k != "move" or ts <= r["end_ts"] + 900)), None)      # 白天單收盤 15 分鐘後還沒結果＝在等漏的 K 棒，不算進行中
+        act = next((r for r in s if r["x"] is None and (k in ("night", "fear") or ts <= r["end_ts"] + 900)), None)      # 白天單收盤 15 分鐘後還沒結果＝在等漏的 K 棒，不算進行中
         done = [_trade(r) for r in s if r["x"] is not None]
         out[k] = {"now": _trade(act, px) if act else None, "last": done[0] if done else None, "log": done[:12], "rec": record(v)}
     out["move"]["wait"] = sum(r["kind"] == "move" and r["side"] != 0 and r["x"] is None and ts > r["end_ts"] + 900 for r in rows)
     out["move"]["today"] = next((r["side"] for r in rows if r["kind"] == "move" and r["date"] == today), None)
+    mx = {k: max((r["date"] for r in rows if r["kind"] == k), default="") for k in futlog3.KINDS}
+    for k, v in futlog3.ahead(now, days, bars, mx).items():
+        out[k]["next"] = v
     a = atr_after(days, len(days) - 1) if days else None
     if a:                                                                      # 下一次（停利停損先用到目前為止的一天份估）
         c0, g = days[-1]["c"], goal(a)
@@ -497,7 +506,7 @@ def cached(ttl: float = 110) -> dict:
         if FD.in_session("TX", now):
             tick(now)
         d = block(now)
-        if not d["ok"] or not _rows("SELECT 1 FROM futlog_rec WHERE kind='move' LIMIT 1"):      # 第一次上線：先把最近幾十天補算進來
+        if not d["ok"] or not _rows("SELECT 1 FROM futlog_rec WHERE kind='triple' LIMIT 1"):      # 第一次上線：先把最近幾十天補算進來
             tick(now)
             d = block(now)
     except Exception as e:     # noqa: BLE001

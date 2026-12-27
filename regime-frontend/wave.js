@@ -2148,7 +2148,7 @@
     el.querySelectorAll('details').forEach(x => { x.open = bdOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) bdOpen.add(x.dataset.k); else bdOpen.delete(x.dataset.k); }; });
   }
 
-  // ── B253／B254 台指期試單記錄：白天單、晚上單（不留倉）、恐慌單（最多抱 3 天）；只記錄，不是進場單 ──
+  // ── B253／B254／B258 台指期試單記錄：六種單各一列，點開才看細節；只記錄，不是進場單 ──
   let flOpen = new Set();
   async function loadFutlog() {
     let d;
@@ -2157,35 +2157,52 @@
     if (!el) return;
     if (!d || !d.ok) { rv.textContent = '還沒開始'; el.innerHTML = `<div class="wv-dim">${esc((d && d.note) || '記錄暫時讀不到')}</div>`; return; }
     const col = v => `<span style="color:${colorOf(v)}">${sgn(v)} 點</span>`, pc = v => `${Math.round(v * 100)}%`, why = { 0: '時間到', 1: '停損', 2: '停利' };
-    const dn = s => s === d.today ? '今天' : `${md(s)}（${'日一二三四五六'[new Date(s + 'T00:00:00').getDay()]}）`;
-    const M = d.move, N = d.night, F = d.fear, nn = N.next, fn = F.next, dir = s => s > 0 ? '做多' : '做空';
-    const NAME = { move: '白天順著大動做・不留倉', night: '晚上單・不留倉', fear: '恐慌單・要抱過夜，最多 3 天' }, OUT = { move: '收盤前出', night: '凌晨 5 點前出', fear: '第 3 天收盤出' };
-    const one = (k, x) => {                                            // 一種單：現在怎樣＋三個數字＋每一筆
-      const n = x.now, L = x.last, nx = x.next, R = x.rec, B = d.bt[k], ni = k === 'night', mv = k === 'move';
-      const head = n ? `${md(n.date)} ${n.at} 從 ${fmt(n.e)} ${dir(n.side)}${n.pts != null ? `，現在 ${col(n.pts)}` : ''}`
-        : !nx ? '資料還沒到' : mv ? `${dn(nx.date)} 10:30～12:30 看要不要做` : ni ? (nx.go ? `${dn(nx.date)} 15:00 做多` : '現在波動太小，不做')
-          : nx.score == null ? '沒有單' : nx.go ? '下一個交易日 08:45 做多' : `沒有單：恐慌分數 ${nx.score}，要超過 80`;
-      const line = n ? `停利 ${fmt(n.target)}、停損 ${fmt(n.stop)}，都沒碰到${OUT[k]}。`
-        : mv ? (nx ? `${nx.lo ? `離昨天收盤超過約 ${fmt(nx.lo)}～${fmt(nx.hi)} 點（時間不同、門檻不同）` : '走得比平常大很多'}就順著做：漲做多、跌做空。停利約 ${fmt(nx.tp)} 點、停損約 ${fmt(nx.sl)} 點，收盤前一定出。` : '')
-        : nx && nx.go ? `停利約 ${fmt(nx.tp)} 點、停損約 ${fmt(nx.sl)} 點，${ni ? '凌晨 5 點前一定出' : '最多抱 3 天'}。` : '';
-      const wait = mv ? (x.today === 0 ? '<div class="wv-dim">今天走得不夠大，沒有單。</div>' : '') + (x.wait ? `<div class="wv-dim">有 ${x.wait} 筆的 K 棒有漏，等資料補齊再算。</div>` : '') : !ni && nx && !n && !nx.ready ? `<div class="wv-dim">分數算到 ${md(nx.from)}，最新一天的還沒公布。</div>` : '';
-      const prev = !n && L ? `<div class="bd-p">上一筆 ${md(L.date)}${mv ? ' ' + dir(L.side) : ''}：${why[L.why]} ${col(L.pts)}</div>` : '';
-      const rows = x.log.map(t => `<tr><td>${md(t.date)}${mv ? ' ' + dir(t.side) : ''}${t.live ? '' : ' <small>回算</small>'}${t.late ? ' <small>補記</small>' : ''}</td><td>${fmt(t.e)} → ${fmt(t.x)} <small>${why[t.why]}</small></td><td>${col(t.pts)}</td></tr>`).join('');
-      const bad = Object.entries(B.yr || {}).filter(([, v]) => v < 0).map(([y, v]) => `${y} 年平均 ${sgn(v)} 點`).join('、');
-      const past = mv ? B.old.map(o => `<li>${esc(o[0])}：${fmt(o[1])} 次賺 ${pc(o[2])}（隨便做 ${pc(o[3])}），每次平均 ${sgn(o[4])} 點。</li>`).join('') : '';
-      const old = mv ? `<b>最近 ${esc(B.t)} 台指期：${B.n} 次賺 ${pc(B.win)}（隨便做 ${pc(B.ctl)}），每次平均 ${sgn(B.pts)} 點，是賠的</b>；最慘一次 ${sgn(B.worst)} 點。` : `舊資料 ${esc(B.t)} 做 ${B.n} 次賺 ${pc(B.win)}（同時間隨便做 ${pc(B.ctl)}），每次平均 ${sgn(B.pts)} 點，最慘一次 ${sgn(B.worst)} 點。`;
-      return `<div class="bd-k">${NAME[k]}</div><div class="bd-h">${head}</div>${line ? `<div class="bd-p">${line}</div>` : ''}${prev}${wait}
-        <div class="bd-3"><div><b>${R.n || 0}</b><span>上線後次數</span></div><div><b>${R.n ? pc(R.win) : '—'}</b><span>賺的比例</span></div><div><b>${R.n ? `<span style="color:${colorOf(R.pts)}">${sgn(R.pts)}</span>` : '—'}</b><span>平均點數</span></div></div>
-        <details data-k="${k}-old"><summary>以前做起來怎樣</summary><ul>${past}<li>${old}</li>${mv ? '' : ni ? `<li>但規則是看完成績才挑的；${esc(B.old.t)} 只有 ${B.old.n} 次，平均 ${sgn(B.old.pts)} 點。</li>` : bad ? `<li>${bad}，最近是賠的。</li>` : ''}<li>上線後滿 ${B.judge} 次${mv ? '（約兩年）' : ''}再判定要不要用。</li></ul></details>
-        <details data-k="${k}-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">「回算」是上線以前補算的，不算進成績。點數已扣成本。</div>` : ''}</details>`;
+    const dn = s => s === d.today ? '今天' : `${md(s)}（${'日一二三四五六'[new Date(s + 'T00:00:00').getDay()]}）`, dir = s => s > 0 ? '做多' : '做空';
+    const goal = x => `停利約 ${fmt(x.tp)} 點、停損約 ${fmt(x.sl)} 點`, D5 = '凌晨 5 點前', DAY = '收盤前';
+    // 每一種：名字、最晚什麼時候出、還沒進場時的 [一列寫什麼, 點開第一行, 說明]
+    const KIND = {
+      shadow: ['長下影隔天做空', DAY, x => x.go == null ? ['等晚上走完', `${dn(x.date)} 08:50 看要不要做`, `前一晚留下很長的下影才做空。${goal(x)}，${DAY}一定出。`]
+        : x.go ? [`${dn(x.date)} 08:50 做空`, `${dn(x.date)} 08:50 做空`, `前一晚留下長下影。${goal(x)}，${DAY}一定出。`] : ['不做', `${dn(x.date)}不做：前一晚沒有長下影`, '']],
+      move: ['順著大動做', DAY, (x, k) => [k.today === 0 ? '今天沒有' : `${dn(x.date)} 10:30 起看`, `${dn(x.date)} 10:30～12:30 看要不要做`, `${x.lo ? `離昨天收盤超過約 ${fmt(x.lo)}～${fmt(x.hi)} 點（時間不同、門檻不同）` : '走得比平常大很多'}就順著做：漲做多、跌做空。${goal(x)}，${DAY}一定出。`]],
+      tense: ['緊張的晚上做多', D5, x => {
+        const u = x.vix == null ? '' : `${md(x.asof)} 美股收盤：VIX ${fmt(x.vix, 1)}（要 20 以上），標普在 5 日線${x.low ? '下面' : '上面'}（要在下面）。`;
+        return !x.ready ? ['等美股收盤', `${dn(x.date)} 15:05 看要不要做`, u] : x.go ? [`${dn(x.date)} 15:05 做多`, `${dn(x.date)} 15:05 做多`, `${u}${goal(x)}，${D5}一定出。`] : ['不做', `${dn(x.date)}不做：市場不緊張`, u];
+      }],
+      triple: ['小三重底做多', D5, x => ['等圖形出現', '每天晚上看有沒有出現', `三次跌到差不多的低點都沒破，再漲過前一個高點就做多，一晚最多一次。${goal(x)}，${D5}一定出。`]],
+      night: ['波動大的晚上做多', D5, x => x.go ? [`${dn(x.date)} 15:00 做多`, `${dn(x.date)} 15:00 做多`, `${goal(x)}，${D5}一定出。`] : ['不做', '現在波動太小，不做', '']],
+      fear: ['恐慌單', '第 3 天收盤', x => x.score == null ? ['沒有單', '沒有單', ''] : x.go ? ['下一個交易日 08:45 做多', '下一個交易日 08:45 做多', `${goal(x)}，最多抱 3 天。`] : ['不做', `沒有單：恐慌分數 ${x.score}，要超過 80`, '']],
     };
-    rv.textContent = M.now ? `白天單進行中${M.now.pts != null ? ' ' + sgn(M.now.pts) + ' 點' : ''}` : N.now ? `晚上單進行中${N.now.pts != null ? ' ' + sgn(N.now.pts) + ' 點' : ''}` : F.now ? `恐慌單進行中${F.now.pts != null ? ' ' + sgn(F.now.pts) + ' 點' : ''}` : fn && fn.go ? '下一個交易日 08:45 做多' : nn && nn.go ? `${dn(nn.date)} 15:00 做多` : '現在沒有單';
-    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b></div>${one('move', M)}<hr class="bd-sep">${one('night', N)}<hr class="bd-sep">${one('fear', F)}
+    const both = new Set(['move']);                                     // 會做多也會做空的才要寫方向
+    const one = k => {
+      const x = d[k], [name, out, tell] = KIND[k], n = x.now, L = x.last, nx = x.next, R = x.rec, B = d.bt[k];
+      const [tag, head, line] = n ? [`${dir(n.side)}中${n.pts != null ? ' ' + col(n.pts) : ''}`, `${md(n.date)} ${n.at} 從 ${fmt(n.e)} ${dir(n.side)}${n.pts != null ? `，現在 ${col(n.pts)}` : ''}`, `停利 ${fmt(n.target)}、停損 ${fmt(n.stop)}，都沒碰到${out}出。`]
+        : nx ? tell(nx, x) : ['等資料', '資料還沒到', ''];
+      const wait = k === 'move' ? (x.today === 0 ? '<div class="wv-dim">今天走得不夠大，沒有單。</div>' : '') + (x.wait ? `<div class="wv-dim">有 ${x.wait} 筆的 K 棒有漏，等資料補齊再算。</div>` : '') : k === 'fear' && nx && !n && !nx.ready ? `<div class="wv-dim">分數算到 ${md(nx.from)}，最新一天的還沒公布。</div>` : '';
+      const prev = !n && L ? `<div class="bd-p">上一筆 ${md(L.date)}${both.has(k) ? ' ' + dir(L.side) : ''}：${why[L.why]} ${col(L.pts)}</div>` : '';
+      const rows = x.log.map(t => `<tr><td>${md(t.date)}${both.has(k) ? ' ' + dir(t.side) : ''}${t.live ? '' : ' <small>回算</small>'}${t.late ? ' <small>補記</small>' : ''}</td><td>${fmt(t.e)} → ${fmt(t.x)} <small>${why[t.why]}</small></td><td>${col(t.pts)}</td></tr>`).join('');
+      const bad = Object.entries(B.yr || {}).filter(([, v]) => v < 0).map(([y, v]) => `${y} 年平均 ${sgn(v)} 點`).join('、');
+      const past = Array.isArray(B.old) ? B.old.map(o => `<li>${esc(o[0])}：${fmt(o[1])} 次賺 ${pc(o[2])}（隨便做 ${pc(o[3])}），每次平均 ${sgn(o[4])} 點。</li>`).join('') : '';
+      const txt = `${esc(B.t)}：${B.n} 次賺 ${pc(B.win)}（同時間隨便做 ${pc(B.ctl)}），每次平均 ${sgn(B.pts)} 點${B.pts < 0 ? '，是賠的' : ''}；最慘一次 ${sgn(B.worst)} 點。`;
+      const more = [B.note && esc(B.note), k === 'night' && `規則是看完成績才挑的；${esc(B.old.t)} 只有 ${B.old.n} 次，平均 ${sgn(B.old.pts)} 點。`, bad && `${bad}，是賠的。`, `上線後滿 ${B.judge} 次再判定要不要用。`].filter(Boolean).map(t => `<li>${t}</li>`).join('');
+      return `<details class="fl-one" data-k="${k}"><summary><b>${name}</b><span${n || nx && nx.go ? ' class="on"' : ''}>${tag}</span></summary><div class="fl-in">
+        <div class="bd-h">${head}</div>${line ? `<div class="bd-p">${line}</div>` : ''}${prev}${wait}
+        <div class="bd-3"><div><b>${R.n || 0}</b><span>上線後次數</span></div><div><b>${R.n ? pc(R.win) : '—'}</b><span>賺的比例</span></div><div><b>${R.n ? `<span style="color:${colorOf(R.pts)}">${sgn(R.pts)}</span>` : '—'}</b><span>平均點數</span></div></div>
+        <details data-k="${k}-old"><summary>以前做起來怎樣</summary><ul>${past}<li>${B.pts < 0 ? `<b>${txt}</b>` : txt}</li>${more}</ul></details>
+        <details data-k="${k}-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">「回算」是上線以前補算的，不算進成績。點數已扣成本。</div>` : ''}</details></div></details>`;
+    };
+    const ALL = ['tense', 'triple', 'night', 'shadow', 'move', 'fear'].filter(k => d[k] && d.bt[k]), live = ALL.filter(k => d[k].now), nn = (d.night || {}).next;
+    const go = ALL.filter(k => !d[k].now && d[k].next && d[k].next.go).map(k => [d[k].next.date || '', KIND[k][2](d[k].next, d[k])[0]]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1);
+    rv.textContent = live.length ? (live.length > 1 ? `${live.length} 種進行中` : `${KIND[live[0]][0]}${d[live[0]].now.pts != null ? ' ' + sgn(d[live[0]].now.pts) + ' 點' : ' 進行中'}`) : go.length ? go[0][1] : '現在沒有單';
+    const part = (t, ks) => { const v = ks.filter(k => ALL.includes(k)); return v.length ? `<div class="bd-k">${t}</div>${v.map(one).join('')}` : ''; };
+    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b></div>${part('白天（不留倉）', ['shadow', 'move'])}${part('晚上（不留倉）', ['tense', 'triple', 'night'])}${part('要抱過夜，最多 3 天', ['fear'])}
       <details data-k="rule"><summary>怎麼記</summary><ul>
-        <li><b>一天份</b>＝台指期最近 14 天平均一天走多少${nn ? `，現在約 ${fmt(nn.one)} 點` : ''}。</li>
-        <li><b>白天順著大動做</b>：10:30～12:30，離昨天收盤的距離超過平常同一時間的 1.5 倍，就順著方向做，一天最多一次。停利四分之一天份（200～500 點），停損半天份。</li>
-        <li><b>晚上單</b>：星期一到四，一天份 800 點以上才做。15:00 做多，停利半天份（200～500 點），停損是停利的兩倍。</li>
-        <li><b>恐慌單</b>：恐慌分數超過 80，隔天 08:45 做多。停利一樣，停損一天份。</li>
+        <li><b>一天份</b>＝台指期最近 14 天平均一天走多少${nn ? `，現在約 ${fmt(nn.one)} 點` : ''}。沒有另外寫的，停利都是四分之一天份（200～500 點），停損半天份（100～1,000 點）。</li>
+        <li><b>長下影隔天做空</b>：把前一晚 15:00～05:00 當成一根 K 棒，下影至少是實體的 2 倍，又占整根一半以上，08:50 做空。</li>
+        <li><b>順著大動做</b>：10:30～12:30，離昨天收盤的距離超過平常同一時間的 1.5 倍，就順著方向做，一天最多一次。</li>
+        <li><b>緊張的晚上做多</b>：前一個美股收盤，恐慌指數 VIX 20 以上，標普 500 又在 5 日平均線下面。15:05 做多，星期五不做。</li>
+        <li><b>小三重底做多</b>：晚上的 5 分 K，三個低點差不多高、中間兩個高點也差不多高，收盤第一次站上前一個高點就做多。</li>
+        <li><b>波動大的晚上做多</b>：星期一到四，一天份 800 點以上才做。15:00 做多，停利半天份（200～500 點），停損是停利的兩倍。</li>
+        <li><b>恐慌單</b>：恐慌分數超過 80，隔天 08:45 做多。停利半天份（200～500 點），停損一天份。</li>
         <li><b>恐慌分數</b>：期貨比現貨便宜多少、賣權比買權貴多少、賣權未平倉有多少，跟過去一年比，0 到 100。</li>
         <li>點數照指數高低等比例調整，同一根 K 棒兩邊都碰到算停損。</li></ul></details>`;
     el.querySelectorAll('details').forEach(x => { x.open = flOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) flOpen.add(x.dataset.k); else flOpen.delete(x.dataset.k); }; });

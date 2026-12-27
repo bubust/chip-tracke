@@ -177,5 +177,5 @@ def test_school_page():
     p = (ROOT / "regime-frontend/wave-school.html").read_text(encoding="utf-8")
     html, js = ((ROOT / f).read_text(encoding="utf-8") for f in ("regime-frontend/index.html", "regime-frontend/wave.js"))
     assert "小鴨數浪學堂" in p and "/theme.js" in p and "claude" not in p.lower() and "閉著眼睛挑一天" in p
-    assert 'id="wv-school-btn"' in html and "wave-school.html" in js and "b254" in html
+    assert 'id="wv-school-btn"' in html and "wave-school.html" in js
     assert B.START == F.START

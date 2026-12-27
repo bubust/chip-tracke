@@ -1,5 +1,5 @@
 """B74 資料層（PLAN-B74 §3）：chip_data/wave.db（持久磁碟）
-- idx_daily：TWII、TWOII（櫃買中心官方，B239）、SOX、IXIC、GSPC、N225、KS11、TWD 日 K。初次 Yahoo 2000 起；加權 Yahoo 失敗 → 證交所 MI_5MINS_HIST 每月回補
+- idx_daily：TWII、TWOII（櫃買中心官方，B239）、SOX、IXIC、GSPC、N225、KS11、TWD、VIX（B258）日 K。初次 Yahoo 2000 起；加權 Yahoo 失敗 → 證交所 MI_5MINS_HIST 每月回補
 - 每天：Yahoo 近 25 天；加權最近 2 個月用證交所官方開高低收覆蓋；只存「收完」的 K 棒（市場還沒收盤的今天那根不存）
 - mkt_chips：FinMind 外資／投信／自營（億元）、外資台指期淨未平倉（口）、融資金額（億元）；
   FinMind 失敗 → 外資現貨用證交所 BFI82U、期貨用總經面板已抓的 FOREIGN_FUTURES_NET；融資沒有備援（照實標暫缺）
@@ -26,9 +26,9 @@ log = logging.getLogger(__name__)
 DB_PATH = Path(__file__).resolve().parent.parent / "chip_data" / "wave.db"
 TW = timezone(timedelta(hours=8))
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
-SYMS = {"TWII": "^TWII", "TWOII": "^TWOII", "SOX": "^SOX", "IXIC": "^IXIC", "GSPC": "^GSPC", "N225": "^N225", "KS11": "^KS11", "TWD": "TWD=X"}
+SYMS = {"TWII": "^TWII", "TWOII": "^TWOII", "SOX": "^SOX", "IXIC": "^IXIC", "GSPC": "^GSPC", "N225": "^N225", "KS11": "^KS11", "TWD": "TWD=X", "VIX": "^VIX"}
 SYM_NAME = {"TWII": "加權指數", "TWOII": "櫃買指數", "SOX": "費城半導體", "IXIC": "那斯達克", "GSPC": "S&P 500", "N225": "日經 225",
-            "KS11": "韓國 KOSPI", "TWD": "美元/台幣"}
+            "KS11": "韓國 KOSPI", "TWD": "美元/台幣", "VIX": "VIX 恐慌指數"}
 BACKFILL_START = 946684800      # 2000-01-01
 _lock = threading.Lock()
 

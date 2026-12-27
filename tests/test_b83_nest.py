@@ -125,5 +125,6 @@ def test_night_save_job(monkeypatch):
     calls = []
     monkeypatch.setattr(R.FD, "in_session", lambda sym, *a: True)
     monkeypatch.setattr(R.FD, "live_bars", lambda sym, *a, **k: calls.append(sym) or [])
+    monkeypatch.setattr(R, "_futlog", lambda *a, **k: calls.append("futlog"))      # B258：順便看小三重底
     R.scheduled("night_save")
-    assert calls == ["TX"]
+    assert calls == ["TX", "futlog"]
