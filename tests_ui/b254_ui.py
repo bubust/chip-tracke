@@ -68,6 +68,16 @@ async def one(b, w, h, theme):
     ck(await fr.locator("#sn").text_content() != n0, "再打開沒記住進度")
     await pg.keyboard.press("Escape")
     ck(await pg.locator("#wv-school").is_hidden(), "Esc 沒關")
+    wb = pg.locator("#wv-watch-btn")                                                              # B267 看盤圖按鈕：緊跟在波浪教學右邊
+    x, z = await btn.bounding_box(), await wb.bounding_box()
+    ck(z and abs(z["y"] - x["y"]) < 3 and 0 < z["x"] - x["x"] - x["width"] < 30 and await wb.text_content() == "看盤圖", f"看盤圖按鈕沒跟在波浪教學旁邊 {x} {z}")
+    await wb.click()
+    fr = pg.frame_locator("#wv-watch iframe")
+    await fr.locator("#nav").wait_for(timeout=15000)                                              # 第一次打開＝看圖教學
+    ck("先看圖" in await fr.locator("#head").inner_text(), "第一次打開沒有教學")
+    await pg.screenshot(path=str(OUT / f"watch_{w}_{theme}.png"))
+    await pg.locator("#wv-watch-x").click()
+    ck(await pg.locator("#wv-watch").is_hidden() and await pg.evaluate("document.activeElement.id") == "wv-watch-btn", "看盤圖關掉沒回到按鈕")
     bad += [f"JS 錯誤 {e}" for e in errs if "Lightweight" not in e]
     print(("PASS " if not bad else "FAIL ") + f"{w} {theme}", bad or "", flush=True)
     fails.extend(bad)
