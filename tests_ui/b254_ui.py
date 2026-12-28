@@ -71,6 +71,8 @@ async def one(b, w, h, theme):
     for want in (((7, "起點"), (13, "起點1"), (15, "起點12"), (23, "起點123"), (25, "起點1234"), (36, "起點12345"), (57, "起點12345ABC")),
                  ((9, "起點12"), (14, "起點123"), (16, "起點123"), (29, "起點123"))):
         for k, (n, t) in enumerate(want):
+            if not k and len(want) == 4:                                                          # 剛切到「數錯的一次」：跑完才寫第幾步、認錯線
+                ck(await f.evaluate("w1.textContent + w2.textContent") == "K 棒在跑等一下" and (await f.evaluate(see))["n"] < n, "剛切過去就先講了")
             if k:
                 old = await f.evaluate(see)
                 await fr.locator("#wx").click()
@@ -80,6 +82,7 @@ async def one(b, w, h, theme):
             if (await f.evaluate(see))["n"] != n:
                 await fr.locator("#wx").click()                                                   # 跑的時候再按＝直接到這一步的終點
             got = await f.evaluate(see)
+            ck(await f.evaluate("w1.textContent") != "K 棒在跑", "跑完了還寫在跑")
             ck((got["n"], got["t"]) == (n, t), f"第 {k + 1} 步畫錯 {got} 應該是 {n} {t}")
         ck(got["go"] == ("看數錯的一次" if len(want) == 7 else "那到底準不準？"), f"最後一步的按鈕 {got}")
         await pg.screenshot(path=str(OUT / f"walk{len(want)}_{w}_{theme}.png"))

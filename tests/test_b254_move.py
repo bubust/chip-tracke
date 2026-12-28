@@ -212,3 +212,5 @@ def test_school_walk():
     assert low(15) - min(low(i) for i in range(16, n)) == 4038 and max(raw["bad"][0][i * 4 + 1] for i in range(16, n)) == 39621
     assert d["starts"] == 83 and d["full"] == 1 and "起步 83 次" in p
     assert p.index('id="true"') < p.index('id="more"')                         # 「準不準」不可以收進「想多學」
+    m = json.loads((ROOT / "wave/stats.json").read_text(encoding="utf-8"))["hold"]["multi"]      # 壓、撐擋不擋得住：照考試結果寫
+    assert f"考過 {m['n']:,} 次，每 100 次擋住 {m['rate'] * 100:.0f} 次，隨便畫一條線也有 {m['placebo'] * 100:.0f} 次（△" in p and not m["pass"]
