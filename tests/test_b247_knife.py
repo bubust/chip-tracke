@@ -112,3 +112,35 @@ def test_add_knife_end_to_end(monkeypatch):
     assert disposal.add_knife([row], [near]) == ds[-1]
     assert row["k"]["act"] == "buy" and row["k"]["peer"]["name"] == "同伴" and row["k"]["day"] == 2
     assert near["k"]["pair"] is False
+
+
+def test_like_is_reference_only(monkeypatch):
+    """B266：找不到夠像的同伴 → 用最新股價列最像的 3 檔；在處置的、量太少的不列、同產業多算 0.1、絕不變成買點"""
+    import linkage
+    g, T = np.random.default_rng(1), 95
+    base = g.normal(0, .02, T)
+    mix = lambda w: w * base + (1 - w ** 2) ** .5 * g.normal(0, .02, T)   # noqa: E731
+    ids = ["1101", "1106", "2001", "2002", "2003", "2004", "2005", "2006"]
+    ws = [1, 0, .62, .66, .95, .4, .9, .05]                                # 2003 自己被關、2005 量太少
+    C = 50 * np.cumprod(1 + np.stack([mix(w) for w in ws], 1), 0)
+    C[-1, 0] *= .8                                                         # 突然便宜兩成
+    V = np.full(C.shape, 900.)
+    V[:, 6] = 100
+    si, ask = {x: i for i, x in enumerate(ids)}, []
+    monkeypatch.setattr(linkage, "sector_map", lambda: {"1101": "軟體", "2001": "軟體", "2002": "電子", "2004": "軟體"})
+    monkeypatch.setattr(linkage, "peers_of", lambda s: ask.append(s) or {"1101": {"peers": [{"id": x, "dev": None} for x in ids[2:]]}}.get(s))
+    monkeypatch.setattr(disposal, "_panel", lambda i, mem, days: ([str(k) for k in range(T)], si, {"2001": "甲"}, {"C": C, "V": V}))
+    no = lambda: {"peer": None, "pair": False, "long": False, "dev": None}   # noqa: E731
+    rows = [{"stock_id": "1101", "k": {**no(), "act": "wait"}}, {"stock_id": "1102", "k": {**no(), "peer": {"id": "9"}}}, {"stock_id": "1103", "k": {"why": "量少"}},
+            {"stock_id": "1104", "k": None}, {"stock_id": "1105"}, {"stock_id": "1106", "k": no()}, {"stock_id": "1101", "k": no()}]
+    disposal.add_like(rows, {"2003"})
+    k, R = rows[0]["k"], K.returns(C)
+    assert {p["id"] for p in k["like"]} == {"2001", "2002", "2004"}
+    sc = [p["corr"] + .1 * p["same"] for p in k["like"]]
+    assert sc == sorted(sc, reverse=True) and [p["same"] for p in sorted(k["like"], key=lambda p: p["id"])] == [True, False, True]
+    p = next(p for p in k["like"] if p["id"] == "2001")
+    assert (p["name"], p["sector"]) == ("甲", "軟體") and abs(p["corr"] - np.corrcoef(R[-60:, 0], R[-60:, 2])[0, 1]) < .001
+    assert p["dev"] < -.1 and k["peer"] is None and k["pair"] is False and k["act"] == "wait"                    # 便宜一成以上也不是買點
+    assert ask == ["1101", "1106"] and rows[5]["k"]["like"] == [] and "like" not in rows[1]["k"] and "like" not in rows[2]["k"]
+    assert rows[6]["k"]["like"] == k["like"]                                                                      # 同一檔在兩個名單，兩筆都要有
+    disposal.add_like([{"stock_id": "1", "k": None}], set())                                                      # 沒有要找的就什麼都不做
