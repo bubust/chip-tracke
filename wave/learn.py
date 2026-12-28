@@ -15,7 +15,7 @@ from typing import Optional
 import numpy as np
 
 from . import data as D, futdata as FD, learncore as LC
-from .bigday import _at, _rows, atr_after, fill, is_settle
+from .bigday import _at, _need_ref, _rows, atr_after, fill, is_settle
 from .futlog import NOW, _days, base_close, by_day, roll_factor, solid
 from .futlog3 import true_close
 from .learnsay import say
@@ -308,11 +308,21 @@ def spot(now: datetime, C: dict, full: dict, brains: list) -> int:
     return n
 
 
+def roll_ref(now: datetime) -> Optional[float]:
+    """昨天結算、今天換新月份：白天要用報價帶的新月份昨日結算價當「昨收」，沒有就整個白天都看不了盤（B263 補；別的日子不問）"""
+    try:
+        return (FD.fresh_quote("TX") or {}).get("ref") if (8, 45) <= (now.hour, now.minute) <= (13, 50) and _need_ref(now) else None
+    except Exception as e:     # noqa: BLE001
+        log.info(f"[learn] 換月基準：{e}")
+        return None
+
+
 def tick(now: Optional[datetime] = None, live: Optional[list] = None, force: bool = False) -> int:
     """排程用：開盤中每 5 分鐘。沒有新的看盤點、手上也沒單就直接回去，不抓報價"""
     now = now or D.tw_now()
     init()
-    if not force and (not due(now) or len(_rows("SELECT who FROM learn_state")) < len(WHO)):      # 剛上線還沒學過：等開機後那次重工作學完
+    from . import learnteam as TM                                              # B263 團隊的其他選手（規則寫死在 PLAN-B263.md），不影響這兩個
+    if not force and (not (due(now) or TM.due(now)) or len(_rows("SELECT who FROM learn_state")) < len(WHO)):      # 剛上線還沒學過：等開機後那次重工作學完
         return 0
     brains = load(now)
     if live is None:
@@ -324,9 +334,14 @@ def tick(now: Optional[datetime] = None, live: Optional[list] = None, force: boo
             return 0
         full = {b[0]: b for b in live}
         full.update((b[0], b) for b in bars)
-        C = series(now, bars, fill(days, bars, now.timestamp()))
+        C = series(now, bars, fill(days, bars, now.timestamp()), live_ref=roll_ref(now))
         n = spot(now, C, full, brains) if session(now) else 0
         settle(C)
+        if session(now):
+            try:
+                n += TM.step(now, C, full, brains)
+            except Exception as e:     # noqa: BLE001 — 團隊那幾個出錯不能拖累原本兩個
+                log.warning(f"[learn] 團隊盯盤：{e}")
         file_away(C, now)
     return n
 

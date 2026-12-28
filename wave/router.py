@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from datetime import date
 
 import gzip
 import json
@@ -104,6 +105,24 @@ def api_learn():
     """B261 台指期學習程式：盯盤、記單、每週重學（只記錄、不是進場單）"""
     from . import learn as LN
     return LN.cached()
+
+
+@router.get("/api/wave/watch")
+def api_watch():
+    """B263 團隊看盤圖：盯盤的日子、每個人上線後的成績（回測的在靜態檔 watch_bt/）"""
+    from . import watch as WT
+    return WT.index()
+
+
+@router.get("/api/wave/watch/day")
+def api_watch_day(d: str):
+    """B263 某一天的 5 分 K＋每個人的進出場＋每次看盤（格式跟 watch_bt/ 的一天一樣）"""
+    from . import watch as WT
+    try:
+        date.fromisoformat(d)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="日期格式不對")
+    return WT.day(d)
 
 
 @router.get("/api/wave/status")

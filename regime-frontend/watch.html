@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<script src="/theme.js?v=20261218b208"></script>
+<script src="/auth-shim.js"></script>
+<title>團隊看盤圖</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/theme.css?v=20261218b208">
+<!-- B263 用戶 12/28「把學習程式圖像化，像看盤再跑圖一樣，盯盤跟回測的進出點都標示出來」。只記錄、不是進場單；規則見 PLAN-B263.md -->
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1180px;margin:0 auto;padding:10px 14px 48px}
+button,select,input{font:inherit;color:inherit}
+button{border:0;border-radius:999px;background:var(--ap-fill2,rgba(118,118,128,.14));padding:8px 16px;min-height:44px;cursor:pointer}
+button.go{background:var(--accent);color:#fff;font-weight:600}
+button:disabled{opacity:.35;cursor:default}
+select,input[type=date]{height:44px;border:1px solid var(--border2);border-radius:12px;background:var(--card);padding:0 10px}
+:is(button,select,input,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+.seg{display:inline-flex;background:var(--ap-fill2,rgba(118,118,128,.14));border-radius:999px;padding:3px}
+.seg button{background:transparent;min-height:40px;padding:6px 13px}button.s{padding:8px 11px}.seg button[aria-pressed=true]{background:var(--text);color:var(--bg);font-weight:600}
+#head{font-size:26px;font-weight:700;line-height:1.25;margin:10px 0 2px}#sub{color:var(--muted)}
+#box{position:relative;height:min(56vh,520px);min-height:320px;margin:6px 0 2px}
+#ohlc{position:absolute;left:4px;top:2px;z-index:3;font-size:13px;color:var(--muted);pointer-events:none;font-variant-numeric:tabular-nums}
+#say{min-height:54px;padding:8px 12px;border-radius:12px;background:var(--card);border:1px solid var(--border)}
+#say b{font-variant-numeric:tabular-nums}
+input[type=range]{flex:1 1 160px;height:44px;accent-color:var(--accent)}
+.list{list-style:none;margin:0;padding:0}
+.list button{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 8px;width:100%;text-align:left;background:transparent;border-radius:12px;padding:10px 6px;border-bottom:1px solid var(--border)}
+.list button[aria-pressed=true]{background:var(--accent-soft)}
+.no{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:15px;font-weight:700;background:var(--ap-fill2,rgba(118,118,128,.18));grid-row:span 2}
+.list small,.dim{color:var(--muted);font-size:15px}.list small{grid-column:2/4}
+.pt{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.up{color:var(--up)}.dn{color:var(--down)}
+h2{font-size:22px;margin:30px 0 6px}
+details{border-bottom:1px solid var(--border)}summary{cursor:pointer;list-style:none;padding:12px 2px;min-height:44px}summary::-webkit-details-marker{display:none}
+.who summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px}.who summary small{grid-column:1/3;color:var(--muted);font-size:15px}
+.in{padding:0 2px 16px}.in p{margin:0 0 8px}
+.bar{height:8px;border-radius:9px;background:var(--ap-fill2,rgba(118,118,128,.18));overflow:hidden;margin:4px 0 2px}.bar i{display:block;height:100%;background:var(--accent);border-radius:9px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:6px 4px;text-align:right;font-size:15px;border-bottom:1px solid var(--border)}td:first-child,th:first-child{text-align:left}
+svg.cur{width:100%;height:92px;display:block}
+@media(min-width:1000px){.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 40px}}
+</style></head><body><main>
+<div class="row"><div class="seg" role="group" aria-label="看哪一種"><button type="button" id="b-live">盯盤</button><button type="button" id="b-bt">回測</button></div>
+<select id="who" aria-label="看誰"></select></div>
+<div id="head" aria-live="polite">載入中…</div><div id="sub"></div>
+<div class="row"><button type="button" id="prev" aria-label="前一天">‹</button><input type="date" id="date" aria-label="日期"><button type="button" id="next" aria-label="後一天">›</button></div>
+<div id="box"><div id="ohlc"></div></div>
+<div class="row"><button type="button" class="go" id="play">▶ 跑一遍</button><button type="button" id="spd" aria-label="速度">中速</button><input type="range" id="pos" min="1" value="1" aria-label="跑到哪一根">
+<div class="seg" role="group" aria-label="看多寬"><button type="button" data-z="all">全天</button><button type="button" data-z="0">白天</button><button type="button" data-z="1">晚上</button></div><button type="button" class="s" id="p-tr">上一筆</button><button type="button" class="s" id="n-tr">下一筆</button></div>
+<div id="say" aria-live="polite"></div>
+<div class="cols"><section><h2>這一天的單</h2><ul class="list" id="list"></ul></section>
+<section><h2>每個人的成績</h2><div class="dim" id="lead"></div><div id="team"></div></section></div>
+<details><summary><b>圖怎麼看</b></summary><div class="in"><p>▲ 紅＝進場做多，▼ 綠＝進場做空，● ＝出場。箭頭旁的號碼對到「這一天的單」，放大就會寫名字。中間的線紅＝賺、綠＝賠。</p><p>點一筆單，會標出它的停利、停損，下面寫為什麼做。</p><p><b>盯盤</b>＝開盤當下自己決定、當場記下來的。<b>回測</b>＝拿 2024-01 到 2026-12-22 的 K 棒，照同樣的規則重跑一遍，每次只看得到當時已經走完的 K 棒。</p><p>圖上和單子寫的是當時真正的點數。成績表的回測點數，都換算成指數 38,306 點那時候的大小。全部已扣成本，不留倉（恐慌單除外）。</p><p>△ 全部只記錄，不是進場單。</p></div></details>
+</main>
+<script>
+(() => {
+  const $ = id => document.getElementById(id), css = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const fmt = v => Math.round(v).toLocaleString('zh-TW'), sg = v => `${v > 0 ? '+' : ''}${fmt(v)}`, pc = v => `${(v * 100).toFixed(0)}%`;
+  const pts = v => `<span class="pt ${v > 0 ? 'up' : v < 0 ? 'dn' : ''}">${sg(v)} 點</span>`;
+  const T8 = t => new Date((t + 28800) * 1000), p2 = n => String(n).padStart(2, '0'), hm = t => { const d = T8(t); return `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; };
+  const wk = d => `${+d.slice(5, 7)}/${+d.slice(8)}（${'日一二三四五六'[new Date(d + 'T00:00:00').getDay()]}）`;
+  // 名字、誰想的、怎麼做
+  const W = {
+    tree: ['是非題法', '學習程式', '一次問 20 個是非題，加總夠高才做。每月重學一次。'],
+    line: ['加分法', '學習程式', '每個線索給分數，加起來夠高才做。每週重學一次。'],
+    both: ['兩個都同意', '研究員甲', '是非題法和加分法都夠好、又同方向才做。'],
+    dusk: ['只做傍晚', '交易者乙', '是非題法夠好，但只做 15:05～17:05 那幾次。'],
+    tight: ['小停損', '交易者丙', '是非題法夠好，而且前 15 分鐘也往同方向走。停損比較小。'],
+    fake: ['假跌破站回', '五人團隊', '晚上跌破白天最低，1 小時內又收盤站回，就做多。'],
+    vote: ['團隊合議', '全隊', '九種做法裡至少兩種正抱著同方向的單、沒人反方向，就跟著做。'],
+    night: ['晚上單', '團隊', '波動超過 800 點的日子，15:00 做多（星期五不做）。'],
+    tense: ['緊張的晚上', '團隊', '美國恐慌指數 20 以上、美股跌破 5 天平均，15:05 做多。'],
+    triple: ['小三重底', '團隊', '晚上出現三個差不多高的低點，站上前高就做多。'],
+    shadow: ['長下影', '團隊', '昨晚留長下影線，隔天 08:50 做空。'],
+    move: ['順著大動', '團隊', '10:30～12:30 走得比平常大 1.5 倍，順著做。'],
+    bigday: ['大漲大跌日', '團隊', '10:45 已經走超過一天份，順著做。'],
+    fear: ['恐慌單', '團隊', '恐慌分數超過 80，隔天 08:45 做多，最多抱 3 天。'],
+  };
+  const KEYS = Object.keys(W), WHY = ['時間到', '停損', '停利'], SPD = [['慢速', 260], ['中速', 110], ['快速', 35]];
+  let BT = { days: [], stat: {}, log: {} }, LV = { days: [], who: {}, log: {} }, days = [], day = null, D = null, bars = [], TR = [], who = 'all', sel = -1, pos = 1, timer = 0, spd = 1, zoom = 'all', seq = 0;
+  let ch = null, cs = null, lines = [];
+  const months = new Map(), J = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); };
+  const isLive = d => LV.days.includes(d);
+
+  // ── 資料 ──
+  async function getDay(d) {
+    if (isLive(d)) return J(`/api/wave/watch/day?d=${d}`);
+    const m = d.slice(0, 7);
+    if (!months.has(m)) months.set(m, J(`/regime/static/watch_bt/${m}.json`).catch(e => { months.delete(m); throw e; }));
+    return (await months.get(m))[d];
+  }
+  function unpack(s) {                                                  // 差值 → K 棒
+    const out = [];
+    s.forEach(([night, t0, o0, v]) => { let c = o0; for (let i = 0; i < v.length; i += 4) { const o = c + v[i], x = o + v[i + 3], h = Math.max(o, x) + v[i + 1], l = Math.min(o, x) - v[i + 2]; out.push({ time: t0 + i / 4 * 300, open: o, high: h, low: l, close: x, night, k: i / 4 }); c = x; } });
+    return out;
+  }
+  const at = (night, k) => { const b = bars.findIndex(x => x.night === night && x.k === k); return b < 0 ? null : b; };
+  async function show(d, opt = {}) {
+    const my = ++seq; stop();
+    let q; try { q = await getDay(d); } catch (e) { q = null; }
+    if (my !== seq) return;
+    if (!q || !q.s || !q.s.length) { $('head').textContent = `${wk(d)} 讀不到 K 棒`; $('sub').textContent = (q && q.note) || '換一天，或等一下再試。'; $('date').value = d; day = d; D = { t: [], k: [] }; bars = []; }
+    else { day = d; D = q; bars = unpack(q.s); }
+    TR = D.t.map((t, i) => ({ who: t[0], night: t[1], k: t[2], side: t[3], e: t[4], tp: t[5], sl: t[6], j: t[7], x: t[8], why: t[9], pts: t[10], y: t[11], tag: t[12] || '', a: at(t[1], t[2]), b: t[7] == null ? null : at(t[1], t[7]) })).filter(t => t.a != null && W[t.who]);
+    if (!opt.keep) { sel = opt.pick ? TR.findIndex(t => t.who === opt.pick[0] && t.night === opt.pick[1] && t.k === opt.pick[2]) : -1; pos = bars.length; zoom = sel >= 0 ? 'sel' : 'all'; }
+    else pos = opt.end ? bars.length : Math.min(pos, bars.length);
+    draw(); fit();
+    if (bars.length) paint(); else { $('list').innerHTML = $('say').innerHTML = ''; ['prev', 'next'].forEach((k, j) => { $(k).disabled = days.indexOf(d) === (j ? days.length - 1 : 0); }); $('play').disabled = true; }
+  }
+  const mine = () => TR.filter(t => who === 'all' || t.who === who);
+
+  // ── 圖 ──
+  async function lwc() {
+    for (const u of ['https://cdn.jsdelivr.net/npm/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js', 'https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js']) {
+      if (window.LightweightCharts) return true;
+      try { await new Promise((ok, bad) => { const t = setTimeout(() => bad(), 8000), s = document.createElement('script'); s.src = u; s.onload = () => { clearTimeout(t); ok(); }; s.onerror = () => { clearTimeout(t); bad(); }; document.head.appendChild(s); }); } catch (e) { /* 換下一個來源 */ }
+    }
+    return !!window.LightweightCharts;
+  }
+  function make() {
+    const grid = css('--border') || 'rgba(128,128,128,.15)';
+    ch = LightweightCharts.createChart($('box'), {
+      autoSize: true, layout: { background: { type: 'solid', color: 'transparent' }, textColor: css('--muted'), fontSize: 12 }, grid: { vertLines: { visible: false }, horzLines: { color: grid } },
+      rightPriceScale: { borderVisible: false, scaleMargins: { top: .12, bottom: .1 } }, crosshair: { mode: 0 }, handleScroll: { vertTouchDrag: false },
+      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false, rightOffset: 2, minBarSpacing: .8, tickMarkFormatter: t => hm(t) },
+      localization: { priceFormatter: v => fmt(v), timeFormatter: t => hm(t) },
+    });
+    cs = ch.addCandlestickSeries({ upColor: css('--up'), downColor: css('--down'), wickUpColor: css('--up'), wickDownColor: css('--down'), borderVisible: false, priceLineVisible: false, lastValueVisible: false });
+    ch.subscribeCrosshairMove(p => ohlc(p && p.time != null ? bars.findIndex(b => b.time === p.time) : pos - 1));
+    let raf = 0; ch.timeScale().subscribeVisibleLogicalRangeChange(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(label); });
+    ch.subscribeClick(p => {                                           // 點圖上的進出場附近＝選那一筆
+      if (p.time == null) return;
+      const i = bars.findIndex(b => b.time === p.time), z = Math.max(1, Math.round(8 / (ch.timeScale().options().barSpacing || 6))), v = mine().filter(t => t.a < pos && (Math.abs(t.a - i) <= z || t.b != null && Math.abs(t.b - i) <= z));
+      if (v.length) pick(TR.indexOf(v[0]), false);
+    });
+  }
+  function ohlc(i) {
+    const b = bars[i];
+    $('ohlc').textContent = b && i < pos ? `${hm(b.time)}　開 ${fmt(b.open)}　高 ${fmt(b.high)}　低 ${fmt(b.low)}　收 ${fmt(b.close)}` : '';
+  }
+  function draw() {                                                     // 還沒跑到的只留時間、不留價
+    if (!ch) return;
+    cs.setData(bars.map((b, i) => i < pos ? { time: b.time, open: b.open, high: b.high, low: b.low, close: b.close } : { time: b.time }));
+    ch.applyOptions({ watermark: { visible: true, fontSize: 40, horzAlign: 'center', vertAlign: 'center', color: 'rgba(128,128,128,.13)', text: isLive(day) ? '盯盤' : '回測' } });
+    marks(); ohlc(pos - 1);
+  }
+  function marks() {
+    lines.forEach(l => ch.removeSeries(l)); lines = [];
+    const up = css('--up'), dn = css('--down'), gray = 'rgba(128,128,128,.55)', v = mine();
+    const seg = (a, b, p, q, o) => { if (b <= a) return; const l = ch.addLineSeries({ lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, ...o }); l.setData([{ time: bars[a].time, value: p }, { time: bars[b].time, value: q }]); lines.push(l); };
+    const G = new Map(), put = (k, o, w) => { if (!G.has(k)) G.set(k, { o, w: [] }); if (w) G.get(k).w.push(w); };      // 同一根 K 棒好幾個人一起進（出）：併成一個箭頭
+    v.forEach((t, n) => {
+      const i = TR.indexOf(t), dim = sel >= 0 && sel !== i, done = t.b != null && t.b < pos, z = done ? t.b : pos - 1, px = done ? t.x : bars[pos - 1] ? bars[pos - 1].close : t.e;
+      if (t.a >= pos) return;
+      const win = t.side * (px - t.e) > 0;
+      put(`a${t.a}${t.side}${dim}`, { time: bars[t.a].time, position: t.side > 0 ? 'belowBar' : 'aboveBar', shape: t.side > 0 ? 'arrowUp' : 'arrowDown', color: dim ? gray : t.side > 0 ? up : dn, size: dim ? .8 : 1.4 }, dim ? null : [n + 1, W[t.who][0] + (t.side > 0 ? '多' : '空'), '']);
+      if (done) put(`b${t.b}${t.pts > 0}${dim}`, { time: bars[t.b].time, position: t.side * (t.x - t.e) > 0 === t.side > 0 ? 'aboveBar' : 'belowBar', shape: 'circle', color: dim ? gray : t.pts > 0 ? up : dn, size: dim ? .5 : .9 }, dim ? null : [n + 1, sg(t.pts), '出']);
+      seg(t.a, z, t.e, px, { color: dim ? 'rgba(128,128,128,.3)' : win ? up : dn, lineStyle: done ? 0 : 2, lineWidth: dim ? 1 : 2 });
+      if (sel === i) { const w = Math.min(bars.length - 1, Math.max(z, t.a + 6)); seg(t.a, w, t.tp, t.tp, { color: up, lineStyle: 1, lineWidth: 1 }); seg(t.a, w, t.sl, t.sl, { color: css('--warn') || '#ff9f0a', lineStyle: 1, lineWidth: 1 }); }
+    });
+    groups = [...G.values()].sort((a, b) => a.o.time - b.o.time); label();
+  }
+  let groups = [], lastText = '';
+  function label() {                                                    // 字的寬度夠才寫名字，擠在一起就只寫號碼（靠太近的併成一串），對照下面的單子
+    if (!ch) return;
+    const g = ch.timeScale().getVisibleLogicalRange(), sp = g ? ch.timeScale().width() / Math.max(1, g.to - g.from) : 6, ix = new Map(bars.map((b, i) => [b.time, i])), m = groups.map(x => ({ ...x.o, text: '' }));
+    ['aboveBar', 'belowBar'].forEach(p => {
+      const q = groups.map((x, i) => ({ i, x: ix.get(x.o.time) * sp, w: x.w })).filter(z => groups[z.i].o.position === p && z.w.length), C = [];
+      q.forEach(z => { const c = C[C.length - 1]; if (c && z.x - c.x1 < 30) { c.x1 = z.x; c.w.push(...z.w); c.k.push(z.i); } else C.push({ x0: z.x, x1: z.x, w: [...z.w], k: [z.i] }); });
+      C.forEach((c, j) => { const room = Math.min(j ? c.x0 - C[j - 1].x1 : 1e9, j < C.length - 1 ? C[j + 1].x0 - c.x1 : 1e9), w = c.w;
+        m[c.k[c.k.length >> 1]].text = w.length === 1 && room > 95 ? `${w[0][0]} ${w[0][1]}` : (w.sort((x, y) => x[0] - y[0]), w.every(z => z[2] === w[0][2])) ? w.map(z => z[0]).join('、') + (w[0][2] && ' ' + w[0][2]) : w.map(z => z[0] + z[2]).join('、'); });
+    });
+    const t = JSON.stringify(m); if (t !== lastText) { lastText = t; cs.setMarkers(m); }
+  }
+  function fit() {
+    if (!ch || !bars.length) return;
+    let a = 0, b = bars.length - 1;
+    if (zoom === 'sel' && TR[sel]) { const t = TR[sel]; a = t.a - 18; b = (t.b ?? Math.min(pos, bars.length) - 1) + 18; if (b - a < 60) b = a + 60; }
+    else if (zoom === '0' || zoom === '1') { const n = +zoom, f = bars.findIndex(x => x.night === n); if (f >= 0) { a = f; b = bars.length - 1 - [...bars].reverse().findIndex(x => x.night === n); } }
+    ch.timeScale().setVisibleLogicalRange({ from: a - 1, to: b + Math.max(3, (b - a) * .07) });
+    document.querySelectorAll('[data-z]').forEach(x => x.setAttribute('aria-pressed', x.dataset.z === zoom));
+  }
+
+  // ── 跑圖 ──
+  function stop() { clearInterval(timer); timer = 0; $('play').textContent = '▶ 跑一遍'; }
+  function step() { if (pos >= bars.length) { stop(); paint(); return; } pos++; const b = bars[pos - 1]; cs.setData(bars.map((x, i) => i < pos ? { time: x.time, open: x.open, high: x.high, low: x.low, close: x.close } : { time: x.time })); marks(); ohlc(pos - 1); say(b); $('pos').value = pos; list(); }
+  function play() {
+    if (timer) { stop(); paint(); return; }
+    if (pos >= bars.length) { sel = -1; const t = mine()[0]; pos = Math.max(1, t && zoom !== 'all' ? t.a - 6 : 1); draw(); fit(); }
+    $('play').textContent = '❚❚ 停'; timer = setInterval(step, SPD[spd][1]);
+  }
+
+  // ── 文字 ──
+  const lean = v => `${v > 0 ? '偏多' : '偏空'}${Math.abs(v) > 1 ? '、夠好' : '、還不夠好'}`;
+  function say() {
+    const b = bars[pos - 1]; if (!b) { $('say').textContent = ''; return; }
+    if (sel >= 0 && !timer) {
+      const t = TR[sel], w = W[t.who], done = t.b != null && t.b < pos;
+      $('say').innerHTML = `<b>${esc(w[0])} ${t.side > 0 ? '做多' : '做空'}</b>：${hm(bars[t.a].time)} 從 ${fmt(t.e)} 進。${done ? `${hm(bars[t.b].time + 300)} 在 ${fmt(t.x)} ${WHY[t.why]}出場，${pts(t.pts)}。` : t.x != null ? `${esc(t.tag)}，${pts(t.pts)}。` : `還抱著${t.pts != null ? `，現在 ${pts(t.pts)}` : ''}。`}<br>${t.y ? `為什麼：${esc(t.y)}。` : `做法：${esc(w[2])}`}<br><span class="dim">停利 ${fmt(t.tp)}（紅點線）、停損 ${fmt(t.sl)}（橘點線）。</span>`; return;
+    }
+    const ev = [], v = mine();
+    v.forEach((t, n) => { if (t.a <= pos - 1 && t.a > pos - 4) ev.push(`${n + 1} ${W[t.who][0]}${t.side > 0 ? '做多' : '做空'} ${fmt(t.e)}`); if (t.b != null && t.b <= pos - 1 && t.b > pos - 4) ev.push(`${n + 1} ${W[t.who][0]}${WHY[t.why]} ${sg(t.pts)} 點`); });
+    const k = [...D.k].reverse().find(x => { const i = at(x[0], x[1]); return (i == null ? bars.length : i) <= pos; });
+    $('say').innerHTML = `<b>${hm(b.time + 300)}　${fmt(b.close)}</b>${ev.length ? `　${ev.map(esc).join('；')}` : ''}${k ? `<br><span class="dim">${hm(at(k[0], k[1]) != null ? bars[at(k[0], k[1])].time : b.time)} 看盤：是非題法${lean(k[2])}；加分法${lean(k[3])}。</span>` : ''}`;
+  }
+  function list() {
+    const v = mine();
+    $('list').innerHTML = v.map((t, n) => { const i = TR.indexOf(t), on = t.a < pos, done = t.b != null ? t.b < pos : t.x != null && pos >= bars.length;
+      return `<li><button type="button" data-i="${i}" aria-pressed="${sel === i}" ${on ? '' : 'disabled'}><span class="no">${n + 1}</span><span><b>${esc(W[t.who][0])}</b> <span class="${t.side > 0 ? 'up' : 'dn'}">${t.side > 0 ? '▲ 做多' : '▼ 做空'}</span></span>${on && (done || t.pts != null && t.b == null) ? pts(t.pts) : '<span></span>'}<small>${on ? `${hm(bars[t.a].time)} ${fmt(t.e)} → ${done ? `${t.b != null ? hm(bars[t.b].time + 300) + ' ' : ''}${fmt(t.x)} ${WHY[t.why]}` : '還抱著'}${t.tag ? `（${esc(t.tag)}）` : ''}` : '還沒進場'}</small></button></li>`; }).join('') || `<li class="dim" style="padding:12px 0">${who === 'all' ? '這天沒有人做。' : `${W[who][0]}這天沒做。按「上一筆」「下一筆」找他的單。`}</li>`;
+  }
+  function paint() {
+    const v = mine(), done = v.filter(t => t.x != null), open = v.filter(t => t.x == null), sum = done.reduce((a, t) => a + t.pts, 0), lv = isLive(day), n = who === 'all' ? '' : W[who][0] + ' ';
+    $('head').innerHTML = `${wk(day)} ${n}${v.length ? `${v.length} 筆${done.length ? `，合計 ${pts(sum)}` : ''}${open.length ? `，${open.length} 筆還抱著` : ''}` : '沒有單'}`;
+    $('sub').textContent = lv ? (day < LV.start ? '這天還沒開始盯盤，只有回頭算的單。' : `盯盤：當場記下來的。${D.open && D.at ? `${D.at} 更新，一分鐘一次。` : ''}`) : `回測：用以前的 K 棒重跑，不是當時真的做的（${day.slice(0, 4)} 年）。`;
+    $('b-live').setAttribute('aria-pressed', lv); $('b-bt').setAttribute('aria-pressed', !lv); $('b-live').disabled = !LV.days.length;
+    $('date').value = day; $('pos').max = Math.max(1, bars.length); $('pos').value = pos;
+    const i = days.indexOf(day); $('prev').disabled = i <= 0; $('next').disabled = i >= days.length - 1; $('play').disabled = !bars.length || !ch;
+    $('p-tr').disabled = !hop(-1); $('n-tr').disabled = !hop(1);
+    say(); list();
+  }
+  function pick(i, zoomIn = true) { stop(); sel = sel === i ? -1 : i; if (pos < bars.length && sel >= 0) pos = bars.length; if (zoomIn) zoom = sel >= 0 ? 'sel' : 'all'; draw(); if (zoomIn) fit(); paint(); }
+
+  // ── 找上一筆、下一筆（選全部＝換到有單的那天）──
+  let LOG = [];
+  const setLog = () => { LOG = (who === 'all' ? KEYS : [who]).flatMap(k => [...(BT.log[k] || []), ...(LV.log[k] || [])].map(x => [k, ...x])).sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[2] - b[2] || a[3] - b[3]); };
+  function hop(g) {
+    const c = sel >= 0 && TR[sel] ? [day, TR[sel].night, TR[sel].k] : g > 0 ? [day, 9, 0] : [day, -1, 0], cmp = x => x[1] < c[0] ? -1 : x[1] > c[0] ? 1 : x[2] - c[1] || x[3] - c[2];
+    return g > 0 ? LOG.find(x => cmp(x) > 0) : LOG.findLast ? LOG.findLast(x => cmp(x) < 0) : [...LOG].reverse().find(x => cmp(x) < 0);
+  }
+  const jump = g => { const x = hop(g); if (x) show(x[1], { pick: [x[0], x[2], x[3]] }); };
+
+  // ── 成績 ──
+  function curve(l) {
+    if (l.length < 2) return '';
+    let s = 0; const y = [0, ...l.map(x => s += x[4])], lo = Math.min(...y), hi = Math.max(...y), f = (v, i) => `${(i / (y.length - 1) * 600).toFixed(1)},${(86 - (v - lo) / (hi - lo || 1) * 80).toFixed(1)}`;
+    return `<svg class="cur" viewBox="0 0 600 92" preserveAspectRatio="none" role="img" aria-label="累積點數，最後 ${sg(s)} 點"><line x1="0" x2="600" y1="${f(0, 0).split(',')[1]}" y2="${f(0, 0).split(',')[1]}" stroke="var(--border2)" vector-effect="non-scaling-stroke"/><polyline points="${y.map(f).join(' ')}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><div class="dim">回測一筆一筆加起來：最後 ${sg(s)} 點，中間最多從高點掉 ${fmt(Math.max(...y.map((v, i) => Math.max(...y.slice(0, i + 1)) - v)))} 點。</div>`;
+  }
+  let opened = new Set();
+  function team() {
+    const B = BT.stat, v = KEYS.map(k => ({ k, b: B[k], l: LV.who[k] || { n: 0, left: 150 } })).sort((a, b) => (b.b ? b.b.pts : -1e9) - (a.b ? a.b.pts : -1e9)), need = LV.need || 150;
+    $('lead').textContent = `照回測每筆賺多少排。要滿 ${need} 筆盯盤的單、而且明顯比隨便做好，才算可以用。目前還沒有人過關。`;
+    $('team').innerHTML = v.map(({ k, b, l }) => `<details class="who" data-k="${k}" ${opened.has(k) ? 'open' : ''}><summary><b>${W[k][0]}</b>${b ? pts(b.pts) : '<span class="dim">沒有回測</span>'}<small>${b ? `回測 ${fmt(b.n)} 筆，賺 ${pc(b.win)}（隨便做 ${pc(b.cw)}）` : '抱過夜，圖上只看得到進場那天'}，盯盤 ${l.n}&nbsp;筆</small></summary><div class="in">
+      <p>${esc(W[k][2])}<span class="dim">（${W[k][1]}）</span></p>
+      ${b ? `<table><tr><th>回測</th><th>幾筆</th><th>平均一筆</th></tr>${Object.entries(b.yr).map(([y, z]) => `<tr><td>${y} 年</td><td>${z[0]}</td><td>${pts(z[1])}</td></tr>`).join('')}<tr><td>隨便做</td><td></td><td>${pts(b.ca)}</td></tr></table>${curve(BT.log[k] || [])}` : ''}
+      <p style="margin-top:12px"><b>盯盤</b>（${(l.start || LV.start || '').slice(5).replace('-', '/')} 起）：${l.n ? `${l.n} 筆，賺的比例 ${pc(l.win)}${l.cw != null ? `（隨便做 ${pc(l.cw)}）` : ''}，平均一筆 ${pts(l.pts)}` : '還沒有單'}</p>
+      <div class="bar"><i style="width:${Math.min(100, l.n / need * 100)}%"></i></div><div class="dim">${l.s === 'good' ? '通過：明顯比隨便做好。' : l.s === 'bad' ? '明顯比隨便做差，先別理它。' : `${l.n}／${need} 筆${b && l.n < need ? `，照以前的速度大約還要 ${more((need - l.n) / b.per)}` : ''}`}</div>
+      <div class="row"><button type="button" data-go="${k}">看他的單</button></div></div></details>`).join('');
+    $('team').querySelectorAll('details').forEach(x => { x.ontoggle = () => x.open ? opened.add(x.dataset.k) : opened.delete(x.dataset.k); });
+  }
+  const more = d => d > 500 ? `${(d / 245).toFixed(1)} 年` : `${Math.max(1, Math.round(d / 20.5))} 個月`;
+
+  // ── 開始 ──
+  function setWho(k) { who = k; $('who').value = k; sel = -1; setLog(); }
+  async function boot() {
+    $('who').innerHTML = '<option value="all">全部的人</option>' + KEYS.map(k => `<option value="${k}">${W[k][0]}</option>`).join('');
+    const [b, l, ok] = await Promise.all([J('/regime/static/watch_bt/index.json').catch(() => BT), J('/api/wave/watch').catch(() => LV), lwc()]);
+    BT = b; LV = l && l.days ? { log: {}, who: {}, ...l } : LV; days = [...BT.days, ...LV.days]; setLog(); team();
+    if (!days.length) { $('head').textContent = '資料讀不到，等一下再打開。'; return; }
+    if (ok) make(); else $('box').innerHTML = '<div class="dim" style="padding:24px">圖表元件載不下來，下面的單子還是看得到。</div>';
+    $('date').min = days[0]; $('date').max = days[days.length - 1];
+    for (let i = days.length - 1; i >= Math.max(0, days.length - 6) && !bars.length; i--) await show(days[i]);      // 今天剛開盤還沒有 K 棒：先看前一天
+  }
+  $('b-live').onclick = () => show(LV.days[LV.days.length - 1]);
+  $('b-bt').onclick = () => { const x = [...LOG].reverse().find(q => BT.days.includes(q[1])); show(x ? x[1] : BT.days[BT.days.length - 1]); };
+  $('who').onchange = e => { setWho(e.target.value); if (who !== 'all' && !mine().length) { const x = hop(-1) || hop(1); if (x) { show(x[1], { pick: [x[0], x[2], x[3]] }); return; } } draw(); paint(); };
+  $('prev').onclick = () => show(days[days.indexOf(day) - 1]); $('next').onclick = () => show(days[days.indexOf(day) + 1]);
+  $('date').onchange = e => { const d = e.target.value; if (!d) return; show([...days].reverse().find(x => x <= d) || days[0]); };
+  $('p-tr').onclick = () => jump(-1); $('n-tr').onclick = () => jump(1);
+  $('play').onclick = play; $('spd').onclick = () => { spd = (spd + 1) % 3; $('spd').textContent = SPD[spd][0]; if (timer) { clearInterval(timer); timer = setInterval(step, SPD[spd][1]); } };
+  $('pos').oninput = e => { stop(); sel = -1; pos = +e.target.value; draw(); say(); list(); };
+  document.querySelectorAll('[data-z]').forEach(b => { b.onclick = () => { zoom = b.dataset.z; fit(); }; });
+  $('list').onclick = e => { const b = e.target.closest('[data-i]'); if (b) { pick(+b.dataset.i); $('box').scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
+  $('team').onclick = e => { const b = e.target.closest('[data-go]'); if (!b) return; setWho(b.dataset.go); const x = LOG[LOG.length - 1]; if (x) show(x[1], { pick: [x[0], x[2], x[3]] }); scrollTo({ top: 0, behavior: 'smooth' }); };
+  setInterval(async () => {                                              // 盯盤中：一分鐘更新一次（正在看別天、正在跑圖就不動）
+    if (document.hidden || timer || !D || !D.open || !isLive(day)) return;
+    const l = await J('/api/wave/watch').catch(() => null); if (l && l.days && l.days.length) { LV = l; days = [...BT.days, ...LV.days]; setLog(); team(); }
+    const s = TR[sel], end = pos >= bars.length; if (timer) return;
+    await show(day, { keep: 1, end }); if (s) { sel = TR.findIndex(t => t.who === s.who && t.night === s.night && t.k === s.k); draw(); paint(); }
+  }, 60000);
+  window.__watch = { get state() { return { day, pos, n: bars.length, sel, who, bars, TR, playing: !!timer }; }, show, marks: () => (cs ? cs.markers() : []) };      // 給介面檢查用
+  boot();
+})();
+</script></body></html>

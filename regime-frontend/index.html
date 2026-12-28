@@ -575,8 +575,8 @@
   .wv-learn { border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: .88rem; font-weight: 600; padding: 8px 14px; cursor: pointer; margin-left: -4px; }
   .wv-sticky.stuck .wv-learn { padding: 4px 12px; }
   @media (max-width: 640px) { .wv-learn { padding: 8px 10px; margin-left: -2px; } .wv-sticky.stuck .wv-learn { display: none; } }
-  #wv-school { position: fixed; inset: 0; z-index: 1000; background: var(--bg); display: flex; flex-direction: column; } #wv-school[hidden] { display: none; }
-  .sc-bar { padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); border-bottom: 1px solid var(--border); } #wv-school iframe { flex: 1; width: 100%; border: 0; }
+  .wv-page { position: fixed; inset: 0; z-index: 1000; background: var(--bg); display: flex; flex-direction: column; } .wv-page[hidden] { display: none; }
+  .sc-bar { padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); border-bottom: 1px solid var(--border); } .wv-page iframe { flex: 1; width: 100%; border: 0; }
   .bd-k { font-size: .85rem; color: var(--muted); } #wv-futlog > .bd-k { margin-top: 18px; }
   /* B223 進場單 */
   .bt-w { display: grid; gap: 10px; }
@@ -1438,6 +1438,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261227b261"></script>
+<script src="/regime/static/wave.js?v=20261228b263"></script>
 </body>
 </html>
