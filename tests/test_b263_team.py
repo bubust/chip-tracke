@@ -227,8 +227,8 @@ def test_live_day_has_the_same_shape(monkeypatch):
     assert _open(e["s"][1]) == [tuple(v) for v in p[:31]] and e["s"][1][1] == L._at(D0, 15)                       # 還原回來的 K 棒一模一樣
     assert len(e["k"]) == sum(k < 31 for k in LC.KN) and all(abs(v) in (1, 2) for r in e["k"] for v in r[2:])
     x = WT.index(now)
-    assert x["ok"] and x["days"][-1] == D0 and set(x["who"]) == {*L.WHO, *TM.CREW, "night", "tense", "triple", "shadow", "move", "fear", "bigday"}
-    assert {k: v["need"] for k, v in x["who"].items()} == {**{w: 150 for w in (*L.WHO, *TM.CREW)}, "night": 200, "fear": 60, "tense": 50, "triple": 110, "shadow": 60, "move": 160, "bigday": 60}      # 各自 PLAN 寫死的筆數
+    assert x["ok"] and x["days"][-1] == D0 and set(x["who"]) == {*L.WHO, *TM.CREW, "night", "tense", "triple", "shadow", "move", "fear", "bigday", "fanny"}
+    assert {k: v["need"] for k, v in x["who"].items()} == {**{w: 150 for w in (*L.WHO, *TM.CREW)}, "night": 200, "fear": 60, "tense": 50, "triple": 110, "shadow": 60, "move": 160, "bigday": 60, "fanny": 30}      # 各自 PLAN 寫死的筆數
 
 
 def test_live_trade_open_then_closed():
@@ -256,7 +256,7 @@ def test_endpoints_and_page(monkeypatch):
     assert R.api_watch_day("2027-01-07")["s"] == []
     html, js, idx = ((ROOT / "regime-frontend" / f).read_text(encoding="utf-8") for f in ("watch.html", "wave.js", "index.html"))
     assert 'id="rec">△ 只記錄，不是進場單</div>' in html and "用以前的 K 棒重跑，不是當時真的做的" in html
-    assert 'id="wv-watch-btn"' in js and "watch.html?v=" in js and "wave.js?v=20261228b263" in idx
+    assert 'id="wv-watch-btn"' in js and "watch.html?v=" in js and "wave.js?v=2026" in idx
     ctl = json.loads(TM.CTL.read_text(encoding="utf-8"))
     assert {int(k) for k in ctl["tight"]["1多"]} == set(LC.KN) and {int(k) for k in ctl["tight"]["0空"]} == set(LC.KD)
     for a in (("tight", 0, 4, 1), ("fake", 1, 77, 1)):

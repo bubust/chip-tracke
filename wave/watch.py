@@ -14,7 +14,7 @@ from typing import Optional
 
 import numpy as np
 
-from . import bigday as BD, data as D, futdata as FD, futlog as FL, learn as L, learncore as LC, learnteam as TM
+from . import bigday as BD, data as D, fanny as FN, futdata as FD, futlog as FL, learn as L, learncore as LC, learnteam as TM
 from .bigday import _at, _rows
 
 log = logging.getLogger(__name__)
@@ -102,6 +102,10 @@ def trades(d: str, now: datetime, px: Optional[float] = None) -> list:
     for r in _rows("SELECT * FROM bigday_rec WHERE date=? AND side<>0 AND lk=0", (d,)):
         q = BD._trade(r)
         out.append(_one("bigday", d, 0, r, BD.TP * r["atr"], BD.SL * r["atr"], _at(d, 10, 45), NOTE["bigday"], "回頭算的" if not q["live"] else "補記" if q["late"] else "", px if ts < r["end_ts"] + 900 else None))
+    try:                                                                      # B265 FANNY 的單算錯不能拖累別人的
+        out += FN.on(d, now, px)
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[watch] FANNY {d}：{e!r}")
     return sorted(out, key=lambda t: (t[1], t[2], t[0]))
 
 
@@ -164,7 +168,12 @@ def index(now: Optional[datetime] = None) -> dict:
         rows = _rows("SELECT *,CASE WHEN x IS NULL THEN NULL ELSE side*(x/e-1)-? END r FROM bigday_rec WHERE side<>0 AND lk=0 AND date>? ORDER BY date", (LC.COST, last))
         who["bigday"] = {"start": BD.START, **_score([r for r in rows if r["date"] >= BD.START], None, NEED["bigday"])}
         lg["bigday"] = [[r["date"], 0, 24, r["side"], None if r["r"] is None else round(r["r"] * r["e"])] for r in rows]
-        return {"ok": True, "days": days, "today": today, "start": L.START, "team": TM.START, "who": who, "log": lg, "next": L.next_look(now)}
+        old = {}
+        try:
+            who["fanny"], lg["fanny"], old = FN.summary(now)
+        except Exception as e:     # noqa: BLE001
+            log.warning(f"[watch] FANNY：{e!r}")
+        return {"ok": True, "days": days, "today": today, "start": L.START, "team": TM.START, "who": who, "log": lg, "old": {d: v for d, v in old.items() if d <= last}, "next": L.next_look(now)}
     try:
         return _keep("index", 100, make)
     except Exception as e:     # noqa: BLE001
