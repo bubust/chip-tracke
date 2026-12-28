@@ -179,3 +179,38 @@ def test_school_page():
     assert "小鴨數浪學堂" in p and "/theme.js" in p and "claude" not in p.lower() and "閉著眼睛挑一天" in p
     assert 'id="wv-school-btn"' in html and "wave-school.html" in js
     assert B.START == F.START
+
+
+def test_school_walk():
+    """B268 教學頁「拿真的大盤數一次」：畫的是算出來的真資料，規則、認錯線、文字裡的數字都要成立"""
+    import json
+    import re
+    p = (ROOT / "regime-frontend/wave-school.html").read_text(encoding="utf-8")
+    d = json.loads((ROOT / "research/b268/results/real_waves.json").read_text(encoding="utf-8"))
+    wx = p[p.index("const WX="):p.index("let E=st.E")]
+    raw = {k: (json.loads(b), json.loads(q)) for k, b, q in re.findall(r"(good|bad):\{t:'[^']+',b:(\[[\d,]+\]),p:(\[\[.+?\]\]),ax", wx)}
+    step = {k: [(int(t), int(v) if v else None) for t, v in re.findall(r"\{to:(\d+),ln:(?:\[(\d+),|null)", part)]
+            for k, part in zip(("good", "bad"), wx.split("\nbad:"))}
+    for k in ("good", "bad"):
+        b, q = raw[k]
+        assert b == [v for r in d[k]["b"] for v in r] and q == [x[:4] for x in d[k]["p"]]
+        for j, (i, v, _, ci) in enumerate(q):                                  # 轉折＝那根的最高或最低，而且要晚一點才確認
+            top = v > q[j - 1][1] if j else False
+            assert b[i * 4 + (1 if top else 2)] == v and ci > i
+        for to, ln in step[k]:                                                 # 認錯線只能用那時候已經確認的轉折
+            assert ln is None or ln in [x[1] for x in q if x[3] <= to]
+            assert to < len(b) // 4
+        assert [t for t, _ in step[k]] == sorted(t for t, _ in step[k])
+    x = [v[1] for v in raw["good"][1]]
+    assert [v[2] for v in raw["good"][1]] == ["起點", *"12345ABC"]
+    assert x[2] > x[0] and x[4] - x[1] == 33 and x[3] - x[2] > min(x[1] - x[0], x[5] - x[4]) and x[5] > x[3] and x[8] < x[6]
+    assert [v for _, v in step["good"]] == [x[0], x[0], x[2], x[1], x[4], None, None]      # 跟 wave/engine.py 的失效價同一套
+    low = lambda i: raw["bad"][0][i * 4 + 2]                                   # noqa: E731
+    line = raw["bad"][1][1][1]
+    n = len(raw["bad"][0]) // 4
+    assert line == 40180 and min(i for i in range(13, n) if low(i) < line) == 15 and d["bad"]["days"][15] == "2026-12-07"
+    assert low(15) - min(low(i) for i in range(16, n)) == 4038 and max(raw["bad"][0][i * 4 + 1] for i in range(16, n)) == 39621
+    assert d["starts"] == 83 and d["full"] == 1 and "起步 83 次" in p
+    assert p.index('id="true"') < p.index('id="more"')                         # 「準不準」不可以收進「想多學」
+    m = json.loads((ROOT / "wave/stats.json").read_text(encoding="utf-8"))["hold"]["multi"]      # 壓、撐擋不擋得住：照考試結果寫
+    assert f"考過 {m['n']:,} 次，每 100 次擋住 {m['rate'] * 100:.0f} 次，隨便畫一條線也有 {m['placebo'] * 100:.0f} 次（△" in p and not m["pass"]
