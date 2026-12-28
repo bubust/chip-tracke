@@ -232,6 +232,34 @@ def add_knife(rows: list, near: list) -> str:
     return ds[-1]
 
 
+def add_like(rows: list, locked: set, n: int = 3) -> None:
+    """B266：同產業沒有夠像的（< 0.6）就列出最像的幾檔 k.like，**只給人參考、不給買點**（放寬找法回測沒過，research/b266）。
+    人選用連動股每晚算好的（全市場前 10＋同產業前 5），像幾成和價差用最新股價重算（傍晚算連動股時上櫃的收盤常常還沒進來）。
+    同產業的多算 0.1（換產業的常常只是剛好一起動）；自己在處置的、成交太少的不列"""
+    from linkage import peers_of, sector_map
+    import disposal_knife as K
+    todo = {x["stock_id"]: x["k"] for x in rows if x.get("k") and not x["k"].get("why") and not x["k"].get("peer")}
+    if not todo:
+        return
+    secs = sector_map()
+    mem = {i: [p["id"] for p in (peers_of(i) or {}).get("peers", []) if p["id"] not in locked] for i in todo}
+    ds, si, names, A = _panel(list(todo), mem, K.NEED)
+    C, t = A["C"], len(ds) - 1
+    R, pool = K.returns(C), K.in_pool(C, A["V"], t)
+    for sid, k in todo.items():
+        s, m = si[sid], [si[i] for i in mem[sid] if pool[si[i]]]
+        r = K.corrs(R, s, t, m)
+        k["like"] = []
+        if r is None:
+            continue
+        own = secs.get(sid)
+        inv = {si[i]: i for i in mem[sid]}
+        for c, j in sorted(((float(c), j) for c, j in zip(r, m)), key=lambda q: -(q[0] + (.1 if own and secs.get(inv[q[1]]) == own else 0)))[:n]:
+            i = inv[j]
+            k["like"].append({"id": i, "name": names.get(i, ""), "corr": _r(c, 3), "dev": _r(K.deviation(C[:, s], C[:, j], t), 4),
+                              "same": bool(own and secs.get(i) == own), "sector": secs.get(i, "")})
+
+
 def act(status: str, k: dict, today_s: str) -> str:
     """照「雙刀」規則，下一個開盤該做什麼：buy＝可以買、sell＝該賣、hold＝有買的抱著、done＝前幾天就出了、wait＝還沒到買點"""
     t = k.get("trade")
@@ -332,8 +360,12 @@ def _build_today() -> dict:
         kdate = add_knife(ch, [x for x in near if x["risk"]] + [x for x in second if x["stock_id"] not in inch])
     except Exception:                                       # 買點算不出來，清單照樣要出來
         log.exception("[disposal] 雙刀買點")
+    try:
+        add_like(ch + near + second, {x["stock_id"] for x in active})
+    except Exception:                                       # 最像的幾檔只是參考，壞了不影響買點
+        log.exception("[disposal] 最像的幾檔")
     data = {"date": today_s, "kdate": kdate, "updated": datetime.now().strftime("%Y-%m-%d %H:%M"), "active": active, "releasing": releasing,
-            "near": near[:60], "second": second}
+            "near": near[:60], "second": second, "v": 2}
     _CACHE.update(t=time.time(), data=data)
     return data
 
@@ -349,7 +381,7 @@ def _swr():
         _SWR = SWR("disposal", TTL, _build_today, persist=_P(__file__).parent / "chip_data" / "disposal_cache.json")
         try:   # 存檔的資料先過一次 JSON（集合等型別），跟現算的一樣
             _json.dumps(_SWR.data)
-            if "kdate" not in (_SWR.data or {}):            # B247 以前存的沒有買點，重算
+            if (_SWR.data or {}).get("v") != 2:             # B266 以前存的沒有「最像的幾檔」，重算
                 raise ValueError("舊格式")
         except Exception:
             _SWR.data, _SWR.t = None, 0.0

@@ -6,6 +6,7 @@ disposal_knife.py — ⛓ 處置股「雙刀／多刀」買點（B247；用戶�
 - 再加 位階 < 4、月線斜率 > 1 → 多刀：只買處置股
 出場：偏差回到平均（雙刀）、漲 10%（多刀）、不然出關第一天開盤賣。
 配對股＝同產業、60 天漲跌相關最高（≥ 0.6）、20 日均量 ≥ 500 張、自己沒有在處置的那一檔。
+放寬找法（降到 0.5、全市場、五檔平均）B266 測過沒過，不要拿來給買點。
 
 純函式，只看到最後一根收盤；跟 research/b247/bt47.py 同一套算法（tests/test_b247_knife.py 對照）。
 """
@@ -45,8 +46,8 @@ def in_pool(C: np.ndarray, V: np.ndarray, t: int) -> np.ndarray:
         return (np.where(np.isfinite(v).all(0), v.mean(0), 0) >= MIN_VOL) & (C[t] >= MIN_PX) & (np.isfinite(C[:t + 1]).sum(0) >= MIN_BARS)
 
 
-def best_pair(C: np.ndarray, R: np.ndarray, s: int, t: int, cand: list):
-    """cand＝可以當配對的欄（同產業、在股票池、沒在處置）。回 (欄, 相關) 或 None"""
+def corrs(R: np.ndarray, s: int, t: int, cand: list):
+    """s 跟 cand 每一檔最近 60 天漲跌有多像（相關）；資料不夠回 None"""
     if t < WIN + 1 or not cand:
         return None
     a, B = R[t - WIN + 1:t + 1, s], R[t - WIN + 1:t + 1][:, cand]
@@ -56,6 +57,14 @@ def best_pair(C: np.ndarray, R: np.ndarray, s: int, t: int, cand: list):
     a, B = a - a.mean(), B - B.mean(0)
     with np.errstate(all="ignore"):
         r = np.nan_to_num(a @ B / np.sqrt((a @ a) * (B * B).sum(0)), nan=-1)
+    return r
+
+
+def best_pair(C: np.ndarray, R: np.ndarray, s: int, t: int, cand: list):
+    """cand＝可以當配對的欄（同產業、在股票池、沒在處置）。回 (欄, 相關) 或 None"""
+    r = corrs(R, s, t, cand)
+    if r is None:
+        return None
     k = int(np.argmax(r))
     return (cand[k], float(r[k])) if r[k] >= CORR else None
 

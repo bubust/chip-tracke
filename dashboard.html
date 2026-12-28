@@ -515,6 +515,8 @@ details.guide[open]>summary::before{content:'▾ ';}
   .dsp-b ol { margin:4px 0 8px; padding-left:1.4em; max-width:680px; }
   .dsp-ck { display:flex; flex-wrap:wrap; gap:2px 22px; margin-bottom:6px; }
   .dsp-ck i { font-style:normal; color:var(--muted); } .dsp-ck .y { font-weight:700; }
+  .dsp-like { margin:4px 0; max-width:680px; } .dsp-like > div { display:grid; grid-template-columns:minmax(0,1fr) 72px 116px auto; gap:4px 12px; align-items:center; padding:7px 0; border-top:1px solid var(--border); }
+  .dsp-like > div:first-child { border-top:0; } .dsp-like .nm { font-weight:700; } .dsp-like i { font-style:normal; font-weight:400; color:var(--muted); font-size:.86rem; }
   .dsp-act { display:flex; gap:8px; flex-wrap:wrap; margin-top:6px; }
   .dsp-more { width:100%; margin-top:8px; }
   .dsp-none { padding:20px 12px; color:var(--muted); border-top:1px solid var(--border); }
@@ -530,6 +532,7 @@ details.guide[open]>summary::before{content:'▾ ';}
     .dsp-g .c2 { text-align:right; }
     .dsp-g .c3 { grid-column:1 / 3; grid-row:2; font-size:.92rem; }
     .dsp-g .go { grid-column:3; grid-row:1; }
+    .dsp-like > div { grid-template-columns:auto 1fr auto; } .dsp-like .nm { grid-column:1 / 4; }
   }
   /* ⚠出貨日徽章、📋 講義訊號卡（B66） */
   .dist-badge { margin-left:4px; font-size:.72rem; color:var(--orange); border:1px solid #f59e0b66; background:#f59e0b18; border-radius:3px; padding:0 4px; white-space:nowrap; cursor:help; }
@@ -7701,10 +7704,16 @@ function _dispStock(id, name, plain) {
 }
 const _dispMd = x => x ? `${+x.slice(4, 6)}/${+x.slice(6, 8)}` : '';
 const _dispPct = x => `${Math.round(Math.abs(x) * 100)}%`;
+const _dispLike = c => `${Math.floor(c * 100)}%`;                 // 無條件捨去：59.6% 不能寫成 60%（60% 才算夠像）
+const _dispVs = d => d == null ? '沒得比' : Math.abs(d) < .01 ? '跟它差不多' : `比它${d < 0 ? '便宜' : '貴'} ${_dispPct(d)}`;
 function _dispPeer(k) {                                        // 跟同伴比：貴還是便宜
   if (!k) return '<span class="muted">還沒算好</span>';
   if (k.why) return `<span class="muted">${_esc(k.why)}</span>`;
-  if (!k.peer) return '<span class="muted">找不到夠像的同伴</span>';
+  if (!k.peer) {                                               // B266：同產業沒有夠像的 → 列最像的，只參考、不給買點
+    const q = (k.like || [])[0];
+    if (!q) return '<span class="muted">找不到夠像的同伴</span>';
+    return `${q.corr < .5 ? '沒有很像的，最接近' : '最像'} ${_esc(q.name || q.id)}（${_dispLike(q.corr)}）<br><span class="muted">${_dispVs(q.dev)}，只參考</span>`;
+  }
   const d = k.dev;
   return `${Math.abs(d) < .01 ? '跟' : '比'} ${_esc(k.peer.name || k.peer.id)} ${Math.abs(d) < .01 ? '差不多' : d < 0 ? `<b>便宜 ${_dispPct(d)}</b>` : `貴 ${_dispPct(d)}`}`;
 }
@@ -7714,6 +7723,7 @@ function _dispBody(t, r) {
   if (t === 'near') L.push(r.again ? `第一次處置 ${_dispMd(r.start)}～${_dispMd(r.end)}，之後連漲 5 天（共 ${_dispPct(r.up5)}），容易再被關。` : `10 天內被點名 ${r.n10} 次，30 天內 ${r.n30} 次。${_esc(r.hint || '')}。`);
   else L.push(`${_dispMd(r.start)}～${_dispMd(r.end)}，${_esc(r.times || '')}${k.fall != null ? `。被關到現在${k.fall < 0 ? '跌' : '漲'} ${_dispPct(k.fall)}` : ''}`);
   if (t === 'lock' || t === 'buy') if (k.pos != null) L.push(`<div class="dsp-ck">${ck(k.dev != null && k.dev < -.03, '跟同伴比', k.dev == null ? '沒得比' : `${k.dev < 0 ? '便宜' : '貴'} ${_dispPct(k.dev)}`, '便宜 3% 以上')}${ck(k.pos < 4, '位階', k.pos, '4 以下')}${ck(k.slope > 1, '月線斜率', k.slope, '1 以上')}</div>`);
+  if (!p && (k.like || []).length) L.push(`<b>走勢最像的 ${k.like.length} 檔（只參考，不是買點）</b><div class="dsp-like">${k.like.map(q => `<div><span class="nm">${_esc(q.name || q.id)} <i>${_esc(q.sector || '')}</i></span><span>像 ${_dispLike(q.corr)}</span><span>${_dispVs(q.dev)}</span><button class="btn sm ghost" onclick="openCompare('${r.stock_id}','${q.id}')">對比 K 線</button></div>`).join('')}</div><span class="muted">同產業要像到 60% 才拿來判斷便宜，這檔沒有。${k.like.some(q => !q.same) ? '同產業的排前面，因為別的產業可能只是最近剛好一起動。' : ''}</span>`);
   if (t === 'buy' && p) L.push(`<b>怎麼做</b><ol><li>下次開盤用 6 成的錢買 ${_esc(r.name)}，4 成放空 ${_esc(p.name)}。</li><li>差距回到平常，隔天開盤兩邊一起出。</li><li>一直沒回來，${_dispMd(r.end)} 是最後一天，出關那天開盤賣掉。</li></ol>`
     + (k.long ? '三個條件都中：也可以只買不放空，漲 10% 先賣。' : '只買不放空的話，賺賠都會大很多。'));
   if (tr) L.push(`照規則 ${_dispMd(tr.date)} 開盤 ${tr.px} 買，到現在 <b style="${_lcol(tr.ret)}">${_lp(tr.ret)}</b>；加上放空 ${_esc((k.since.peer || {}).name || '同伴')}，合起來 <b style="${_lcol(tr.both)}">${_lp(tr.both)}</b>。${tr.hit ? `${_dispMd(tr.hit)} 漲過 10%，只買的人該先賣了。` : ''}`);
@@ -7747,7 +7757,8 @@ function _dispDraw() {
       ${recRow('雙刀 ✅', 'C', '買便宜的處置股、空同伴')}${recRow('多刀 ✅', 'B', '三個條件都中，只買')}${recRow('空刀 △ 初犯', 'A1', '比同伴貴，第一天開盤空')}${recRow('空刀 △ 累犯', 'A2', '同上，不是第一次被關')}</tbody></table></div>
       <p>空刀最近幾年差不多打平，所以這頁不叫你放空處置股。</p>
       <h4>要小心</h4><p>處置期間好幾分鐘才撮合一次，買賣要先付錢，實際成交會比回測差。2026 年 8 月起處置從 10 天縮成 5 天，縮短後到 12/24 只有 29 組，平均 +1.9%。2019 年以前也只有 28 組，平均 +0.6%。每次最好不要超過資金的 10%。</p>
-      <h4>名詞</h4><p><b>同伴</b>：同產業、最近 60 天走勢最像、自己沒被關的那一檔。<b>便宜</b>：兩檔股價相除，跟 60 天平均比。<b>位階</b>：月線是 0、布林上軌是 10，數字越小越低。<b>月線斜率</b>：月線一天上升股價的百分之幾，1 以上算強。</p>
+      <h4>為什麼有些只寫「只參考」</h4><p>同產業裡沒有像到 60% 的，就列出全市場最像的 3 檔給你看，不給買點。我們試過五種放寬的找法（同產業降到 50%、去全市場找、用 5 檔平均），2021～2023 年多出來的 22～61 次，平均 −0.6%～+0.9%，沒有一種確定比沒被關的股票好。別的產業的也比較靠不住：挑的時候像 59%，之後 10 天只剩 31%；同產業是 55% 變 41%。</p>
+      <h4>名詞</h4><p><b>同伴</b>：同產業、最近 60 天走勢最像（60% 以上）、自己沒被關的那一檔。<b>便宜</b>：兩檔股價相除，跟 60 天平均比。<b>位階</b>：月線是 0、布林上軌是 10，數字越小越低。<b>月線斜率</b>：月線一天上升股價的百分之幾，1 以上算強。</p>
       ${T.length ? `<h4>處置前後每天平均漲跌</h4><div class="tbl-wrap"><table style="text-align:center"><tr><th></th>${T.map(x => `<th>${x.rel}</th>`).join('')}</tr>
       ${[['第一次', 'first'], ['再次', 'repeat']].map(([n, k]) => `<tr><td>${n}</td>${T.map(x => `<td style="${_lcol(x[k + '_mean'])}">${_lp(x[k + '_mean'])}</td>`).join('')}</tr>`).join('')}</table></div>` : ''}
     </details>`;
