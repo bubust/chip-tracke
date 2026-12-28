@@ -18,8 +18,11 @@ CHECK = r"""() => { const s = __watch.state, B = s.bars, T = new Set(B.map(b => 
   m.forEach(q => { if (!(q.i >= 0 && q.i < s.pos)) bad.push(['先露出後面的', q.i, s.pos]); }); if (p.box && p.box.z >= s.pos) bad.push(['區塊畫到後面去了', p.box.z]);
   const t = s.TR[s.sel], end = t && t.b != null && t.b < s.pos; if (t && !end && p.flags.length > 1) bad.push(['還沒出場就寫結果']); if (t && end && s.L < 0 && p.flags.length !== 2) bad.push(['出場了沒寫結果', t.who]);
   const tl = document.querySelector('#tiles'); if (t && !tl.hidden && !end && (t.b != null || s.pos < s.n) && /結果\s*[賺賠]/.test(tl.innerText)) bad.push(['四格先露出結果']);
-  if (!t && s.pos < s.n) { const w = s.TR.filter(q => (s.who === 'all' || q.who === s.who) && !q.old), dn = w.filter(q => q.b != null && q.b < s.pos), x = /(\d+) 筆/.exec(document.querySelector('#head').textContent), y = /合計[賺賠] ([\d,]+)/.exec(document.querySelector('#head').textContent), z = /(\d+) 筆做完/.exec(document.querySelector('#sum').textContent);
-    if (x && +x[1] !== w.filter(q => q.a < s.pos).length) bad.push(['跑圖時標題的筆數', x[1]]); if (y && +y[1].replace(',', '') !== Math.abs(dn.reduce((a, q) => a + q.pts, 0))) bad.push(['跑圖時標題先講合計', y[1]]); if (z && +z[1] !== dn.length) bad.push(['清單先講合計', z[1]]); }
+  const num = (id, re) => { const m = re.exec(document.querySelector(id).textContent); return m && +m[1].replace(/,/g, ''); }, sum = v => Math.abs(v.reduce((a, q) => a + q.pts, 0));
+  if (s.L < 0) { const w = s.TR.filter(q => (s.who === 'all' || q.who === s.who) && (!q.old || s.who === 'fanny')), dn = w.filter(q => q.b != null && q.b < s.pos || s.pos >= s.n && q.x != null), z = num('#sum', /(\d+) 筆做完/), z2 = num('#sum', /合計[賺賠] ([\d,]+)/);      // 跑圖時：標題、合計、清單都只能講已經出場的
+    if (z !== null && z !== dn.length || z2 !== null && z2 !== sum(dn)) bad.push(['清單先講合計', z, z2]);
+    if (!t) { const x = num('#head', /(\d+) 筆/), y = num('#head', /合計[賺賠] ([\d,]+)/); if (s.pos < s.n && x !== null && s.TR.every(q => !q.old) && x !== w.filter(q => q.a < s.pos).length) bad.push(['標題先講筆數', x]); if (y !== null && y !== sum(dn)) bad.push(['標題先講合計', y]); }
+    document.querySelectorAll('#list button[data-i]').forEach(e => { const q = s.TR[+e.dataset.i], p = e.querySelector('.pt'); if (p && q.b != null && q.b >= s.pos) bad.push(['清單先講結果', q.who, p.textContent]); }); }
   return { bad, n: s.TR.length, m: m.length, day: s.day, pos: s.pos, all: s.n }; }"""
 
 
@@ -67,12 +70,16 @@ async def one(b, w, h, theme):
     first = await pg.evaluate("(() => { const s = __watch.state, t = s.TR[s.sel]; return t && { who: t.who, open: t.x == null }; })()")
     ck(first, f"{w} 一打開沒有先選好一筆")
     last = LIVE["index"]["days"][-1]
-    has = any(t[8] is None and not (len(t) > 14 and t[14]) for t in LIVE["days"][last]["t"])
-    ck(not has or r["day"] == last and first["open"], f"{w} 有單還抱著，沒有先看那筆：{r['day']} {first}")
+    held = [d for d in LIVE["index"]["days"] for t in LIVE["days"][d]["t"] if t[8] is None and t[10] is not None and not (len(t) > 14 and t[14])]
+    ck(not held or r["day"] == held[-1] and first["open"], f"{w} 有單還抱著，沒有先看那筆：{r['day']} {first}")
+    if held:                                                                  # 抱過夜的只知道進場那天收盤的賺賠：不能寫「現在」；標題、四格、圖上三處要一樣
+        word, t = "現在" if held[-1] == last else "這天收盤時", [await pg.locator(q).inner_text() for q in ("#head", "#tiles")]
+        n = await pg.evaluate("Math.abs(__watch.shapes().now.p).toLocaleString('en-US')")
+        ck(all(word in q and n in q for q in t) and (word == "現在" or not any("現在" in q for q in t)), f"{w} 還抱著的寫法不對：{word} {n} {t}")
     ck("盯盤" in await pg.locator("#sub").inner_text(), f"{w} 沒寫是盯盤")
     ck(await pg.locator("#rec").is_visible() and "△ 只記錄，不是進場單" in await pg.locator("#rec").inner_text(), f"{w} 一打開看不到「只記錄」")
     t = await pg.locator("#tiles").inner_text()
-    ck(all(x in t for x in ("進場", "停利", "停損")) and ("現在" in t or "結果" in t), f"{w} 四格不對：{t}")
+    ck(all(x in t for x in ("進場", "停利", "停損")) and any(x in t for x in ("現在", "結果", "這天收盤時")), f"{w} 四格不對：{t}")
     y = await pg.evaluate("document.querySelector('#play').getBoundingClientRect().bottom")
     ck(y <= h, f"{w} 第一屏看不到「跑一遍」：{y}")
     await shot("一打開")
@@ -124,6 +131,13 @@ async def one(b, w, h, theme):
         await shot("舊單_點一筆")
     await pg.evaluate("__watch.show('2026-12-01', { pick: ['tree', 0, 10] })" if "2026-12-01" < LIVE["index"]["days"][0] else "__watch.show(__watch.state.day, { pick: [__watch.state.TR[0].who, __watch.state.TR[0].night, __watch.state.TR[0].k] })")
     await pg.wait_for_timeout(300)
+    here = await pg.evaluate("[__watch.state.day, __watch.state.TR[__watch.state.sel]].map(x => x.who ? [x.who, x.night, x.k] : x)")
+    await pg.evaluate("__watch.show('2026-11-23', { pick: ['night', 1, 0] })")                               # 晚上單：前面有整個白天
+    await pg.locator("#pos").evaluate("e => { e.value = e.min; e.dispatchEvent(new Event('input')); }")      # 選著一筆拉到最左：圖不能是空白的
+    ck(await pg.evaluate("__watch.state.sel >= 0 && __watch.seen() >= 3"), f"{w} 選著一筆拉到最左，圖是空白的")
+    await good("選著一筆拉到最左")
+    await shot("選著一筆拉到最左")
+    await pg.evaluate("h => __watch.show(h[0], { pick: h[1] })", here)
     for one_trade in (True, False):                                           # 跑一筆、跑一整天：每一格都不能先露出後面的
         if not one_trade:
             await pg.evaluate("__watch.show(__watch.state.day)")
@@ -169,6 +183,7 @@ async def one(b, w, h, theme):
         await good(f"教學第 {i + 1} 步")
         y = await pg.evaluate("document.querySelector('#l-f').getBoundingClientRect().bottom")
         ck(y <= h, f"{w} 教學第 {i + 1} 步看不到「下一步」：{y}")
+        ck(await pg.evaluate("new Set([...document.querySelectorAll('#nav button')].filter(e => e.offsetParent).map(e => Math.round(e.getBoundingClientRect().top))).size") == 1, f"{w} 教學第 {i + 1} 步按鈕擠成兩排")
         await shot(f"教學{i + 1}")
         await pg.locator("#l-f").click()
         await pg.wait_for_timeout(250)
