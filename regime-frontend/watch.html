@@ -42,7 +42,7 @@ svg.cur{width:100%;height:92px;display:block}
 </style></head><body><main>
 <div class="row"><div class="seg" role="group" aria-label="看哪一種"><button type="button" id="b-live">盯盤</button><button type="button" id="b-bt">回測</button></div>
 <select id="who" aria-label="看誰"></select></div>
-<div id="head" aria-live="polite">載入中…</div><div id="sub"></div>
+<div class="dim" id="rec">△ 只記錄，不是進場單</div><div id="head" aria-live="polite">載入中…</div><div id="sub"></div>
 <div class="row"><button type="button" id="prev" aria-label="前一天">‹</button><input type="date" id="date" aria-label="日期"><button type="button" id="next" aria-label="後一天">›</button></div>
 <div id="box"><div id="ohlc"></div></div>
 <div class="row"><button type="button" class="go" id="play">▶ 跑一遍</button><button type="button" id="spd" aria-label="速度">中速</button><input type="range" id="pos" min="1" value="1" aria-label="跑到哪一根">
@@ -238,13 +238,14 @@ svg.cur{width:100%;height:92px;display:block}
   }
   let opened = new Set();
   function team() {
-    const B = BT.stat, v = KEYS.map(k => ({ k, b: B[k], l: LV.who[k] || { n: 0, left: 150 } })).sort((a, b) => (b.b ? b.b.pts : -1e9) - (a.b ? a.b.pts : -1e9)), need = LV.need || 150;
-    $('lead').textContent = `照回測每筆賺多少排。要滿 ${need} 筆盯盤的單、而且明顯比隨便做好，才算可以用。目前還沒有人過關。`;
-    $('team').innerHTML = v.map(({ k, b, l }) => `<details class="who" data-k="${k}" ${opened.has(k) ? 'open' : ''}><summary><b>${W[k][0]}</b>${b ? pts(b.pts) : '<span class="dim">沒有回測</span>'}<small>${b ? `回測 ${fmt(b.n)} 筆，賺 ${pc(b.win)}（隨便做 ${pc(b.cw)}）` : '抱過夜，圖上只看得到進場那天'}，盯盤 ${l.n}&nbsp;筆</small></summary><div class="in">
+    const B = BT.stat, v = KEYS.map(k => ({ k, b: B[k], l: LV.who[k] || { n: 0 } })).sort((a, b) => (b.b ? b.b.pts : -1e9) - (a.b ? a.b.pts : -1e9));
+    const ok = v.filter(x => x.l.s === 'good').map(x => W[x.k][0]);
+    $('lead').innerHTML = `<b>△ 都還在考試，不是進場單。</b>回測好看不算數，盯盤要記滿自己的筆數、而且明顯贏過隨便做才算過關。${ok.length ? `過關：${ok.join('、')}。` : '目前還沒有人過關。'}照回測平均一筆排。`;
+    $('team').innerHTML = v.map(({ k, b, l }) => `<details class="who" data-k="${k}" ${opened.has(k) ? 'open' : ''}><summary><b>${l.s === 'good' ? '' : '△ '}${W[k][0]}</b>${b ? pts(b.pts) : '<span class="dim">沒有回測</span>'}<small>${b ? `回測 ${fmt(b.n)} 筆，賺 ${pc(b.win)}（隨便做 ${pc(b.cw)}）` : '抱過夜，圖上只看得到進場那天'}，盯盤 ${l.n}${l.need ? `／${l.need}` : ''}&nbsp;筆</small></summary><div class="in">
       <p>${esc(W[k][2])}<span class="dim">（${W[k][1]}）</span></p>
       ${b ? `<table><tr><th>回測</th><th>幾筆</th><th>平均一筆</th></tr>${Object.entries(b.yr).map(([y, z]) => `<tr><td>${y} 年</td><td>${z[0]}</td><td>${pts(z[1])}</td></tr>`).join('')}<tr><td>隨便做</td><td></td><td>${pts(b.ca)}</td></tr></table>${curve(BT.log[k] || [])}` : ''}
       <p style="margin-top:12px"><b>盯盤</b>（${(l.start || LV.start || '').slice(5).replace('-', '/')} 起）：${l.n ? `${l.n} 筆，賺的比例 ${pc(l.win)}${l.cw != null ? `（隨便做 ${pc(l.cw)}）` : ''}，平均一筆 ${pts(l.pts)}` : '還沒有單'}</p>
-      <div class="bar"><i style="width:${Math.min(100, l.n / need * 100)}%"></i></div><div class="dim">${l.s === 'good' ? '通過：明顯比隨便做好。' : l.s === 'bad' ? '明顯比隨便做差，先別理它。' : `${l.n}／${need} 筆${b && l.n < need ? `，照以前的速度大約還要 ${more((need - l.n) / b.per)}` : ''}`}</div>
+      <div class="bar"><i style="width:${Math.min(100, l.n / (l.need || 1) * 100)}%"></i></div><div class="dim">${l.s === 'good' ? '通過：明顯比隨便做好。' : l.s === 'bad' ? '明顯比隨便做差，先別理它。' : !l.need ? '盯盤記錄暫時讀不到' : `${l.n}／${l.need} 筆${b && l.n < l.need ? `，照以前的速度大約還要 ${more((l.need - l.n) / b.per)}` : ''}`}</div>
       <div class="row"><button type="button" data-go="${k}">看他的單</button></div></div></details>`).join('');
     $('team').querySelectorAll('details').forEach(x => { x.ontoggle = () => x.open ? opened.add(x.dataset.k) : opened.delete(x.dataset.k); });
   }

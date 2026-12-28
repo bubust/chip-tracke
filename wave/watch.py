@@ -122,13 +122,16 @@ def day(d: str, now: Optional[datetime] = None) -> dict:
         return {"ok": False, "day": d, "s": [], "t": [], "k": [], "note": "這天的資料暫時讀不到"}
 
 
-def _score(rows: list, k: Optional[int]) -> dict:
-    """上線後的成績。k＝一起比的人數（有對照的才判定）"""
+NEED = {"night": 200, "fear": 60, "tense": 50, "triple": 110, "shadow": 60, "move": 160, "bigday": 60}      # 各自當初寫死的判定筆數（PLAN-B253、B258、B254、B248）；學習程式和團隊都是 L.NMIN
+
+
+def _score(rows: list, k: Optional[int], need: int = L.NMIN) -> dict:
+    """上線後的成績。k＝一起比的人數（有對照的才判定）；need＝滿幾筆才判定"""
     v = [r for r in rows if r["r"] is not None]
     if not v:
-        return {"n": 0, "left": L.NMIN}
+        return {"n": 0, "left": need, "need": need}
     p = [r["r"] * r["e"] for r in v]
-    out = {"n": len(v), "win": round(sum(x > 0 for x in p) / len(p), 3), "pts": round(sum(p) / len(p)), "sum": round(sum(p)), "left": max(0, L.NMIN - len(v))}
+    out = {"n": len(v), "win": round(sum(x > 0 for x in p) / len(p), 3), "pts": round(sum(p) / len(p)), "sum": round(sum(p)), "left": max(0, need - len(v)), "need": need}
     if k:
         g = L.grade([(r["r"] > 0) - r["cw"] for r in v], [(r["r"] - r["ca"]) * L.NOW / 1000 for r in v], k)
         out.update(cw=round(sum(r["cw"] for r in v) / len(v), 3), ca=round(sum(r["ca"] * r["e"] for r in v) / len(v)), s=g["s"])
@@ -156,12 +159,12 @@ def index(now: Optional[datetime] = None) -> dict:
             lg[w] = [[r["day"], r["night"], r["k"], r["side"], None if r["r"] is None else round(r["r"] * r["e"])] for r in rows]
         for w in ("night", "tense", "triple", "shadow", "move", "fear"):
             rows = _rows("SELECT * FROM futlog_rec WHERE kind=? AND side<>0 AND date>? ORDER BY t0", (w, last))
-            who[w] = {"start": FL.START, **_score([r for r in rows if r["date"] >= FL.START], None)}
+            who[w] = {"start": FL.START, **_score([r for r in rows if r["date"] >= FL.START], None, NEED[w])}
             lg[w] = [[r["date"], _ng(r["t0"]), (int(r["t0"]) - _at(r["date"], *L.T0[_ng(r["t0"])])) // 300, r["side"], None if r["r"] is None else round(r["r"] * r["e"])] for r in rows]
         rows = _rows("SELECT *,CASE WHEN x IS NULL THEN NULL ELSE side*(x/e-1)-? END r FROM bigday_rec WHERE side<>0 AND lk=0 AND date>? ORDER BY date", (LC.COST, last))
-        who["bigday"] = {"start": BD.START, **_score([r for r in rows if r["date"] >= BD.START], None)}
+        who["bigday"] = {"start": BD.START, **_score([r for r in rows if r["date"] >= BD.START], None, NEED["bigday"])}
         lg["bigday"] = [[r["date"], 0, 24, r["side"], None if r["r"] is None else round(r["r"] * r["e"])] for r in rows]
-        return {"ok": True, "days": days, "today": today, "start": L.START, "team": TM.START, "need": L.NMIN, "who": who, "log": lg, "next": L.next_look(now)}
+        return {"ok": True, "days": days, "today": today, "start": L.START, "team": TM.START, "who": who, "log": lg, "next": L.next_look(now)}
     try:
         return _keep("index", 100, make)
     except Exception as e:     # noqa: BLE001

@@ -60,6 +60,9 @@ async def one(b, w, h, theme):
     r = await good("一打開")
     ck(r["day"] == LIVE["index"]["days"][-1], f"{w} 一打開不是最近的盯盤：{r['day']}")
     ck("盯盤" in await pg.locator("#sub").inner_text(), f"{w} 沒寫是盯盤")
+    ck(await pg.locator("#rec").is_visible() and "△ 只記錄，不是進場單" in await pg.locator("#rec").inner_text(), f"{w} 一打開看不到「只記錄」")
+    t = await pg.locator("#team").inner_text()
+    ck(t.count("△") == 14 and "／50" in t and "／200" in t and "／150" in t, f"{w} 名字沒標 △ 或判定筆數不對")
     await shot("整頁_盯盤")
     for d in LIVE["index"]["days"]:
         await pg.evaluate(f"__watch.show('{d}')")
