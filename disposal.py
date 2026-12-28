@@ -238,7 +238,10 @@ def add_like(rows: list, locked: set, n: int = 3) -> None:
     同產業的多算 0.1（換產業的常常只是剛好一起動）；自己在處置的、成交太少的不列"""
     from linkage import peers_of, sector_map
     import disposal_knife as K
-    todo = {x["stock_id"]: x["k"] for x in rows if x.get("k") and not x["k"].get("why") and not x["k"].get("peer")}
+    todo = {}                                                # 同一檔可能同時在「快被關」和「關過又連漲」，兩筆都要填
+    for x in rows:
+        if x.get("k") and not x["k"].get("why") and not x["k"].get("peer"):
+            todo.setdefault(x["stock_id"], []).append(x["k"])
     if not todo:
         return
     secs = sector_map()
@@ -246,18 +249,20 @@ def add_like(rows: list, locked: set, n: int = 3) -> None:
     ds, si, names, A = _panel(list(todo), mem, K.NEED)
     C, t = A["C"], len(ds) - 1
     R, pool = K.returns(C), K.in_pool(C, A["V"], t)
-    for sid, k in todo.items():
+    for sid, ks in todo.items():
         s, m = si[sid], [si[i] for i in mem[sid] if pool[si[i]]]
         r = K.corrs(R, s, t, m)
-        k["like"] = []
+        like = []
+        for k in ks:
+            k["like"] = like
         if r is None:
             continue
         own = secs.get(sid)
         inv = {si[i]: i for i in mem[sid]}
         for c, j in sorted(((float(c), j) for c, j in zip(r, m)), key=lambda q: -(q[0] + (.1 if own and secs.get(inv[q[1]]) == own else 0)))[:n]:
             i = inv[j]
-            k["like"].append({"id": i, "name": names.get(i, ""), "corr": _r(c, 3), "dev": _r(K.deviation(C[:, s], C[:, j], t), 4),
-                              "same": bool(own and secs.get(i) == own), "sector": secs.get(i, "")})
+            like.append({"id": i, "name": names.get(i, ""), "corr": _r(c, 3), "dev": _r(K.deviation(C[:, s], C[:, j], t), 4),
+                         "same": bool(own and secs.get(i) == own), "sector": secs.get(i, "")})
 
 
 def act(status: str, k: dict, today_s: str) -> str:

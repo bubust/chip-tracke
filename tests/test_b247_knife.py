@@ -132,7 +132,7 @@ def test_like_is_reference_only(monkeypatch):
     monkeypatch.setattr(disposal, "_panel", lambda i, mem, days: ([str(k) for k in range(T)], si, {"2001": "甲"}, {"C": C, "V": V}))
     no = lambda: {"peer": None, "pair": False, "long": False, "dev": None}   # noqa: E731
     rows = [{"stock_id": "1101", "k": {**no(), "act": "wait"}}, {"stock_id": "1102", "k": {**no(), "peer": {"id": "9"}}}, {"stock_id": "1103", "k": {"why": "量少"}},
-            {"stock_id": "1104", "k": None}, {"stock_id": "1105"}, {"stock_id": "1106", "k": no()}]
+            {"stock_id": "1104", "k": None}, {"stock_id": "1105"}, {"stock_id": "1106", "k": no()}, {"stock_id": "1101", "k": no()}]
     disposal.add_like(rows, {"2003"})
     k, R = rows[0]["k"], K.returns(C)
     assert {p["id"] for p in k["like"]} == {"2001", "2002", "2004"}
@@ -142,4 +142,5 @@ def test_like_is_reference_only(monkeypatch):
     assert (p["name"], p["sector"]) == ("甲", "軟體") and abs(p["corr"] - np.corrcoef(R[-60:, 0], R[-60:, 2])[0, 1]) < .001
     assert p["dev"] < -.1 and k["peer"] is None and k["pair"] is False and k["act"] == "wait"                    # 便宜一成以上也不是買點
     assert ask == ["1101", "1106"] and rows[5]["k"]["like"] == [] and "like" not in rows[1]["k"] and "like" not in rows[2]["k"]
+    assert rows[6]["k"]["like"] == k["like"]                                                                      # 同一檔在兩個名單，兩筆都要有
     disposal.add_like([{"stock_id": "1", "k": None}], set())                                                      # 沒有要找的就什麼都不做

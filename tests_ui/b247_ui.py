@@ -71,7 +71,7 @@ async def run(b, w, h, theme):
     await shot("buy")
     await pg.click(".dsp-tile:nth-child(2)")
     rows = await pg.locator(".dsp-row summary").all_inner_texts()
-    ck("處置中：抱著的排最前、算不出來的有說原因", "有買的抱著 +3.2%" in rows[0] and any("找不到夠像的同伴" in x for x in rows) and any("成交量太少" in x for x in rows) and any("還沒算好" in x for x in rows))
+    ck("處置中：抱著的排最前、算不出來的有說原因", "有買的抱著 +3.2%" in rows[0] and any("資料不夠，沒得比" in x for x in rows) and not any("找不到" in x.replace("找不到的", "") for x in rows) and any("成交量太少" in x for x in rows) and any("還沒算好" in x for x in rows))
     ck("找不到夠像的 → 寫最像誰、只參考", any("最像 仲琦（68%）" in x and "比它便宜 7%，只參考" in x for x in rows))
     for i in range(6):
         await pg.locator(".dsp-row .go").nth(i).click()
