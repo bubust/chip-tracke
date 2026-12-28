@@ -104,9 +104,9 @@ def candidates(ctx: dict) -> list:
     pos = ctx.get("positioning") or {}
     # B269 用戶「母尺是什麼意思??」→ 名字改白話：拿前一段大漲或大跌當一把尺，量現在走回幾成。tag＝圖上的小標
     rul = pos.get("ruler") or []
-    MOTHER = {"0.382": ("38%", "38%（0.382）", "還算正常，下一個看第一防守區（走回一半）"),
-              "0.5": ("50%", "一半（第一防守區 0.5）", "第一防守區失守，下一個看第二極限防守區 0.618"),
-              "0.618": ("62%", "62%（第二極限防守區 0.618）", "第二極限防守區失守，下一個看這段的起點（鐵律底線）")}
+    MOTHER = {"0.382": ("38%", "38%（0.382）", "還算正常，下一個看 50%（第一防守區）"),
+              "0.5": ("50%", "一半（第一防守區 0.5）", "下一個看 62%（第二極限防守區）"),
+              "0.618": ("62%", "62%（第二極限防守區 0.618）", "下一個看這段的起點（鐵律底線）")}
     for r, v in (pos.get("levels") or {}).items():
         below = float(v) < px
         if pos.get("extension"):                            # B86 母尺失效 → 延伸段＝前一段的幾倍
@@ -116,8 +116,8 @@ def candidates(ctx: dict) -> list:
         # 前一段是跌的（42,587→34,982）→ 量「反彈」幾成；是漲的 → 量「回檔」幾成。沒有兩端價位的舊資料照原本用上下猜
         bounce = float(rul[1]) < float(rul[0]) if len(rul) == 2 else not below
         w, (pct, nm, mean) = ("反彈" if bounce else "回檔"), MOTHER.get(r, (r, r, "看下一個刻度"))
-        if below != bounce:                                 # 還沒走到這一格 → 過了就是走得更深
-            act = f"{'站上' if bounce else '跌破'} → {w}超過 {pct}（{r}），{mean}"
+        if below != bounce:                                 # 現在還沒到這一格（之前可能到過，所以不寫「第一次超過」）
+            act = f"{'站上' if bounce else '跌破'} → {w}來到 {pct}（{r}）以上，{mean}"
         else:                                               # 已經走過這一格 → 退回來就是力道變弱（原本寫成相反的意思）
             act = f"{'跌破' if bounce else '站上'} → {w}縮到 {pct}（{r}）以內，{'彈的力道變弱' if bounce else '往上的力道回來'}"
         out.append({"price": float(v), "kind": "mother", "name": w + nm, "tag": ("彈 " if bounce else "退 ") + pct,

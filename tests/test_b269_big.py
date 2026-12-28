@@ -58,7 +58,7 @@ def test_live_hint():
     t = D.index("2026-12-15")
     an = E.analyze(O, H, L, C, "big", t=t)
     m = SV.maybe_pivot(an, {"h": 36947, "l": 34848}, H[: t + 1], L[: t + 1], C[: t + 1], "big")
-    assert "35,442" in m and "重新數" in m
+    assert m.startswith("大級") and "35,442" in m and "重新數" in m
 
 
 def _items(ruler, levels, iron, px):
@@ -72,10 +72,10 @@ def test_ruler_words():
     it = _items([42587, 34982], {"0.382": 37887.11, "0.5": 38784.5, "0.618": 39681.89}, 42587, 37940)
     assert [it[k]["tag"] for k in (37887.11, 38784.5, 39681.89)] == ["彈 38%", "彈 50%", "彈 62%"]
     assert "縮到" in it[37887.11]["act"] and "跌破" in it[37887.11]["act"] and "回檔" not in it[37887.11]["act"]
-    assert "站上 → 反彈超過 50%" in it[38784.5]["act"]
+    assert "站上 → 反彈來到 50%" in it[38784.5]["act"]
     dn = _items([34982, 42587], {"0.382": 39681.89, "0.5": 38784.5, "0.618": 37887.11}, 34982, 38900)
     assert [dn[k]["tag"] for k in (39681.89, 38784.5, 37887.11)] == ["退 38%", "退 50%", "退 62%"]
-    assert "縮到" in dn[39681.89]["act"] and "跌破 → 回檔超過 50%" in dn[38784.5]["act"]
+    assert "縮到" in dn[39681.89]["act"] and "跌破 → 回檔來到 50%" in dn[38784.5]["act"]
     assert not any("母尺" in x["name"] for x in (*it.values(), *dn.values()))
     js = (Path(__file__).resolve().parent.parent / "regime-frontend/wave.js").read_text(encoding="utf-8")
     assert "it.t || it.tag ||" in js

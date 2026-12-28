@@ -2020,7 +2020,7 @@
       <span><b style="color:var(--blue)">━</b> 波浪轉折（${DEG_NAME[deg()] || ''}；${useNest ? `多層浪名 ${esc(nc ? nc.path : '')}，${st.alt ? '備選' : '主要'}數法` : `數字＝第幾段，${st.alt ? '替代' : '主要'}劇本`}）</span>
       ${useNest && nz.trendline ? '<span><b style="color:var(--yellow)">━</b> 趨勢線、┅ 關卡</span>' : ''}
       <span><b style="color:${C.down}">┅</b> 下方價位</span><span><b style="color:${C.up}">┅</b> 上方價位</span><span><b style="color:${C.warn}">━</b> ${esc(k ? k.kind : '轉折點')}</span>
-      ${lm && (lm.items || []).some(it => /^[彈退]/.test(it.tag || '')) ? '<span>彈（退）幾 %＝前一段大跌（大漲）走回幾成，50% 是第一道關卡</span>' : ''}
+      ${lm ? [[/^[彈退]/, '彈（退）幾 %＝前一段大跌（大漲）走回幾成，50% 是第一道關卡'], [/^起點/, '起點＝那一段整段走回來'], [/^延伸/, '延伸幾倍＝再走前一段的幾倍長']].filter(q => [...(lm.items || []).filter(it => it.side === 'up').slice(-2), ...(lm.items || []).filter(it => it.side === 'down').slice(0, 2)].some(it => !it.t && q[0].test(it.tag || ''))).map(q => `<span>${q[1]}</span>`).join('') : ''}
       <span>${nv ? `▮ 成交量（${esc(S.vol_unit || '')}；<b style="color:var(--yellow)">━</b> 5 均量 <b style="color:var(--cyan)">━</b> 10 均量）` : '這段沒有量的資料'}</span>
       ${intra && S.sym === 'TX' ? '<span>夜盤、日盤接在一起畫</span>' : ''}${partial ? '<span>最後一根還沒收完</span>' : ''}`;
     window.__wvState = { sym: S.sym, tf: st.tf, candles: n, vols: nv, volsExpected: src.filter(b => num(b.volume) != null).length };
