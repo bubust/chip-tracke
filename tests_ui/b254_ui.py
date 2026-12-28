@@ -62,6 +62,34 @@ async def one(b, w, h, theme):
     ck(await fr.locator("#sn").text_content() != n0, "下一步沒反應")
     await pg.wait_for_timeout(500)
     await pg.screenshot(path=str(OUT / f"school_{w}_{theme}.png"))
+    # B268 拿真的大盤數一次：每一步只畫到那一根，跑到一半不可以先露出後面的 K 棒、號碼、結論
+    see = """() => ({n: document.querySelectorAll('#wk path[stroke-width="1.4"]').length, h: wh.textContent, go: wx.textContent,
+              t: [...document.querySelectorAll('#wk g text')].map(e => e.textContent).join('')})"""
+    await f.evaluate("document.documentElement.style.scrollBehavior = 'auto'; walk.scrollIntoView()")
+    size = await f.evaluate("wx.getBoundingClientRect().bottom - walk.getBoundingClientRect().top")
+    ck(w != 390 or size <= 844, f"手機一個畫面裝不下教學 {size}")
+    for want in (((7, "起點"), (13, "起點1"), (15, "起點12"), (23, "起點123"), (25, "起點1234"), (36, "起點12345"), (57, "起點12345ABC")),
+                 ((9, "起點12"), (14, "起點123"), (16, "起點123"), (29, "起點123"))):
+        for k, (n, t) in enumerate(want):
+            if k:
+                old = await f.evaluate(see)
+                await fr.locator("#wx").click()
+                await pg.wait_for_timeout(160)
+                mid = await f.evaluate(see)
+                ck(mid["h"] == old["h"] and old["n"] <= mid["n"] < n and mid["t"] == old["t"], f"跑到一半先露出後面 {old} {mid}")
+            if (await f.evaluate(see))["n"] != n:
+                await fr.locator("#wx").click()                                                   # 跑的時候再按＝直接到這一步的終點
+            got = await f.evaluate(see)
+            ck((got["n"], got["t"]) == (n, t), f"第 {k + 1} 步畫錯 {got} 應該是 {n} {t}")
+        ck(got["go"] == ("看數錯的一次" if len(want) == 7 else "那到底準不準？"), f"最後一步的按鈕 {got}")
+        await pg.screenshot(path=str(OUT / f"walk{len(want)}_{w}_{theme}.png"))
+        await fr.locator("#wx").click()
+    await pg.wait_for_timeout(900)
+    ck(abs(await f.evaluate("document.getElementById('true').getBoundingClientRect().top")) < 80, "沒有接到準不準")
+    await f.evaluate("document.querySelectorAll('details').forEach(d => d.open = true)")
+    await pg.wait_for_timeout(400)
+    ck(await f.evaluate("[...document.querySelectorAll('svg[id]')].every(s => s.childElementCount && s.getBoundingClientRect().width > 100)"), "點開後有圖沒畫出來")
+    ck(not await f.evaluate("document.documentElement.scrollWidth > innerWidth + 1"), "點開後橫向捲動")
     await pg.locator("#wv-school-x").click()
     ck(await pg.locator("#wv-school").is_hidden() and await pg.evaluate("scrollY") == y0, "回來的位置跑掉")
     await btn.click()
