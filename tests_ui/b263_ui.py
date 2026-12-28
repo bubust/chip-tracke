@@ -11,9 +11,9 @@ from playwright.async_api import async_playwright
 ROOT = Path(__file__).resolve().parent.parent
 LIVE, OUT = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")), Path(sys.argv[2])
 fails = []
-# 每筆：進場價＝那根開盤（±1 點四捨五入）、出場價在那根高低之間、標記的時間都有 K 棒
+# 每筆：進場價＝那根開盤（±1 點四捨五入；FANNY 是她寫的價，在那根高低之間就好）、出場價在那根高低之間、標記的時間都有 K 棒
 CHECK = """() => { const s = __watch.state, B = s.bars, T = new Set(B.map(b => b.time)), bad = [];
-  s.TR.forEach(t => { if (Math.abs(B[t.a].open - t.e) > 1) bad.push(['進場價', s.day, t.who, t.e, B[t.a].open]); if (t.b != null && (t.x > B[t.b].high + 1 || t.x < B[t.b].low - 1)) bad.push(['出場價', s.day, t.who, t.x, B[t.b].low, B[t.b].high]); });
+  s.TR.forEach(t => { const her = t.who === 'fanny'; if (her ? t.e > B[t.a].high + 1 || t.e < B[t.a].low - 1 : Math.abs(B[t.a].open - t.e) > 1) bad.push(['進場價', s.day, t.who, t.e, B[t.a].open]); if (t.b != null && !t.old && (t.x > B[t.b].high + 1 || t.x < B[t.b].low - 1)) bad.push(['出場價', s.day, t.who, t.x, B[t.b].low, B[t.b].high]); });
   const m = __watch.marks(); m.forEach((x, i) => { if (!T.has(x.time)) bad.push(['標記沒有 K 棒', x.time]); if (i && m[i - 1].time > x.time) bad.push(['沒照時間排']); if (x.time > B[s.pos - 1].time) bad.push(['先露出後面的單', x.text]); });
   return { bad, n: s.TR.length, m: m.length, day: s.day, pos: s.pos, all: s.n }; }"""
 
@@ -62,7 +62,7 @@ async def one(b, w, h, theme):
     ck("盯盤" in await pg.locator("#sub").inner_text(), f"{w} 沒寫是盯盤")
     ck(await pg.locator("#rec").is_visible() and "△ 只記錄，不是進場單" in await pg.locator("#rec").inner_text(), f"{w} 一打開看不到「只記錄」")
     t = await pg.locator("#team").inner_text()
-    ck(t.count("△") == 14 and "／50" in t and "／200" in t and "／150" in t, f"{w} 名字沒標 △ 或判定筆數不對")
+    ck(t.count("△") == 15 and "／50" in t and "／200" in t and "／150" in t, f"{w} 名字沒標 △ 或判定筆數不對")
     await shot("整頁_盯盤")
     for d in LIVE["index"]["days"]:
         await pg.evaluate(f"__watch.show('{d}')")
@@ -85,6 +85,29 @@ async def one(b, w, h, theme):
             s = await pg.evaluate("(() => { const s = __watch.state; return s.sel >= 0 && s.TR[s.sel].who; })()")
             ck(s == k, f"{w} 上一筆沒選到 {k}：{s}")
             await good(f"上一筆 {k}")
+    if LIVE["index"].get("old"):                                              # B265 她的舊單：併在回測的圖上，合計不算進去
+        await pg.locator("#who").select_option("fanny")
+        for _ in range(6):
+            if not await pg.locator("#p-tr").is_enabled():
+                break
+            await pg.locator("#p-tr").click()
+            await pg.wait_for_timeout(250)
+            r = await good("上一筆 fanny")
+            ck(r["n"] > 0 and "舊單" in await pg.locator("#say").inner_text(), f"{w} {r['day']} 她的舊單沒寫是舊單")
+        await pg.locator("#who").select_option("all")
+        await pg.evaluate("__watch.show('2026-11-11')")
+        await good("2026-11-11")
+        ck("FANNY 舊單 1 筆" in await pg.locator("#head").inner_text(), f"{w} 標題沒把她的舊單分開")
+        await shot("舊單_1111")
+        await pg.locator("#list button", has_text="FANNY").click()
+        t = await pg.locator("#say").inner_text()
+        ck("她說出場" in t and "舊單" in t and "+832" in t, f"{w} 她 11/11 那筆寫錯：{t}")
+        await good("點她那筆")
+        await shot("舊單_點一筆")
+        await pg.locator('#team details[data-k="fanny"] summary').click()
+        ck("所以不能當勝率" in await pg.locator('#team details[data-k="fanny"]').inner_text(), f"{w} 沒寫舊單不能當勝率")
+        await shot("整頁_她")
+        await pg.locator('#team details[data-k="fanny"] summary').click()
     await pg.locator("#who").select_option("all")
     await pg.locator("#b-bt").click()
     await pg.wait_for_timeout(300)
@@ -101,9 +124,9 @@ async def one(b, w, h, theme):
     await pg.locator("#pos").evaluate("e => { e.value = 40; e.dispatchEvent(new Event('input')); }")
     r = await good("拉到第 40 根")
     ck(r["pos"] == 40, f"{w} 拉桿沒用")
-    await pg.locator("#team details").first.locator("summary").click()
-    ck(await pg.locator("#team details svg.cur").first.is_visible(), f"{w} 成績沒有累積線")
-    ck(await pg.locator("#team details").count() == 14, f"{w} 不是 14 個人")
+    await pg.locator("#team details[data-k='tree'] summary").click()
+    ck(await pg.locator("#team details[data-k='tree'] svg.cur").is_visible(), f"{w} 成績沒有累積線")
+    ck(await pg.locator("#team details").count() == 15, f"{w} 不是 15 個人")
     await shot("整頁_成績")
     small = await pg.evaluate("[...document.querySelectorAll('button,select,input,summary')].filter(e => e.offsetParent && e.getBoundingClientRect().height < 40).map(e => e.id || e.textContent.slice(0, 12))")
     ck(not small, f"{w} 太小不好按：{small[:5]}")

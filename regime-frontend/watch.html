@@ -62,6 +62,7 @@ svg.cur{width:100%;height:92px;display:block}
   const wk = d => `${+d.slice(5, 7)}/${+d.slice(8)}（${'日一二三四五六'[new Date(d + 'T00:00:00').getDay()]}）`;
   // 名字、誰想的、怎麼做
   const W = {
+    fanny: ['FANNY', '@fanny55520', '照她貼文寫的進場、停損、停利記，每一筆都記、賺賠都留。從貼文後的下一根 K 棒才算，最多抱 3 個交易日。'],
     tree: ['是非題法', '學習程式', '一次問 20 個是非題，加總夠高才做。每月重學一次。'],
     line: ['加分法', '學習程式', '每個線索給分數，加起來夠高才做。每週重學一次。'],
     both: ['兩個都同意', '研究員甲', '是非題法和加分法都夠好、又同方向才做。'],
@@ -77,7 +78,7 @@ svg.cur{width:100%;height:92px;display:block}
     bigday: ['大漲大跌日', '團隊', '10:45 已經走超過一天份，順著做。'],
     fear: ['恐慌單', '團隊', '恐慌分數超過 80，隔天 08:45 做多，最多抱 3 天。'],
   };
-  const KEYS = Object.keys(W), WHY = ['時間到', '停損', '停利'], SPD = [['慢速', 260], ['中速', 110], ['快速', 35]];
+  const KEYS = Object.keys(W), WHY = ['時間到', '停損', '停利', '她說出場'], SPD = [['慢速', 260], ['中速', 110], ['快速', 35]];
   let BT = { days: [], stat: {}, log: {} }, LV = { days: [], who: {}, log: {} }, days = [], day = null, D = null, bars = [], TR = [], who = 'all', sel = -1, pos = 1, timer = 0, spd = 1, zoom = 'all', seq = 0;
   let ch = null, cs = null, lines = [];
   const months = new Map(), J = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); };
@@ -88,7 +89,8 @@ svg.cur{width:100%;height:92px;display:block}
     if (isLive(d)) return J(`/api/wave/watch/day?d=${d}`);
     const m = d.slice(0, 7);
     if (!months.has(m)) months.set(m, J(`/regime/static/watch_bt/${m}.json`).catch(e => { months.delete(m); throw e; }));
-    return (await months.get(m))[d];
+    const q = (await months.get(m))[d], o = LV.old && LV.old[d];
+    return q && o ? { ...q, t: [...q.t, ...o].sort((a, b) => a[1] - b[1] || a[2] - b[2]) } : q;      // 她的舊單另外存，畫的時候才併進來
   }
   function unpack(s) {                                                  // 差值 → K 棒
     const out = [];
@@ -102,7 +104,7 @@ svg.cur{width:100%;height:92px;display:block}
     if (my !== seq) return;
     if (!q || !q.s || !q.s.length) { $('head').textContent = `${wk(d)} 讀不到 K 棒`; $('sub').textContent = (q && q.note) || '換一天，或等一下再試。'; $('date').value = d; day = d; D = { t: [], k: [] }; bars = []; }
     else { day = d; D = q; bars = unpack(q.s); }
-    TR = D.t.map((t, i) => ({ who: t[0], night: t[1], k: t[2], side: t[3], e: t[4], tp: t[5], sl: t[6], j: t[7], x: t[8], why: t[9], pts: t[10], y: t[11], tag: t[12] || '', a: at(t[1], t[2]), b: t[7] == null ? null : at(t[1], t[7]) })).filter(t => t.a != null && W[t.who]);
+    TR = D.t.map((t, i) => ({ who: t[0], night: t[1], k: t[2], side: t[3], e: t[4], tp: t[5], sl: t[6], j: t[7], x: t[8], why: t[9], pts: t[10], y: t[11], tag: t[12] || '', a: at(t[1], t[2]), b: t[7] == null ? null : at(t[13] ?? t[1], t[7]), old: !!t[14] })).filter(t => t.a != null && W[t.who]);
     if (!opt.keep) { sel = opt.pick ? TR.findIndex(t => t.who === opt.pick[0] && t.night === opt.pick[1] && t.k === opt.pick[2]) : -1; pos = bars.length; zoom = sel >= 0 ? 'sel' : 'all'; }
     else pos = opt.end ? bars.length : Math.min(pos, bars.length);
     draw(); fit();
@@ -157,7 +159,7 @@ svg.cur{width:100%;height:92px;display:block}
       put(`a${t.a}${t.side}${dim}`, { time: bars[t.a].time, position: t.side > 0 ? 'belowBar' : 'aboveBar', shape: t.side > 0 ? 'arrowUp' : 'arrowDown', color: dim ? gray : t.side > 0 ? up : dn, size: dim ? .8 : 1.4 }, dim ? null : [n + 1, W[t.who][0] + (t.side > 0 ? '多' : '空'), '']);
       if (done) put(`b${t.b}${t.pts > 0}${dim}`, { time: bars[t.b].time, position: t.side * (t.x - t.e) > 0 === t.side > 0 ? 'aboveBar' : 'belowBar', shape: 'circle', color: dim ? gray : t.pts > 0 ? up : dn, size: dim ? .5 : .9 }, dim ? null : [n + 1, sg(t.pts), '出']);
       seg(t.a, z, t.e, px, { color: dim ? 'rgba(128,128,128,.3)' : win ? up : dn, lineStyle: done ? 0 : 2, lineWidth: dim ? 1 : 2 });
-      if (sel === i) { const w = Math.min(bars.length - 1, Math.max(z, t.a + 6)); seg(t.a, w, t.tp, t.tp, { color: up, lineStyle: 1, lineWidth: 1 }); seg(t.a, w, t.sl, t.sl, { color: css('--warn') || '#ff9f0a', lineStyle: 1, lineWidth: 1 }); }
+      if (sel === i) { const w = Math.min(bars.length - 1, Math.max(z, t.a + 6)); if (t.tp) seg(t.a, w, t.tp, t.tp, { color: up, lineStyle: 1, lineWidth: 1 }); if (t.sl) seg(t.a, w, t.sl, t.sl, { color: css('--warn') || '#ff9f0a', lineStyle: 1, lineWidth: 1 }); }
     });
     groups = [...G.values()].sort((a, b) => a.o.time - b.o.time); label();
   }
@@ -197,7 +199,7 @@ svg.cur{width:100%;height:92px;display:block}
     const b = bars[pos - 1]; if (!b) { $('say').textContent = ''; return; }
     if (sel >= 0 && !timer) {
       const t = TR[sel], w = W[t.who], done = t.b != null && t.b < pos;
-      $('say').innerHTML = `<b>${esc(w[0])} ${t.side > 0 ? '做多' : '做空'}</b>：${hm(bars[t.a].time)} 從 ${fmt(t.e)} 進。${done ? `${hm(bars[t.b].time + 300)} 在 ${fmt(t.x)} ${WHY[t.why]}出場，${pts(t.pts)}。` : t.x != null ? `${esc(t.tag)}，${pts(t.pts)}。` : `還抱著${t.pts != null ? `，現在 ${pts(t.pts)}` : ''}。`}<br>${t.y ? `為什麼：${esc(t.y)}。` : `做法：${esc(w[2])}`}<br><span class="dim">停利 ${fmt(t.tp)}（紅點線）、停損 ${fmt(t.sl)}（橘點線）。</span>`; return;
+      $('say').innerHTML = `<b>${esc(w[0])} ${t.side > 0 ? '做多' : '做空'}</b>：${hm(bars[t.a].time)} 從 ${fmt(t.e)} 進。${done ? `${hm(bars[t.b].time + 300)} 在 ${fmt(t.x)} ${t.why === 3 ? WHY[3] : WHY[t.why] + '出場'}，${pts(t.pts)}。` : t.x != null ? `在 ${fmt(t.x)} ${WHY[t.why]}，${pts(t.pts)}。` : t.old ? '她沒說在哪出。' : `還抱著${t.pts != null ? `，現在 ${pts(t.pts)}` : ''}。`}<br>${t.y ? `為什麼：${esc(t.y)}。` : `做法：${esc(w[2])}`}<br><span class="dim">${[t.tp && `停利 ${fmt(t.tp)}（紅點線）`, t.sl && `停損 ${fmt(t.sl)}（橘點線）`].filter(Boolean).join('、') || '她沒寫停損停利的價位'}。${t.tag ? `${esc(t.tag)}。` : ''}${t.old ? '時間是拿她寫的價位去對 K 棒，可能差一點。' : ''}</span>`; return;
     }
     const ev = [], v = mine();
     v.forEach((t, n) => { if (t.a <= pos - 1 && t.a > pos - 4) ev.push(`${n + 1} ${W[t.who][0]}${t.side > 0 ? '做多' : '做空'} ${fmt(t.e)}`); if (t.b != null && t.b <= pos - 1 && t.b > pos - 4) ev.push(`${n + 1} ${W[t.who][0]}${WHY[t.why]} ${sg(t.pts)} 點`); });
@@ -207,11 +209,11 @@ svg.cur{width:100%;height:92px;display:block}
   function list() {
     const v = mine();
     $('list').innerHTML = v.map((t, n) => { const i = TR.indexOf(t), on = t.a < pos, done = t.b != null ? t.b < pos : t.x != null && pos >= bars.length;
-      return `<li><button type="button" data-i="${i}" aria-pressed="${sel === i}" ${on ? '' : 'disabled'}><span class="no">${n + 1}</span><span><b>${esc(W[t.who][0])}</b> <span class="${t.side > 0 ? 'up' : 'dn'}">${t.side > 0 ? '▲ 做多' : '▼ 做空'}</span></span>${on && (done || t.pts != null && t.b == null) ? pts(t.pts) : '<span></span>'}<small>${on ? `${hm(bars[t.a].time)} ${fmt(t.e)} → ${done ? `${t.b != null ? hm(bars[t.b].time + 300) + ' ' : ''}${fmt(t.x)} ${WHY[t.why]}` : '還抱著'}${t.tag ? `（${esc(t.tag)}）` : ''}` : '還沒進場'}</small></button></li>`; }).join('') || `<li class="dim" style="padding:12px 0">${who === 'all' ? '這天沒有人做。' : `${W[who][0]}這天沒做。按「上一筆」「下一筆」找他的單。`}</li>`;
+      return `<li><button type="button" data-i="${i}" aria-pressed="${sel === i}" ${on ? '' : 'disabled'}><span class="no">${n + 1}</span><span><b>${esc(W[t.who][0])}</b> <span class="${t.side > 0 ? 'up' : 'dn'}">${t.side > 0 ? '▲ 做多' : '▼ 做空'}</span></span>${on && (done || t.pts != null && t.b == null) ? pts(t.pts) : '<span></span>'}<small>${on ? `${hm(bars[t.a].time)} ${fmt(t.e)} → ${done ? `${t.b != null ? hm(bars[t.b].time + 300) + ' ' : ''}${fmt(t.x)} ${WHY[t.why]}` : t.old && t.x == null ? '？' : '還抱著'}${t.tag ? `（${esc(t.tag)}）` : ''}` : '還沒進場'}</small></button></li>`; }).join('') || `<li class="dim" style="padding:12px 0">${who === 'all' ? '這天沒有人做。' : `${W[who][0]}這天沒做。按「上一筆」「下一筆」找他的單。`}</li>`;
   }
   function paint() {
-    const v = mine(), done = v.filter(t => t.x != null), open = v.filter(t => t.x == null), sum = done.reduce((a, t) => a + t.pts, 0), lv = isLive(day), n = who === 'all' ? '' : W[who][0] + ' ';
-    $('head').innerHTML = `${wk(day)} ${n}${v.length ? `${v.length} 筆${done.length ? `，合計 ${pts(sum)}` : ''}${open.length ? `，${open.length} 筆還抱著` : ''}` : '沒有單'}`;
+    const all = mine(), old = all.filter(t => t.old).length, v = who === 'fanny' ? all : all.filter(t => !t.old), done = v.filter(t => t.x != null), open = v.filter(t => t.x == null && !t.old), sum = done.reduce((a, t) => a + t.pts, 0), lv = isLive(day), n = who === 'all' ? '' : W[who][0] + ' ';
+    $('head').innerHTML = `${wk(day)} ${n}${v.length ? `${v.length} 筆${done.length ? `，合計 ${pts(sum)}` : ''}${open.length ? `，${open.length} 筆還抱著` : ''}` : old ? '' : '沒有單'}${old && who !== 'fanny' ? `${v.length ? '，' : ''}FANNY 舊單 ${old} 筆` : ''}`;
     $('sub').textContent = lv ? (day < LV.start ? '這天還沒開始盯盤，只有回頭算的單。' : `盯盤：當場記下來的。${D.open && D.at ? `${D.at} 更新，一分鐘一次。` : ''}`) : `回測：用以前的 K 棒重跑，不是當時真的做的（${day.slice(0, 4)} 年）。`;
     $('b-live').setAttribute('aria-pressed', lv); $('b-bt').setAttribute('aria-pressed', !lv); $('b-live').disabled = !LV.days.length;
     $('date').value = day; $('pos').max = Math.max(1, bars.length); $('pos').value = pos;
@@ -238,15 +240,17 @@ svg.cur{width:100%;height:92px;display:block}
   }
   let opened = new Set();
   function team() {
-    const B = BT.stat, v = KEYS.map(k => ({ k, b: B[k], l: LV.who[k] || { n: 0 } })).sort((a, b) => (b.b ? b.b.pts : -1e9) - (a.b ? a.b.pts : -1e9));
+    const B = BT.stat, v = KEYS.map(k => ({ k, b: B[k], l: LV.who[k] || { n: 0 } })).sort((a, b) => (b.k === 'fanny') - (a.k === 'fanny') || (b.b ? b.b.pts : -1e9) - (a.b ? a.b.pts : -1e9));
     const ok = v.filter(x => x.l.s === 'good').map(x => W[x.k][0]);
-    $('lead').innerHTML = `<b>△ 都還在考試，不是進場單。</b>回測好看不算數，盯盤要記滿自己的筆數、而且明顯贏過隨便做才算過關。${ok.length ? `過關：${ok.join('、')}。` : '目前還沒有人過關。'}照回測平均一筆排。`;
-    $('team').innerHTML = v.map(({ k, b, l }) => `<details class="who" data-k="${k}" ${opened.has(k) ? 'open' : ''}><summary><b>${l.s === 'good' ? '' : '△ '}${W[k][0]}</b>${b ? pts(b.pts) : '<span class="dim">沒有回測</span>'}<small>${b ? `回測 ${fmt(b.n)} 筆，賺 ${pc(b.win)}（隨便做 ${pc(b.cw)}）` : '抱過夜，圖上只看得到進場那天'}，盯盤 ${l.n}${l.need ? `／${l.need}` : ''}&nbsp;筆</small></summary><div class="in">
+    $('lead').innerHTML = `<b>△ 都還在考試，不是進場單。</b>回測好看不算數，盯盤要記滿自己的筆數、而且明顯贏過隨便做才算過關。${ok.length ? `過關：${ok.join('、')}。` : '目前還沒有人過關。'}FANNY 放最上面，其他照回測平均一筆排。`;
+    $('team').innerHTML = v.map(({ k, b, l }) => `<details class="who" data-k="${k}" ${opened.has(k) ? 'open' : ''}><summary><b>${l.s === 'good' ? '' : '△ '}${W[k][0]}</b>${b ? pts(b.pts) : l.n && k === 'fanny' ? pts(l.pts) : `<span class="dim">${k === 'fanny' ? '剛開始記' : '沒有回測'}</span>`}<small>${b ? `回測 ${fmt(b.n)} 筆，賺 ${pc(b.win)}（隨便做 ${pc(b.cw)}）` : k === 'fanny' ? `舊單 ${l.old ? l.old.n : 20} 筆，只畫圖、不算成績` : '抱過夜，圖上只看得到進場那天'}，盯盤 ${l.n}${l.need ? `／${l.need}` : ''}&nbsp;筆</small></summary><div class="in">
       <p>${esc(W[k][2])}<span class="dim">（${W[k][1]}）</span></p>
       ${b ? `<table><tr><th>回測</th><th>幾筆</th><th>平均一筆</th></tr>${Object.entries(b.yr).map(([y, z]) => `<tr><td>${y} 年</td><td>${z[0]}</td><td>${pts(z[1])}</td></tr>`).join('')}<tr><td>隨便做</td><td></td><td>${pts(b.ca)}</td></tr></table>${curve(BT.log[k] || [])}` : ''}
+      ${k === 'fanny' && l.old ? `<p><b>舊單</b>（11/2～12/24）：她有寫出場價的 ${l.old.out} 筆，${l.old.win} 賺 ${l.old.flat} 平，平均 ${pts(l.old.pts)}。多半是賺了才貼，另外 ${l.old.n - l.old.out} 筆沒說在哪出，所以不能當勝率。</p>` : ''}
       <p style="margin-top:12px"><b>盯盤</b>（${(l.start || LV.start || '').slice(5).replace('-', '/')} 起）：${l.n ? `${l.n} 筆，賺的比例 ${pc(l.win)}${l.cw != null ? `（隨便做 ${pc(l.cw)}）` : ''}，平均一筆 ${pts(l.pts)}` : '還沒有單'}</p>
+      ${l.dt ? `<p>當天就出（不留倉）：賺的比例 ${pc(l.dt.win)}，平均一筆 ${pts(l.dt.pts)}</p>` : ''}${l.wait ? `<p class="dim">另外 ${l.wait} 筆還沒碰到她說的價位。</p>` : ''}
       <div class="bar"><i style="width:${Math.min(100, l.n / (l.need || 1) * 100)}%"></i></div><div class="dim">${l.s === 'good' ? '通過：明顯比隨便做好。' : l.s === 'bad' ? '明顯比隨便做差，先別理它。' : !l.need ? '盯盤記錄暫時讀不到' : `${l.n}／${l.need} 筆${b && l.n < l.need ? `，照以前的速度大約還要 ${more((l.need - l.n) / b.per)}` : ''}`}</div>
-      <div class="row"><button type="button" data-go="${k}">看他的單</button></div></div></details>`).join('');
+      <div class="row"><button type="button" data-go="${k}">看這些單</button></div></div></details>`).join('');
     $('team').querySelectorAll('details').forEach(x => { x.ontoggle = () => x.open ? opened.add(x.dataset.k) : opened.delete(x.dataset.k); });
   }
   const more = d => d > 500 ? `${(d / 245).toFixed(1)} 年` : `${Math.max(1, Math.round(d / 20.5))} 個月`;
