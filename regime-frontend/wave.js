@@ -2245,19 +2245,19 @@
     const live = d.who.filter(x => x.now), nm = x => (WHO[x.key] || [x.name])[0];
     rv.textContent = live.length ? live.map(x => `${nm(x)}${dir(x.now.side)}${x.now.pts != null ? ` ${sgn(x.now.pts)} 點` : '中'}`).join('、') : '盯盤中，現在沒有單';
     const B = [...d.who.map(x => ({ t: nm(x), me: 1, ...x.rec })), ...d.board.filter(x => OTHER[x.key]).map(x => ({ t: OTHER[x.key], ...x }))].filter(x => x.n).sort((a, b) => b.pts - a.pts);
-    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b>程式自己盯盤、自己對答案、定期重學。${d.next ? `<br>下一次看盤：${when(d.next)}` : ''}</div><button type="button" class="wv-learn" id="wv-watch-btn">📈 看盤圖：每個人在哪裡進、哪裡出</button>${d.who.map(one).join('')}
+    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b>程式自己盯盤、自己對答案、定期重學。${d.next ? `<br>下一次看盤：${when(d.next)}` : ''}</div><button type="button" class="wv-learn" id="wv-watch-in">📈 看盤圖：每個人在哪裡進、哪裡出</button>${d.who.map(one).join('')}
       <details data-k="board"><summary>跟其他做法比${B.length ? '' : '（還沒有成績）'}</summary>${B.length ? `<table class="bd-t">${B.map(x => `<tr><td>${x.me ? `<b>${esc(x.t)}</b>` : esc(x.t)}</td><td>${x.n} 次 <small>賺 ${pc(x.win)}</small></td><td>${col(x.pts)}</td></tr>`).join('')}</table><div class="wv-dim">上線後的平均點數，從高排到低。次數少的時候只是運氣。</div>` : ''}</details>
       <details data-k="rule"><summary>怎麼盯、怎麼學</summary><ul>
         <li><b>看盤</b>：白天 08:50～12:35 每 15 分鐘、晚上 15:05～01:35 每半小時看一次，一次看 63 個線索：漲跌多少、離高低點多遠、均線、MACD、三種大小的波段、昨晚美股。</li>
         <li><b>記單</b>：分數夠高才做，多空都有。一次一筆，一個時段最多兩筆，不留倉。停利 200～500 點、停損 100～1,000 點，看最近波動大小調。</li>
         <li><b>對答案</b>：收盤後把每個時間點「做多會怎樣、做空會怎樣」都記成考題，下次重學一起讀。</li>
         <li><b>打分數</b>：每一筆都跟「同一個時間隨便做」比。滿 150 筆，而且勝率和點數都明顯贏，才算通過；明顯輸就叫停。</li></ul></details>`;
-    $('wv-watch-btn').onclick = e => page('watch', true, e.currentTarget);
+    $('wv-watch-in').onclick = e => page('watch', true, e.currentTarget);
     el.querySelectorAll('details').forEach(x => { x.open = stOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) stOpen.add(x.dataset.k); else stOpen.delete(x.dataset.k); }; });
   }
 
   // ── B254 波浪教學（小鴨數浪學堂）、B263 團隊看盤圖：蓋滿整頁的內頁，點了才載入，關掉回到原本的地方 ──
-  const PAGES = { school: ['波浪教學', '/regime/static/wave-school.html?v=20261227b254'], watch: ['團隊看盤圖', '/regime/static/watch.html?v=20261228b265'] };
+  const PAGES = { school: ['波浪教學', '/regime/static/wave-school.html?v=20261227b254'], watch: ['看盤圖', '/regime/static/watch.html?v=20261228b267'] };
   function page(k, open, from) {
     const id = `wv-${k}`, [title, src] = PAGES[k];
     let w = $(id);
@@ -2328,6 +2328,7 @@
     });
     document.querySelectorAll('[data-wv-deg]').forEach(b => b.onclick = () => { st.degSel = b.dataset.wvDeg; lsSet('wv_deg2', st.degSel); if (S) render(); });
     $('wv-school-btn').onclick = e => page('school', true, e.currentTarget);
+    $('wv-watch-btn').onclick = e => page('watch', true, e.currentTarget);
     $('wv-alt').onclick = () => { st.alt = !st.alt; if (S) { renderHead(); drawChart(); } };
     document.querySelectorAll('[data-wv-show]').forEach(cb => cb.onchange = () => {
       st.show[cb.dataset.wvShow] = cb.checked;

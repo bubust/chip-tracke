@@ -1,6 +1,7 @@
 """B263 用戶 12/28「把學習程式圖像化……把之前的團隊都丟進去盯盤……盯盤跟回測的進出點都標示出來」
 python -m pytest tests/test_b263_team.py -q（不連網）"""
 import json
+import re
 from datetime import timedelta
 from pathlib import Path
 
@@ -255,10 +256,27 @@ def test_endpoints_and_page(monkeypatch):
         R.api_watch_day("2026-13-99")
     assert R.api_watch_day("2027-01-07")["s"] == []
     html, js, idx = ((ROOT / "regime-frontend" / f).read_text(encoding="utf-8") for f in ("watch.html", "wave.js", "index.html"))
-    assert 'id="rec">△ 只記錄，不是進場單</div>' in html and "用以前的 K 棒重跑，不是當時真的做的" in html
-    assert 'id="wv-watch-btn"' in js and "watch.html?v=" in js and "wave.js?v=2026" in idx
+    assert 'id="rec">△ 只記錄，不是進場單</span>' in html and "用以前的 K 棒重跑，不是當時真的做的" in html
+    assert 'id="wv-watch-btn">看盤圖' in idx and 'id="wv-watch-in"' in js and "watch.html?v=" in js and "wave.js?v=2026" in idx
     ctl = json.loads(TM.CTL.read_text(encoding="utf-8"))
     assert {int(k) for k in ctl["tight"]["1多"]} == set(LC.KN) and {int(k) for k in ctl["tight"]["0空"]} == set(LC.KD)
     for a in (("tight", 0, 4, 1), ("fake", 1, 77, 1)):
         w, r = TM.usual(*a)
         assert .3 < w < .7 and abs(r) < .005
+
+
+def test_lesson_examples_exist():
+    """B267 看圖教學用的三筆單：回測檔裡真的有，而且教學裡寫的話（先賺、隔天同一招賠兩倍多、做空賺）還成立"""
+    html = (ROOT / "regime-frontend" / "watch.html").read_text(encoding="utf-8")
+    ex = dict((k, (d, w)) for k, d, w in re.findall(r"(win|loss|short): \['([\d-]+)', '(\w+)'\]", html))
+    assert set(ex) == {"win", "loss", "short"}
+    got = {}
+    for k, (d, who) in ex.items():
+        day = json.loads((ROOT / "regime-frontend" / "watch_bt" / f"{d[:7]}.json").read_text(encoding="utf-8"))[d]
+        one = [t for t in day["t"] if t[0] == who]
+        assert len(one) == 1 and one[0][7] is not None, (k, one)
+        got[k] = one[0]
+    win, loss, short = got["win"], got["loss"], got["short"]
+    assert ex["win"][1] == ex["loss"][1] and ex["win"][0] < ex["loss"][0]
+    assert win[3] == loss[3] == 1 and win[9] == 2 and loss[9] == 1 and win[10] > 0 and 2 * win[10] < -loss[10] < 3 * win[10]
+    assert short[3] == -1 and short[9] == 2 and short[10] > 0
