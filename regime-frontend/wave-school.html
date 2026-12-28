@@ -78,6 +78,7 @@ ul{list-style:none;margin:0;padding:0}.rules li{display:grid;grid-template-colum
 <section class="band sun" id="site"><div class="in"><h2><span>回到大盤解析，</span><span>這樣看</span></h2><div class="two"><div class="panel"><svg id="si" role="img" aria-label="大盤解析的圖：藍線、壓、撐、轉弱標在哪裡"></svg></div><ul class="keys">
 <li><i style="--c:var(--wave)"></i><span><b>藍線和旁邊的字</b><small>藍線把大的高點、低點連起來。旁邊的 1、2、3 或 A、B、C 就是第幾步。右邊的「A?」有問號，是還沒走完，之後可能會改。</small></span></li>
 <li><i class="d" style="--c:var(--up)"></i><span><b>壓、撐</b><small>壓是上面最近的關卡，撐是下面最近的關卡。不一定擋得住：考過 1,578 次，每 100 次擋住 38 次，隨便畫一條線也有 35 次（△ 只當參考）。</small></span></li>
+<li><i class="d" style="--c:var(--down)"></i><span><b>彈 38%、彈 50%</b><small>拿前面那段大跌當一把尺，量現在彈回幾成。50% 是第一道關卡。大漲之後往下退，就寫「退」。</small></span></li>
 <li><i style="--c:var(--warn)"></i><span><b>橘線：轉弱、轉強</b><small>往上走時看「轉弱」，跌破就是這一小段走完了。往下走時看「轉強」，漲過就是這一小段跌完了。旁邊寫「停損」的，是同一個價位。</small></span></li>
 <li><i class="d" style="--c:var(--warn)"></i><span><b>這一頁的認錯線，那邊叫「失效」</b><small>把圖上面的「劇本失效」打勾就會畫出來。碰到就重新數。</small></span></li>
 <li><i class="b"></i><span><b>「看備選」按鈕</b><small>同一張圖的第二種數法。兩種說的不一樣，就先等。</small></span></li></ul></div></div></section>
@@ -149,7 +150,7 @@ const wsay=run=>{const e=WX[E],q=e.s[K];$('wh').textContent=q.h;if(run){$('wp').
 const wfit=()=>{const d=$('wh').parentNode,a=$('wh').textContent,b=$('wp').textContent;d.style.minHeight='';let m=0;for(const e of Object.values(WX))for(const q of e.s){$('wh').textContent=q.h;$('wp').textContent=q.x;m=Math.max(m,d.offsetHeight)}$('wh').textContent=a;$('wp').textContent=b;d.style.minHeight=m+'px'};
 const wbtn=()=>{const e=WX[E],z=K==e.s.length-1;$('wn').textContent=`${K+1}／${e.s.length}`;$('wb').disabled=!K;$('wb').style.opacity=K?1:.4;$('wx').textContent=!z?'下一步':E=='good'?'看數錯的一次':'那到底準不準？';$('wtab').innerHTML=Object.keys(WX).map(k=>`<button data-k="${k}" class="${k==E?'on':''}" aria-pressed="${k==E}">${WX[k].t}</button>`).join('')};
 const wgo=(e,k)=>{cancelAnimationFrame(wr);wr=0;const from=e==E&&k==K+1?WX[E].s[K].to:e!=E||k==0?-1:null;E=e;K=k;const to=WX[E].s[K].to;wbtn();const end=()=>{wr=0;cur=to;wk();wsay()};if(calm||from==null)return end();
-cur=Math.max(0,from);if(from<0)wsay(1);const t0=performance.now(),ms=Math.min(2600,300+(to-cur)*110),c0=cur,f=n=>{const u=Math.min(1,Math.max(0,n-t0)/ms);if(u>=1)return end();cur=c0+(to-c0)*u;wk();wr=requestAnimationFrame(f)};wr=requestAnimationFrame(f)};
+cur=Math.max(0,from);if(from<0){wsay(1);wk()}const t0=performance.now(),ms=Math.min(2600,300+(to-cur)*110),c0=cur,f=n=>{const u=Math.min(1,Math.max(0,n-t0)/ms);if(u>=1)return end();cur=c0+(to-c0)*u;wk();wr=requestAnimationFrame(f)};wr=requestAnimationFrame(f)};
 $('wtab').onclick=e=>{const b=e.target.closest('button');if(b){wgo(b.dataset.k,0);$('wtab').querySelector('.on').focus()}};$('wb').onclick=()=>{if(K)wgo(E,K-1)};
 $('wx').onclick=()=>{if(wr){cancelAnimationFrame(wr);wr=0;cur=WX[E].s[K].to;wk();wsay();return}if(K<WX[E].s.length-1)wgo(E,K+1);else if(E=='good')wgo('bad',0);else go('true')};wbtn();wsay();wfit();document.fonts?.ready.then(wfit);{let ww=innerWidth;addEventListener('resize',()=>{if(innerWidth!=ww){ww=innerWidth;wfit()}})}
 
