@@ -102,20 +102,28 @@ def candidates(ctx: dict) -> list:
             out.append({"price": float(inv), "kind": "inv", "name": "劇本失效",
                         "act": f"{_verb(prim.get('invalid_side'))} → 主要劇本作廢{surv}", "src": prim.get("text") or ""})
     pos = ctx.get("positioning") or {}
-    MOTHER = {"0.382": ("母尺 0.382", "{w}超過 0.382，還在正常範圍，下一個看第一防守區 0.5"),
-              "0.5": ("第一防守區 0.5", "第一防守區失守，下一個看第二極限防守區 0.618"),
-              "0.618": ("第二極限防守區 0.618", "第二極限防守區失守，下一個看鐵律底線")}
+    # B269 用戶「母尺是什麼意思??」→ 名字改白話：拿前一段大漲或大跌當一把尺，量現在走回幾成。tag＝圖上的小標
+    rul = pos.get("ruler") or []
+    MOTHER = {"0.382": ("38%", "38%（0.382）", "還算正常，下一個看 50%（第一防守區）"),
+              "0.5": ("50%", "一半（第一防守區 0.5）", "下一個看 62%（第二極限防守區）"),
+              "0.618": ("62%", "62%（第二極限防守區 0.618）", "下一個看這段的起點（鐵律底線）")}
     for r, v in (pos.get("levels") or {}).items():
         below = float(v) < px
         if pos.get("extension"):                            # B86 母尺失效 → 延伸段＝前一段的幾倍
-            out.append({"price": float(v), "kind": "mother", "name": f"延伸 {r[1:]} 倍", "src": "前一段等幅延伸（她的 C＝A／c＝a）",
+            out.append({"price": float(v), "kind": "mother", "name": f"延伸 {r[1:]} 倍", "tag": f"延伸 {r[1:]} 倍", "src": "前一段等幅延伸（她的 C＝A／c＝a）",
                         "act": f"{'跌破' if below else '站上'} → 延伸段{'走到' if below else '還沒走到'}前一段的 {r[1:]} 倍"})
             continue
-        nm, mean = MOTHER.get(r, (f"母尺 {r}", "回到母尺的 " + r))
-        out.append({"price": float(v), "kind": "mother", "name": nm, "src": "前一段當母尺（她的日線定位）",
-                    "act": f"{'跌破' if below else '站上'} → " + mean.format(w="回檔" if below else "反彈")})
+        # 前一段是跌的（42,587→34,982）→ 量「反彈」幾成；是漲的 → 量「回檔」幾成。沒有兩端價位的舊資料照原本用上下猜
+        bounce = float(rul[1]) < float(rul[0]) if len(rul) == 2 else not below
+        w, (pct, nm, mean) = ("反彈" if bounce else "回檔"), MOTHER.get(r, (r, r, "看下一個刻度"))
+        if below != bounce:                                 # 現在還沒到這一格（之前可能到過，所以不寫「第一次超過」）
+            act = f"{'站上' if bounce else '跌破'} → {w}來到 {pct}（{r}）以上，{mean}"
+        else:                                               # 已經走過這一格 → 退回來就是力道變弱（原本寫成相反的意思）
+            act = f"{'跌破' if bounce else '站上'} → {w}縮到 {pct}（{r}）以內，{'彈的力道變弱' if bounce else '往上的力道回來'}"
+        out.append({"price": float(v), "kind": "mother", "name": w + nm, "tag": ("彈 " if bounce else "退 ") + pct,
+                    "src": "拿前一段" + ("大跌" if bounce else "大漲") + "當尺，量走回幾成（她的日線定位，叫母尺）", "act": act})
     if pos.get("iron") is not None and not pos.get("extension"):
-        out.append({"price": float(pos["iron"]), "kind": "mother", "name": "鐵律底線", "src": "前一段的起點",
+        out.append({"price": float(pos["iron"]), "kind": "mother", "name": "前一段的起點（鐵律底線）", "tag": "起點", "src": "前一段的起點",
                     "act": f"{'跌破' if float(pos['iron']) < px else '漲過'} → 不是正常的回檔／反彈，母級結構作廢"})
     for z in ctx.get("zones") or []:
         out.append({"price": float(z["mid"]), "kind": "zone", "name": "成交密集區",
@@ -136,6 +144,7 @@ def _merge(cands: list, px: float) -> list:
         g = sorted(g, key=lambda x: PRIO[x["kind"]])
         main = g[0]
         items.append({"price": round(main["price"], 2), "kind": main["kind"], "parts": g,
+                      **({"tag": main["tag"]} if main.get("tag") else {}),
                       "struct": any(x["kind"] in STRUCT for x in g),
                       "side": "up" if main["price"] > px else "down", "dist_pct": round((main["price"] / px - 1) * 100, 2)})
     return items

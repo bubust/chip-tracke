@@ -22,7 +22,7 @@ CTRL_RET = (0.32, 0.44, 0.56, 0.68)          # 研究 R1 的對照比例
 DEGREES = {
     "small": {"m": 2.0, "floor": 0.03, "label": "小級（短線）"},
     "mid":   {"m": 4.0, "floor": 0.06, "label": "中級（波段）"},
-    "big":   {"m": 11.5, "floor": 0.12, "label": "大級（背景）"},
+    "big":   {"m": 11.5, "floor": 0.12, "label": "大級（背景）", "full": True},   # full：B269 走回起點以外就算轉彎
 }
 
 # B75 超短線：60 分 K 的級數（θ＝max(下限, m × 60 分 K ATR% 近 60 根中位數)；m 由 research/futures/calibrate_intraday.py 校準，
@@ -118,9 +118,11 @@ def thresholds(h, l, c, deg: str) -> np.ndarray:
 
 
 # ── ZigZag ───────────────────────────────────────────────────────────────────
-def zigzag(h, l, theta) -> list:
+def zigzag(h, l, theta, full: bool = False) -> list:
     """因果（只往前看）ZigZag。回傳確認過的轉折點 [{i, p, t:'H'|'L', ci}]（ci＝確認那天）。
-    同一根 K 棒先創新極值就不在同一根確認反轉（日 K 看不出先後，保守）。"""
+    同一根 K 棒先創新極值就不在同一根確認反轉（日 K 看不出先後，保守）。
+    full（B269，只有日 K 大級開）：還沒走到門檻，但已經走回這一段的起點以外 → 這一段走完了，也確認轉彎
+    （波動突然變大時門檻會比整段還長，不加這條會一直停在已經作廢的那一段）"""
     h = np.asarray(h, dtype=float)
     l = np.asarray(l, dtype=float)
     th = np.broadcast_to(np.asarray(theta, dtype=float), h.shape)
@@ -152,7 +154,7 @@ def zigzag(h, l, theta) -> list:
             if h[t] > h[hi_i]:
                 hi_i = t
                 continue
-            if l[t] <= h[hi_i] * (1 - th[t]):
+            if l[t] <= h[hi_i] * (1 - th[t]) or (full and l[t] < piv[-1]["p"]):
                 piv.append({"i": hi_i, "p": float(h[hi_i]), "t": "H", "ci": t})
                 seg = l[hi_i + 1: t + 1]
                 lo_i = hi_i + 1 + int(np.argmin(seg))
@@ -161,12 +163,17 @@ def zigzag(h, l, theta) -> list:
             if l[t] < l[lo_i]:
                 lo_i = t
                 continue
-            if h[t] >= l[lo_i] * (1 + th[t]):
+            if h[t] >= l[lo_i] * (1 + th[t]) or (full and h[t] > piv[-1]["p"]):
                 piv.append({"i": lo_i, "p": float(l[lo_i]), "t": "L", "ci": t})
                 seg = h[lo_i + 1: t + 1]
                 hi_i = lo_i + 1 + int(np.argmax(seg))
                 d = 1
     return piv
+
+
+def pivots(h, l, c, deg: str) -> list:
+    """某個級數的轉折：門檻和「走回起點算不算轉彎」都照那個級數的設定"""
+    return zigzag(h, l, thresholds(h, l, c, deg), full=bool(deg_cfg(deg).get("full")))
 
 
 def state_at(piv: list, h, l, t: int) -> tuple:
@@ -616,7 +623,7 @@ def analyze(o, h, l, c, deg: str = "mid", t: Optional[int] = None, trend: int = 
     c = np.asarray(c, dtype=float)
     t = len(c) - 1 if t is None else t
     if piv is None:
-        piv = zigzag(h[: t + 1], l[: t + 1], thresholds(h[: t + 1], l[: t + 1], c[: t + 1], deg))
+        piv = pivots(h[: t + 1], l[: t + 1], c[: t + 1], deg)
     conf, tent = state_at(piv, h, l, t)
     pts = conf + ([tent] if tent else [])
     counts = count_waves(pts, trend=trend)

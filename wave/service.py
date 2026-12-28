@@ -104,6 +104,10 @@ def maybe_pivot(an: dict, live: Optional[dict], h, l, c, deg: str) -> Optional[s
         return None
     th = float(E.thresholds(h, l, c, deg)[-1])
     tent = an["tentative"]
+    if E.deg_cfg(deg).get("full") and an.get("pivots"):      # B269 大級：走回這一段的起點以外也算轉彎
+        p0 = float(an["pivots"][-1]["p"])
+        if (tent["t"] == "H" and live["l"] < p0) or (tent["t"] == "L" and live["h"] > p0):
+            return f"大級：盤中已經{'跌破' if tent['t'] == 'H' else '漲過'}這一段的起點 {p0:,.0f}：收盤後這一段作廢、重新數"
     if tent["t"] == "H" and live["l"] <= tent["p"] * (1 - th):
         return f"盤中已從高點 {tent['p']:,.0f} 回落 {th:.0%} 以上：可能轉折，收盤後確認"
     if tent["t"] == "L" and live["h"] >= tent["p"] * (1 + th):
@@ -400,7 +404,7 @@ MODE_DEG = {"short": "small", "swing": "mid"}
 
 def wave_states(h, l, c, deg: str = "mid", start: int = 260) -> list:
     """每一天中級主要劇本的浪別（研究 R3／R6 的 wstate，同一套寫法）"""
-    piv = E.zigzag(h, l, E.thresholds(h, l, c, deg))
+    piv = E.pivots(h, l, c, deg)
     out = [None] * len(c)
     for t in range(start, len(c)):
         conf, tent = E.state_at(piv, h, l, t)

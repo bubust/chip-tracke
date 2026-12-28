@@ -1039,7 +1039,7 @@
         <tr class="wv-now"><td colspan="2">▶ 現在 ${fmt(S.price, 0)}</td></tr>
         ${dns.map(row).join('') || '<tr><td colspan="2" class="wv-dim">下方附近沒有系統價位</td></tr>'}
       </table>${notes}
-      <div class="wv-what">價位來自前高前低、均線、整數、費波那契、波浪目標、多層浪名的關卡和換數法價位、日線母尺、成交密集區，0.15% 內併成一列。
+      <div class="wv-what">價位來自前高前低、均線、整數、費波那契、波浪目標、多層浪名的關卡和換數法價位、前一段走回幾成、成交密集區，0.15% 內併成一列。
         回測這些價位「守住」的機率跟隨便畫一條線差不多 △，當<b>參考點＋停損位置</b>；過渡壓力＝目標之間容易先震盪換手的地方（她的寫法）。
         <br>拿來進出場也回測過（B94）：加權 26 年、台指期 9 年、60 分 3 年，<b>沒有一種做法比隨便畫線好</b>。精確版（60 分、只做多：
         支撐區上緣買、壓力區下緣賣、支撐區下緣再 1 ATR 停損）3 年 638 筆勝率 61%、每筆 +8 點，小賺但遠輸給一直抱著；只做空全部是賠的。
@@ -1457,7 +1457,7 @@
     const P1 = (S.positioning || {})['1wk'], P2 = (S.positioning || {})['1d'];
     const same = P1 && P2 && JSON.stringify(P1.ruler) === JSON.stringify(P2.ruler);
     const pos = (same ? [{ ...P2, tf: '日 K／週 K（同一把母尺）' }] : [P1, P2]).filter(Boolean).map(x => `<div><b>${esc(x.tf)}</b>：${x.lines.map(esc).join('<br>')}</div>`).join('');
-    if (pos) parts.push(`<div class="wv-pos"><div class="wv-dim">🗺️ 母級定位（她的日線定位：母尺、防守區、鐵律、威脅版本）</div>${pos}</div>`);
+    if (pos) parts.push(`<div class="wv-pos"><div class="wv-dim">🗺️ 母級定位（她的日線定位）。母尺＝拿前一段大漲或大跌當一把尺，量現在走回幾成</div>${pos}</div>`);
     const big = S.big;                                                // B86 三種日線定位、B89 日線黃金切割
     if (big) parts.push(`<div class="wv-pos"><div class="wv-dim">🗺️ ${fmt(big.pts.h.p)} 起的下跌：三種日線定位（她 11/1）</div>
       ${big.scenarios.map((x, i) => `<div class="wv-big${big.favored === x.key || big.her === x.key ? ' fav' : ''}"><b>${i + 1}. ${esc(x.title)}</b>${big.favored === x.key ? ' <span class="wv-badge">週 K 主要</span>' : ''}${big.her === x.key ? ' <span class="wv-badge">她 11/11 看這個</span>' : ''}
@@ -1981,7 +1981,7 @@
     const add = (price, color, title, style = 2, width = 1, axis = true) => { if (num(price) != null) pls.push(candle.createPriceLine({ price: Number(price), color, lineWidth: width, lineStyle: style, axisLabelVisible: axis, title })); };
     const lm = lmOf(st.tf);
     const k = (S.key || {})[T_().lv];
-    const short = it => it.t || ({ rule: '換數法', key: '停損', inv: '失效', mother: '母尺', zone: '密集區' }[it.kind]) ||
+    const short = it => it.t || it.tag || ({ rule: '換數法', key: '停損', inv: '失效', mother: '母尺', zone: '密集區' }[it.kind]) ||
       (it.kind === 'gate' ? String(it.name || '關卡').replace('第', '').slice(0, 3) : it.side === 'up' ? '壓' : '撐');
     if (lm && lm.items) {
       lm.items.filter(it => it.side === 'up').slice(-2).forEach(it => add(it.price, C.up, short(it)));
@@ -1994,7 +1994,7 @@
     if (k) add(k.price, C.warn, k.kind.slice(0, 2), 0, 2);
     if (st.show.inv && cnt && num(cnt.invalid) != null) add(cnt.invalid, C.warn, '失效', 1, 1, false);
     if (st.show.fib && w.fib) (w.fib.levels || []).forEach(f => add(f.price, C.fib, `${f.ratio}`, 1, 1, false));
-    if (st.show.tg && cnt) (cnt.targets || []).filter(t => t.kind === 'end').slice(0, 2).forEach(t => add(t.price, C.warn, '目標', 1, 1, false));
+    if (st.show.tg && cnt) (cnt.targets || []).filter(t => t.kind === 'end' && Math.abs(t.price / S.price - 1) <= 0.4).slice(0, 2).forEach(t => add(t.price, C.warn, '目標', 1, 1, false));
     // 多層浪名：趨勢線＋關卡
     const tl = useNest && nz.trendline;
     if (tl) {
@@ -2020,6 +2020,7 @@
       <span><b style="color:var(--blue)">━</b> 波浪轉折（${DEG_NAME[deg()] || ''}；${useNest ? `多層浪名 ${esc(nc ? nc.path : '')}，${st.alt ? '備選' : '主要'}數法` : `數字＝第幾段，${st.alt ? '替代' : '主要'}劇本`}）</span>
       ${useNest && nz.trendline ? '<span><b style="color:var(--yellow)">━</b> 趨勢線、┅ 關卡</span>' : ''}
       <span><b style="color:${C.down}">┅</b> 下方價位</span><span><b style="color:${C.up}">┅</b> 上方價位</span><span><b style="color:${C.warn}">━</b> ${esc(k ? k.kind : '轉折點')}</span>
+      ${lm ? [[/^[彈退]/, '彈（退）幾 %＝前一段大跌（大漲）走回幾成，50% 是第一道關卡'], [/^起點/, '起點＝那一段整段走回來'], [/^延伸/, '延伸幾倍＝再走前一段的幾倍長']].filter(q => [...(lm.items || []).filter(it => it.side === 'up').slice(-2), ...(lm.items || []).filter(it => it.side === 'down').slice(0, 2)].some(it => !it.t && q[0].test(it.tag || ''))).map(q => `<span>${q[1]}</span>`).join('') : ''}
       <span>${nv ? `▮ 成交量（${esc(S.vol_unit || '')}；<b style="color:var(--yellow)">━</b> 5 均量 <b style="color:var(--cyan)">━</b> 10 均量）` : '這段沒有量的資料'}</span>
       ${intra && S.sym === 'TX' ? '<span>夜盤、日盤接在一起畫</span>' : ''}${partial ? '<span>最後一根還沒收完</span>' : ''}`;
     window.__wvState = { sym: S.sym, tf: st.tf, candles: n, vols: nv, volsExpected: src.filter(b => num(b.volume) != null).length };
@@ -2257,7 +2258,7 @@
   }
 
   // ── B254 波浪教學（小鴨數浪學堂）、B263 團隊看盤圖：蓋滿整頁的內頁，點了才載入，關掉回到原本的地方 ──
-  const PAGES = { school: ['波浪教學', '/regime/static/wave-school.html?v=20261228b268'], watch: ['看盤圖', '/regime/static/watch.html?v=20261228b267'] };
+  const PAGES = { school: ['波浪教學', '/regime/static/wave-school.html?v=20261229b269'], watch: ['看盤圖', '/regime/static/watch.html?v=20261228b267'] };
   function page(k, open, from) {
     const id = `wv-${k}`, [title, src] = PAGES[k];
     let w = $(id);
