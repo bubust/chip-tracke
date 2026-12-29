@@ -556,6 +556,9 @@
   .bf-dir.wt { background: rgba(134,134,139,.2); color: var(--muted); }
   .bf-badge { font-size: .75rem; font-weight: 600; border-radius: 999px; padding: 1px 9px; background: rgba(255,159,10,.16); color: var(--warn); }
   .bf-badge.ok { background: rgba(41,151,255,.16); color: var(--accent); } .bf-badge.warn { background: rgba(255,69,58,.16); color: var(--up); }
+  .bf-tl { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .bf-tlr { display: grid; grid-template-columns: 4.6em minmax(0, 1fr) max-content; gap: 8px; align-items: baseline; font-size: .86rem; line-height: 1.55; margin-top: 4px; }
+  .bf-tlr small { font-size: .72rem; color: var(--muted); }
   .bf-ck { list-style: none; padding: 0; margin: 6px 0 0; font-size: .88rem; line-height: 1.6; }
   .bf-ck li.ok { color: var(--text); } .bf-ck li.no { color: var(--muted); }
   /* B248 大漲大跌日記錄 */
@@ -1438,6 +1441,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261229b273"></script>
+<script src="/regime/static/wave.js?v=20261229b274"></script>
 </body>
 </html>

@@ -253,7 +253,8 @@
         <div class="bf-card bf-sys"><div class="bf-k">③ 系統怎麼看 <small>△</small>${chip(sy.dir)}${bg ? `<span class="bf-badge ${esc(bg.k)}">${esc(bg.t)}</span>` : ''}</div>
           <div class="bf-t">${esc(sy.label)}</div>
           <ul class="bf-ck">${sy.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.t)}</li>`).join('')}</ul>
-          ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</div>
+          ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}
+          ${(b.tells || []).length ? `<div class="bf-tl"><div class="bf-dim">盤面判讀・照她的看盤方法，只說明現況，不是進出訊號</div>${b.tells.map(x => `<div class="bf-tlr"><b>${esc(x.k)}</b><span>${esc(x.t)}</span><small title="台指期 6 年回測">${esc(x.v)}</small></div>`).join('')}</div>` : ''}</div>
       <div class="bf-card bf-plan"><div class="bf-k">④ 進場單 <small>做多、做空各一張・風報比至少 1:2・還沒有回測贏過隨便進場的方法，只當參考 △</small></div>
         <div class="bt-w">${(pl.tickets || []).map(ticketHtml).join('')}</div>${S.sym === 'TX' ? RULE_HTML : ''}</div></div>${tfStrip()}`;
   }
