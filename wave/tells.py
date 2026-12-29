@@ -42,7 +42,7 @@ def read(piv60: list, tent: Optional[dict], b15: list, b30: list, price: float, 
             else:
                 if cl:
                     back = any(s * ((x["low"] if s > 0 else x["high"]) - T) <= 0 and s * (x["close"] - T * (1 - s * .003)) >= 0 for x in aft if x["time"] > cl["time"] + 900)
-                    t = f"30 分已收{w}{nm}，" + ("回踩過而且守住" if back else f"還沒回踩（她的做法：第一次縮量{'回踩' if s > 0 else '反彈到'} {f(T)} {'守住再接' if s > 0 else '過不去再空'}，不追）")
+                    t = f"30 分已收{w}{nm}，" + ("回踩過而且守住" if back else f"還沒回踩（她計畫裡的一種：第一次縮量{'回踩' if s > 0 else '反彈到'} {f(T)} {'守住再接' if s > 0 else '過不去再空'}，不追）")
                 else:
                     t = f"碰過{nm}，30 分還沒收{w}去：還不算突破"
                 out.append({"k": "箱子", "s": s if cl else 0, "v": "△", "t": t})
@@ -52,7 +52,7 @@ def read(piv60: list, tent: Optional[dict], b15: list, b30: list, price: float, 
         if ups and dns:
             u, d = min(ups) - price, price - max(dns)
             t = f"上面 {f(min(ups))}（{f(u)} 點）、下面 {f(max(dns))}（{f(d)} 點）"
-            out.append({"k": "位置", "s": 0, "v": "沒測", "t": t + ("：做多離壓力太近，不划算" if u * 1.5 < d else "：做空離支撐太近，不划算" if d * 1.5 < u else "：卡在中間，她的做法是放棄")})
+            out.append({"k": "位置", "s": 0, "v": "沒測", "t": t + ("：做多離壓力太近，不划算" if u * 1.5 < d else "：做空離支撐太近，不划算" if d * 1.5 < u else "：卡在中間，她寫過這種位置不做")})
             w = d15[-2:]
             if len(w) == 2 and all(x["high"] >= min(ups) * .998 and x["close"] < min(ups) for x in w) and u > 0:
                 out.append({"k": "該過不過", "s": -1, "v": "沒測", "t": f"連兩根 15 分過不了 {f(min(ups))}：多單先收一部分"})
