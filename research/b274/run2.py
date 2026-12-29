@@ -4,6 +4,7 @@ import numpy as np, pandas as pd
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "research", "b94")]
 from run60 import bh, boot  # noqa: E402
+from wave.bigday import is_settle  # noqa: E402
 COST, HOLD, RNG = 0.0002, 276, np.random.default_rng(2742)
 
 
@@ -26,7 +27,7 @@ def signals(h, l, c, o):
         j = next((q for q in range(i + 1, min(n - 1, i + 7)) if c[q] > P), None)
         if j is not None:
             e, s = o[j + 1], l[i + 1:j + 1].min() - .0005 * u
-            if s < e < top and e - s <= .01 * u:
+            if e < top and e - s <= .01 * u:
                 b.append((j + 1, e, s, top, t2, False, new))
     return a, b
 
@@ -54,22 +55,28 @@ def walk(o, h, l, c, i, e, s, t1, t2, touch):
 def main():
     d = pd.read_csv(os.path.join(ROOT, "research", "b227", "data", "tx5.csv.gz")).reset_index(drop=True)
     dt = pd.to_datetime(d.ts + 28800, unit="s"); X = {1: [d[k].values.astype(float) for k in "ohlc"]}
+    dy, hm = dt.dt.strftime("%Y-%m-%d").values, dt.dt.strftime("%H:%M").values
+    ds = sorted({a for a, b in zip(dy, hm) if b == "09:00"}); st = {a for i, a in enumerate(ds) if is_settle(a, ds[max(0, i - 25):i])}
+    ro = [i for i in range(1, len(d)) if hm[i] == "13:30" and dy[i] in st]; f = np.ones(len(d))
+    for i in ro: f[:i] *= X[1][0][i] / X[1][3][i - 1]                       # 換月接平
+    print("換月", len(ro), "最早的倍數", round(f[0], 3)); X[1] = [a * f for a in X[1]]
     o, h, l, c = X[1]; X[-1] = [-o, -l, -h, -c]
     MO, YR, HM = dt.dt.strftime("%Y-%m").values, dt.dt.year.values, (dt.dt.hour * 60 + dt.dt.minute).values
     ok = np.arange(len(d)); ok = ok[(ok > 500) & (ok < len(d) - HOLD - 2)]; by = {y: ok[YR[ok] == y] for y in set(YR)}
     R = {}
 
     def go(key, s, v, st=None):
-        O, Hh, Ll, Cc = X[s]; x, y, m, my, yr = [], [], [], [], []
+        O, Hh, Ll, Cc = X[s]; x, y, m, my, yr, gap = [], [], [], [], [], 0
         for i, e, sl, t1, t2, tch, _ in v:
             if i >= len(O) - HOLD: continue
             u = abs(e); sl = e - st * u if st else sl
-            if sl >= e: continue                                       # 跳空直接開在停損下面：照開盤成交、馬上停損＝只賠成本，不計
+            if sl >= e:                                                # 開盤就跌破停損：進場馬上出，只賠成本
+                gap += 1; x.append(-COST); m.append(MO[i]); yr.append(YR[i]); y += [-COST] * 5; my += [MO[i]] * 5; continue
             x.append(walk(O, Hh, Ll, Cc, i, e, sl, t1, t2, tch)); m.append(MO[i]); yr.append(YR[i])
             for j in RNG.choice(by[YR[i]], 5):
                 f = O[j]; g = abs(f) / u; y.append(walk(O, Hh, Ll, Cc, int(j), f, f - (e - sl) * g, f + (t1 - e) * g, f + (t2 - e) * g, False)); my.append(MO[j])
         x, y, yr = np.array(x) * 100, np.array(y) * 100, np.array(yr)
-        R[key] = {"n": len(x), "win": round(float((x > 0).mean()), 3), "pct": round(float(x.mean()), 4), "rand_win": round(float((y > 0).mean()), 3), "rand": round(float(y.mean()), 4),
+        R[key] = {"n": len(x), "gap": gap, "win": round(float((x > 0).mean()), 3), "pct": round(float(x.mean()), 4), "rand_win": round(float((y > 0).mean()), 3), "rand": round(float(y.mean()), 4),
                   "yr": {int(k): [int((yr == k).sum()), round(float(x[yr == k].mean()), 3)] for k in sorted(set(yr))}, "test": boot(x, y, np.array(m), np.array(my))} if len(x) else {"n": 0}
 
     for s, nm in ((1, "多"), (-1, "空")):
