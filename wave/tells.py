@@ -23,32 +23,30 @@ def read(piv60: list, tent: Optional[dict], b15: list, b30: list, price: float, 
     f = lambda v: f"{float(v):,.0f}"                                    # noqa: E731
     out, bx = [], box(piv60)
     d15, d30 = [b for b in b15 if not b.get("partial")], [b for b in b30 if not b.get("partial")]
-    gate = None
     if bx and d15 and d30:
         lo, hi = bx
-        t0 = max(q["time"] for q in piv60[-4:])                         # 箱子成形之後
-        for s, T in ((1, hi), (-1, lo)):
-            w = "上" if s > 0 else "下"
-            hit = next((b for b in d15 if b["time"] >= t0 and s * (b["high"] if s > 0 else b["low"]) >= s * T), None)
-            if not hit:
-                continue
-            nm, a, b = f"箱{'頂' if s > 0 else '底'} {f(T)}", T * (1 - s * IN), T * (1 - s * OUT)
-            cl = next((x for x in d30 if x["time"] >= hit["time"] - 1800 and s * (x["close"] - T) > 0), None)
-            stop = {"k": "兩層停損", "s": 0, "v": "△" if cl else "線索", "t": f"以{nm} 為準：15 分收{'破' if s > 0 else '過'} {f(a)} 就出，或碰到 {f(b)} 就出"}
-            if s * (price - T) <= 0:
-                out.append({"k": "箱子", "s": 0, "v": "△", "t": f"衝過{nm} 又回到箱內：先當假突破，等 30 分再收{w}去"})
-            elif not cl:
-                out.append({"k": "箱子", "s": 0, "v": "△", "t": f"碰過{nm}，30 分還沒收{w}去：還不算突破"})
-                out.append(stop)
-            else:
-                aft = [x for x in d15 if x["time"] > cl["time"] + 900]
-                back = any(s * ((x["low"] if s > 0 else x["high"]) - T) <= 0 and s * (x["close"] - T * (1 - s * .003)) >= 0 for x in aft)
-                out.append({"k": "箱子", "s": s, "v": "△", "t": f"30 分已收{w}{nm}，" + ("回踩過而且守住" if back else f"還沒回踩（她的做法：第一次縮量回踩 {f(T)} 守住再接，不追）")})
-                out.append(stop)
-            gate = T
-            break
-        if gate is None:
+        t0 = max(q.get("confirmed") or q["time"] for q in piv60[-4:]) + 3600        # 箱子成形（最後一個轉折確認那根收完）之後才算；造出箱頂的那根不能算「衝過」
+        aft = [b for b in d15 if b["time"] >= t0]
+        o_hi, o_lo = [b["time"] for b in aft if b["high"] > hi], [b["time"] for b in aft if b["low"] < lo]
+        s = 1 if price > hi else -1 if price < lo else 0 if not (o_hi or o_lo) else 1 if (o_hi or [0])[-1] >= (o_lo or [0])[-1] else -1      # 上下都碰過看最近那邊
+        if not s:
             out.append({"k": "箱子", "s": 0, "v": "△", "t": f"在箱內 {f(lo)}～{f(hi)}：30 分收出去之前，不當突破"})
+        else:
+            T, mine, other = (hi, o_hi, o_lo) if s > 0 else (lo, o_lo, o_hi)
+            w, nm, a, b = "上" if s > 0 else "下", f"箱{'頂' if s > 0 else '底'} {f(T)}", T * (1 - s * IN), T * (1 - s * OUT)
+            hit = next((t for t in mine if t > (other or [0])[-1]), None)            # 這一趟第一次碰到
+            c30 = [x for x in d30 if hit and x["time"] >= hit - 1800]
+            cl = next((x for x in c30 if s * (x["close"] - T) > 0), None) if c30 and s * (c30[-1]["close"] - T) > 0 else None
+            if lo <= price <= hi:
+                out.append({"k": "箱子", "s": 0, "v": "△", "t": f"衝過{nm} 又回到箱內：先當假突破，等 30 分再收{w}去"})
+            else:
+                if cl:
+                    back = any(s * ((x["low"] if s > 0 else x["high"]) - T) <= 0 and s * (x["close"] - T * (1 - s * .003)) >= 0 for x in aft if x["time"] > cl["time"] + 900)
+                    t = f"30 分已收{w}{nm}，" + ("回踩過而且守住" if back else f"還沒回踩（她的做法：第一次縮量{'回踩' if s > 0 else '反彈到'} {f(T)} {'守住再接' if s > 0 else '過不去再空'}，不追）")
+                else:
+                    t = f"碰過{nm}，30 分還沒收{w}去：還不算突破"
+                out.append({"k": "箱子", "s": s if cl else 0, "v": "△", "t": t})
+                out.append({"k": "兩層停損", "s": 0, "v": "△" if cl else "線索", "t": f"以{nm} 為準：15 分收{'破' if s > 0 else '過'} {f(a)} 就出，或碰到 {f(b)} 就出"})
         ups = [float(q["p"]) for q in piv60 if q["t"] == "H" and q["p"] > price] + ([float(tent["p"])] if tent and tent["t"] == "H" and tent["p"] > price else [])
         dns = [float(q["p"]) for q in piv60 if q["t"] == "L" and q["p"] < price] + [T for T in bx if T < price]
         if ups and dns:

@@ -4,7 +4,7 @@ from wave import brief as BR, tells as T
 
 H0 = 3600
 PIV = [{"time": i * 4 * H0, "p": float(p), "t": t} for i, (p, t) in enumerate([(39094, "H"), (37309, "L"), (38746, "H"), (37490, "L")])]
-T0 = PIV[-1]["time"]
+T0 = PIV[-1]["time"] + H0                                                         # 最後一個轉折那根收完之後
 
 
 def _b(n, step, o, h, l, c, partial=False):
@@ -42,6 +42,21 @@ def test_down_side_is_mirrored():
     dn = [_b(2, 900, 37400, 37420, 37200, 37250)]
     t = _k(dn, [_b(1, 1800, 37400, 37420, 37200, 37250)], 37200, BOX)
     assert t["箱子"]["s"] == -1 and "收下箱底 37,309" in t["箱子"]["t"] and "收過 37,496" in t["兩層停損"]["t"]
+
+
+def test_bar_that_made_the_top_is_not_a_breakout():
+    """最後一個轉折就是箱頂：造出那個高點的 K 棒不能算「衝過」"""
+    p = [*BOX[1:], {"time": T0 + 3 * H0, "p": 39000.0, "t": "H", "confirmed": T0 + 5 * H0}]
+    k15 = [_b(12, 900, 38900, 39000, 38880, 38950), _b(26, 900, 38600, 38650, 38500, 38550)]
+    assert "在箱內 37,309～39,000" in _k(k15, [_b(12, 1800, 38600, 38650, 38500, 38550)], 38550, p)["箱子"]["t"]
+
+
+def test_latest_side_wins():
+    top, bot = (38700, 38800, 38650, 38780), (37400, 37420, 37200, 37250)
+    t = _k([_b(2, 900, *top), _b(20, 900, *bot)], [_b(1, 1800, *top), _b(10, 1800, *bot)], 37200, BOX)
+    assert t["箱子"]["s"] == -1 and "箱底 37,309" in t["箱子"]["t"] and "箱底" in t["兩層停損"]["t"]
+    t = _k([_b(2, 900, *bot), _b(20, 900, *top)], [_b(1, 1800, *bot), _b(10, 1800, *top)], 38800, BOX)
+    assert t["箱子"]["s"] == 1 and "箱頂 38,746" in t["箱子"]["t"] and "箱頂" in t["兩層停損"]["t"]
 
 
 def test_partial_bars_do_not_count():
