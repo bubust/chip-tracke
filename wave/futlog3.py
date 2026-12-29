@@ -91,7 +91,7 @@ def us_state(d: str) -> Optional[dict]:
     """台灣 d 這天下午已經知道的最後一個美股收盤 → {date, vix, spx, ma5, go, ready}；ready＝確定沒有更新的（不是資料還沒抓到）"""
     s = _rows("SELECT date,c FROM idx_daily WHERE sym='GSPC' AND date<? AND c>0 ORDER BY date DESC LIMIT 5", (d,))
     v = _rows("SELECT date,c FROM idx_daily WHERE sym='VIX' AND date<? AND c>0 ORDER BY date DESC LIMIT 1", (d,))
-    if len(s) < 5 or not v or v[0]["date"] != s[0]["date"]:
+    if len(s) < 5 or not v or v[0]["date"] < s[0]["date"]:                     # 美國休市那天 VIX 有時還是有一筆：照用最近一次的，不能一直等（B273 修）
         return None
     p = date.fromisoformat(d) - timedelta(days=1)
     while p.weekday() > 4:

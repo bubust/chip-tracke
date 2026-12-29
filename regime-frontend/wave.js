@@ -2149,8 +2149,8 @@
     el.querySelectorAll('details').forEach(x => { x.open = bdOpen.has(x.dataset.k); x.ontoggle = () => { if (x.open) bdOpen.add(x.dataset.k); else bdOpen.delete(x.dataset.k); }; });
   }
 
-  // ── B253／B254／B258 台指期試單記錄：六種單各一列，點開才看細節；只記錄，不是進場單 ──
-  let flOpen = new Set();
+  // ── B253／B254／B258 台指期試單記錄：六種單各一列，點開才看細節；最上面是 B273 用戶的兩張單；只記錄，不是進場單 ──
+  let flOpen = new Set(['pair']);
   async function loadFutlog() {
     let d;
     try { d = await (await fetch('/api/wave/futlog')).json(); } catch (e) { return; }
@@ -2191,13 +2191,35 @@
         <details data-k="${k}-old"><summary>以前做起來怎樣</summary><ul>${past}<li>${B.pts < 0 ? `<b>${txt}</b>` : txt}</li>${more}</ul></details>
         <details data-k="${k}-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">「回算」是上線以前補算的，不算進成績。點數已扣成本。</div>` : ''}</details></div></details>`;
     };
+    // B273 用戶的兩張單：第一張賺 200 點走，第二張守成本；k＝60 分 K 低點停損（主要看這種）、w＝停損放寬
+    const P = d.pair && d.pair.k ? d.pair : null, FROM = { tense: '緊張的晚上', triple: '小三重底', fake: '假跌破站回', shadow: '長下影' };
+    const how = (w, s) => w === 4 ? (s > 0 ? '空方訊號' : '多方訊號') : ({ 0: '時間到', 1: '停損', 2: '先走', 3: '打平' })[w];
+    const legs = n => {
+      const gone = n.x[0] != null, turn = n.side > 0 ? '空方訊號' : '多方訊號', at = v => v == null ? '' : `，現在 ${col(v)}`;
+      return `<div class="bd-p"><b>第一張</b>：${gone ? `${n.t[0]} 走了，${col(n.each[0])}` : `到 ${fmt(n.goal)} 就走${at(n.each[0])}`}。<br><b>第二張</b>：${gone ? `守成本 ${fmt(n.e)}，出現${turn}就出${at(n.each[1])}` : `第一張走了以後守成本，出現${turn}才出`}。${gone ? '' : `<br><b>停損</b>：${fmt(n.stop)}，碰到兩張一起出。`}</div>`;
+    };
+    const duo = () => {
+      const a = P.k, b = P.w, n = a.now, L = a.log[0], B = P.bt || {}, R = a.rec, K = B.k, W = B.w;
+      const was = (o, p) => `<li>${esc(o.t)}：${fmt(o.n)} 次賺 ${pc(o.win)}（隨便進場 ${pc(o.ctl)}），兩張合計每次平均 ${sgn(o.pts)} 點${o.worst ? `；最慘一次 ${sgn(o.worst)} 點，中間最多吐回 ${fmt(-o.dd)} 點` : ''}。</li>`;
+      const yr = K && Object.entries(K.now.yr).map(([y, v]) => `${y} 年 ${sgn(v)}`).join('、');
+      const rows = a.log.map(t => `<tr><td>${md(t.date)} ${dir(t.side)}${t.live ? '' : ' <small>回算</small>'}${t.late ? ' <small>補記</small>' : ''}<br><small>${FROM[t.kind]} ${fmt(t.e)}</small></td><td>${[0, 1].map(i => `${fmt(t.x[i])} <small>${how(t.why[i], t.side)}</small>`).join('<br>')}</td><td>${col(t.pts)}</td></tr>`).join('');
+      return `<details class="fl-one" data-k="pair"><summary><b>你的兩張單</b><span${n ? ' class="on"' : ''}>${n ? `${dir(n.side)}中${n.pts != null ? ' ' + col(n.pts) : ''}` : '現在沒有單'}</span></summary><div class="fl-in">
+        ${n ? `<div class="bd-h">${md(n.date)} ${n.at} 從 ${fmt(n.e)} ${dir(n.side)}</div>${legs(n)}<div class="wv-dim">進場原因：${FROM[n.kind]}。</div>` : `<div class="bd-h">等進場訊號</div><div class="bd-p">四種訊號誰先出現就做誰，一個時段最多一次：晚上做多三種（緊張的晚上、小三重底、假跌破站回），白天做空一種（長下影）。</div>`}
+        ${!n && L ? `<div class="bd-p">上一筆 ${md(L.date)} ${dir(L.side)}：兩張合計 ${col(L.pts)}</div>` : ''}${a.wait ? `<div class="wv-dim">有 ${a.wait} 筆的 K 棒有漏，等資料補齊再算。</div>` : ''}
+        <div class="bd-3"><div><b>${R.n || 0}</b><span>上線後次數</span></div><div><b>${R.n ? pc(R.win) : '—'}</b><span>賺的比例</span></div><div><b>${R.n ? `<span style="color:${colorOf(R.pts)}">${sgn(R.pts)}</span>` : '—'}</b><span>兩張合計平均</span></div></div>
+        ${K ? `<details data-k="pair-old"><summary>以前做起來怎樣</summary><ul>${was(K.now)}${was(K.old)}<li>錢大多是 2026 年賺的：每次平均 ${yr} 點。</li><li>這段資料以前看過很多次，成績會偏好看。上線後滿 ${P.bt.judge} 次（約兩年）再判定要不要用。</li></ul></details>` : ''}
+        ${W ? `<details data-k="pair-w"><summary>停損放寬會怎樣</summary><div class="bd-p">同樣的進場點，停損放到半天的波動（100～1,000 點）。只當參考。</div>${b.now ? `<div class="bd-p">現在${dir(b.now.side)}中，停損 ${fmt(b.now.stop)}${b.now.pts != null ? `，兩張合計 ${col(b.now.pts)}` : ''}。</div>` : ''}<ul><li>上線後 ${b.rec.n || 0} 次${b.rec.n ? `，賺 ${pc(b.rec.win)}，平均 ${sgn(b.rec.pts)} 點` : ''}。</li>${was(W.now)}${was(W.old)}</ul></details>` : ''}
+        <details data-k="pair-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">右邊是兩張合計，已扣成本。「回算」是上線以前補算的，不算進成績。</div>` : ''}</details></div></details>`;
+    };
     const ALL = ['tense', 'triple', 'night', 'shadow', 'move', 'fear'].filter(k => d[k] && d.bt[k]), live = ALL.filter(k => d[k].now), nn = (d.night || {}).next;
     const go = ALL.filter(k => !d[k].now && d[k].next && d[k].next.go).map(k => [d[k].next.date || '', KIND[k][2](d[k].next, d[k])[0]]).sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : 1);
-    rv.textContent = live.length ? (live.length > 1 ? `${live.length} 種進行中` : `${KIND[live[0]][0]}${d[live[0]].now.pts != null ? ' ' + sgn(d[live[0]].now.pts) + ' 點' : ' 進行中'}`) : go.length ? go[0][1] : '現在沒有單';
+    rv.textContent = P && P.k.now ? `兩張單${dir(P.k.now.side)}${P.k.now.pts != null ? ` ${sgn(P.k.now.pts)} 點` : '中'}` : live.length ? (live.length > 1 ? `${live.length} 種進行中` : `${KIND[live[0]][0]}${d[live[0]].now.pts != null ? ' ' + sgn(d[live[0]].now.pts) + ' 點' : ' 進行中'}`) : go.length ? go[0][1] : '現在沒有單';
     const part = (t, ks) => { const v = ks.filter(k => ALL.includes(k)); return v.length ? `<div class="bd-k">${t}</div>${v.map(one).join('')}` : ''; };
-    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b></div>${part('白天（不留倉）', ['shadow', 'move'])}${part('晚上（不留倉）', ['tense', 'triple', 'night'])}${part('要抱過夜，最多 3 天', ['fear'])}
+    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b></div>${P ? `<div class="bd-k">一次兩張（不留倉）</div>${duo()}` : ''}${part('白天（不留倉）', ['shadow', 'move'])}${part('晚上（不留倉）', ['tense', 'triple', 'night'])}${part('要抱過夜，最多 3 天', ['fear'])}
       <details data-k="rule"><summary>怎麼記</summary><ul>
         <li><b>一天份</b>＝台指期最近 14 天平均一天走多少${nn ? `，現在約 ${fmt(nn.one)} 點` : ''}。沒有另外寫的，停利都是四分之一天份（200～500 點），停損半天份（100～1,000 點）。</li>
+        ${P ? `<li><b>你的兩張單</b>：第一張賺 200 點走。停損放在進場前一小時的低點再低 10 點（50～400 點），碰到兩張一起出。第一張走了以後，第二張停損改到成本，5 分 K 收盤跌破最近一個低點就出。做空反過來。</li>
+        <li><b>假跌破站回</b>：晚上跌破白天最低點，1 小時內 30 分 K 又收回來；大段力道向上、大段走得比較快、那斯達克沒跌，三個至少兩個才做多。</li>` : ''}
         <li><b>長下影隔天做空</b>：把前一晚 15:00～05:00 當成一根 K 棒，下影至少是實體的 2 倍，又占整根一半以上，08:50 做空。</li>
         <li><b>順著大動做</b>：10:30～12:30，離昨天收盤的距離超過平常同一時間的 1.5 倍，就順著方向做，一天最多一次。</li>
         <li><b>緊張的晚上做多</b>：前一個美股收盤，恐慌指數 VIX 20 以上，標普 500 又在 5 日平均線下面。15:05 做多，星期五不做。</li>
