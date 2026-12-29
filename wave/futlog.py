@@ -419,8 +419,10 @@ def tick(now: Optional[datetime] = None, inputs: bool = False) -> int:
         try:                                                                  # B258 三種單出錯不能拖累原本的
             from . import futlog3
             n += futlog3.lock(now, live)
+            from . import futpair                                             # B273 用戶的兩張單：用上面剛記好的三種，所以排在後面
+            n += futpair.lock(now, live)
         except Exception as e:     # noqa: BLE001
-            log.warning(f"[futlog] 三種新單：{e!r}")
+            log.warning(f"[futlog] 三種新單、兩張單：{e!r}")
     _cache["t"] = 0.0
     return n
 
@@ -455,7 +457,7 @@ def record(rows: list) -> dict:
 
 
 def block(now: Optional[datetime] = None) -> dict:
-    from . import futlog3
+    from . import futlog3, futpair
     now = now or D.tw_now()
     ts, today = now.timestamp(), now.strftime("%Y-%m-%d")
     init()
@@ -465,7 +467,7 @@ def block(now: Optional[datetime] = None) -> dict:
     bars = FD.load_bars5("TX", int(ts) - 8 * 86400)
     px = bars[-1][4] if bars else None
     days = fill(_days(now, 60), bars, ts)
-    out = {"ok": True, "start": START, "today": today, "bt": stats()}
+    out = {"ok": True, "start": START, "today": today, "bt": stats(), "pair": futpair.block(now, px)}
     for k in ("move", "night", "fear", *futlog3.KINDS):
         v = [r for r in rows if r["kind"] == k]
         s = [r for r in v if r["side"]]
@@ -506,7 +508,7 @@ def cached(ttl: float = 110) -> dict:
         if FD.in_session("TX", now):
             tick(now)
         d = block(now)
-        if not d["ok"] or not _rows("SELECT 1 FROM futlog_rec WHERE kind='triple' LIMIT 1"):      # 第一次上線：先把最近幾十天補算進來
+        if not d["ok"] or not _rows("SELECT 1 FROM futlog_rec WHERE kind='triple' LIMIT 1") or not _rows("SELECT 1 FROM futpair_rec LIMIT 1"):      # 第一次上線：先把最近幾十天補算進來
             tick(now)
             d = block(now)
     except Exception as e:     # noqa: BLE001
