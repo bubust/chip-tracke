@@ -93,3 +93,5 @@ research/b241/data/
 
 # B247 處置雙刀回測的股價快取
 research/b247/data/
+# B276 跳空選股回測資料（Yahoo 日 K，research/b276/fetch.py 可重抓）
+research/b276/data/
