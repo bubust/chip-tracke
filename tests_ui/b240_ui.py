@@ -35,7 +35,7 @@ async def run(b, w, h, theme):
     await pg.wait_for_selector("#scr-lab", state="attached", timeout=20000)
     n = await pg.evaluate("[...document.querySelectorAll('#screen-strat-bar .screen-strat-btn')].map(x=>x.dataset.s)")
     ck("策略按鈕一顆不少、沒有重複", len(n) == len(set(n)) and {x for x in n if not x.startswith("N_")} == set(re.findall(r'screen-strat-btn" data-s="(\w+)"', HTML)), len(n))
-    keep = ["S1", "S1_SHORT", "S2", "S5", "S10", "S_FBD", "S_THUNDER", "S_XIANREN", "S_WARRANT_TOP", "S_RS_STRONG", "S_RS_WEAK"]
+    keep = ["S1", "S1_SHORT", "S2", "S5", "S10", "S_FBD", "S_THUNDER", "S_XIANREN", "S_WARRANT_TOP", "S_RS_STRONG", "S_RS_WEAK", "S_GAP_UP", "S_GAP_DN"]
     ck("用戶指定的第一排和力道選股不用展開就看得到", await pg.evaluate(f"{keep}.every(k=>{{const e=document.querySelector(`[data-s=\"${{k}}\"].screen-strat-btn`);return e&&!e.closest('details')}})"))
     await pg.evaluate("viewStrategy('S10')")
     await pg.wait_for_timeout(300)

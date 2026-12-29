@@ -25,6 +25,7 @@ PARAMS = {k: [{"key": "min_gap", "label": "缺口至少（%）", "type": "number
               {"key": "min_vol_lots", "label": "20 日均量至少（張）", "type": "number", "default": 500, "min": 0, "max": 5000, "step": 50}]
           for k in STRATEGIES}
 SHORT = {"S_GAP_DN"}
+NEED = ("上市除權息", "上櫃除權息")                                        # 這兩張一定要有；減資、面額變更一年沒幾檔，而且多半一天跳超過 10.5%，本來就會被擋掉
 EV_FILE = Path(__file__).resolve().parent / "chip_data" / "ex_events.json"
 _EV: dict = {"t": 0.0, "d": None}
 
@@ -133,15 +134,26 @@ def _load() -> dict:
         return {}
 
 
+def stale(today: str) -> bool:
+    """今天還沒抓過（抓過但有表失敗，隔 1 小時再試）"""
+    j = _load()
+    if j.get("day") != today:
+        return True
+    try:
+        return any(k in NEED for k in j.get("miss") or []) and (datetime.now() - datetime.strptime(j["at"], "%Y-%m-%d %H:%M")).total_seconds() > 3600
+    except (KeyError, ValueError):
+        return True
+
+
 def ex_events() -> dict:
-    """{股號: [(日期, 倍數)]}, 另有 "_day"＝五張表都有資料的最舊一天（之後的除權息可能漏掉；沒有就是空字串）"""
+    """{股號: [(日期, 倍數)]}, 另有 "_day"＝除權息名單查到哪一天（之後的除權息可能漏掉；沒有就是空字串）"""
     if _EV["d"] is None or time.time() - _EV["t"] > 600:
         j, d = _load(), {}
         src = j.get("src") or {}
         for s in src.values():
             for day, sid, f in s["rows"]:
                 d.setdefault(sid, []).append((day, f))
-        d["_day"] = min(s["day"] for s in src.values()) if len(src) == 5 else ""
+        d["_day"] = min(src[k]["day"] for k in NEED) if all(k in src for k in NEED) else ""
         _EV.update(t=time.time(), d=d)
     return _EV["d"]
 
@@ -183,14 +195,15 @@ def _screen(prices: dict, names: dict, params: dict, side: int, key: str) -> lis
         ex = bool(evs.get("_day")) and evs["_day"] >= ds[g]             # 缺口那天的除權息查過了嗎
         lo, hi = sorted((st["a"], st["b"]))
         dist = abs(C[-1] / st["a"] - 1) * 100
-        word = f"{ds[g][4:6]}/{ds[g][6:]} 向{'上' if side > 0 else '下'}跳空 {lo:,.2f}～{hi:,.2f}（這一串第 {st['n']} 個）"
-        note = word + (f"，之後{'拉回' if side > 0 else '反彈'} {st['pull'] * 100:.1f}%，缺口還沒補" if st["k"] == 9 else "")
-        note += f"；{'跌' if side > 0 else '漲'}回 {st['a']:,.2f} 就算補掉" + (f"；{lim}" if lim else "") + ("" if ex or side > 0 else "；⚠ 除權息名單沒查到，可能是除權息的假缺口")
+        ps = [f"缺口 {lo:,.2f}～{hi:,.2f}"] + ([f"{'拉回' if side > 0 else '反彈'} {st['pull'] * 100:.1f}%"] if st["k"] == 9 else []) + ([lim] if lim else [])
+        if side < 0 and not ex:
+            ps.append("⚠ 除權息名單沒查到，可能是假缺口")
+        brk = bool(st["k"] < 9 and (C[-1] > np.nanmax(H[-61:-1]) if side > 0 else C[-1] < np.nanmin(L[-61:-1])))      # 收盤過 60 天新高（新低）
+        rk = {"表態": 1, "中繼": 2, "回檔沒補": 3, "反彈沒補": 3}.get(k, 4) - (0.5 if brk and st["k"] == 1 else 0)
         out.append({"stock_id": sid, "name": (names or {}).get(sid, ""), "close": round(float(c[-1]), 2), "change_pct": round(float(C[-1] / C[-2] - 1) * 100, 2),
-                    "volume": round(float(v[-1])), "strategy": key, "gap_kind": k, "gap_n": st["n"], "gap_day": ds[g], "gap_lo": round(lo, 2), "gap_hi": round(hi, 2),
-                    "gap_pct": round((hi / lo - 1) * 100, 1), "gap_dist": round(dist, 1), "gap_edge": round(st["a"], 2), "stop": round(st["a"], 2), "locked": bool(lim), "ex_ok": ex, "note": note})
-    rank = {"表態": 0, "中繼": 1, "回檔沒補": 2, "反彈沒補": 2}
-    out.sort(key=lambda r: (rank.get(r["gap_kind"], 3), r["gap_dist"]))
+                    "volume": round(float(v[-1])), "strategy": key, "gap_kind": k, "gap_rank": rk, "gap_new60": brk, "gap_n": st["n"], "gap_day": ds[g], "gap_lo": round(lo, 2), "gap_hi": round(hi, 2),
+                    "gap_pct": round((hi / lo - 1) * 100, 1), "gap_dist": round(dist, 1), "gap_edge": round(st["a"], 2), "stop": round(st["a"], 2), "locked": bool(lim), "ex_ok": ex, "note": "；".join(ps)})
+    out.sort(key=lambda r: (r["gap_rank"], r["gap_dist"]))
     return out
 
 

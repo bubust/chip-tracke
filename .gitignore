@@ -95,3 +95,4 @@ research/b241/data/
 research/b247/data/
 # B276 跳空選股回測資料（Yahoo 日 K，research/b276/fetch.py 可重抓）
 research/b276/data/
+chip_data/ex_events.json

@@ -42,7 +42,7 @@ ms = sorted(d.date.str[:6].unique()); mi = d.date.str[:6].map({x: i for i, x in 
 for i in range(2000): np.add.at(W[i], ((rng.integers(0, K, K // 3 + 1)[:, None] + np.arange(3)) % K).ravel()[:K], 1)
 R, days = {}, d.di.nunique()
 def add(key, col, mask, main=False):
-    x = X[col]; k = mask & np.isfinite(x); x = x[k]; raw = d[col].values[k]; m = mi[k]; y = d.date.values[k].astype("U4")
+    x = X[col]; k = mask & np.isfinite(x); x = x[k]; raw = d[col].values[k]; m = mi[k]; y = d.date.str[:4].values[k]
     if len(x) < 30: return
     bs = (W @ np.bincount(m, x, K)) / np.maximum(W @ np.bincount(m, minlength=K), 1)
     R[key] = {"n": len(x), "day": round(mask.sum() / days, 1), "diff": round(x.mean(), 3), "lo": round(np.quantile(bs, .025), 3), "hi": round(np.quantile(bs, .975), 3), "p": max(2 * min((bs <= 0).mean(), (bs >= 0).mean()), 5e-4),
