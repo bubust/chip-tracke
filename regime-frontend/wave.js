@@ -2294,10 +2294,25 @@
         ${L ? `<details data-k="${x.key}-learn"><summary>它學到什麼</summary><div class="bd-p">${how}</div><ul><li>讀過 ${fmt(L.n)} 題，學到 ${md(L.upto)}。</li>${top('白天')}${top('晚上')}${P ? `<li>${fresh.length ? `跟上一次比，新看重：${fresh.join('、')}` : '跟上一次比，看重的東西沒變'}。</li>` : ''}</ul></details>` : ''}
         <details data-k="${x.key}-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">點數已扣成本。</div>` : ''}</details></div></details>`;
     };
+    // B282 教練：聽八種做法＋兩個腦袋喊單，決定要不要跟；兩張單
+    const coach = K => {
+      if (!K) return '';
+      const n = K.now, R = K.rec;
+      const judge = K.grade.s === 'trial' ? `實習中：${K.grade.left ? `至少再 ${K.grade.left} 筆才看得出來有沒有用。` : '筆數夠了，但贏得還不夠明顯。'}` : K.grade.s === 'good' ? '通過：勝率和點數都明顯比隨便做好。' : '成績明顯比隨便做差，先別理它。';
+      const rows = K.log.map(t => `<tr><td>${t.at.slice(0, 5).replace(/^0/, '').replace('/0', '/')} ${dir(t.side)}<br><small>${esc(t.because)}</small></td><td>${fmt(t.e)}<br><small>${esc(t.why || '')}</small></td><td>${col(t.pts)}</td></tr>`).join('');
+      return `<details class="fl-one" data-k="coach"><summary><b>教練 △</b><span${n ? ' class="on"' : ''}>${n ? `${dir(n.side)}中${n.pts != null ? ' ' + col(n.pts) : ''}` : '現在沒有單'}</span></summary><div class="fl-in">
+        ${n ? `<div class="bd-h">${n.at} 從 ${fmt(n.e)} ${dir(n.side)}兩張</div><div class="bd-p">停損 ${fmt(n.stop)}。第一張到 ${fmt(n.first)} 先走，第二張停損拉到成本。最晚 ${n.end} 出。<br>為什麼：${esc(n.because)}。</div>` : ''}
+        <div class="bd-p">八種做法和兩個學習腦袋喊單時，教練看以前誰喊得準，決定要不要跟。<b>考試沒過，只記錄。</b></div>
+        <div class="bd-3"><div><b>${R.n || 0}</b><span>上線後次數</span></div><div><b>${R.n ? pc(R.win) : '—'}</b><span>賺的比例${R.n ? `<br>隨便做 ${pc(R.cw)}` : ''}</span></div><div><b>${R.n ? `<span style="color:${colorOf(R.pts)}">${sgn(R.pts)}</span>` : '—'}</b><span>平均一張點數${R.n ? `<br>隨便做 ${sgn(R.ca)}` : ''}</span></div></div>
+        <div class="bd-p">${judge}</div>
+        <details data-k="coach-old"><summary>以前做起來怎樣</summary><ul>${K.bt.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>
+        <details data-k="coach-ear"><summary>現在比較聽誰的</summary><table class="bd-t">${K.ear.map(x => `<tr><td>${esc(x.name)}</td><td>喊 ${x.n} 次</td><td>跟 ${pc(x.take)}</td></tr>`).join('')}</table><div class="wv-dim">最近一年的喊單，用現在學到的標準會跟幾成。每月重學，讀過 ${fmt(K.n)} 次喊單。</div></details>
+        <details data-k="coach-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">兩張平均一張的點數，已扣成本。</div>` : ''}</details></div></details>`;
+    };
     const live = d.who.filter(x => x.now), nm = x => (WHO[x.key] || [x.name])[0];
     rv.textContent = live.length ? live.map(x => `${nm(x)}${dir(x.now.side)}${x.now.pts != null ? ` ${sgn(x.now.pts)} 點` : '中'}`).join('、') : '盯盤中，現在沒有單';
-    const B = [...d.who.map(x => ({ t: nm(x), me: 1, ...x.rec })), ...d.board.filter(x => OTHER[x.key]).map(x => ({ t: OTHER[x.key], ...x }))].filter(x => x.n).sort((a, b) => b.pts - a.pts);
-    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b>程式自己盯盤、自己對答案、定期重學。${d.next ? `<br>下一次看盤：${when(d.next)}` : ''}</div><button type="button" class="wv-learn" id="wv-watch-in">📈 看盤圖：每個人在哪裡進、哪裡出</button>${d.who.map(one).join('')}
+    const B = [...d.who.map(x => ({ t: nm(x), me: 1, ...x.rec })), ...(d.coach ? [{ t: '教練', me: 1, ...d.coach.rec }] : []), ...d.board.filter(x => OTHER[x.key]).map(x => ({ t: OTHER[x.key], ...x }))].filter(x => x.n).sort((a, b) => b.pts - a.pts);
+    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b>程式自己盯盤、自己對答案、定期重學。${d.next ? `<br>下一次看盤：${when(d.next)}` : ''}</div><button type="button" class="wv-learn" id="wv-watch-in">📈 看盤圖：每個人在哪裡進、哪裡出</button>${d.who.map(one).join('')}${coach(d.coach)}
       <details data-k="board"><summary>跟其他做法比${B.length ? '' : '（還沒有成績）'}</summary>${B.length ? `<table class="bd-t">${B.map(x => `<tr><td>${x.me ? `<b>${esc(x.t)}</b>` : esc(x.t)}</td><td>${x.n} 次 <small>賺 ${pc(x.win)}</small></td><td>${col(x.pts)}</td></tr>`).join('')}</table><div class="wv-dim">上線後的平均點數，從高排到低。次數少的時候只是運氣。</div>` : ''}</details>
       <details data-k="rule"><summary>怎麼盯、怎麼學</summary><ul>
         <li><b>看盤</b>：白天 08:50～12:35 每 15 分鐘、晚上 15:05～01:35 每半小時看一次，一次看 63 個線索：漲跌多少、離高低點多遠、均線、MACD、三種大小的波段、昨晚美股。</li>
