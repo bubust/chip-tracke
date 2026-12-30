@@ -625,6 +625,7 @@
       rows = [
         apRow('do', '🎯', '怎麼進出場', `${pv}${pv && a.ok ? '・' : ''}${a.ok ? `持股 ${esc(rg.lo)}～${esc(rg.hi)}%` : ''}`,
           `<div class="wv-lines">${lines.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('')}</div>`),
+        wave3Row(),
         forceRow(),
         optRow(),
         apRow('wave', '🌊', '數浪細節', esc(nz && nz.ok && nz.primary ? nz.primary.path : p ? p.title : ''),
@@ -672,6 +673,22 @@
       <div class="wv-sub"><b>B 的位置</b>　${esc(stTxt)}</div>
       ${nkTxt ? `<div class="wv-sub"><b>等幅測距</b>　${esc(nkTxt)}</div>` : ''}
       <div class="wv-dim" style="margin-top:8px">△ ${esc(F.bt)}</div>`);
+  }
+  function wave3Row() {                                                // B283 用戶 12/31「12 不做、純觀察，看力道，強才在 3 進場」：每個週期現在走到哪（△ 測過沒賺，只標位置）
+    const W = S.wave3;
+    if (!W || !(W.rows || []).length) return '';
+    const sg = v => `<b style="color:${colorOf(v)}">${sgn(v)}</b>`;
+    const pt = r => (r.pts || []).map(x => `${x.n} ${fmt(x.p, 0)}<small>（${esc(x.t)}）</small>`).join('、');
+    const one = r => `<div class="w3-r${r.act === '條件符合' ? ' on' : ''}"><div class="w3-h"><b>${esc(r.name)}</b><span>${esc(r.now)}</span><i>${esc(r.act)}</i></div>
+      ${r.act === '條件符合' ? `<div class="w3-p">現價進：停損 ${fmt(r.stop, 0)}（${fmt(r.risk, 0)} 點）、第一張 ${fmt(r.first, 0)}、跟第 1 浪一樣長 ${fmt(r.full, 0)}</div>` : ''}
+      <div class="w3-w">${esc(r.why)}${r.ref && r.act !== '條件符合' && (r.wave === 1 || r.wave === 2) ? `（起點 ${fmt(r.ref, 0)}）` : ''}</div>${(r.pts || []).length ? `<details><summary>看價位</summary><div class="w3-w">${pt(r)}</div></details>` : ''}</div>`;
+    const B = W.rows.filter(r => r.bt), A = W.all;
+    return apRow('w3', '🔢', '各週期第幾浪', W.ok.length ? `${W.ok.map(esc).join('、')} 條件符合 △` : '都先觀察', `<div class="w3-top">△ <b>測過沒賺，先不要照這個下單。</b>第 1、2 浪只看；第 2 浪走完、力道又強，才輪到第 3 浪。</div>
+      ${W.rows.map(one).join('')}
+      <details class="w3-d"><summary>以前做起來怎樣</summary><table class="wv-tbl"><tr><th>週期</th><th>次數</th><th>力道強<br>每次</th><th>力道弱<br>每次</th><th>第 3 浪<br>還剩</th><th>停損</th></tr>
+        ${B.map(r => `<tr><td>${esc(r.name)}</td><td>${r.bt.n}</td><td>${sg(r.bt.pts)}</td><td>${sg(r.bt.weak)}</td><td>${r.bt.left}</td><td>${r.bt.stop}</td></tr>`).join('')}</table>
+        <div class="wv-dim">2020 年 6 月～2023 年，兩張單合計的平均點數，扣掉成本。日 K 只有 29 次，太少，不算。<br>沒賺的原因：等第 2 浪確認走完，第 3 浪已經走掉一半多，剩下的比停損還短。</div></details>
+      <details class="w3-d"><summary>怎樣算力道強</summary><div class="wv-dim">兩個都要有：第 1 浪比前一段長 1.1 倍以上、第 2 浪回不到第 1 浪的一半。停損放在第 2 浪終點再過去 10 點。</div></details>`);
   }
   function optRow() {                                                  // B177 → B178 選擇權未平倉一列
     const c0 = ((S.optoi || {}).contracts || [])[0];
@@ -995,6 +1012,7 @@
       apRow('scen', '🧭', '她的看法 vs 引擎', esc([hNow && hNow.title, gNow && '引擎同向'].filter(Boolean)[0] || ''), `<div class="ap-cmp${G ? '' : ' one'}">${herCol}${engCol}</div>
         ${(m.path || []).length ? `<div class="mm ap-map"><div class="mm-title">${esc(m.title || '')}</div><div class="mm-sub">${esc(m.sub || '')}</div>${chart}
           <div class="mm-note">波浪標記皆為候選｜先辨認級數，再等市場裁決（△ 沒有回測）</div></div>` : ''}`),
+      wave3Row(),
       forceRow(),
       optRow(),
       apRow('more', '📖', '完整解說・持股・系統數浪', '', `${(V.when || []).map(x => `<div class="mm-when">${esc(x)}</div>`).join('')}
