@@ -1963,9 +1963,9 @@
     const useNest = intra && st.show.nest && nz && nz.ok;
     const nc = useNest ? (st.alt && nz.alternate ? nz.alternate : nz.primary) : null;
     if (nc) {
-      for (const x of nc.marks || []) {
+      for (const x of [...(nc.marks || []), ...(nc.fine || []).map(q => ({ ...q, fine: 1 }))]) {        // fine＝B281 更細一層（併段時被併掉的轉折）
         const t = barAt(bars, x.time);
-        if (t == null) continue;
+        if (t == null || (x.fine && (!pts.length || t < pts[0].time))) continue;            // 線沒畫到的地方不標細的
         marks.push({ time: t, position: x.t === 'H' ? 'aboveBar' : 'belowBar',
                      color: x.top ? C.hi : x.done ? C.faint : (/^[1-5]/.test(x.text) ? C.lbl : C.warn),
                      shape: 'circle', size: 0.1, text: x.text });

@@ -135,6 +135,8 @@ class _Parser:
         """回傳 (pens, extra) 或 None（違反硬規則）。b 長度＝k+1（走完的段）或 k+2（含進行中那段，終點＝last）"""
         X = [self.x(q, d) for q in b]
         L = [None] + [abs(X[m] - X[m - 1]) for m in range(1, len(X))]
+        if 0.0 in L[1:k + 1]:
+            return None                                   # B281 走完的一段起點、終點同價＝沒有這一段（以前會除以零，整張圖的浪名都不見）
         pens, extra = {}, 0.0
         nb = len(b) - 1                                   # 有幾段（含進行中）
         seg_lo = lambda m: self.lo(b[m - 1], b[m], d)     # 第 m 段範圍內的最低（x）  # noqa: E731
@@ -434,6 +436,68 @@ def drop_smallest(seq: list) -> Optional[list]:
         return None
     k = best[1]
     return seq[:k] + seq[k + 2:]
+
+
+def _atoms(node: dict, prefix: list, depth: int, last: int):
+    """數法的樹 → 每個沒再拆的一段（起點、終點、浪名、性質、是不是還在走）"""
+    labs, roles = _sub_labels(node["k"], depth + 1), ROLES[node["k"]]
+    for m, s in enumerate(node["subs"]):
+        path = prefix + [labs[m]]
+        if s["k"] == "atom":
+            yield s["i"], (last if s.get("partial") else s["j"]), path, roles[m], bool(s.get("partial"))
+        else:
+            yield from _atoms(s, path, depth + 1, last)
+
+
+def _fine(raw: list, path: list, role: str, live: bool) -> dict:
+    """B281 一段裡被併掉的轉折 → {第幾根 K 棒: 浪名}：同一套規則往下再拆；拆不出來就先併掉最小的一段再試，併掉的下一輪再補。
+    raw：這一段起點到終點的所有轉折（走完的段後面多帶一個，讓規則知道終點已經確認）"""
+    top, tail = None, ([] if live else raw[-1:])
+    for rl in (role, "C" if role in ("M", "I") else "M"):    # 這段該有的拆法先試；圖上看不到那麼多小段（該五段只看得到三段）才換另一種
+        seq = raw if live else raw[:-1]
+        while seq is not None and len(seq) >= 4:
+            if len(seq) - 1 <= NEST_SEG:
+                P = _Parser(seq + tail)
+                nd = P.partial(0, rl, MAX_DEPTH - 2) if live else P.complete(0, len(seq) - 1, rl, MAX_DEPTH - 2)
+                if nd and nd["k"] != "atom":
+                    top = nd
+                    break
+            seq = drop_smallest(seq)
+        if top is not None:
+            break
+    if top is None:
+        return {}
+    out: dict = {}
+    lab: dict = {}
+    _walk(top, 2, path, lab, [])                             # 第 2 層起用小寫 a-b-c
+    for k, v in lab.items():
+        if 0 < k < len(seq) - 1:
+            out[seq[k]["i"]] = v
+    pos = {q["i"]: n for n, q in enumerate(raw)}
+    for i, j, sub, r2, lv in _atoms(top, path, 2, len(seq) - 1):
+        a, b = pos[seq[i]["i"]], pos[seq[j]["i"]]
+        if b - a >= 3:
+            out.update(_fine(raw[a:b + 1] if lv else raw[a:b + 2], sub, r2, lv))
+    return out
+
+
+def fine_marks(c: dict, seq: list, raw: list, times: list) -> list:
+    """B281 圖上有畫線、但併段時被併掉的轉折，補上更細一層的浪名（用戶 12/30：「這個浪數怎麼沒有標示?」）。
+    只給圖看：數法、關卡、`marks` 都不變"""
+    pos = {q["i"]: n for n, q in enumerate(raw)}
+    out: dict = {}
+    for i, j, path, role, live in _atoms(c["tree"], [], 0, len(seq) - 1):
+        a, b = pos[seq[i]["i"]], pos[seq[j]["i"]]
+        if b - a >= 3:
+            out.update(_fine(raw[a:b + 1] if live else raw[a:b + 2], path, role, live))
+    by = {q["i"]: q for q in raw}
+    cur = c["path"][0] if c["path"] else None
+    res = []
+    for i, name in sorted(out.items()):
+        ps = name.split("-")
+        res.append({"i": i, "time": int(times[i]), "p": by[i]["p"], "t": by[i]["t"], "text": "-".join(ps[1:]),          # 跟 marks 一樣不寫第一層
+                    "top": False, "done": ps[0] != cur})
+    return res
 
 
 def primary_alternate(cands: list) -> tuple:
@@ -1192,6 +1256,12 @@ def build(an: dict, times: list, price: float, tfn: str = "60 分", daily_cnt: O
             if alt is not other:
                 alt, third = other, (alt if alt is not None else third)
             pair = (prim, other) if k_p == 1 else (other, prim)        # (第一種, 第二種)
+    def fine_of(c):
+        try:
+            return fine_marks(c, seq, pts[anchor:], times)
+        except Exception:       # noqa: BLE001              # 只是圖上的小字，壞了不能拖垮整個數法
+            return []
+
     def out_c(c):
         if not c:
             return None
@@ -1217,7 +1287,7 @@ def build(an: dict, times: list, price: float, tfn: str = "60 分", daily_cnt: O
         seg1 = {"time": int(times[q1["i"]]), "p": q1["p"], "t": q1["t"], "lab": lab0,
                 "role": ROLES[c["top_kind"]][labs1.index(lab0)].replace("I", "M") if lab0 in labs1 else None}   # 這段本身是推動（M）還是修正（C）
         return {"path": c["path_str"], "role": c["role"], "top_kind": c["top_kind"], "text": c["text"],
-                "cost": round(c["adj"], 4), "with_trend": _with_trend(c, d0), "marks": marks,
+                "cost": round(c["adj"], 4), "with_trend": _with_trend(c, d0), "marks": marks, "fine": fine_of(c),
                 "tree": {"kind": KIND_NAME.get(c["top_kind"], ""), "from": _pt(seq, 0, times, tlabel),
                          "to": _pt(seq, len(seq) - 1, times, tlabel), "subs": tree_out(c["tree"], seq, times, tlabel)},
                 "seg1": seg1,
