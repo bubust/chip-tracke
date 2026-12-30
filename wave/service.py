@@ -1925,7 +1925,7 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
             try:                                                   # B274 盤面判讀（失敗不影響上面幾塊）
                 from . import tells as TL
                 ch_ = snap.get("chart") or {}
-                snap["brief"]["tells"] = TL.read(w60.get("pivots") or [], w60.get("tentative"), ch_.get("i15") or [], ch_.get("i30") or [], price, _basis_chg(snap))
+                snap["brief"]["tells"] = TL.read(w60.get("pivots") or [], w60.get("tentative"), ch_.get("i15") or [], ch_.get("i30") or [], price, _basis_chg(snap), ch_.get("bars") or [])
             except Exception as e:     # noqa: BLE001
                 log.warning(f"[wave] 盤面判讀：{e}")
     except Exception as e:     # noqa: BLE001

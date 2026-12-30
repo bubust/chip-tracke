@@ -51,6 +51,8 @@ def test_first_fork_does_not_drift_with_new_highs():
     assert [round(x) for x in u["D1"]] == [39004, 39094]
 
 
-def test_her_post_1229():
-    her = SW.her_brief(38950.0, [])
-    assert her["date"].startswith("12/29") and her["dir"] == 1 and her["fail"] == 37272 and "39,524" in her["act"] and "空手" in her["t"]
+def test_her_post_1230():
+    her = SW.her_brief(38709.0, [])
+    assert her["date"].startswith("12/30") and her["dir"] == 0 and "39,303" in her["act"] and "warn" not in her
+    b = [{"time": 1798600000, "low": 38500.0, "high": 38800.0}]
+    assert "跌破她寫的夜盤低點 38,613" in SW.her_brief(38550.0, b)["warn"]

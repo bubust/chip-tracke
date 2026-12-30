@@ -76,3 +76,25 @@ def test_all_labelled_and_in_ai_text():
     v = T.read(BOX, None, [_b(1, 900, 38000, 38100, 37900, 38050)], [_b(0, 1800, 38000, 38100, 37900, 38050)], 38050)
     assert v and all(x["v"] in ("△", "線索", "沒用", "沒測", "分不出來") for x in v)
     assert "tells" in open(BR.__file__, encoding="utf-8").read()
+
+
+def test_breakout_that_came_back_keeps_old_box():
+    """B277 她 12/30：衝過 38,746 到 39,303、夜盤又跌回 → 還是看原來的箱子，不是把 39,303 當新箱頂"""
+    p = [*BOX, {"time": T0 + 9 * H0, "p": 39303.0, "t": "H", "confirmed": T0 + 11 * H0}]
+    p[1]["p"] = 37309.0
+    k = [_b(60, 900, 38700, 38750, 38650, 38709)]
+    t = _k(k, [_b(30, 1800, 38700, 38750, 38650, 38709)], 38709, p)["箱子"]
+    assert "箱頂 38,746（最高 39,303）又回到箱內 37,309～38,746" in t["t"] and t["s"] == 0
+    assert "箱內 37,309～39,303" not in t["t"]
+
+
+def test_squeeze_needs_three_lower_highs_and_higher_lows():
+    def days(v):
+        out = []
+        for a, b in zip(v, v[1:]):
+            out += [{"high": a + (b - a) * i / 6 + 10, "low": a + (b - a) * i / 6 - 10} for i in range(6)]
+        return out
+    hs, ls = T.squeeze(days([50000, 33700, 42600, 34800, 40100, 37300, 39300, 38700]))
+    assert [round(x, -2) for x in hs] == [42600, 40100, 39300] and [round(x, -2) for x in ls] == [33700, 34800, 37300]
+    assert T.squeeze(days([30000, 36000, 34000, 40000, 38000, 44000])) is None                    # 一路往上不是收斂
+    assert T.squeeze([]) is None
