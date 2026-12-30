@@ -892,6 +892,43 @@ h2.pg-t, .pg-t { font-size: 1.35rem !important; font-weight: 700; letter-spacing
   #screen-tbody tr.open > td:nth-last-child(2)[data-l]::before { display: none !important; }
 }
 
+/* B278 選股表點「產業」→ 同產業有哪些股票（層級在選單上面、K 線和深度分析下面，看完關掉會回到清單） */
+.ind-link { color: var(--accent); cursor: pointer; white-space: nowrap; }
+.ind-link:hover { text-decoration: underline; }
+#ind-modal { display: none; position: fixed; inset: 0; z-index: 990; background: rgba(0,0,0,.6); align-items: center; justify-content: center; padding: 16px; }
+#ind-modal.open { display: flex; }
+.ind-box { width: min(980px, 100%); max-height: 90vh; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 12px 60px #000a; overflow: hidden; }
+.ind-hd { padding: 16px 18px 12px; border-bottom: 1px solid var(--border); }
+.ind-hd h3 { margin: 0; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; }
+.ind-hd h3 small { font-size: .85rem; font-weight: 400; color: var(--muted); }
+.ind-hd h3 button { margin-left: auto; min-width: 40px; min-height: 36px; }
+.ind-hd p { margin: 6px 0 0; font-size: .92rem; line-height: 1.6; }
+.ind-list { overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.ind-list table { width: 100%; min-width: 0 !important; font-size: .9rem; }
+.ind-list thead th { position: sticky; top: 0; z-index: 1; background: var(--card); white-space: nowrap; }
+.ind-list th.s { cursor: pointer; user-select: none; }
+.ind-list th.r, .ind-list td.r { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ind-list td.nm { white-space: nowrap; }
+.ind-list td.nm b { color: var(--accent); cursor: pointer; margin-right: 8px; }
+.ind-list td.nm > span { cursor: pointer; margin-right: 6px; }
+.ind-list tr.pick td, .ind-list tr.pick:hover td { background: rgba(79,142,247,.12); }
+.ind-list th:first-child, .ind-list td:first-child { padding-left: 18px; }
+.ind-pick { display: inline-block; font-size: .72rem; border-radius: 999px; padding: 1px 8px; background: var(--accent); color: #fff; }
+.ind-tag { display: inline-block; font-size: .72rem; border: 1px solid var(--border); border-radius: 6px; padding: 1px 5px; margin: 1px; color: var(--muted); white-space: nowrap; }
+@media (max-width: 700px) {
+  #ind-modal { padding: 0; align-items: flex-end; }
+  .ind-box { max-height: 92vh; border-radius: 16px 16px 0 0; }
+  .ind-hd { padding: 14px 14px 10px; }
+  .ind-list { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .ind-list .pc { display: none; }
+  .ind-list th, .ind-list td { padding: 11px 6px !important; }
+  .ind-list th:first-child, .ind-list td:first-child { padding-left: 14px !important; }
+  .ind-list th:nth-child(4), .ind-list td:nth-child(4) { padding-right: 14px !important; }
+  .ind-list td.nm { white-space: normal; }
+  .ind-list td.nm b { display: block; font-size: .8rem; }
+  .ind-list .dp-open-btn { display: none; }
+}
+
 /* B180 上課筆記：一則一列（標題＋停損一行，點開看全文），同類放一組（Apple 設定頁的分組列表） */
 .nt-sum { color: var(--muted); font-size: .84rem; margin: 2px 0 10px; }
 .nt-h { display: flex; align-items: center; gap: 8px; font-size: .84rem; font-weight: 600; color: var(--muted); margin: 20px 6px 6px; }
@@ -5486,6 +5523,7 @@ function closeDetail() {
 }
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && document.getElementById('deep-panel').classList.contains('dp-open')) { closeDeepPanel(); return; }
+  if (e.key === 'Escape' && _indView && document.getElementById('chart-modal').style.display !== 'flex') { closeIndustry(); return; }   // B278：K 線蓋在上面時不要連底下一起關
   if (e.key === 'Escape' && document.getElementById('detail-modal').classList.contains('open')) closeDetail();
 });
 
@@ -8186,7 +8224,7 @@ function renderScreenTable(strategy, data) {
         return row.close + dateSub;
       })()}</td>
       ${pctTd}
-      <td class="muted" style="white-space:nowrap">${_esc(_ind(row)) || '—'}</td>
+      <td class="muted" style="white-space:nowrap">${_ind(row) ? `<a class="ind-link" data-ind="${_esc(_ind(row))}" onclick="openIndustry(this.dataset.ind)" title="看${_esc(_ind(row))}還有哪些股票">${_esc(_ind(row))} ›</a>` : '—'}</td>
       ${_hasQ ? _starCell(row, _rules) : ''}${_nw && _hasQ ? `<td class="num">${row.close != null ? (row.close * .85).toFixed(row.close < 100 ? 2 : 1) : '—'}</td>${strategy === 'N_ALL' ? `<td style="white-space:normal;min-width:120px;font-size:.8rem">${(row.ks || []).map(k => _esc(STRATEGY_SHORT[k] || k)).join('、')}</td>` : ''}` : ''}
       ${extraTd}
       <td class="muted">${(() => { if (!row.volume) return '—'; const lots = Math.round(row.volume); return lots >= 10000 ? (lots/10000).toFixed(1)+'萬' : lots.toLocaleString('zh-TW'); })()}</td>
@@ -8199,6 +8237,79 @@ function renderScreenTable(strategy, data) {
   }).join('');
   _mcLabel('screen-table');
 }
+// ── B278 選股表點「產業」→ 同產業的全部股票（資料＝產業輪動那份成份股，官方收盤）──
+let _indView = null;   // {name, date, rows, col, dir}
+async function openIndustry(name) {
+  let m = document.getElementById('ind-modal');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'ind-modal';
+    m.onclick = e => { if (e.target === m) closeIndustry(); };
+    document.body.appendChild(m);
+  }
+  const v = _indView = { name, date: null, rows: null, err: '', col: 'change_pct', dir: -1 };
+  m.classList.add('open');
+  _indRender();
+  try {
+    const r = await apiOnce(`/sector/api/sector/${encodeURIComponent(name)}/stocks`, 120000);
+    v.rows = r.stocks || []; v.date = r.date;
+  } catch (e) { v.err = e.message; }
+  if (_indView === v) _indRender();      // 等的時候又點了別的產業 → 這份不要蓋上去
+}
+function closeIndustry() {
+  _indView = null;
+  const m = document.getElementById('ind-modal');
+  if (m) m.classList.remove('open');
+}
+function _indSort(col) {
+  const v = _indView;
+  if (!v) return;
+  v.dir = v.col === col ? -v.dir : (col === 'stock_id' ? 1 : -1);
+  v.col = col;
+  _indRender();
+}
+function _indStock(sid) {                // 上一檔／下一檔照畫面上的順序走
+  const v = _indView;
+  openChartExternal(sid, '', v.shown.map(r => ({ id: r.stock_id, name: r.name })), `${v.name}同類股`);
+}
+function _indRender() {
+  const v = _indView, m = document.getElementById('ind-modal');
+  if (!v || !m) return;
+  const head = (n, p) => `<div class="ind-hd"><h3>${_esc(v.name)}${n ? `<small>共 ${n} 檔</small>` : ''}<button class="btn sm ghost" onclick="closeIndustry()" aria-label="關閉">✕</button></h3>${p}</div>`;
+  if (!v.rows || !v.rows.length) {
+    m.innerHTML = `<div class="ind-box">${head(0, `<p class="muted">${v.err ? '讀不到資料：' + _esc(v.err) : v.rows ? '這個產業目前沒有股票資料' : '載入中…'}</p>`)}</div>`;
+    return;
+  }
+  const strat = _viewingStrategy, picked = new Set(_rowsOf(strat).map(r => r.stock_id)), by = {};
+  for (const [k, rs] of Object.entries(_screenAllResults || {})) {
+    if (k === _baseOf(strat) || k === 'S_VOLROLL' || !STRATEGY_SHORT[k]) continue;      // 跟選股表的「重疊策略」同一套
+    for (const r of rs || []) (by[r.stock_id] = by[r.stock_id] || []).push(k);
+  }
+  const val = r => v.col === 'turnover' ? (r.close && r.volume ? r.close * r.volume : null) : v.col === 'pick' ? (picked.has(r.stock_id) ? 100 : 0) + (by[r.stock_id] || []).length : r[v.col];
+  const rows = v.shown = [...v.rows].sort((a, b) => {
+    const x = val(a), y = val(b);
+    if (x == null || y == null) return (x == null) - (y == null);                       // 沒資料的永遠在最下面
+    return (typeof x === 'string' ? x.localeCompare(y) : x - y) * v.dir;
+  });
+  const has = rows.filter(r => r.change_pct != null), up = has.filter(r => r.change_pct > 0).length, dn = has.filter(r => r.change_pct < 0).length;
+  const avg = has.length ? has.reduce((s, r) => s + r.change_pct, 0) / has.length : null;
+  const mine = rows.filter(r => picked.has(r.stock_id)), md = d => d && d.length === 8 ? `${+d.slice(4, 6)}/${+d.slice(6)}` : '';
+  const pct = (x, n) => `<span class="${x > 0 ? 'pos' : x < 0 ? 'neg' : 'muted'}">${x == null ? '—' : `${x > 0 ? '+' : ''}${x.toFixed(n)}%`}</span>`;
+  const amt = r => { const a = r.close && r.volume ? r.close * r.volume * 1000 : 0; return a >= 1e8 ? (a / 1e8).toFixed(a >= 1e10 ? 0 : 1) + '億' : a >= 1e4 ? Math.round(a / 1e4).toLocaleString('zh-TW') + '萬' : '—'; };
+  const th = (t, c, cls, tip = '') => `<th class="s ${cls}" onclick="_indSort('${c}')"${tip ? ` title="${tip}"` : ''}>${t}${v.col === c ? (v.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  const names = mine.slice(0, 6).map(r => _esc(r.name)).join('、') + (mine.length > 6 ? `…等 ${mine.length} 檔` : '');
+  m.innerHTML = `<div class="ind-box">${head(rows.length, `<p>${md(v.date)} 收盤：${has.length ? `<b class="pos">${up}</b> 檔漲、<b class="neg">${dn}</b> 檔跌，平均 <b>${pct(avg, 1)}</b>` : '漲跌資料還沒進來'}</p>
+    ${mine.length ? `<p class="muted">這個選股法選到 <b style="color:var(--text)">${names}</b>（底色有標）</p>` : ''}`)}
+    <div class="ind-list"><table><thead><tr>${th('股票', 'stock_id', '')}${th('股價', 'close', 'r')}${th('今天', 'change_pct', 'r')}${th('近 20 天', 'return_20d', 'r', '跟 20 個交易日前的收盤比，沒有還原除權息')}${th('成交金額', 'turnover', 'r pc')}${th('哪些選股法選到', 'pick', 'pc')}<th class="pc"></th></tr></thead><tbody>
+    ${rows.map(r => { const id = _esc(r.stock_id), old = r.date && r.date !== v.date; return `<tr class="${picked.has(r.stock_id) ? 'pick' : ''}">
+      <td class="nm"><b onclick="_indStock('${id}')">${id}</b><span onclick="_indStock('${id}')">${_esc(r.name || '')}</span>${_dpBtn(r.stock_id, r.name)}</td>
+      <td class="r">${r.close ?? '—'}${old ? `<br><small class="muted">${md(r.date)}</small>` : ''}</td>
+      <td class="r">${r.close == null ? '<small class="muted">沒資料</small>' : old ? '<small class="muted">沒交易</small>' : pct(r.change_pct, 2)}</td>
+      <td class="r">${pct(r.return_20d, 1)}</td><td class="r pc muted">${old ? '—' : amt(r)}</td>
+      <td class="pc">${picked.has(r.stock_id) ? '<span class="ind-pick">這次選到</span>' : ''}${(by[r.stock_id] || []).map(k => `<span class="ind-tag">${_esc(STRATEGY_SHORT[k])}</span>`).join('')}</td>
+      <td class="pc"><button class="btn sm ghost" style="white-space:nowrap" onclick="addFromMarket('${id}','${_jsq(v.name)}同類股')">+ 加入清單</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
+}
+
 // PLAN-B82 D：手機卡片用——把表頭文字放到每一格的 data-l（CSS 在手機顯示成小標）
 function _mcLabel(tableId) {
   const t = typeof tableId === 'string' ? document.getElementById(tableId) : tableId;

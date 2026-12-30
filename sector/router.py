@@ -341,9 +341,13 @@ def api_rs_sector(sector_id: str, market: str = Query("twse")):
     return {"ok": True, "market": market, "label": mk.get("label"), "date": mk.get("date"), "legs": mk.get("legs"), "rows": rows}
 
 
+def _ymd(s: str) -> datetime:
+    return datetime.strptime(s, "%Y%m%d")
+
+
 @router.get("/api/sector/{sector_id}/stocks")
 def api_sector_stocks(sector_id: str):
-    """回傳產業內各股近況：股號、股名、現價、成交量（張）、近20日漲幅"""
+    """回傳產業內各股近況：股號、股名、現價、今天漲跌、成交量（張）、近20日漲幅；date＝全市場最新一天，那天沒交易的不給漲跌（B278）"""
     from chip_tracker_v2 import DB_PATH
 
     with db() as sconn:
@@ -354,7 +358,7 @@ def api_sector_stocks(sector_id: str):
 
     stock_ids = [r["stock_id"] for r in stock_rows]
     if not stock_ids:
-        return {"stocks": []}
+        return {"date": None, "stocks": []}
 
     # 從 stocks.csv 取得正確股名（price_daily.name 在 Yahoo 路徑為 NULL）
     try:
@@ -379,10 +383,11 @@ def api_sector_stocks(sector_id: str):
               )
             ORDER BY stock_id, date DESC
         """, stock_ids).fetchall()
+        last_day = cache_conn.execute("SELECT MAX(date) FROM price_daily").fetchone()[0]
         cache_conn.close()
     except Exception as e:
         log.error(f"[sector] stocks DB read: {e}")
-        return {"stocks": [{"stock_id": sid, "name": sid} for sid in stock_ids]}
+        return {"date": None, "stocks": [{"stock_id": sid, "name": sid} for sid in stock_ids]}
 
     # 按股票整理
     from collections import defaultdict
@@ -395,15 +400,19 @@ def api_sector_stocks(sector_id: str):
         days_data = price_map.get(sid, [])   # 已依 date DESC 排列
         if not days_data:
             result.append({"stock_id": sid, "name": _name_map.get(sid, sid),
-                           "close": None, "volume": None, "return_20d": None})
+                           "close": None, "volume": None, "date": None, "change_pct": None, "return_20d": None})
             continue
         latest   = days_data[0]
         close    = latest.get("close")
         volume   = latest.get("volume")
         name     = _name_map.get(sid) or latest.get("name") or sid
+        chg = None
+        if (latest["date"] == last_day and len(days_data) >= 2 and close and days_data[1].get("close")
+                and (_ymd(last_day) - _ymd(days_data[1]["date"])).days <= 14):        # 中間缺太多天就不算「今天」的漲跌（同 B238）
+            chg = round((close / days_data[1]["close"] - 1) * 100, 2)
         ret_20d  = None
-        if len(days_data) >= 20 and close:
-            old = days_data[19].get("close")
+        if len(days_data) >= 21 and close:             # 今天跟 20 個交易日前比（跟深度分析的產業頁同一種算法）
+            old = days_data[20].get("close")
             if old and old > 0:
                 ret_20d = round((close / old - 1) * 100, 2)
         result.append({
@@ -411,12 +420,14 @@ def api_sector_stocks(sector_id: str):
             "name":      name,
             "close":     round(float(close), 2) if close else None,
             "volume":    int(volume) if volume else None,
+            "date":      latest["date"],
+            "change_pct": chg,
             "return_20d": ret_20d,
         })
 
     # 依 20 日漲幅由強到弱排序
     result.sort(key=lambda x: (x["return_20d"] is None, -(x["return_20d"] or 0)))
-    return {"stocks": result}
+    return {"date": last_day, "stocks": result}
 
 
 # ─────────────────────────────────────────────────────────────────────────────
