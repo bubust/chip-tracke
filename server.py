@@ -4620,6 +4620,30 @@ def api_stock_depth(stock_id: str):
     return r
 
 
+_QUOTES: dict = {}    # {sid: (時間, {close, change_pct, name} 或 None)}
+
+
+@app.get("/api/quotes")
+async def api_quotes(ids: str = ""):
+    """B279 K 線圖右上的股票清單：一次拿整份清單的現價、漲跌％、股名（最多 240 檔；同一檔 20 秒內不重抓，抓不到的不回）"""
+    import re
+    from yahoo_price import get_stock_list
+    sids = [s for s in dict.fromkeys(x.strip().upper() for x in ids.split(",")) if re.fullmatch(r"\d{4,6}[A-Z]?", s)][:240]
+    now = _time.time()
+    need = [s for s in sids if now - _QUOTES.get(s, (0, None))[0] > 20]
+    if need:
+        df = get_stock_list()
+        mkt, nm = dict(zip(df["stock_id"], df["type"])), dict(zip(df["stock_id"], df["stock_name"]))
+        got = await _fetch_rt_quotes(need, mkt)
+        for s in need:
+            q = got.get(s)
+            if q:
+                _QUOTES[s] = (now, {"close": q["close"], "change_pct": q["change_pct"], "name": nm.get(s) or ""})
+            else:
+                _QUOTES.pop(s, None)
+    return {s: _QUOTES[s][1] for s in sids if s in _QUOTES}
+
+
 @app.get("/api/tape/bars")
 def api_tape_bars(day: str = ""):
     """🔥 盤中掛單：某一天全部 1 分 K（外盤量、內盤量、大單、五檔）＋訊號＋收盤，給研究下載（留 45 天）"""
