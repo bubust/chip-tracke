@@ -348,6 +348,8 @@ def text(b: Optional[dict]) -> list:
                  + (f"；{hr.get('fail_k', '看錯線')}：{hr['fail_t']}" if hr.get("fail_t") else "") + (f"；事實：{hr['warn']}" if hr.get("warn") else ""))
     sy = b["sys"]
     L.append(f"【系統怎麼看（只看轉折，△）】{sy['label']}；" + "；".join(("✓ " if x["ok"] else "✗ ") + x["t"] for x in sy["checks"]))
+    if b.get("tells"):
+        L.append("【盤面判讀（照她的看盤方法，只說明現況，不是進出訊號）】" + "；".join(f"{x['k']}：{x['t']}（回測：{x['v']}）" for x in b["tells"]))
     if b.get("badge"):
         L.append(f"【她 vs 系統】{b['badge']['t']}" + (f"；{b['badge']['diff']}" if b["badge"].get("diff") else ""))
     for t in b["plan"].get("tickets") or []:

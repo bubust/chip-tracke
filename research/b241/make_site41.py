@@ -74,7 +74,7 @@ def main():
             ex[r["k"]] = dict(d=r1(r["d"]), y=r1(r["y"]), c=r1(r["c"]), n=r["cnt"], v="ok" if r["ok"] else "bad" if r["lo"] > 0 and min(r["byb"].values()) > 0 else "no", years=5 if r["chip"] else 15, short0=sh.get(r["k"]) == 0)
     best.update(chip())
     own = trust(best, rules, ex)
-    out = dict(own=own, rule=dict(near=5, buy="離一年高點 5% 以內才買", sell="跌 15% 停損；賺的抱著，從最高收盤回落 15% 再賣"), period=["2011～2015", "2016～2021", "2021～2026"], tr=[TR[b] for b in BL], tra=r1(np.mean(list(TR.values()))), best=best, rules=rules, fail=fail, exit=ex, none=["S_BIGHOLD", "S_WARRANT_TOP", "S_MAINT_LOW"],
+    out = dict(own=own, rule=dict(near=5, buy="離一年高點 5% 以內才買", sell="跌 15% 停損；賺的抱著，從最高收盤回落 15% 再賣"), period=["2011～2015", "2016～2021", "2021～2026"], tr=[TR[b] for b in BL], tra=r1(np.mean(list(TR.values()))), best=best, rules=rules, fail=fail, exit=ex, none=["S_BIGHOLD", "S_WARRANT_TOP", "S_MAINT_LOW", "S_GAP_UP", "S_GAP_DN"],
                note={"S1": "「幾天內不破前低」設 10、20、60 天結果差不多，10 天選到的股票比較多，維持 10 天就好。", "S5": "這招另一種做法更好：加權季線往上＋近 120 天漲幅前 20% 才買、抱滿 60 天（換年份驗一年 +15.3%）。", "S_TRUST5": "投信買賣超 2012 年 5 月才有資料。",
                      "S2": "加「外資連買 3 天＋投信連買 2 天」，拿沒看過的 2012～2021 年考也有過；但加分的是外資投信一起買，不是 W 底本身。", "S_FBD": "加「外資、投信買超」沒有比較好（拿沒看過的 2012～2021 年考過）。"})
     json.dump(out, open(os.path.join(RES, "site41.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"), default=float)

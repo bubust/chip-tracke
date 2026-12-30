@@ -43,6 +43,16 @@ def test_break_37272_drops_the_view():
     assert "up3" not in on and on["low5"] == 37200
 
 
-def test_her_post_1224():
-    her = SW.her_brief(38060.0, [])
-    assert her["date"].startswith("12/24") and her["dir"] == 1 and her["fail"] == 37272 and "38,950～39,200" in her["act"]
+def test_first_fork_does_not_drift_with_new_highs():
+    """B274：37,272 之後創新高，第一道分歧上緣還是 39,094（以前會跟著新高跑，正式站 12/29 出現過 39,279）"""
+    q = P60 + _p([(37777, L), (39279, H), (38900, L)])
+    sub = S._bb_sub({"intra": {"pivots": q}, "intra15": {"pivots": P15}, "intra30": {"pivots": P30}}, 42587.0, 38950.0, REL)
+    u = SW.bb_frame(T12, 38950.0, 37694, sub=sub, mother=17015.0, ma5=38607.0)["sub"]["five"]["bend"]["on"]["up3"]
+    assert [round(x) for x in u["D1"]] == [39004, 39094]
+
+
+def test_her_post_1230():
+    her = SW.her_brief(38709.0, [])
+    assert her["date"].startswith("12/30") and her["dir"] == 0 and "39,303" in her["act"] and "warn" not in her
+    b = [{"time": 1798600000, "low": 38500.0, "high": 38800.0}]
+    assert "跌破她寫的夜盤低點 38,613" in SW.her_brief(38550.0, b)["warn"]

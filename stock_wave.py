@@ -1628,7 +1628,7 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                             bd["on"]["low5"] = round(lo_, 2)
                         fx = bd["on"]["fix"]
                         if "low5" not in bd["on"] and abs(float(HER_POST.get("c_low") or 0) - fx["c"]) < 1e-6:   # B240 她 12/24：整理的 c 走完，c 起算向上脈動
-                            c4 = max((float(q["p"]) for q in rest[kb + 1:] if q["t"] == "H" and float(q["p"]) < fx["b"] * 0.99), default=None)   # b→c 途中最後一個大反彈（c-4 39,094）
+                            c4 = max((float(q["p"]) for q in rest[kb + 1:max(j for j, z in enumerate(rest) if z["t"] == "L" and float(z["p"]) == fx["c"])] if q["t"] == "H" and float(q["p"]) < fx["b"] * 0.99), default=None)   # b→c 途中最後一個大反彈（c-4 39,094）
                             r5, r6 = (round(fx["c"] + k * (fx["b"] - fx["c"]), 2) for k in (0.5, 0.618))
                             z1 = sorted([r6] + ([c4] if c4 and c4 > r5 else []))
                             bd["on"]["up3"] = {"r5": r5, "D1": (z1[0], z1[-1]), "D2": tuple(sorted((w[0.382], fx["H"]))), "D3": tuple(sorted((w[0.5], ext)))}
@@ -1690,7 +1690,7 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
                     l4 = None
                 if l4:
                     lines.insert(3, _leg4_txt(l4))
-                lines.append("做法（她 12/24）：三種劇本現在都往上，差在推到哪；每到一道分歧先減碼，看推升斜率、回壓有沒有墊高。她自己覺得盤面不夠強勢，走複雜整理或大型收斂三角形的機率高一點" if on.get("up3") else
+                lines.append("做法（她 12/28～29）：先不期待 B-C-3 直接啟動，優先看 W-X-Y 複式整理；每到一道分歧先出一口、停損往上移（15 分收破才算＋碰到就出，兩層）。沒走完 B-C 之前不想 C 浪下跌" if on.get("up3") else
                              f"做法（她 12/23 早）：看的居多；她說破 {f(x['c'])}＝走 (5)，現在已經破了 → 等新低點、回壓墊高再重新評估" if on.get("low5") else
                              f"做法（她 12/23 早）：看的居多（最後一口也被洗掉）；{f(x['c'])} 起的反彈先當 (4)，後面仍可能有 (5) 破底；"
                              + (f"推到 {_rng(l4['z'][0.5])} 而且回壓墊高，才重新評估是不是新的推升" if l4 else "回壓墊高才重新評估是不是新的推升"))
@@ -1736,12 +1736,12 @@ def bb_frame(t: dict, price: float, prior_low: Optional[float] = None, sub: Opti
 # 這塊是引用她的話，所以價位照她寫的（35,783、38,382…），不用網站重算的；跟進她的新貼文時改這裡（follow-fanny）。
 # cut＝發文時間（台灣時間），之後價格碰到她的看錯線就另外標「事實」，不替她改看法
 HER_POST = {
-    "date": "12/24 早＋盤中", "cut": "2026-12-24T07:00", "dir": 1, "E": 37850.0, "fail": 37272.0, "fail_k": "起算低點",
+    "date": "12/30 早", "cut": "2026-12-30T06:05", "dir": 0, "side": -1, "fail": 38613.0, "fail_k": "夜盤低點",
     "z_far": (43311.0, 43944.0), "z_low": 34815.0,                     # B202 第三層（母級 B-C 遠端）照她寫的；z_low＝她這組的 B-B 低點，結構換了就不用
     "c_low": 37272.0,                                                  # B240 她說整理走完的那個低點：網站轉折的 c 等於它才用三道分歧
-    "t": "三種劇本現在都往上：37,272 起向上脈動，差在推到哪——① 主軸 B-C-3 主升 ② W-X-Y 的 X 反彈 ③ 大型收斂三角形。她覺得盤面不夠強，②③ 機率高一點",
-    "act": "多單 37,850 上車；38,400 站上＝淘汰空方；第一道 38,950～39,200、第二道 40,040～40,111、第三道 41,992～42,587；過了才看 43,311～43,944",
-    "fail_t": "三種都從 37,272 起算，破了就要重看（她沒寫停損）；第一道推不動、爆量長上影，提防回測 37,500～37,800 打雙底",
+    "t": "昨天衝過 38,746、夜盤到 39,303 又跌回箱內，先看能不能收復。日線兩種可能：① B-C-2 擴大級數平台整理 ② 大型收斂三角形，要防收斂末端轉弱",
+    "act": "開盤放量後先看 38,613～38,746：站回 38,746、回踩不破 → 再挑戰 39,303。中線要過 40,040～40,111 才算重新走主升",
+    "fail_t": "帶量跌破 38,613、反彈又站不回 38,746 ＝ 昨天是一日假突破，回到 37,300～38,746 大區間震盪",
 }
 
 

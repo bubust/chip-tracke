@@ -904,6 +904,12 @@ async def run_market_scan(strategy_params: dict = None):
         except Exception as _rte:
             print(f"[SCAN] 即時 K 棒預抓失敗（改走原本流程）: {_rte}")
 
+        try:
+            import gap_scan as _gs
+            if _gs.stale(_tw_now().strftime("%Y%m%d")):          # B276 跳空：一天抓一次除權息、減資名單（約半分鐘），不然會把除息當成向下跳空
+                await asyncio.to_thread(_gs.fetch_events)
+        except Exception as _ge:
+            print(f"[SCAN] 除權息名單抓取失敗（空方跳空會標提醒）: {_ge}")
         _scan_status["phase"] = "yahoo"
 
         all_results = {k: [] for k in STRATEGY_KEYS}

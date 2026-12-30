@@ -1216,3 +1216,9 @@ STRATEGIES.update(_rs.STRATEGIES)
 STRATEGY_PARAMS_SCHEMA.update(_rs.PARAMS)
 PRICE_STRATEGY_FNS.update(_rs.FNS)
 SHORT_STRATEGIES |= _rs.SHORT
+# ── B276 用戶 12/29 跳空選股：表態、中繼、回檔沒補缺口（gap_scan.py）──
+import gap_scan as _gap  # noqa: E402
+STRATEGIES.update(_gap.STRATEGIES)
+STRATEGY_PARAMS_SCHEMA.update(_gap.PARAMS)
+PRICE_STRATEGY_FNS.update(_gap.FNS)
+SHORT_STRATEGIES |= _gap.SHORT

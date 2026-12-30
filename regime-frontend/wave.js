@@ -232,7 +232,8 @@
       <li><b>停損放在刺出去的尖端外面</b>：先算好會賠幾點，再決定做幾口</li>
       <li><b>第一個目標先走一半</b>，留的那口停利不要推太緊，太緊反而少賺 △</li></ol>
     <div class="bf-sub">這是控制風險的紀律，不是會賺的訊號 △。寫成固定規則每次都做：近 6.8 年 3,133 筆，勝率 38%，扣成本平均小賠，跟隨便挑時間進場一樣。</div>
-    <div class="bf-dim">她公開的單子能對 K 線的只有 6 筆：照她的規則 5 勝 1 敗，最保守算 3 勝 3 敗。筆數太少，還不能說勝率高低。</div></details>`;
+    <div class="bf-dim">她公開的單子能對 K 線的只有 6 筆：照她的規則 5 勝 1 敗，最保守算 3 勝 3 敗。筆數太少，還不能說勝率高低。</div>
+    <div class="bf-dim">她不一定照步驟等：12/29 的 38,385 是開盤急殺時就買，沒等 15 分收完，低點離她的停損只剩 6 點。把「漲一段、急殺回來就接」寫成固定規則：做多每筆約賠 37 點 ✗，等站回才接約賠 34 點 △，做空約賠 19 點 △（近 6 年），不要照做。</div></details>`;
   function renderBrief() {
     const el = $('wv-brief'), b = S && S.brief;
     const hero = $('wv-hero');
@@ -253,7 +254,8 @@
         <div class="bf-card bf-sys"><div class="bf-k">③ 系統怎麼看 <small>△</small>${chip(sy.dir)}${bg ? `<span class="bf-badge ${esc(bg.k)}">${esc(bg.t)}</span>` : ''}</div>
           <div class="bf-t">${esc(sy.label)}</div>
           <ul class="bf-ck">${sy.checks.map(c => `<li class="${c.ok ? 'ok' : 'no'}">${c.ok ? '✓' : '✗'} ${esc(c.t)}</li>`).join('')}</ul>
-          ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}</div>
+          ${bg && bg.diff ? `<div class="bf-sub">${esc(bg.diff)}</div>` : ''}
+          ${(b.tells || []).length ? `<div class="bf-tl"><div class="bf-dim">盤面判讀・照她的看盤方法，只說明現況，不是進出訊號</div>${b.tells.map(x => `<div class="bf-tlr"><b>${esc(x.k)}</b><span>${esc(x.t)}</span><small title="台指期 6 年回測">${esc(x.v)}</small></div>`).join('')}</div>` : ''}</div>
       <div class="bf-card bf-plan"><div class="bf-k">④ 進場單 <small>做多、做空各一張・風報比至少 1:2・還沒有回測贏過隨便進場的方法，只當參考 △</small></div>
         <div class="bt-w">${(pl.tickets || []).map(ticketHtml).join('')}</div>${S.sym === 'TX' ? RULE_HTML : ''}</div></div>${tfStrip()}`;
   }

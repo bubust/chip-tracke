@@ -1362,6 +1362,23 @@ def _force(dates, o, h, l, c, price: float, v=None) -> Optional[dict]:
             "rule": "一段＝日 K 轉折到轉折（門檻約 3%）；每段跟前一段比點數：少於 9 成＝前一段那方強、多 1 成以上＝這段那方強、中間＝相等（盤整）"}
 
 
+def _basis_chg(snap: dict) -> Optional[dict]:
+    """B274 期現貨：昨天加權收盤（13:30）那時的價差 vs 現在。只在今天白天兩邊都有報價時算，不然回 None"""
+    bs = snap.get("basis") or {}
+    if "盤中" not in str(bs.get("when") or ""):
+        return None
+    day = str(snap["generated"])[:10]
+    tw = [r for r in FD.load_bars5("TWII", FD.day_start("TWII", day) - 12 * 86400) if FD.tw_dt(r[0]).strftime("%Y-%m-%d") < day]
+    if not tw:
+        return None
+    t, c = tw[-1][0], float(tw[-1][4])
+    tx = [r for r in FD.load_bars5("TX", t - 3600) if r[0] <= t]
+    if not tx or t - tx[-1][0] > 600:
+        return None
+    f0, spot, px = float(tx[-1][4]), float(bs["twii"]), float(snap["price"])
+    return {"now": px - spot, "prev": f0 - c, "spot": spot - c, "fut": px - f0}
+
+
 def _bb_sub(waves: dict, ext: float, price: Optional[float] = None, relief: Optional[float] = None, a60: Optional[dict] = None) -> Optional[dict]:
     """B176 她 12/11：B-b 內部 a、b——60 分轉折（含暫定），規則跟引擎 R15 同一個（scenario.bb_sub_points）。
     B185 她 12/13：只低不到 0.3% 不算新低（B-b-a＝38,326）＋B-b-c 內部五段（scenario.bbc_five，引擎 R16 同一個）
@@ -1904,6 +1921,13 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         if w15.get("tentative"):
             p15.append({"p": float(w15["tentative"]["p"]), "t": w15["tentative"]["t"]})
         snap["brief"] = BR.build(lv_h, lv_l, lv_c, price, p60, her, p15)
+        if sym == "TX" and snap["brief"]:
+            try:                                                   # B274 盤面判讀（失敗不影響上面幾塊）
+                from . import tells as TL
+                ch_ = snap.get("chart") or {}
+                snap["brief"]["tells"] = TL.read(w60.get("pivots") or [], w60.get("tentative"), ch_.get("i15") or [], ch_.get("i30") or [], price, _basis_chg(snap), ch_.get("bars") or [])
+            except Exception as e:     # noqa: BLE001
+                log.warning(f"[wave] 盤面判讀：{e}")
     except Exception as e:     # noqa: BLE001
         log.warning(f"[wave] 最上面五塊失敗：{e}")
     # B80 價位梯＋如果…就…＋三條路（每個週期一份）

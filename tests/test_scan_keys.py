@@ -37,6 +37,7 @@ def test_scan_keeps_every_hit_of_same_stock(monkeypatch, tmp_path):
         "2222": {"S_NEW_KEY": {"stock_id": "2222", "strategy": "S_NEW_KEY"},
                  "S_STRONG": {"stock_id": "2222", "strategy": "S_STRONG"}},
     }
+    monkeypatch.setattr("gap_scan.stale", lambda day: False)                      # B276：測試不連網抓除權息名單
     monkeypatch.setattr(yp, "get_stock_list", lambda: stocks)
     monkeypatch.setattr(yp, "_fetch_for_scan", lambda sid, mkt: df)
     monkeypatch.setattr(yp, "_save_scan_cache", lambda r: None)
