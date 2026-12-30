@@ -664,6 +664,18 @@ details.guide[open]>summary::before{content:'▾ ';}
 .dq-tk { flex:1; min-height:0; overflow-y:auto; padding:0 10px 8px; }
 .dq-t { display:grid; grid-template-columns:80px 1fr 1fr; padding:0 6px; height:24px; align-items:center; } .dq-t > :nth-child(n+2) { text-align:right; }
 .dq-t > span:first-child { color:var(--muted); } .dq-t.big { background:color-mix(in srgb, var(--orange) 16%, transparent); border-radius:4px; font-weight:700; }
+/* B279 右邊最上面：這張圖從哪個清單點開的，整份列出來直接點（上清單、中五檔、下明細） */
+#chart-dq { display:flex; flex-direction:column; flex:1; min-height:0; }
+#chart-list { display:flex; flex-direction:column; flex:0 1 auto; min-height:0; max-height:32%; border-bottom:1px solid var(--line); }
+#chart-list:empty { display:none; }
+.cl-h > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; } .cl-h small { flex-shrink:0; }
+.cl-b { overflow-y:auto; overscroll-behavior:contain; min-height:0; padding:0 6px 6px; }
+.cl-r { display:grid; grid-template-columns:minmax(0,1fr) 74px 74px; align-items:center; height:32px; padding:0 8px; border-radius:6px; cursor:pointer; }
+.cl-r:hover { background:color-mix(in srgb, var(--text) 8%, transparent); }
+.cl-r.on { background:color-mix(in srgb, var(--accent) 22%, transparent); box-shadow:inset 3px 0 0 var(--accent); font-weight:700; }
+.cl-r .cl-n { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .cl-r .cl-n b { color:var(--accent); font-weight:600; margin-right:6px; }
+.cl-r .cl-c, .cl-r .cl-p { text-align:right; }
+@media (min-width: 769px) and (max-height: 820px) { .cl-r { height:27px; } .dq-r { height:24px; } }   /* 筆電：矮一點，明細才看得到夠多筆 */
 body.dp-split #chart-depth, body.dp-split #chart-depth-btn { display:none !important; }
 .leg-mob-note { display:none; }
 @media (max-width: 768px) { .leg-mob-note { display:inline; } }
@@ -691,6 +703,11 @@ body.dp-split #chart-depth, body.dp-split #chart-depth-btn { display:none !impor
   #chart-depth { width: auto; height: 46%; border-left: none; border-top: 1px solid var(--line); }
   #chart-modal-box.depth-on .dq-cols { display: grid; grid-template-columns: 1fr 1fr; flex: 1; min-height: 0; }
   .dq-tkw { border-left: 1px solid var(--line); }
+  /* 手機：清單排成一橫排，左右滑 */
+  #chart-list { max-height: none; flex: 0 0 auto; } .cl-h { display: none; }
+  .cl-b { display: flex; gap: 6px; overflow: auto hidden; padding: 7px 8px; scrollbar-width: none; } .cl-b::-webkit-scrollbar { display: none; }
+  .cl-r { display: flex; gap: 6px; flex: 0 0 auto; height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; font-size: .82rem; } .cl-r.on { box-shadow: none; border-color: var(--accent); }
+  .cl-r .cl-c, .cl-r .cl-n b { display: none; } .cl-r .cl-p { min-width: 58px; }
   #chart-tv-container { overflow-y: auto !important; -webkit-overflow-scrolling: touch; }
 }
 /* 全系統更新進度（2026-10-18 改版：兩欄小格、進度條、一定關得掉） */
@@ -4056,8 +4073,9 @@ async function _syncMaintLines() {
 async function _drawLevelLines(series, sid) {
   if (!series || !sid || String(sid).startsWith('__idx_')) return;
   let lv = _levelsData[sid];
+  const seq = _chartSeq;                  // 同一檔換週期也算換圖，不能只比代號
   if (!lv) { try { lv = await api('GET', `/api/levels/${encodeURIComponent(sid)}`); _levelsData[sid] = lv; } catch (e) { return; } }
-  if (!lv || lv.error || _chartStockId !== sid) return;
+  if (!lv || lv.error || seq !== _chartSeq) return;
   const add = (price, color, title, style = 2, width = 1) => { if (price != null) try { series.createPriceLine({ price, color, lineWidth: width, lineStyle: style, axisLabelVisible: true, title }); } catch (e) {} };
   // 目標＝前高時只畫一條（兩條同價的標籤會疊在一起）
   const tgtOn = z => z && lv.target != null && z.low === lv.target;
@@ -8458,15 +8476,16 @@ function toggleDepth() {
 function _depthStop() { if (_dqTimer) { clearInterval(_dqTimer); _dqTimer = null; } _dqSid = null; }
 function _depthOn() { return !!_cv.depth && !_dpSplit; }
 function _depthStart(sid) {
-  const box = document.getElementById('chart-modal-box'), el = document.getElementById('chart-depth');
+  const box = document.getElementById('chart-modal-box'), el = document.getElementById('chart-dq');
   const ok = !!sid && !String(sid).startsWith('__idx_') && _depthOn();
   box.classList.toggle('depth-on', ok);
   if (!ok) { _depthStop(); return; }
+  _clRender();
   if (_dqSid === sid) return;
   _depthStop(); _dqSid = sid;
   el.innerHTML = '<div class="dq-h">五檔</div><div class="muted" style="padding:10px">讀取中…</div>';
   _depthLoad(sid);
-  _dqTimer = setInterval(() => { if (!document.hidden && _dqLive()) _depthLoad(sid); }, 5000);
+  _dqTimer = setInterval(() => { if (!document.hidden && _dqLive()) { _depthLoad(sid); _clLoad(); } }, 5000);
 }
 function _dqLive() {
   const t = new Date(Date.now() + 8 * 3600e3), m = t.getUTCHours() * 60 + t.getUTCMinutes(), d = t.getUTCDay();
@@ -8476,12 +8495,64 @@ async function _depthLoad(sid) {
   let d;
   try { d = await api('GET', `/api/stock/${encodeURIComponent(sid)}/depth`); } catch (e) { d = { err: e.message }; }
   if (_dqSid !== sid) return;
+  if (d.price != null && d.chg != null) { _clQ[sid] = { ..._clQ[sid], close: d.price, change_pct: d.chg * 100 }; _clFill(); }   // 清單這一檔跟下面五檔同一個價
   _depthRender(d);
 }
+const _dqF = p => (+p).toFixed(p >= 1000 ? 0 : p >= 50 ? 1 : 2);
+
+// ── B279 K 線圖右上的股票清單：＝這張圖從哪個清單點開的（_frozenChartList，跟 ◀ ▶ 同一份、同順序）──
+const _clQ = {};                          // 代號 → {close, change_pct, name}
+let _cl = { key: '', sid: '', next: 0 };  // 現在畫的是哪份清單、哪一檔、下次什麼時候再抓價
+function _clRender() {
+  const box = document.getElementById('chart-list'), L = _frozenChartList, sid = _chartStockId;
+  if (L.length < 2) { box.innerHTML = ''; _cl = { key: '', sid: '', next: 0 }; return; }
+  const key = `${_chartSource}|${L.join()}`, fresh = key !== _cl.key, at = L[_frozenChartIdx] === sid ? _frozenChartIdx : L.indexOf(sid);
+  if (fresh) {                            // 同一份清單不重畫（重畫會跳回最上面、點到一半被換掉）
+    box.innerHTML = `<div class="dq-h cl-h"><span title="${_esc(_chartSource || '觀察清單')}">${_esc(_chartSource || '觀察清單')}</span><small></small></div><div class="cl-b">${
+      L.map((id, i) => `<div class="cl-r" role="button" data-sid="${_esc(id)}" onclick="chartGo(${i})"><span class="cl-n"></span><span class="cl-c"></span><span class="cl-p"></span></div>`).join('')}</div>`;
+    _cl.next = 0;
+  }
+  const b = box.querySelector('.cl-b'), rows = b.children;
+  for (let i = 0; i < rows.length; i++) rows[i].classList.toggle('on', i === at);
+  box.querySelector('small').textContent = at >= 0 ? `第 ${at + 1} 檔，共 ${L.length} 檔` : `共 ${L.length} 檔`;
+  if ((fresh || sid !== _cl.sid) && rows[at]) requestAnimationFrame(() => {   // 換股才捲，讓現在這檔看得到（只捲清單自己）；等視窗打開才量得到位置
+    const r = rows[at].getBoundingClientRect(), v = b.getBoundingClientRect();
+    if (fresh) { b.scrollTop += (r.top + r.bottom - v.top - v.bottom) / 2; b.scrollLeft += (r.left + r.right - v.left - v.right) / 2; return; }   // 剛打開：放中間，前後幾檔都看得到
+    if (r.top < v.top) b.scrollTop -= v.top - r.top; else if (r.bottom > v.bottom) b.scrollTop += r.bottom - v.bottom;
+    if (r.left < v.left) b.scrollLeft -= v.left - r.left + 8; else if (r.right > v.right) b.scrollLeft += r.right - v.right + 8;
+  });
+  _cl.key = key; _cl.sid = sid;
+  _clFill(); _clLoad();
+}
+function _clFill() {
+  const b = document.querySelector('#chart-list .cl-b'), on = b && b.querySelector('.cl-r.on'), x0 = on ? on.offsetLeft : 0;
+  document.querySelectorAll('#chart-list .cl-r').forEach(r => {
+    const id = r.dataset.sid, q = _clQ[id] || {}, p = q.change_pct, [n, c, x] = r.children, col = p > 0 ? 'var(--up)' : p < 0 ? 'var(--down)' : 'var(--text)';
+    n.innerHTML = `<b>${_esc(id)}</b>${_esc(_chartNames[id] || q.name || '')}`;
+    c.textContent = q.close == null ? '—' : _dqF(q.close); c.style.color = col;
+    x.textContent = p == null ? '—' : `${p > 0 ? '+' : ''}${p.toFixed(2)}%`; x.style.color = col;
+  });
+  if (on) b.scrollLeft += on.offsetLeft - x0;   // 手機橫排：價到了字變寬，現在這檔要留在原來的位置，不要被擠出畫面
+}
+async function _clLoad() {                // 盤中每 25 秒、收盤後 10 分鐘內不重抓；抓失敗 15 秒後才再試
+  if (!_cl.key || Date.now() < _cl.next) return;
+  const me = _cl;
+  me.next = Date.now() + 15000;
+  try {
+    Object.assign(_clQ, await api('GET', `/api/quotes?ids=${_frozenChartList.slice(0, 240).join(',')}`));
+    me.next = Date.now() + (_dqLive() ? 25000 : 600000);
+  } catch (e) { return; }
+  _clFill();
+}
+function chartGo(i) {                     // 點清單＝跟 ◀ ▶ 一樣換股（週期不變）
+  if (_frozenChartList[i] === _chartStockId) return;
+  _frozenChartIdx = i;
+  openChart(_frozenChartList[i]);
+}
 function _depthRender(d) {
-  const el = document.getElementById('chart-depth'), old = el.querySelector('.dq-tk'), top = old ? old.scrollTop : 0;
+  const el = document.getElementById('chart-dq'), old = el.querySelector('.dq-tk'), top = old ? old.scrollTop : 0;
   if (!d || (d.err && !(d.bids || []).length)) { el.innerHTML = `<div class="dq-h">五檔</div><div class="muted" style="padding:10px">${_esc((d && d.err) || '沒有資料')}</div>`; return; }
-  const f = p => p == null ? '市價' : (+p).toFixed(p >= 1000 ? 0 : p >= 50 ? 1 : 2), nf = v => (+v).toLocaleString('zh-TW');
+  const f = p => p == null ? '市價' : _dqF(p), nf = v => (+v).toLocaleString('zh-TW');
   const col = p => p == null || d.y == null || p === d.y ? 'var(--text)' : p > d.y ? 'var(--red)' : 'var(--green)';
   const A = d.asks || [], B = d.bids || [], mx = Math.max(1, ...A.map(x => x[1]), ...B.map(x => x[1]));
   const bar = v => `<i style="width:${Math.round(v / mx * 100)}%`;
@@ -9449,7 +9520,15 @@ function toggleChartLegend() {
   document.getElementById('chart-legend-btn').classList.toggle('active', on);
 }
 
+function _chartDrop() {   // 拿掉現在的圖；標籤、箭頭也一起放掉，不然晚到的分析結果會叫已經拿掉的圖重畫（Object is disposed）
+  _smartPrim = _maintCtx = null;
+  _chartCachedMarkerData = null;
+  _lwcCharts.forEach(c => { try { c.remove(); } catch(e){} });
+  _lwcCharts = [];
+}
+let _chartSeq = 0;   // 第幾次開圖：連點好幾檔時，晚回來的舊資料不要蓋掉後點的（B279）
 async function openChart(stockId, savedRange = null) {
+  const seq = ++_chartSeq;
   const modal     = document.getElementById('chart-modal');
   const title     = document.getElementById('chart-modal-title');
   const container = document.getElementById('chart-tv-container');
@@ -9460,8 +9539,7 @@ async function openChart(stockId, savedRange = null) {
   _drawSeries = null;
   _drawHost   = null;
 
-  _lwcCharts.forEach(c => { try { c.remove(); } catch(e){} });
-  _lwcCharts = [];
+  _chartDrop();
   _chartStockId   = stockId;
   // 同時看：K 線換到別檔（上一檔／下一檔）→ 分析跟著換
   if (_dpSplit && !stockId.startsWith('__idx_') && _dpSid !== stockId) openDeepPanel(stockId, _chartNames[stockId] || '');
@@ -9496,6 +9574,7 @@ async function openChart(stockId, savedRange = null) {
       (_chartStockName || stockId.startsWith('__idx_') ? Promise.resolve(null) :
         api('GET', `/api/search?q=${encodeURIComponent(stockId)}`).catch(() => null)),
     ]);
+    if (seq !== _chartSeq) return;
     const _nameHit = (nameHits || []).find(x => x.stock_id === stockId);
     if (_nameHit && _nameHit.name && _chartStockId === stockId) {
       _chartNames[stockId] = _nameHit.name;
@@ -9819,6 +9898,7 @@ async function openChart(stockId, savedRange = null) {
     }
 
   } catch(e) {
+    if (seq !== _chartSeq) return;
     container.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--red)">載入失敗：${e.message}</div>`;
   }
 }
@@ -10031,6 +10111,7 @@ function _cmpPane(pid, sid, name, ohlcv) {
 }
 
 function closeChart() {
+  _chartSeq++;
   _stopChartAutoRefresh();
   _depthStop();
   _maintCtx = null;
@@ -10043,8 +10124,7 @@ function closeChart() {
   _drawHost   = null;
   setDrawMode(null);
   document.getElementById('chart-modal').style.display = 'none';
-  _lwcCharts.forEach(c => { try { c.remove(); } catch(e){} });
-  _lwcCharts = [];
+  _chartDrop();
   document.getElementById('chart-tv-container').innerHTML = '';
   document.body.style.overflow = '';
   _chartCachedMarkerData = null;
@@ -10338,7 +10418,7 @@ async function saveAllStratParams() {
       <button id="chart-wl-btn" class="btn sm ghost" onclick="addChartToWl()" style="color:var(--green);white-space:nowrap">+ 觀察清單</button>
       <button id="chart-dp-btn" class="btn sm ghost" onclick="chartShowDeep()" title="換成這檔的深度分析" style="color:var(--purple);white-space:nowrap">🔬 <span class="dp-only">只看</span>分析</button>
       <button id="chart-split-btn" class="btn sm ghost dp-split-btn" onclick="dpSplitOn()" title="K 線跟分析並排同時看" style="color:var(--yellow);white-space:nowrap">◫ 同時看</button>
-      <button id="chart-depth-btn" class="btn sm ghost" onclick="toggleDepth()" title="右邊的五檔掛單＋成交明細：打開／收起" style="white-space:nowrap">📋 五檔明細</button>
+      <button id="chart-depth-btn" class="btn sm ghost" onclick="toggleDepth()" title="右邊的股票清單＋五檔掛單＋成交明細：打開／收起" style="white-space:nowrap">📋 五檔明細</button>
       <details class="ch-menu"><summary class="btn sm ghost">⋯ 更多</summary><div class="ch-pop">
       <button id="chart-bt-btn" class="btn sm ghost" onclick="openBacktest()" style="color:var(--orange);white-space:nowrap">📊 回測</button>
       <button id="chart-cmp-btn" class="btn sm ghost" onclick="openCompare(_chartStockId, '')" title="跟另一檔上下對比（時間軸、十字線同步）" style="color:#f472b6;white-space:nowrap">⇅ 對比</button>
@@ -10413,7 +10493,7 @@ async function saveAllStratParams() {
         <button id="chart-prev-btn" class="btn sm chart-nav-float" onclick="chartNav(-1)" title="上一檔" style="left:6px">◀</button>
         <button id="chart-next-btn" class="btn sm chart-nav-float" onclick="chartNav(+1)" title="下一檔" style="right:6px">▶</button>
       </div>
-      <aside id="chart-depth" aria-label="五檔掛單和成交明細"></aside>
+      <aside id="chart-depth" aria-label="股票清單、五檔掛單和成交明細"><div id="chart-list"></div><div id="chart-dq"></div></aside>
     </div>
   </div>
 </div>
