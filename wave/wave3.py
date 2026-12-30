@@ -104,6 +104,8 @@ def words(s: Optional[dict]) -> dict:
         return {"now": f"{d}的第 3 浪", "act": "觀察", "why": f"力道{FORCE[s['force']]}：{r1}、{r2}"}
     if s["passed"]:
         return {"now": f"{d}的第 3 浪（已經過第 1 浪終點）", "act": "不追", "why": f"力道強，但已經走了一段：{r1}、{r2}"}
+    if s["age"]:                                          # 測的是「確認後的下一根開盤就進」，晚了就不是同一件事
+        return {"now": f"{d}的第 3 浪", "act": "不追", "why": f"力道強，但 {s['age']} 根 K 棒以前就確認了，現在才進沒測過：{r1}、{r2}"}
     return {"now": f"{d}的第 3 浪剛開始", "act": "條件符合", "why": f"力道強：{r1}、{r2}"}
 
 

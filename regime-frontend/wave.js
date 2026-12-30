@@ -687,7 +687,7 @@
       ${W.rows.map(one).join('')}
       <details class="w3-d"><summary>以前做起來怎樣</summary><table class="wv-tbl"><tr><th>週期</th><th>次數</th><th>力道強<br>每次</th><th>力道弱<br>每次</th><th>第 3 浪<br>還剩</th><th>停損</th></tr>
         ${B.map(r => `<tr><td>${esc(r.name)}</td><td>${r.bt.n}</td><td>${sg(r.bt.pts)}</td><td>${sg(r.bt.weak)}</td><td>${r.bt.left}</td><td>${r.bt.stop}</td></tr>`).join('')}</table>
-        <div class="wv-dim">2020 年 6 月～2023 年，兩張單合計的平均點數，扣掉成本。日 K 只有 29 次，太少，不算。<br>沒賺的原因：等第 2 浪確認走完，第 3 浪已經走掉一半多，剩下的比停損還短。</div></details>
+        <div class="wv-dim">2020 年 6 月～2023 年，兩張單合計的平均點數，扣掉成本。「還剩」和「停損」是強、弱一起算的中間值。力道弱的也沒證明會賺，不是叫人改做弱的。日 K 只有 29 次，太少，不算。<br>看起來是因為：等第 2 浪確認走完，第 3 浪已經走掉一半多，剩下的比停損還短。</div></details>
       <details class="w3-d"><summary>怎樣算力道強</summary><div class="wv-dim">兩個都要有：第 1 浪比前一段長 1.1 倍以上、第 2 浪回不到第 1 浪的一半。停損放在第 2 浪終點再過去 10 點。</div></details>`);
   }
   function optRow() {                                                  // B177 → B178 選擇權未平倉一列

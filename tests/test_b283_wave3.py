@@ -50,7 +50,9 @@ def test_wave_one_and_two_only_watch():
 
 def test_wave_three_states():
     p = _p(*UP)
-    h, l = _bars(p, [(1110, 1092), (1112, 1095)])
+    late = W.words(W.read(*_bars(p, [(1110, 1092), (1112, 1095), (1111, 1096)]), p))
+    assert late["act"] == "不追" and "2 根 K 棒以前" in late["why"]                                    # 只有剛確認那一根才算符合（測的就是下一根開盤進）
+    h, l = _bars(p, [(1110, 1092)])
     s = W.read(h, l, p)
     assert s["wave"] == 3 and not s["broken"] and not s["passed"] and W.words(s)["act"] == "條件符合"
     r = W.table({"60": (s, str)}, 1105.)["rows"][0]
