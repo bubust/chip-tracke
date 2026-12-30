@@ -36,7 +36,8 @@ async def run(b, w, h):
         if not ps:
             ck("沒問題就不亮", await x.count() == 0, t)
         else:
-            ck(f"{nm}：標籤", ("證交所加權即時報價連不上，已用備援" in t and "⚠" not in t) if nm == "有備援" else "⚠ 2 個資料來源連不上" in t, t)
+            w1 = await x.inner_text()                                         # 只看這個標籤（快照放久了，旁邊的「幾分鐘前」自己會有 ⚠）
+            ck(f"{nm}：標籤", ("證交所加權即時報價連不上，已用備援" in w1 and "⚠" not in w1) if nm == "有備援" else "⚠ 2 個資料來源連不上" in w1, t)
             await x.click()
             d = await pg.inner_text(".wv-src")
             ck(f"{nm}：點開看得懂", "先改用永豐、鉅亨" in d and "12/30 10:26" in d and (nm == "有備援" or "台指期 15／30／60 分的分析可能不是最新的" in d), d)
