@@ -35,7 +35,7 @@ def depth(sid):
 
 
 async def run(b, w, h, theme):
-    bad, errs, asked, slow = [], [], [], {}
+    bad, errs, asked, slow, up = [], [], [], {}, [0]
 
     def ck(name, ok, more=""):
         print(f"{'✅' if ok else '❌'} {w} {name} {more if not ok else ''}")
@@ -58,7 +58,7 @@ async def run(b, w, h, theme):
     async def quotes(r):
         ids = parse_qs(urlparse(r.request.url).query)["ids"][0].split(",")
         asked.append(("quotes", len(ids)))
-        await r.fulfill(json={i: dict(close=PX.get(i, (50.0, 0))[0], change_pct=PX.get(i, (0, 1.5))[1], name="") for i in ids if i != "6146"})
+        await r.fulfill(json={i: dict(close=PX.get(i, (50.0, 0))[0] + up[0], change_pct=PX.get(i, (0, 1.5))[1], name="") for i in ids if i != "6146"})
     await pg.route("**/api/stock/*/ohlcv*", ohlcv)
     await pg.route("**/api/stock/*/depth", lambda r: r.fulfill(json=depth(sid_of(r))))
     await pg.route("**/api/quotes*", quotes)
@@ -110,6 +110,18 @@ async def run(b, w, h, theme):
     await pg.evaluate("(()=>{const b=document.querySelector('.cl-b'); b.scrollTop=0; b.scrollLeft=0})()")
     await pg.evaluate("d=>{_depthRender(d); _clRender()}", depth("5150"))
     ck("五檔更新時，清單停在你捲到的地方", await pg.evaluate(sc) == [0, 0])
+    # 盤中：把「現在是不是盤中」換成是，價格會自己更新，清單不重畫、不亂捲（60 秒整張圖重畫也一樣）
+    n0, up[0] = sum(x[0] == "quotes" for x in asked), 7
+    await pg.evaluate("(()=>{ _dqLive=()=>true; _cl.next=0; window.__r0=document.querySelectorAll('#chart-list .cl-r')[0]; window.__b0=__r0.querySelector('b'); })()")
+    try:
+        await pg.wait_for_function("document.querySelectorAll('#chart-list .cl-r')[0].querySelector('.cl-c').textContent==='57.0'", timeout=8000)
+    except Exception:
+        pass
+    ck("盤中會自己更新價格", sum(x[0] == "quotes" for x in asked) == n0 + 1 and await pg.evaluate("__r0.querySelector('.cl-c').textContent") == "57.0", asked[-3:])
+    await pg.evaluate("openChart(_chartStockId, _lwcCharts[0].timeScale().getVisibleLogicalRange())")
+    await drawn("5150")
+    ck("更新、整張圖重畫後，清單還是原來那份、停在原地", await pg.evaluate(sc) == [0, 0] and await pg.evaluate("__r0===document.querySelectorAll('#chart-list .cl-r')[0] && __b0===__r0.querySelector('b')"), await pg.evaluate(sc))
+    ck("ETF 50 元以上顯示到 0.05", await pg.evaluate("(()=>{const r=document.querySelectorAll('#chart-list .cl-r')[1],k=r.dataset.sid; r.dataset.sid='0056'; _clQ['0056']={close:95.65,change_pct:1}; _clFill(); const t=r.children[1].textContent; r.dataset.sid=k; _clFill(); return t})()") == "95.65")
     await pg.evaluate("toggleDepth()")
     ck("按「五檔明細」整塊收起來", not await pg.locator("#chart-depth").is_visible())
     await pg.evaluate("toggleDepth()")

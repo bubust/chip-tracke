@@ -8528,19 +8528,20 @@ function _clFill() {
   const b = document.querySelector('#chart-list .cl-b'), on = b && b.querySelector('.cl-r.on'), x0 = on ? on.offsetLeft : 0;
   document.querySelectorAll('#chart-list .cl-r').forEach(r => {
     const id = r.dataset.sid, q = _clQ[id] || {}, p = q.change_pct, [n, c, x] = r.children, col = p > 0 ? 'var(--up)' : p < 0 ? 'var(--down)' : 'var(--text)';
-    n.innerHTML = `<b>${_esc(id)}</b>${_esc(_chartNames[id] || q.name || '')}`;
-    c.textContent = q.close == null ? '—' : _dqF(q.close); c.style.color = col;
+    const nh = `<b>${_esc(id)}</b>${_esc(_chartNames[id] || q.name || '')}`;
+    if (r._nh !== nh) { r._nh = nh; n.innerHTML = nh; }      // 沒變就不動，免得按到一半字被換掉、點了沒反應
+    c.textContent = q.close == null ? '—' : id.startsWith('00') && q.close >= 50 ? q.close.toFixed(2) : _dqF(q.close); c.style.color = col;
     x.textContent = p == null ? '—' : `${p > 0 ? '+' : ''}${p.toFixed(2)}%`; x.style.color = col;
   });
   if (on) b.scrollLeft += on.offsetLeft - x0;   // 手機橫排：價到了字變寬，現在這檔要留在原來的位置，不要被擠出畫面
 }
-async function _clLoad() {                // 盤中每 25 秒、收盤後 10 分鐘內不重抓；抓失敗 15 秒後才再試
+async function _clLoad() {                // 盤中每 25 秒；其他時間不會自己抓，換股時隔 1 分鐘以上才重抓（開盤前就打開的，一開盤馬上換成新價）；抓失敗 15 秒後才再試
   if (!_cl.key || Date.now() < _cl.next) return;
   const me = _cl;
   me.next = Date.now() + 15000;
   try {
     Object.assign(_clQ, await api('GET', `/api/quotes?ids=${_frozenChartList.slice(0, 240).join(',')}`));
-    me.next = Date.now() + (_dqLive() ? 25000 : 600000);
+    me.next = Date.now() + (_dqLive() ? 25000 : 60000);
   } catch (e) { return; }
   _clFill();
 }
