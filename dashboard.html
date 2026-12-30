@@ -8292,19 +8292,20 @@ function _indRender() {
     return (typeof x === 'string' ? x.localeCompare(y) : x - y) * v.dir;
   });
   const has = rows.filter(r => r.change_pct != null), up = has.filter(r => r.change_pct > 0).length, dn = has.filter(r => r.change_pct < 0).length;
+  const none = rows.filter(r => r.date !== v.date).length;      // 停牌，或收盤價還沒進來（上櫃常比上市晚）
   const avg = has.length ? has.reduce((s, r) => s + r.change_pct, 0) / has.length : null;
   const mine = rows.filter(r => picked.has(r.stock_id)), md = d => d && d.length === 8 ? `${+d.slice(4, 6)}/${+d.slice(6)}` : '';
   const pct = (x, n) => `<span class="${x > 0 ? 'pos' : x < 0 ? 'neg' : 'muted'}">${x == null ? '—' : `${x > 0 ? '+' : ''}${x.toFixed(n)}%`}</span>`;
   const amt = r => { const a = r.close && r.volume ? r.close * r.volume * 1000 : 0; return a >= 1e8 ? (a / 1e8).toFixed(a >= 1e10 ? 0 : 1) + '億' : a >= 1e4 ? Math.round(a / 1e4).toLocaleString('zh-TW') + '萬' : '—'; };
   const th = (t, c, cls, tip = '') => `<th class="s ${cls}" onclick="_indSort('${c}')"${tip ? ` title="${tip}"` : ''}>${t}${v.col === c ? (v.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
   const names = mine.slice(0, 6).map(r => _esc(r.name)).join('、') + (mine.length > 6 ? `…等 ${mine.length} 檔` : '');
-  m.innerHTML = `<div class="ind-box">${head(rows.length, `<p>${md(v.date)} 收盤：${has.length ? `<b class="pos">${up}</b> 檔漲、<b class="neg">${dn}</b> 檔跌，平均 <b>${pct(avg, 1)}</b>` : '漲跌資料還沒進來'}</p>
+  m.innerHTML = `<div class="ind-box">${head(rows.length, `<p>${md(v.date)} 收盤：${has.length ? `<b class="pos">${up}</b> 檔漲、<b class="neg">${dn}</b> 檔跌，平均 <b>${pct(avg, 1)}</b>` : '漲跌資料還沒進來'}${has.length && none ? `<span class="muted">（另外 ${none} 檔沒有當天資料）</span>` : ''}</p>
     ${mine.length ? `<p class="muted">這個選股法選到 <b style="color:var(--text)">${names}</b>（底色有標）</p>` : ''}`)}
-    <div class="ind-list"><table><thead><tr>${th('股票', 'stock_id', '')}${th('股價', 'close', 'r')}${th('今天', 'change_pct', 'r')}${th('近 20 天', 'return_20d', 'r', '跟 20 個交易日前的收盤比，沒有還原除權息')}${th('成交金額', 'turnover', 'r pc')}${th('哪些選股法選到', 'pick', 'pc')}<th class="pc"></th></tr></thead><tbody>
+    <div class="ind-list"><table><thead><tr>${th('股票', 'stock_id', '')}${th('股價', 'close', 'r')}${th('漲跌', 'change_pct', 'r')}${th('近 20 天', 'return_20d', 'r', '跟 20 個交易日前的收盤比，沒有還原除權息')}${th('成交金額', 'turnover', 'r pc')}${th('哪些選股法選到', 'pick', 'pc')}<th class="pc"></th></tr></thead><tbody>
     ${rows.map(r => { const id = _esc(r.stock_id), old = r.date && r.date !== v.date; return `<tr class="${picked.has(r.stock_id) ? 'pick' : ''}">
       <td class="nm"><b onclick="_indStock('${id}')">${id}</b><span onclick="_indStock('${id}')">${_esc(r.name || '')}</span>${_dpBtn(r.stock_id, r.name)}</td>
       <td class="r">${r.close ?? '—'}${old ? `<br><small class="muted">${md(r.date)}</small>` : ''}</td>
-      <td class="r">${r.close == null ? '<small class="muted">沒資料</small>' : old ? '<small class="muted">沒交易</small>' : pct(r.change_pct, 2)}</td>
+      <td class="r">${r.close == null ? '<small class="muted">沒資料</small>' : old ? `<small class="muted">沒有 ${md(v.date)} 資料</small>` : pct(r.change_pct, 2)}</td>
       <td class="r">${pct(r.return_20d, 1)}</td><td class="r pc muted">${old ? '—' : amt(r)}</td>
       <td class="pc">${picked.has(r.stock_id) ? '<span class="ind-pick">這次選到</span>' : ''}${(by[r.stock_id] || []).map(k => `<span class="ind-tag">${_esc(STRATEGY_SHORT[k])}</span>`).join('')}</td>
       <td class="pc"><button class="btn sm ghost" style="white-space:nowrap" onclick="addFromMarket('${id}','${_jsq(v.name)}同類股')">+ 加入清單</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
