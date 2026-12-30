@@ -72,6 +72,7 @@ def db():
 def init_db():
     with db() as c:
         c.executescript(SCHEMA)
+        c.execute("DELETE FROM src_status WHERE src='yahoo_TWOII'")          # B280：Yahoo 下架櫃買指數，B239 起改抓櫃買中心，舊的失敗紀錄不要一直亮
 
 
 def tw_now() -> datetime:
@@ -102,6 +103,43 @@ def mark(src: str, ok: bool, err: str = ""):
 def status() -> list:
     with db() as c:
         return [dict(r) for r in c.execute("SELECT * FROM src_status ORDER BY src").fetchall()]
+
+
+# B280 警告寫白話：代號 → (名字, 壞掉時影響什麼, 有沒有別的來源頂著, 是不是盤中即時的)
+SRC_INFO = {
+    "mis": ("證交所加權即時報價", "盤中的加權指數", "永豐、鉅亨", True), "mis_otc": ("櫃買指數即時報價", "盤中的櫃買指數", "", True),
+    "sj": ("永豐即時報價（備援）", "證交所也斷線時，盤中的加權指數", "鉅亨", True),
+    "cnyes_tx5": ("台指期 5 分 K（鉅亨）", "台指期 15／30／60 分的分析", "", True), "cnyes_twii5": ("加權 5 分 K（鉅亨）", "加權 15／30／60 分的分析", "Yahoo", True),
+    "yahoo_twii5": ("加權 5 分 K（Yahoo）", "加權 15／30／60 分的分析", "", True), "cnyes_txd": ("台指期今天的日 K（鉅亨）", "台指期今天那根日 K", "", True),
+    "yahoo_NQ": ("那斯達克期貨（Yahoo）", "夜盤旁邊的美股走勢", "", True), "twse_mi5_live": ("加權盤中成交量（證交所）", "加權今天的量", "", True),
+    "twse_hist": ("加權每日收盤（證交所）", "加權日 K、週 K", "Yahoo", False), "yahoo_TWII": ("加權每日收盤（Yahoo）", "加權日 K、週 K", "證交所", False),
+    "tpex_hist": ("櫃買指數每日收盤（櫃買中心）", "櫃買日 K", "", False), "finmind_txdaily": ("台指期每日收盤（FinMind）", "台指期日 K、週 K", "鉅亨", False),
+    "cnyes_txdaily": ("台指期每日收盤（鉅亨）", "台指期日 K、週 K", "FinMind", False), "taifex_tick": ("期交所逐筆成交", "台指期 5 分 K 的補齊和核對", "", False),
+    "finmind_inst": ("三大法人買賣超（FinMind）", "籌碼", "證交所", False), "twse_bfi82u": ("三大法人買賣超（證交所）", "籌碼", "FinMind", False),
+    "finmind_fut": ("外資台指期留倉（FinMind）", "籌碼", "", False), "finmind_margin": ("融資餘額（FinMind）", "籌碼", "", False),
+    "finmind_mtx": ("小台未平倉（FinMind）", "散戶多空比", "", False), "finmind_mtx_inst": ("小台法人留倉（FinMind）", "散戶多空比", "", False),
+    "finmind_txo": ("選擇權未平倉（FinMind）", "選擇權的賣買權比", "", False), "finmind_txo_daily": ("選擇權每日行情（FinMind）", "恐慌分數", "", False),
+    "twse_credit_keep": ("融資維持率（證交所）", "融資維持率", "", False), "sbl": ("借券餘額", "籌碼", "", False),
+    "twse_fmtqik": ("每日成交金額（證交所）", "加權的量", "", False), "twse_mi5": ("加權每 5 分鐘成交量（證交所）", "加權分 K 的量", "", False),
+}
+
+
+def problems(now: Optional[datetime] = None) -> list:
+    """現在真的有問題的來源：連續失敗 2 次以上，而且還在抓。即時的 30 分鐘內沒再試（收盤了、沒人在看）就不算；每日的 3 天內沒再試就是停用了"""
+    now = now or tw_now()
+    out = []
+    for s in status():
+        if (s.get("fails") or 0) < 2:
+            continue
+        k = s["src"]
+        nm, hit, spare, rt = SRC_INFO.get(k) or (f"{SYM_NAME.get(k[6:], k[6:])}（Yahoo）" if k.startswith("yahoo_") else k, "國外指數" if k.startswith("yahoo_") else "", "", False)
+        try:
+            age = now - datetime.strptime(s["last_try"], "%Y-%m-%d %H:%M").replace(tzinfo=TW)
+        except (TypeError, ValueError):
+            continue
+        if age <= (timedelta(minutes=30) if rt else timedelta(days=3)):
+            out.append({"src": k, "name": nm, "hit": hit, "spare": spare, "fails": s["fails"], "last_ok": s["last_ok"], "last_try": s["last_try"]})
+    return out
 
 
 # ── Yahoo ────────────────────────────────────────────────────────────────────
@@ -501,7 +539,7 @@ def is_tw_session(now: Optional[datetime] = None) -> bool:
 
 
 def live_taiex() -> Optional[dict]:
-    """加權即時：證交所 MIS（官方）先；抓不到或超過 3 分鐘沒更新才用永豐（B189 用戶：官方能處理的就別改）"""
+    """加權即時：證交所 MIS（官方）先；抓不到或超過 3 分鐘沒更新才用永豐（B189 用戶：官方能處理的就別改）；永豐也沒有 → 鉅亨（B280）"""
     m = _mis_taiex()
     if m and _age_ok(m):
         return m
@@ -514,8 +552,20 @@ def live_taiex() -> Optional[dict]:
             SJ.mark("taiex_day", "永豐", note="證交所 MIS 抓不到或沒更新")
             return {"date": t.strftime("%Y-%m-%d"), "o": q["open"] or q["price"], "h": q["high"] or q["price"], "l": q["low"] or q["price"],
                     "c": q["price"], "y": q["ref"], "time": t.strftime("%H:%M:%S"), "src": "永豐"}
+        if SJ.enabled() and is_tw_session():                                  # B280：備援該上卻沒上 → 記下原因（以前沒記，事後查不到）
+            mark("sj", False, f"狀態 {SJ._ST.get('state')}，" + ("沒有報價" if not q else f"報價是 {int(time.time() - q['ts'])} 秒前的"))
     except Exception as e:     # noqa: BLE001
         log.info(f"[wave] 永豐加權：{e}")
+    if is_tw_session():
+        try:
+            from . import futdata as FD
+            q = FD.fetch_cnyes_quote("TWII")
+            if q and q.get("price") and q.get("ts") and abs(time.time() - q["ts"]) <= 180:
+                t, p = datetime.fromtimestamp(q["ts"], TW), q["price"]
+                return {"date": t.strftime("%Y-%m-%d"), "o": q.get("open") or p, "h": q.get("high") or p, "l": q.get("low") or p,
+                        "c": p, "y": q.get("ref"), "time": t.strftime("%H:%M:%S"), "src": "鉅亨"}
+        except Exception as e:     # noqa: BLE001
+            log.info(f"[wave] 鉅亨加權：{e}")
     return m
 
 
@@ -534,6 +584,7 @@ def live_index(sym: str) -> Optional[dict]:
 
 
 def _mis_taiex(ch: str = "tse_t00.tw") -> Optional[dict]:
+    src = "mis" if ch.startswith("tse_") else "mis_otc"                       # B280：加權、櫃買分開記，不要互相蓋掉
     try:
         base = "https://mis.twse.com.tw"
         with httpx.Client(timeout=8, verify=False, follow_redirects=True, headers={**UA, "Accept-Language": "zh-TW"}) as c:
@@ -544,11 +595,11 @@ def _mis_taiex(ch: str = "tse_t00.tw") -> Optional[dict]:
         z = float(it.get("z"))
         d = str(it.get("d") or "")
         f = lambda k: float(it.get(k)) if it.get(k) not in (None, "-", "") else z
-        mark("mis", True)
+        mark(src, True)
         return {"date": f"{d[:4]}-{d[4:6]}-{d[6:]}", "o": f("o"), "h": f("h"), "l": f("l"), "c": z,
                 "y": f("y"), "time": it.get("t") or "", "src": "證交所 MIS"}
     except Exception as e:     # noqa: BLE001
-        mark("mis", False, repr(e))
+        mark(src, False, repr(e))
         return None
 
 

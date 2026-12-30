@@ -307,13 +307,22 @@
     if (S.sym === 'TX') asof = `<span class="wv-dim wv-refl">台指期近月${cu ? `；漲跌比 ${esc(qRef ? cu.ref_label.replace('收盤', '結算價') : cu.ref_label)} ${fmt(qRef ? q.ref : cu.ref, 0)}` : '（含夜盤）'}</span> ` + asof;
     if (S.basis) {
       const pts = q && num(S.basis.twii) != null ? Math.round(px - S.basis.twii) : S.basis.pts;
-      asof += ` <span class="wv-badge" style="background:rgba(148,163,184,.12);color:var(--text);border-color:rgba(148,163,184,.3)" title="台指期 − 加權（${esc(S.basis.when || '')}）">${pts >= 0 ? '正價差' : '逆價差'} ${sgn(pts)} 點</span>`;
+      asof += ` <span class="wv-badge" style="background:rgba(148,163,184,.12);color:var(--text);border-color:rgba(148,163,184,.3)" title="台指期 − 加權（${esc(S.basis.when || '')}）">${!String(S.basis.when || '').includes('盤中') ? '比加權收盤' : pts >= 0 ? '正價差' : '逆價差'} ${sgn(pts)} 點</span>`;   // B280 加權收盤以後兩邊時間不同，不是價差
     }
     if (S.asof.stale) asof += ` <span class="wv-badge">⚠ ${esc(S.asof.stale_reason || '資料過期')}</span>`;
-    if ((S.problems || []).length) asof += ` <span class="wv-badge" title="${esc(S.problems.map(p => p.src + ' 連續失敗 ' + p.fails + ' 次').join('、'))}">⚠ ${S.problems.length} 個資料來源有問題</span>`;
+    asof += srcWarn(S.problems || []);
     $('wv-asof').innerHTML = asof;
     $('wv-asof').title = sess ? `價格每 15 秒更新；波浪、價位每 2 分鐘重算（上次 ${String(S.generated || '').slice(11, 19)}）` : '';   // B178 說明收進滑過提示
     tickAgo();
+  }
+  // B280 資料來源警告：寫白話（哪個、影響什麼、有沒有別的頂著），點一下看細節
+  let srcOpen = false;
+  function srcWarn(ps) {
+    if (!ps.length) return '';
+    const bad = ps.filter(p => !p.spare);
+    const line = p => `<div><b>${esc(p.name || p.src)}</b> 連不上，${p.spare ? `先改用${esc(p.spare)}，數字照常更新` : p.hit ? `<b>${esc(p.hit)}</b>可能不是最新的` : '資料可能不是最新的'}。<span class="wv-dim">上次成功 ${esc(p.last_ok ? p.last_ok.slice(5).replace('-', '/') : '沒有紀錄')}</span></div>`;
+    return ` <span class="wv-badge" role="button" tabindex="0" data-src-warn style="cursor:pointer">${bad.length ? '⚠ ' : ''}${ps.length === 1 ? esc(ps[0].name || ps[0].src) : `${ps.length} 個資料來源`}連不上${bad.length ? '' : '，已用備援'} ${srcOpen ? '▴' : '▾'}</span>`
+      + (srcOpen ? `<div class="wv-src">${ps.map(line).join('')}</div>` : '');
   }
   function tickAgo() {
     const el = $('wv-ago');
@@ -2347,6 +2356,9 @@
     });
     document.querySelectorAll('[data-wv-tf]').forEach(b => b.onclick = () => setTf(b.dataset.wvTf));
     document.addEventListener('toggle', onRowToggle, true);            // B178 toggle 不冒泡 → 在捕獲階段接
+    const srcTap = e => { if (!(e.target.closest && e.target.closest('[data-src-warn]')) || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); srcOpen = !srcOpen; paintPrice(); };
+    $('wv-asof').addEventListener('click', srcTap);
+    $('wv-asof').addEventListener('keydown', srcTap);
     document.addEventListener('click', e => {                          // 「看劇本 →」、頂部膠囊、現在怎麼做 → 打開那一列
       const x = e.target.closest && e.target.closest('[data-goto-tab], [data-open-row]');
       if (x && $('wv-root').contains(x)) { e.preventDefault(); setTab(x.dataset.gotoTab || x.dataset.openRow); }

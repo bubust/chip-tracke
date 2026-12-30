@@ -1817,7 +1817,7 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         stale_reason = ("盤中即時加權抓不到" if sym == "TWII" else "台指期即時抓不到") + "，顯示最近收盤"
     if sym == "TWII" and now.weekday() < 5 and (now.hour, now.minute) >= (14, 30) and last_date < now.strftime("%Y-%m-%d"):
         stale_reason = f"今天收盤資料還沒進來（最新 {last_date}）"
-    problems = [s for s in D.status() if (s.get("fails") or 0) >= 2]
+    problems = D.problems(now)
     night = _night_info(b, now)
     sess = intra.get("sess") if sym == "TX" else None      # B111：台指期的漲跌比「這一盤該比的收盤」（夜盤比當天日盤收、日盤比前一天日盤收）
     if sess:
@@ -1845,7 +1845,7 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         "night": None if not night else {k: (_f(v * 100, 2) if k == "ret" else v) for k, v in night.items()},
         "open_ref": _open_ref(b, st, night),          # 夜盤 → 加權開盤參考（B76：台指期頁的操作建議也用）
         "composite": _composite(b, st, night),
-        "problems": [{"src": p["src"], "fails": p["fails"], "last_ok": p["last_ok"]} for p in problems],
+        "problems": problems,
         "disclaimer": DISCLAIMER,
     }
     if sym == "TX":
