@@ -1585,7 +1585,7 @@ details.guide .guide-grid { gap: 8px 24px; }
 
 <!-- ═══════════════════════ 跑圖練習（B285）═══════════════════════ -->
 <div id="tab-practice" class="tab">
-  <iframe id="practice-iframe" title="跑圖練習" src="about:blank" data-src="/regime/static/practice.html?v=20261231b285" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
+  <iframe id="practice-iframe" title="跑圖練習" src="about:blank" data-src="/regime/static/practice.html?v=20261231b289" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
 </div>
 
 <!-- ═══════════════════════ 市場關聯研究 ═══════════════════════ -->
@@ -3424,7 +3424,7 @@ function switchTab(name) {
   if (name === 'warrant') _lazyFrame('warrant-iframe');
   if (name === 'regime') _lazyFrame('regime-iframe');
   if (name === 'sector') _lazyFrame('sector-iframe');
-  if (name === 'practice') _lazyFrame('practice-iframe');
+  if (name === 'practice') { const f = _lazyFrame('practice-iframe'); setTimeout(() => { try { f.focus(); f.contentWindow.focus(); } catch (e) { /* 還沒載入 */ } }, 0); }      // B289 鍵盤下單：切過來就能按
   if (name === 'relationship') { const rf2 = document.getElementById('relationship-iframe'); if (rf2 && !rf2.dataset.loaded) { rf2.dataset.loaded = '1'; rf2.src = '/relationship/'; } }
   if (name === 'link') { linkOnShow(); }
   if (name === 'disp') { dispOnShow(); }

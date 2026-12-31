@@ -45,12 +45,16 @@ table{border-collapse:collapse;width:100%}td,th{padding:8px 4px;text-align:right
 details{border-top:1px solid var(--border);margin-top:14px}summary{cursor:pointer;padding:11px 0;min-height:44px}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:var(--text);color:var(--bg);border-radius:999px;padding:9px 18px;z-index:30;max-width:calc(100% - 24px);text-align:center;pointer-events:none}
 .m{display:none}
+#bar [data-key]::after{content:attr(data-key);margin-left:7px;opacity:.7;font-weight:400}
+.wv{background:var(--card);border-radius:14px;padding:11px 13px;margin:8px 0}.wv>b{display:block;font-size:19px;line-height:1.35}.wv p{margin:5px 0 0;font-size:15px}.wv .tag{display:inline-block;border-radius:999px;padding:1px 10px;font-size:14px;font-weight:600;background:var(--ap-fill2)}.wv .tag.go{background:var(--accent);color:var(--on-accent)}
+.wr{display:grid;gap:3px;margin:8px 0}.wr button{display:grid;grid-template-columns:3em minmax(0,1fr) auto;gap:8px;text-align:left;border-radius:10px;padding:5px 11px;min-height:38px;background:transparent;white-space:normal;line-height:1.35;align-items:center}.wr button[aria-pressed=true]{background:var(--ap-fill2)}.wr span:last-child{color:var(--muted);font-size:14px;white-space:nowrap}.wr .go{color:var(--accent)!important;font-weight:700}
+#s-wave ul{margin:4px 0;padding-left:1.2em}#s-wave li{margin:4px 0}
 @media(max-width:900px){
  #app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "box" "bar"}.m{display:inline-flex;align-items:center}.d{display:none!important}
  #top{padding:4px 10px;gap:4px 8px}#qi{font-size:16px}#qi small{font-size:14px;margin-left:6px}#top .r{gap:6px}#top .r button{min-height:40px;padding:4px 12px;font-size:15px}#tf{flex:1 1 100%;display:flex;order:3}#tf button{flex:1;padding:4px 0}
  #side{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-radius:20px 20px 0 0;border:0;box-shadow:0 -8px 40px rgba(0,0,0,.5);max-height:64dvh;padding:2px 16px calc(20px + env(safe-area-inset-bottom));display:none}
- #side[data-s]{display:block}#side .sec{display:none}#side[data-s=trade] #s-trade,#side[data-s=draw] #s-draw,#side[data-s=ind] #s-ind{display:block}.x{display:inline-block}.say{background:var(--ap-fill2)}
- .chips button,button{min-height:44px}
+ #side[data-s]{display:block}#side .sec{display:none}#side[data-s=trade] #s-trade,#side[data-s=draw] #s-draw,#side[data-s=ind] #s-ind,#side[data-s=wave] #s-wave{display:block}.x{display:inline-block}.say{background:var(--ap-fill2)}
+ .chips button,button{min-height:44px}.wv{background:var(--ap-fill2)}#bar [data-key]::after{content:none}
  #sel{flex-wrap:wrap;justify-content:center;width:max-content}
  #bar{padding:5px 10px calc(8px + env(safe-area-inset-bottom));gap:6px}#st{font-size:17px;min-height:23px}#st small{font-size:14px}#bar>div:not(#st){flex:1 1 100%;gap:6px}#bar .t{flex:1 1 auto;padding:4px 0;font-size:15px;justify-content:center}#bar .big{flex:1 1 0;padding:6px 0;min-height:54px}
  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}#pop{padding:8px;place-items:end center}#pop>div{padding:18px 16px 18px}#pop h1{font-size:23px}
@@ -61,17 +65,19 @@ details{border-top:1px solid var(--border);margin-top:14px}summary{cursor:pointe
 <div class="r"><button type="button" id="b-new">換一題</button><button type="button" id="b-rec">成績</button></div></div>
 <div id="box"><div id="ch"></div><div id="tip" hidden><span></span><button type="button">取消</button></div><div id="sel" hidden></div></div>
 <div id="bar"><div id="st" aria-live="polite"></div>
-<div class="r1"><button type="button" class="m t" data-s="draw">畫圖</button><button type="button" class="m t" data-s="ind">指標</button><button type="button" class="m t" data-s="trade">停損停利</button><button type="button" class="t" id="b-play">自動跑</button><button type="button" class="t" id="b-skip">到收盤</button>
+<div class="r1"><button type="button" class="m t" data-s="wave">波浪</button><button type="button" class="m t" data-s="draw">畫圖</button><button type="button" class="m t" data-s="ind">指標</button><button type="button" class="m t" data-s="trade">停損停利</button><button type="button" class="t" id="b-play">自動跑</button><button type="button" class="t" id="b-skip">到收盤</button>
 <button type="button" class="d" id="b-spd">慢</button></div>
-<div class="r2"><button type="button" class="big go" id="b-next">下一根</button><button type="button" class="big buy" id="b-buy">做多</button><button type="button" class="big sell" id="b-sell">做空</button><button type="button" class="big" id="b-half" hidden>先平一張</button><button type="button" class="big" id="b-flat" hidden>全部平倉</button></div></div>
+<div class="r2"><button type="button" class="big" id="b-now" hidden>回到現在</button><button type="button" class="big go" id="b-next" data-key="→">下一根</button><button type="button" class="big buy" id="b-buy" data-key="↑">做多</button><button type="button" class="big sell" id="b-sell" data-key="↓">做空</button><button type="button" class="big" id="b-half" hidden>先平一張</button><button type="button" class="big" id="b-flat" hidden>全部平倉</button></div></div>
 <div id="side">
 <div class="sec" id="s-trade"></div>
+<div class="sec" id="s-wave"></div>
 <div class="sec" id="s-draw"></div>
 <div class="sec" id="s-ind"></div>
 </div></div>
 <div id="pop" hidden><div role="dialog" aria-modal="true"></div></div><div id="toast" role="status" hidden></div>
 <script src="/regime/static/vendor/klinecharts/klinecharts.min.js"></script>
-<script src="/regime/static/practice-core.js?v=20261231b285"></script>
-<script src="/regime/static/practice-tools.js?v=20261231b285"></script>
-<script src="/regime/static/practice.js?v=20261231b285"></script>
+<script src="/regime/static/practice-core.js?v=20261231b289"></script>
+<script src="/regime/static/practice-wave.js?v=20261231b289"></script>
+<script src="/regime/static/practice-tools.js?v=20261231b289"></script>
+<script src="/regime/static/practice.js?v=20261231b289"></script>
 </body></html>

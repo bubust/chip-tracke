@@ -10,11 +10,11 @@
   const hm = t => new Date((t + 28800) * 1e3).toISOString().slice(11, 16), md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
   const KIND = { stop: '停損', tp: '停利', cost: '回到成本', trail: '移動停損', hand: '自己平', close: '收盤平倉', quit: '提早結束' };
   const WHY = ['突破', '拉回', '第 3 浪', '假突破', '背離', '均線', '型態', '憑感覺'];
-  const cfg = { ind: ['ma', 'macd'], par: {}, lots: 2, stop: 'k3', tp: 200, spd: 0, mag: true, tf: 5, n: 3, day: true, hold: false, ...ls(SET, {}) };
+  const cfg = { ind: ['ma', 'macd'], par: {}, lots: 2, stop: 'k3', tp: 200, spd: 0, mag: true, tf: 5, n: 3, day: true, hold: false, wave: true, ...ls(SET, {}) };
   const saveCfg = () => put(SET, cfg);
 
   /* ── 資料 ── */
-  let ROWS = [], STATIC = '', VOL = [], RUNS = [], G = null, ch = null, feed = null, OFF = false, lastTs = 0, list = [], why = '', tool = null, sel = null, timer = null, busy = false, info = null;
+  let ROWS = [], STATIC = '', VOL = [], RUNS = [], G = null, ch = null, feed = null, OFF = false, lastTs = 0, list = [], why = '', tool = null, sel = null, timer = null, busy = false, info = null, view = null, wopen = false;      // view＝往回看到第幾根（null＝現在）
   const months = {};
   const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); };
   // 存檔 practice_bars/（2020-03 起）到 STATIC 為止，之後的日子由伺服器給；ROWS＝每天的日 K
@@ -39,25 +39,26 @@
     }
     return (months[m] = a);
   }
-  // 一題需要的 5 分 K：開始前 15 個交易日（給均線、指標暖身）到最後一天
+  // 一題需要的 5 分 K：開始前 15 個交易日（給均線、指標暖身）到最後一天；long 多到前 40 天，數浪用（跟網站一樣長）
   async function loadBars(d0, n) {
     const z = DAYS[DAYS.indexOf(d0) + n - 1];
     if (!DAYS.includes(d0) || !z) throw new Error(OFF ? 'net' : 'days');
     const ms = [];
-    for (let m = addMonth(d0, -1); m <= z.slice(0, 7); m = addMonth(m, 1)) if (m >= FIRST.slice(0, 7)) ms.push(m);
-    const B = PX.unpack(Object.assign({}, ...await Promise.all(ms.map(loadMonth)))).filter(b => !GAP.has(b.td)), ds = PX.dates(B), from = ds[Math.max(0, ds.indexOf(d0) - 15)];
-    return { B: B.filter(b => b.td >= from && b.td <= z), st: PX.settles(ds) };
+    for (let m = addMonth(d0, -2); m <= z.slice(0, 7); m = addMonth(m, 1)) if (m >= FIRST.slice(0, 7)) ms.push(m);
+    const B = PX.unpack(Object.assign({}, ...await Promise.all(ms.map(loadMonth)))).filter(b => !GAP.has(b.td)), ds = PX.dates(B), at = k => ds[Math.max(0, ds.indexOf(d0) - k)], cutTo = from => B.filter(b => b.td >= from && b.td <= z);
+    return { B: cutTo(at(15)), long: cutTo(at(40)), st: PX.settles(ds) };
   }
 
   /* ── 出題 ── */
   async function open(q, keep) {
-    const { B: raw, st } = await loadBars(q.d0, q.n);
+    const { B: raw, long, st } = await loadBars(q.d0, q.n);
     let i0 = raw.findIndex(b => b.td === q.d0 && (!q.day || !b.night));
     if (i0 < 1) throw new Error('start');
     const kk = PX.BASE / raw[i0 - 1].c, k = q.rnd ? kk : 1, B = PX.scale(raw, k), Q = PX.question(B, q.d0, q.n, q.day, q.hold, st);
     if (!Q) throw new Error('question');
     G = { q, B, Q, k, kk, S: keep ? keep.S : PX.fresh(Q), hasVol: B.every(b => b.v != null), done: false, days: PX.dates(B) };
-    G.zero = G.days.indexOf(q.d0);
+    G.zero = G.days.indexOf(q.d0); view = null;
+    G.W = PW.build(PX.scale(long, k), ROWS, k, long.length - raw.length);
     if (keep && !(G.S.i >= Q.start && G.S.i <= Q.end)) throw new Error('state');
     why = ''; stopPlay();
     cfg.tf = keep ? keep.tf : cfg.tf;
@@ -112,8 +113,9 @@
     if (type === 'xAxis') return /[Hhm]{2}/.test(template) ? hm(timestamp / 1e3) : b ? dayName(b.td, false, timestamp) : '';
     return `${b ? dayName(b.td, true, timestamp) + ' ' : ''}${hm(timestamp / 1e3)}`;
   }
+  const at = () => view == null ? G.S.i : view;      // 圖畫到第幾根 5 分 K（不含）
   const make = () => {
-    list = (cfg.tf === 'D' ? PX.daily(ROWS, G.B, G.S.i, G.k) : PX.agg(G.B, G.S.i, cfg.tf)).map(b => { if (!G.hasVol) delete b.volume; return b; });
+    list = (cfg.tf === 'D' ? PX.daily(ROWS, G.B, at(), G.k) : PX.agg(G.B, at(), cfg.tf)).map(b => { if (!G.hasVol) delete b.volume; return b; });
     lastTs = list.length ? list[list.length - 1].timestamp : 0;
     return list;
   };
@@ -153,11 +155,39 @@
     const p = tf === 'D' ? { type: 'day', span: 1 } : { type: 'minute', span: tf }, now = ch.getPeriod && ch.getPeriod();
     if (now && now.type === p.type && now.span === p.span) ch.resetData(); else ch.setPeriod(p);
     ch.scrollToRealTime();
-    indicators(); marks(); keepRun(); paint();
+    indicators(); marks(); waves(); keepRun(); paint();
   }
   function push() {
     const old = lastTs, L = make();
     if (feed) for (const b of L) if (b.timestamp >= old) feed(b);
+    waves();
+  }
+  /* ── 往回看（B289）：只有圖、時間、浪數退回去，時鐘和單子不動 ── */
+  const stopAt = j => PX.keyOf(G.B[j], cfg.tf) !== PX.keyOf(G.B[j - 1], cfg.tf) && !(G.Q.dayOnly && G.B[j - 1].night);
+  function see(v) { view = v; ch.resetData(); ch.scrollToRealTime(); marks(); waves(); paint(); }
+  function back() {
+    if (!G) return;
+    stopPlay();
+    const min = G.B.findIndex(b => b.td !== G.B[0].td);
+    let j = at() - 1; while (j > min && !stopAt(j)) j--;
+    if (j <= min) return toast('沒有更早的 K 棒了');
+    see(j);
+  }
+  function fore() { let j = view + 1; while (j < G.S.i && !stopAt(j)) j++; see(j < G.S.i ? j : null); }
+  // 要動單子以前：正在回看就先回到現在，這一下不算
+  function here() { if (view == null) return true; see(null); toast('先回到現在了，再按一次才會下單'); return false; }
+  /* ── 自動數浪（算法在 practice-wave.js，只用走過、收完的 K 棒）── */
+  let W = null;
+  function waves() {
+    W = G && G.W ? PW.look(G.W, cfg.tf, at()) : null;
+    const id = 'w-now', q = cfg.wave && W && W.p, t0 = list.length && list[0].timestamp, key = {};
+    if (!q || !t0) { ch.removeOverlay({ id }); return; }
+    if (cfg.tf === 'D') list.forEach(b => { key[b.td] = b.timestamp; });
+    const z = W.conf.findIndex(p => p.i === q.pts[0].i), pre = W.conf.slice(Math.max(0, z - 4), Math.max(0, z)).map(p => ({ ...p, lab: '', disp: '', old: 1 }));      // 前面幾段畫淡的，才看得到「前一段」多長
+    const pts = pre.concat(q.pts).map(p => ({ ts: cfg.tf === 'D' ? key[W.bars[p.i].td] : W.bars[p.i].timestamp, p: p.p, disp: p.lab === '0' ? '起點' : p.disp, top: p.t === 'H', tent: !!p.tent, old: !!p.old })).filter(p => p.ts >= t0);
+    const ext = { pts, ts: list[list.length - 1].timestamp, inv: q.inv, text: W.dead ? `${N(q.inv)} 破了，作廢` : `${q.side === 'below' ? '跌破' : '漲過'} ${N(q.inv)} 作廢` };
+    ch.removeOverlay({ id });                            // 不能用 overrideOverlay：它會把新舊陣列混在一起，浪數變少時舊的會留著
+    ch.createOverlay({ name: 'pxWave', id, groupId: 'wave', lock: true, zLevel: -1, points: [{ timestamp: ext.ts, value: list[list.length - 1].close }], extendData: ext });
   }
   // 指標：主圖疊著放、副圖一個一格
   function indicators() {
@@ -219,11 +249,12 @@
   function marks() {
     if (!ch || !G) return;
     ch.removeOverlay({ groupId: 'mark' }); ch.removeOverlay({ groupId: 'line' });
-    const p = G.S.pos, ts = t => { const b = barAt(t * 1e3); return b ? b.timestamp : t * 1e3; };
+    const p = view == null ? G.S.pos : null, till = view == null ? Infinity : G.B[view - 1].t, ts = t => { const b = barAt(t * 1e3); return b ? b.timestamp : t * 1e3; };
     const mk = (t, px, text, up, c) => ch.createOverlay({ name: 'pxMark', groupId: 'mark', lock: true, points: [{ timestamp: ts(t), value: px }], extendData: { text, up, c } });
-    for (const t of G.S.trades.concat(p ? [p] : [])) {
+    for (const t of G.S.trades.concat(G.S.pos || [])) {
+      if (t.et > till) continue;
       mk(t.et, t.ep, t.side > 0 ? '多' : '空', t.side > 0, t.side > 0 ? COL.up : COL.dn);
-      for (const f of t.fills) mk(f.t, f.px, `${KIND[f.kind]} ${sg(t.side * (f.px - t.ep))}`, t.side < 0, t.side * (f.px - t.ep) > 0 ? COL.up : '#6b7280');
+      for (const f of t.fills) if (f.t <= till) mk(f.t, f.px, `${KIND[f.kind]} ${sg(t.side * (f.px - t.ep))}`, t.side < 0, t.side * (f.px - t.ep) > 0 ? COL.up : '#6b7280');
     }
     if (!p) return;
     const t0 = list[list.length - 1].timestamp, L = (id, v, text, c, drag) => ch.createOverlay({
@@ -250,40 +281,80 @@
     if (PX.over(G.S, G.Q)) return end();
     paint();
   }
-  const next = () => go(() => PX.advance(G.S, G.B, G.Q, cfg.tf));
+  const next = () => view == null ? go(() => PX.advance(G.S, G.B, G.Q, cfg.tf)) : fore();
   const SPD = [['慢', 1200], ['中', 600], ['快', 220]];
   function stopPlay() { clearInterval(timer); timer = null; $('b-play').textContent = '自動跑'; }
-  function play() { if (timer) return stopPlay(); if (!G || G.done) return; timer = setInterval(next, SPD[cfg.spd][1]); $('b-play').textContent = '停'; sheet(null); }
+  function play() { if (timer) return stopPlay(); if (!G || G.done) return; if (view != null) see(null); timer = setInterval(next, SPD[cfg.spd][1]); $('b-play').textContent = '停'; sheet(null); }
   // 停損放哪裡：最近幾根 K 棒（看現在的週期）的低點／高點，或固定點數
   function stopFor(side) {
     if (/^\d+$/.test(cfg.stop)) return { dist: +cfg.stop, d: +cfg.stop };
-    const a = list.slice(-(+cfg.stop.slice(1))), px = side > 0 ? Math.min(...a.map(b => b.low)) - 1 : Math.max(...a.map(b => b.high)) + 1;
-    return { stop: px, d: Math.max(PX.MINSTOP, side * (PX.lastPx(G.S, G.B) - px)) };
+    const now = PX.lastPx(G.S, G.B), w = cfg.stop === 'wv' ? PW.stop(W, side) : null;
+    if (w != null && side * (now - w) > 0) return { stop: w, d: Math.max(PX.MINSTOP, side * (now - w)) };
+    const a = list.slice(-(cfg.stop === 'wv' ? 3 : +cfg.stop.slice(1))), px = side > 0 ? Math.min(...a.map(b => b.low)) - 1 : Math.max(...a.map(b => b.high)) + 1;
+    return { stop: px, d: Math.max(PX.MINSTOP, side * (now - px)) };
   }
   function buy(side) {
-    if (!G || G.done) return;
+    if (!G || G.done || !here()) return;
     const s = stopFor(side);
-    if (!PX.order(G.S, G.B, G.Q, { side, stop: s.stop, dist: s.dist, tp: cfg.tp || null, lots: cfg.lots, why, tf: cfg.tf })) return toast('這一盤收了，按「下一根」走到下一盤再下單');
+    if (!PX.order(G.S, G.B, G.Q, { side, stop: s.stop, dist: s.dist, tp: cfg.tp || null, lots: cfg.lots, why, tf: cfg.tf, w: PW.tag(W, side) })) return toast('這一盤收了，按「下一根」走到下一盤再下單');
     why = '';
     go(() => PX.advance(G.S, G.B, G.Q, 5));
   }
-  function out(lots) { if (G && !G.done && PX.flat(G.S, G.B, G.Q, lots)) go(() => PX.advance(G.S, G.B, G.Q, 5)); }
+  function out(lots) { if (G && !G.done && here() && PX.flat(G.S, G.B, G.Q, lots)) go(() => PX.advance(G.S, G.B, G.Q, 5)); }
+
+  // ↑↓：空手＝進場；有單＝反方向平倉（不反手）、同方向不動
+  function hot(side) {
+    if (!G || G.done || !here()) return;
+    const p = G.S.pos;
+    if (!p) return buy(side);
+    if (p.side === side) return toast(`已經有${side > 0 ? '多' : '空'}單了，按 ${side > 0 ? '↓' : '↑'} 平倉`);
+    out(0);
+  }
 
   /* ── 畫面 ── */
   const won = () => G.S.trades.reduce((a, t) => a + t.pts, 0);
   function paint() {
     if (!G) return;
-    const S = G.S, p = S.pos, b = G.B[S.i - 1], day = Math.max(1, G.days.indexOf(b.td) - G.zero + 1), before = S.i === G.Q.start;
-    $('qi').innerHTML = `${G.done ? (G.q.n > 1 ? `${md(G.Q.days[0])}～${md(G.Q.days[G.q.n - 1])}` : md(G.Q.days[0])) : hide() ? `第 ${day} 天` : before ? md(G.q.d0) : md(new Date((b.t + 28800) * 1e3).toISOString().slice(0, 10))}${G.done ? '' : ` ${before ? '還沒開盤' : hm(b.t + 300)}`}<small>${G.done ? '看完了' : `共 ${G.q.n} 天`}${G.q.hold && G.Q.settle.includes(b.td) ? '・今天結算' : ''}${G.q.seen ? '・看過的題，不算成績' : ''}</small>`;
+    const S = G.S, p = S.pos, old = view != null, b = G.B[at() - 1], dn = G.days.indexOf(b.td) - G.zero + 1, day = Math.max(1, dn), before = at() <= G.Q.start;
+    $('qi').innerHTML = `${G.done ? (G.q.n > 1 ? `${md(G.Q.days[0])}～${md(G.Q.days[G.q.n - 1])}` : md(G.Q.days[0])) : hide() ? (old && dn < 1 ? `前 ${1 - dn} 天` : `第 ${day} 天`) : before && !old ? md(G.q.d0) : md(new Date((b.t + 28800) * 1e3).toISOString().slice(0, 10))}${G.done && !old ? '' : ` ${before && !old ? '還沒開盤' : hm(b.t + 300)}`}<small>${old ? '往回看' : G.done ? '看完了' : `共 ${G.q.n} 天`}${G.q.hold && G.Q.settle.includes(b.td) ? '・今天結算' : ''}${G.q.seen ? '・看過的題，不算成績' : ''}</small>`;
     const o = Math.round(PX.openPts(S, G.B)), w = Math.round(won()), can = !G.done && PX.canOrder(S, G.B, G.Q);
-    $('st').innerHTML = p ? `${p.side > 0 ? '做多' : '做空'} ${p.left} 張　${pt(o)} 點${p.lots > 1 ? '<small>合計</small>' : ''}<small>成本 ${N(p.ep)}・停損 ${N(p.sl)}${S.trades.length ? `・前面 ${sg(w)}` : ''}</small>`
+    $('st').innerHTML = old ? '往回看中<small>圖和浪數都是當時的樣子，回到現在才能下單</small>' : p ? `${p.side > 0 ? '做多' : '做空'} ${p.left} 張　${pt(o)} 點${p.lots > 1 ? '<small>合計</small>' : ''}<small>成本 ${N(p.ep)}・停損 ${N(p.sl)}${S.trades.length ? `・前面 ${sg(w)}` : ''}</small>`
       : G.done ? `這一題 ${pt(w)} 點<small>${S.trades.length} 筆</small>` : `空手${S.trades.length ? `　已經 ${pt(w)} 點` : ''}<small>${S.trades.length ? `${S.trades.length} 筆` : ''}${can ? '' : before ? '按「下一根」開始' : '收盤了，按「下一根」走到下一盤'}</small>`;
-    $('b-buy').hidden = $('b-sell').hidden = !!p || G.done; $('b-buy').disabled = $('b-sell').disabled = !can;
-    $('b-half').hidden = !p || p.left < 2; $('b-flat').hidden = !p;
-    $('b-next').textContent = G.done ? '再一題' : '下一根'; $('b-play').disabled = $('b-skip').disabled = G.done;
+    $('b-now').hidden = !old; $('b-buy').hidden = $('b-sell').hidden = !!p || G.done || old; $('b-buy').disabled = $('b-sell').disabled = !can;
+    $('b-half').hidden = !p || p.left < 2 || old; $('b-flat').hidden = !p || old; $('b-flat').dataset.key = p && p.side < 0 ? '↑' : '↓';
+    $('b-next').textContent = G.done && !old ? '再一題' : '下一根'; $('b-next').dataset.key = G.done && !old ? '' : '→'; $('b-play').disabled = $('b-skip').disabled = G.done;
     $('b-skip').textContent = b.last ? '到下一盤' : '到收盤';
     document.querySelectorAll('#tf button').forEach(x => x.setAttribute('aria-pressed', x.dataset.v === String(cfg.tf)));
     side();
+  }
+  /* ── 波浪對照 ── */
+  const ACT = v => ({ go: '條件符合', late: '不追', weak: '力道不夠', old: v.p.d > 0 ? '沒創新低' : '沒創新高', wait: '先看' }[v.st]);
+  function waveRule(v) {
+    const s = v.w3, up = s && s.g > 0, ok = b => b ? ' ✓' : ' ✗';
+    if (v.st === 'old') { const c = v.conf, x = c[c.length - 3], o = c[c.length - 5], lo = v.p.d > 0; return `起點 ${N(x.p)} 沒有比前一個${lo ? '低點' : '高點'} ${N(o.p)} ${lo ? '低' : '高'}，不算新的一組，先看就好。`; }
+    if (!s || !s.wave || (s.wave < 3 && !(v.p.kind === 'impulse' && +v.p.cur === s.wave && v.p.d === s.g))) return '現在不是第 3 浪，先看就好。';
+    const a = up ? '起漲' : '起跌', b = up ? '拉回' : '反彈', len = `${a}那段是前一段的 ${s.r1.toFixed(1)} 倍`;
+    if (s.broken) return `${N(s.ref)} 破了，這一組不算，等下一組。`;
+    if (s.wave === 1) return `${up ? '從新低往上' : '從新高往下'}，第一段還在走，目前是前一段的 ${s.r1.toFixed(1)} 倍。`;
+    if (s.wave === 2) return `${len}，正在${b}，已經回了 ${Math.round(s.r2 * 100)}%。`;
+    const chk = `${len}${ok(s.r1 > PW.STRONG)}（要 ${PW.STRONG} 倍），${b}了 ${Math.round(s.r2 * 100)}%${ok(s.r2 < PW.SHALLOW)}（要一半以內）。`;
+    if (v.act === 'weak') return chk;
+    if (v.act === 'late') return `${chk}${s.passed ? '但已經走過第一段的頭了。' : `但 ${s.age} 根以前就確認了。`}`;
+    const d = Math.round(PW.risk(v.price, s));
+    return `${chk}<br>${up ? '做多' : '做空'}的話：停損 ${N(v.price - s.g * d)}（${d} 點）、第一張 ${N(v.price + s.g * PW.FIRST)}、跟第一段一樣長是 ${N(s.full)}。`;
+  }
+  function waveBox() {
+    const h = `<h2>波浪對照<button type="button" data-wv="1">${cfg.wave ? '關掉' : '打開'}</button>${X}</h2>`, v = W;
+    if (!cfg.wave) return `${h}<p class="dim">可以先自己數，數完再打開對。</p>`;
+    if (!v || !v.p) return `${h}<p class="dim">這個週期的 K 棒還不夠多，數不出來。</p>`;
+    const q = v.p, dead = x => `${x.side === 'below' ? '跌破' : '漲過'} ${N(x.inv)}`, tg = q.tg.filter(t => t[2] === 'end' && v.leg * (t[1] - v.price) > 0).sort((a, b) => v.leg * (a[1] - b[1])).slice(0, 2);
+    return `${h}<div class="wv"><b>${PW.title(v)}</b>
+      <p>${v.dead ? `剛剛${dead(q)}，這個數法作廢，等這根收完重數。` : q.inv == null ? '' : `${dead(q)} 就作廢，離現在 ${N(Math.abs(v.price - q.inv))} 點。`}</p>
+      ${tg.length && !v.dead ? `<p>可能走到 ${tg.map(t => `<b>${N(t[1])}</b>`).join('、')}</p>` : ''}${v.alt && !PW.both(v) ? `<p class="dim">也可能是「${PW.name(v.alt)}」</p>` : ''}</div>
+      <div class="wv"><span class="tag ${v.st}">${ACT(v)}</span>　<span class="dim">你的做法：夠強才做第 3 浪</span><p>${waveRule(v)}</p></div>
+      <div class="wr">${PW.TFS.map(tf => { const z = tf === cfg.tf ? v : PW.look(G.W, tf, at()); return `<button type="button" data-wtf="${tf}" aria-pressed="${tf === cfg.tf}"><span>${tf === 'D' ? '日 K' : tf + ' 分'}</span><span>${z ? PW.title(z).replace('，兩種都', '，') : 'K 棒不夠'}</span><span class="${z ? z.st : ''}">${z && z.p ? ACT(z) : ''}</span></button>`; }).join('')}</div>
+      <details id="w-more"${wopen ? ' open' : ''}><summary>數浪小抄、準不準</summary><ul><li>第 2 浪不能跌破起點。</li><li>第 3 浪不能是 1、3、5 裡最短的。</li><li>第 4 浪不能碰到第 1 浪的頭。</li><li>第 2 浪常回一半到六成，第 3 浪常走到第 1 浪的 1.6 倍，第 4 浪常回 2～4 成。</li><li>走完 5 浪，接著是 A、B、C 三段修正。</li></ul>
+      <p class="dim">△ 照「夠強才做 3」測過 2020～2023，沒有賺（560 次、每次平均賠 15 點），拿來對照就好。只用收完的 K 棒數，浪名加「?」是還沒走完，後面走出來會改。</p><p><a href="/regime/static/wave-school.html" target="_blank" rel="noopener">打開波浪教學</a></p></details>`;
   }
   const chips = (a, on, attr) => `<div class="chips">${a.map(([v, t, off, tip]) => `<button type="button" ${attr}="${esc(v)}" aria-pressed="${on(v)}"${off ? ' disabled' : ''}${tip ? ` title="${esc(tip)}"` : ''}>${esc(t)}</button>`).join('')}</div>`;
   const X = '<button type="button" class="x">收起</button>';
@@ -291,10 +362,11 @@
     if (!G) return;
     const p = G.S.pos, live = !G.done, act = document.activeElement;
     if (act && act.closest && act.closest('.pr') && $('side').contains(act)) return;      // 正在改參數，先不要重畫
-    const s = { 1: stopFor(1).d, '-1': stopFor(-1).d }, kb = /^k/.test(cfg.stop);
-    $('s-trade').innerHTML = p && live ? `<h2>這一筆${X}</h2><div class="f"><span>停損</span><button type="button" data-mv="-10">−10</button><b>${N(p.sl)}</b><button type="button" data-mv="10">+10</button><button type="button" data-mv="0"${p.side * (PX.lastPx(G.S, G.B) - p.ep) < 1 ? ' disabled' : ''}>拉到成本</button></div>${p.tp != null ? `<div class="f"><span>停利</span><b>${N(p.tp)}</b><span class="dim">到了${p.left > 1 ? '先走一張，另一張停損拉到成本' : '就出場'}</span></div>` : ''}<div class="dim">停損、停利的線也可以直接在圖上拖。</div>`
+    const s = { 1: stopFor(1).d, '-1': stopFor(-1).d }, kb = !/^\d/.test(cfg.stop);
+    $('s-wave').innerHTML = waveBox();
+    $('s-trade').innerHTML = view != null ? `<h2>往回看${X}</h2><p class="dim">按 → 或「回到現在」才能下單、改停損。</p>` : p && live ? `<h2>這一筆${X}</h2><div class="f"><span>停損</span><button type="button" data-mv="-10">−10</button><b>${N(p.sl)}</b><button type="button" data-mv="10">+10</button><button type="button" data-mv="0"${p.side * (PX.lastPx(G.S, G.B) - p.ep) < 1 ? ' disabled' : ''}>拉到成本</button></div>${p.tp != null ? `<div class="f"><span>停利</span><b>${N(p.tp)}</b><span class="dim">到了${p.left > 1 ? '先走一張，另一張停損拉到成本' : '就出場'}</span></div>` : ''}<div class="dim">停損、停利的線也可以直接在圖上拖。</div>`
       : `<h2>下單設定${X}</h2><div class="f"><span>幾張</span><div class="seg" id="t-lots">${[2, 1].map(n => `<button type="button" data-v="${n}" aria-pressed="${cfg.lots === n}">${n} 張</button>`).join('')}</div></div>
-      <div class="f"><span>停損</span><select id="t-stop" aria-label="停損">${[['k1', '這根 K 棒的低點（做空看高點）'], ['k3', '最近 3 根的低點（做空看高點）'], ['k5', '最近 5 根的低點（做空看高點）'], ['50', '離進場 50 點'], ['100', '離進場 100 點'], ['150', '離進場 150 點']].map(([v, t]) => `<option value="${v}"${cfg.stop === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="f"><span>停損</span><select id="t-stop" aria-label="停損">${[['k1', '這根 K 棒的低點（做空看高點）'], ['k3', '最近 3 根的低點（做空看高點）'], ['k5', '最近 5 根的低點（做空看高點）'], ['wv', '波浪作廢的地方'], ['50', '離進場 50 點'], ['100', '離進場 100 點'], ['150', '離進場 150 點']].map(([v, t]) => `<option value="${v}"${cfg.stop === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="f"><span>停利</span><select id="t-tp" aria-label="停利">${[100, 150, 200, 300, 500, 0].map(v => `<option value="${v}"${cfg.tp === v ? ' selected' : ''}>${v ? `${v} 點${cfg.lots > 1 ? '先走一張，另一張守成本' : '出場'}` : '不設，自己平'}</option>`).join('')}</select></div>
       <div class="dim">現在下單，${kb ? `做多大約賠 ${N(s[1])} 點停損，做空大約 ${N(s[-1])} 點` : `賠 ${cfg.stop} 點停損`}${cfg.lots > 1 ? '（每張）' : ''}</div>
       <h3>為什麼進場（可以不選，成績會分開算）</h3>${chips(WHY.map(w => [w, w]), v => v === why, 'data-w')}`;
@@ -304,10 +376,13 @@
     const say = x ? `<div class="say"><b>${x.n}</b>　${x.h}${on && x.p.length ? `<div class="pr">${x.p.map((_, i) => `<label>${x.pn[i] || ''} <input type="number" inputmode="decimal" step="any" data-i="${i}" value="${par[i]}" aria-label="${x.n} ${x.pn[i] || '第 ' + (i + 1) + ' 個'}"></label>`).join('')}${cfg.par[x.k] ? '<button type="button" id="i-def">還原</button>' : ''}</div>` : ''}</div>` : '';
     $('s-ind').innerHTML = `<h2>指標${X}</h2>` + INDS.map(([g, a], i) => `<h3>${g}</h3>${chips(a.map(y => [y.k, y.n, y.vol && !G.hasVol, y.h]), v => cfg.ind.includes(v) && !(all[v].vol && !G.hasVol), 'data-k')}${x && !!x.main === !i ? say : ''}`).join('') + (G.hasVol ? '' : `<div class="dim" style="margin-top:10px">這一題沒有成交量，要用到量的指標先不能選。</div>`);
   }
+  $('side').addEventListener('toggle', e => { if (e.target.id === 'w-more') wopen = e.target.open; }, true);
   $('side').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     const d = b.dataset;
     if (b.classList.contains('x')) return sheet(null);
+    if (d.wv) { cfg.wave = !cfg.wave; saveCfg(); waves(); return side(); }
+    if (d.wtf) return setTf(d.wtf === 'D' ? 'D' : +d.wtf);
     if (d.t) { const t = TOOLS.flatMap(g => g[1]).find(y => y[0] === d.t); if (tool && tool.k === d.t) return cancelTool(); cancelTool(); return setTool(t); }
     if (d.k) return toggleInd(d.k);
     if (d.w) { why = why === d.w ? '' : d.w; return side(); }
@@ -338,14 +413,14 @@
   const wire = (id, f) => { $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); f(b.dataset.v); }; };
   function start() {
     const go1 = G && !G.done && (G.S.trades.length || G.S.pos), days = DAYS;
-    pop(`<h1>${go1 ? '換一題' : '跑圖練習'}</h1><p class="dim">${go1 ? `手上這題會先結束、算進成績（已經做了 ${G.S.trades.length + (G.S.pos ? 1 : 0)} 筆）。` : '台指期以前的 K 棒一根一根往前走，自己決定做多、做空、平倉。看不到後面，日期跑完才揭曉。'}</p>
+    pop(`<h1>${go1 ? '換一題' : '跑圖練習'}</h1><p class="dim">${go1 ? `手上這題會先結束、算進成績（已經做了 ${G.S.trades.length + (G.S.pos ? 1 : 0)} 筆）。` : '台指期以前的 K 棒一根一根往前走，自己決定做多、做空、平倉。看不到後面，日期跑完才揭曉。'}</p>${phone.matches ? '' : '<p>鍵盤：<b>← →</b> 前後看　<b>↑</b> 做多　<b>↓</b> 做空　有單時按反方向＝全部平倉</p>'}
       <div class="f"><span>跑幾天</span>${seg('n-n', [[1, '1 天'], [3, '3 天'], [5, '5 天']], cfg.n)}</div>
       <div class="f"><span>時段</span>${seg('n-d', [[1, '只跑白天'], [0, '白天＋晚上']], cfg.day ? 1 : 0)}</div>
       <div class="end"><button type="button" class="go" id="n-go">隨機出一題</button>${G ? '<button type="button" id="n-x">回去</button>' : ''}</div>
       <details><summary>自己挑日子、抱過夜、成交怎麼算</summary>
       <div class="f"><span>從哪天</span><input type="date" id="n-date" min="${days[22]}" max="${days[days.length - 1]}" value="${days[days.length - 3]}"><button type="button" id="n-pick">跑這天</button></div><p class="dim">自己挑的日子可能記得怎麼走，成績分開算。</p>
       <div class="f"><label><input type="checkbox" id="n-h"${cfg.hold ? ' checked' : ''}> 可以抱過夜（預設每一盤收盤就平倉）</label></div>
-      <p class="dim">按下去＝下一根 5 分 K 的開盤價成交。停損停利每根 5 分 K 都檢查，同一根都碰到算停損，跳空跳過停損用開盤價。每張來回扣 0.02%（大約 8 點）。隨機題的價位換算成現在的大小，點數可以直接跟現在比。</p>${phone.matches ? '' : '<p class="dim">鍵盤：→ 或空白鍵＝下一根，Delete＝刪掉選到的線，Esc＝取消。</p>'}</details>`);
+      <p class="dim">按下去＝下一根 5 分 K 的開盤價成交。停損停利每根 5 分 K 都檢查，同一根都碰到算停損，跳空跳過停損用開盤價。每張來回扣 0.02%（大約 8 點）。隨機題的價位換算成現在的大小，點數可以直接跟現在比。</p>${phone.matches ? '' : '<p class="dim">鍵盤還有：空白鍵＝下一根，Delete＝刪掉選到的線，Esc＝取消。</p>'}</details>`);
     wire('n-n', v => { cfg.n = +v; saveCfg(); }); wire('n-d', v => { cfg.day = v === '1'; saveCfg(); });
     $('n-h').onchange = e => { cfg.hold = e.target.checked; saveCfg(); };
     const run = o => { if (G && !G.done) record(); deal({ n: cfg.n, day: cfg.day, hold: cfg.hold, ...o }); };
@@ -376,7 +451,8 @@
     return bad;
   }
   const lots = t => t.lots > 1 ? '兩張' : '一張';
-  const tRow = t => `<tr><td>${t.side > 0 ? '<span class="up">做多</span>' : '<span class="dn">做空</span>'}${lots(t)}　${hm(t.et)}<small>${t.fills.map(f => `${KIND[f.kind]} ${sg(t.side * (f.px - t.ep))}`).join('、')}${t.why ? `・${esc(t.why)}` : ''}${t.loosen ? `・停損往後拉 ${t.loosen} 次` : ''}</small></td><td><b>${pt(t.pts)}</b></td><td class="dim">${t.base == null ? '' : sg(t.base)}</td></tr>`;
+  const wn = w => `${/^[1-5]$/.test(w.n) ? `第 ${w.n} 浪` : /^[ABC]$/.test(w.n) ? `${esc(w.n)} 浪` : '複雜整理'}${w.d > 0 ? '順著' : '反著'}做`, RULE = ['其他', '是第 3 浪，但不夠強或晚了', '條件符合'];
+  const tRow = t => `<tr><td>${t.side > 0 ? '<span class="up">做多</span>' : '<span class="dn">做空</span>'}${lots(t)}　${hm(t.et)}<small>${t.fills.map(f => `${KIND[f.kind]} ${sg(t.side * (f.px - t.ep))}`).join('、')}${t.why ? `・${esc(t.why)}` : ''}${t.w ? `・${wn(t.w)}` : ''}${t.loosen ? `・停損往後拉 ${t.loosen} 次` : ''}</small></td><td><b>${pt(t.pts)}</b></td><td class="dim">${t.base == null ? '' : sg(t.base)}</td></tr>`;
   function end() {
     const had = !!(G.S.trades.length || G.S.pos);
     record();
@@ -401,7 +477,7 @@
     const p = PX.stat(rowsOf(P));
     pop(`<h1>${head}</h1><p class="dim">${sub}</p>${s.n ? `<div class="tiles"><div><span>做了</span><b>${s.n} 筆</b></div><div><span>賺的比例</span><b>${s.win}%</b></div><div><span>平均每筆</span><b>${pt(s.avg)}</b></div><div><span>合計</span><b>${pt(s.sum)}</b></div></div>
       <p>賺的時候平均 ${s.up == null ? '—' : pt(s.up)} 點，賠的時候平均 ${s.dn == null ? '—' : pt(s.dn)} 點。</p>
-      ${grp('進場理由', t => t.why || '沒選')}<details><summary>做多做空、停損有沒有往後拉、看哪個週期</summary>${grp('方向', t => t.side > 0 ? '做多' : '做空')}${grp('停損', t => t.loosen ? '往後拉過' : '沒往後拉')}${grp('看哪個週期下單', t => t.tf === 'D' ? '日 K' : `${t.tf} 分`)}</details>` : ''}
+      ${grp('照你的第 3 浪規則', t => t.w && RULE[t.w.r])}${grp('進場理由', t => t.why || '沒選')}<details><summary>在第幾浪進場、做多做空、停損有沒有往後拉、看哪個週期</summary>${grp('進場時在第幾浪', t => t.w && wn(t.w))}${grp('方向', t => t.side > 0 ? '做多' : '做空')}${grp('停損', t => t.loosen ? '往後拉過' : '沒往後拉')}${grp('看哪個週期下單', t => t.tf === 'D' ? '日 K' : `${t.tf} 分`)}</details>` : ''}
       ${p.n ? `<p class="dim">自己挑日子的另外算：${p.n} 筆，平均每筆 ${sg(p.avg)} 點。</p>` : ''}
       ${RUNS.length ? `<details><summary>每一題（${RUNS.length}）</summary><table>${RUNS.slice(0, 60).map(r => `<tr><td>${r.d0.replace(/-/g, '/')} 起 ${r.n} 天<small>${r.at.slice(5).replace('-', '/')} 做・${r.trades.length ? `${r.trades.length} 筆` : '沒進場'}${r.seen ? '・看過，不算' : r.rnd ? '' : '・自己挑'}</small></td><td>${r.trades.length ? pt(Math.round(r.trades.reduce((a, t) => a + t.pts, 0))) : '—'}</td></tr>`).join('')}</table></details>` : ''}
       <div class="end"><button type="button" class="go" id="c-x">${G ? '回去' : '開始練習'}</button></div>`);
@@ -409,19 +485,26 @@
   }
 
   /* ── 接線 ── */
-  $('b-next').onclick = () => G && G.done ? again() : next();
-  $('b-play').onclick = play; $('b-skip').onclick = () => go(() => PX.toNext(G.S, G.B, G.Q));
+  $('b-next').onclick = () => G && G.done && view == null ? again() : next();
+  $('b-now').onclick = () => see(null);
+  $('b-play').onclick = play; $('b-skip').onclick = () => { if (view != null) return see(null); go(() => PX.toNext(G.S, G.B, G.Q)); };
   $('b-spd').textContent = `速度 ${SPD[cfg.spd][0]}`;
   $('b-spd').onclick = () => { cfg.spd = (cfg.spd + 1) % 3; saveCfg(); $('b-spd').textContent = `速度 ${SPD[cfg.spd][0]}`; if (timer) { stopPlay(); play(); } };
   $('b-buy').onclick = () => buy(1); $('b-sell').onclick = () => buy(-1); $('b-half').onclick = () => out(1); $('b-flat').onclick = () => out(0);
   $('b-new').onclick = start; $('b-rec').onclick = stats; $('tip').querySelector('button').onclick = cancelTool;
   document.querySelectorAll('#tf button').forEach(b => { b.onclick = () => G && setTf(b.dataset.v === 'D' ? 'D' : +b.dataset.v); });
   document.querySelectorAll('#bar [data-s]').forEach(b => { b.onclick = () => sheet(b.dataset.s); });
+  const shut = s => { try { return CSS.supports('selector(:open)') && !s.matches(':open'); } catch (e) { return false; } };
   addEventListener('keydown', e => {
-    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!$('pop').hidden) { if (e.key === 'Escape' && G) closePop(); return; }
-    const k = e.key;
-    if (k === 'ArrowRight' || k === ' ') { e.preventDefault(); if (e.target.blur) e.target.blur(); next(); } else if (k === 'Escape') { cancelTool(); sheet(null); } else if ((k === 'Delete' || k === 'Backspace') && sel) { e.preventDefault(); del(); }
+    const k = e.key, t = e.target, arrow = /^Arrow(Up|Down|Left|Right)$/.test(k);
+    if (e.ctrlKey || e.metaKey || e.altKey || (e.shiftKey && arrow)) return;
+    // 打字的格子留給它；選過停損的下拉選單已經收起來、打勾的格子，方向鍵還是下單
+    if (/INPUT|SELECT|TEXTAREA/.test(t.tagName) && !(arrow && (t.type === 'checkbox' || (t.tagName === 'SELECT' && shut(t))))) return;
+    if (!$('pop').hidden) { if (k === 'Escape' && G) closePop(); return; }
+    if (arrow || k === ' ') { e.preventDefault(); if (t.blur) t.blur(); }
+    if (k === 'ArrowRight' || k === ' ') next(); else if (k === 'ArrowLeft') back();
+    else if (arrow) { if (!e.repeat) hot(k === 'ArrowUp' ? 1 : -1); }                       // 按住只算一次，不然平倉後會馬上反手
+    else if (k === 'Escape') { cancelTool(); sheet(null); } else if ((k === 'Delete' || k === 'Backspace') && sel) { e.preventDefault(); del(); }
   }, true);
   addEventListener('pagehide', keepRun);
 
@@ -444,5 +527,6 @@
       start();
     } catch (e) { console.warn('[practice]', e); pop('<h1>資料讀不到</h1><p>請檢查網路，再重新整理一次。</p><div class="end"><button type="button" class="go" onclick="location.reload()">重新整理</button></div>'); }
   })();
-  window.PXAPP = { get G() { return G; }, get ch() { return ch; }, get list() { return list; }, cfg, draws, setTf, fmt };      // 給介面測試看
+  if (parent !== window) focus();      // 嵌在戰術中心裡：重新整理後鍵盤直接能用
+  window.PXAPP = { get G() { return G; }, get W() { return W; }, get view() { return view; }, get ch() { return ch; }, get list() { return list; }, cfg, draws, setTf, fmt };      // 給介面測試看
 })();
