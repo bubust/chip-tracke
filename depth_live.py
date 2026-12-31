@@ -67,8 +67,12 @@ def sj_ticks(sid: str, day: str, n: int = N_TICKS) -> Optional[list]:
     k = SJ.contract(api, sid)
     if k is None:
         return None
+    own = SJ.last_ticks(sid, n) if day == datetime.now(T.TW).strftime("%Y%m%d") else None
+    if own:                                                           # B289 盤中掛單本來就在收這檔的逐筆 → 直接用，不再花流量
+        return own
     try:
         import shioaji as sj
+        SJ._CNT["hist"] += 1
         r = api.ticks(k, date=f"{day[:4]}-{day[4:6]}-{day[6:]}", query_type=sj.constant.TicksQueryType.LastCount, last_cnt=n, timeout=5000)
         out = [{"t": _hms(ts), "p": float(p), "v": int(v), "s": {1: 1, 2: -1}.get(int(s), 0)}
                for ts, p, v, s in zip(r.ts, r.close, r.volume, r.tick_type)]
