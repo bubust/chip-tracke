@@ -2,7 +2,7 @@
 
 - 金鑰從環境變數 SHIOAJI_API_KEY／SHIOAJI_SECRET_KEY 讀（GitHub secret 部署時同步到 Fly），不寫進程式、不印出來
 - 整個網站只登入一次（背景執行緒登入，呼叫的地方不會卡住）；還沒登入好、斷線、流量快用完 → get() 回 None，呼叫的地方走原本的來源（備用）
-- 每次登入大約用掉 30 MB 流量（每天上限 500 MB）→ 失敗了不會一直重登：2 分鐘、4 分鐘…最多 1 小時才再試
+- 每次下載商品資料大約 62 MB（12/31 實測；每天上限 500 MB）→ B290 一天只下載一次，其他次登入用存在硬碟的→ 失敗了不會一直重登：2 分鐘、4 分鐘…最多 1 小時才再試
 - 永豐回的時間（ts，奈秒）是「台灣時間當成 UTC 存」：09:00:02 存成 09:00:02 UTC → 換回真正的時間要減 8 小時（ts_epoch）
 - 停用：環境變數 SHIOAJI_DISABLE=1
 """
@@ -18,6 +18,9 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 os.environ.setdefault("SJ_LOG_PATH", os.path.join(os.path.dirname(os.path.abspath(__file__)), "chip_data", "shioaji.log"))
+
+CON_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chip_data", "sj_contracts")   # B290 商品資料存在硬碟，重開不用重新下載
+os.environ.setdefault("SJ_CONTRACTS_PATH", CON_DIR)
 
 log = logging.getLogger(__name__)
 TW = timezone(timedelta(hours=8))
@@ -67,7 +70,7 @@ def _use_log(ev: str = "") -> None:
     try:
         with open(USE_FILE, "a", encoding="utf-8") as f:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
-        if ev == "login":
+        if ev.startswith("login"):
             with open(USE_FILE, encoding="utf-8") as f:
                 rows = f.readlines()
             if len(rows) > USE_KEEP:
@@ -94,6 +97,41 @@ def mark(feed: str, src: str, ok: bool = True, note: str = "") -> None:
     _ST["last"][feed] = {"src": src, "ok": ok, "at": datetime.now(TW).strftime("%m/%d %H:%M:%S"), "note": note[:120]}
 
 
+def _con_day(now: Optional[datetime] = None) -> str:
+    """現在該用哪一天的商品資料：08:05 以前還算前一天（參考價、漲跌停早上才換新）"""
+    now = now or datetime.now(TW)
+    return (now if now.hour * 60 + now.minute >= RELOGIN_HM else now - timedelta(days=1)).strftime("%Y%m%d")
+
+
+def _fetch_contracts(api) -> bool:
+    """今天下載過 → 讀硬碟的（回 True）；沒有、讀不出來 → 重新下載並記下日期（回 False）"""
+    mark_f, day = os.path.join(CON_DIR, "day.txt"), _con_day()
+    try:
+        os.makedirs(CON_DIR, exist_ok=True)
+        with open(mark_f, encoding="utf-8") as f:
+            have = f.read().strip()
+    except OSError:
+        have = ""
+    if have == day:
+        try:
+            api.fetch_contracts(contract_download=False)
+            if contract(api, "2330") is not None and contract(api, "TX") is not None:
+                return True
+            log.info("[sj] 硬碟的商品資料不完整 → 重新下載")
+        except Exception as e:     # noqa: BLE001
+            log.info(f"[sj] 硬碟的商品資料讀不出來 → 重新下載：{type(e).__name__}: {str(e)[:120]}")
+    try:
+        api.fetch_contracts(contract_download=True)
+    except TypeError:
+        api.fetch_contracts()
+    try:
+        with open(mark_f, "w", encoding="utf-8") as f:
+            f.write(day)
+    except OSError as e:
+        log.info(f"[sj] 商品資料日期記不下來：{e}")
+    return False
+
+
 def _login_worker(api_factory=None, old=None) -> None:
     t0 = time.time()
     if old is not None:                                               # 每天換新：先登出舊的（連線數有上限）
@@ -102,16 +140,17 @@ def _login_worker(api_factory=None, old=None) -> None:
         except Exception:     # noqa: BLE001
             pass
     try:
+        os.makedirs(CON_DIR, exist_ok=True)
+    except OSError:
+        pass
+    try:
         if api_factory is None:
             import shioaji as sj
             api = sj.Shioaji()
         else:
             api = api_factory()
         api.login(api_key=os.environ["SHIOAJI_API_KEY"], secret_key=os.environ["SHIOAJI_SECRET_KEY"], subscribe_trade=False)
-        try:
-            api.fetch_contracts(contract_download=True)
-        except TypeError:
-            api.fetch_contracts()
+        cached = _fetch_contracts(api)
         try:
             api.set_session_down_callback(_on_down)
         except Exception:     # noqa: BLE001
@@ -121,7 +160,7 @@ def _login_worker(api_factory=None, old=None) -> None:
                        login_sec=round(time.time() - t0, 1), subs=set(), login_day=datetime.now(TW).strftime("%Y%m%d"))
             _SUB.update(day=None, codes=set(), cb=False)
             _CNT["login"] += 1
-            _ST["usage_t"], _ST["use_ev"] = 0.0, "login"              # 馬上查一次流量＝這次登入花多少
+            _ST["usage_t"], _ST["use_ev"] = 0.0, "login-cache" if cached else "login"              # 馬上查一次流量＝這次登入花多少
         log.info(f"[sj] 永豐登入成功（{time.time() - t0:.1f} 秒）")
     except Exception as e:     # noqa: BLE001
         with _LOCK:
@@ -423,7 +462,7 @@ def _unsub_all(api) -> None:
     _ST["subs"] = set()
 
 
-STREAM_RESTART_GAP = 15 * 60        # 逐筆像是卡住 → 重新登入，最快 15 分鐘一次（每次約 30 MB）
+STREAM_RESTART_GAP = 15 * 60        # 逐筆像是卡住 → 重新登入，最快 15 分鐘一次（用硬碟的商品資料，B290）
 _STREAM = {"restart_t": 0.0, "restarts": 0}
 
 

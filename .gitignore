@@ -75,6 +75,7 @@ research/force/data/
 # B189 永豐 Shioaji 的紀錄檔
 chip_data/shioaji.log
 chip_data/sj_usage.jsonl
+chip_data/sj_contracts/
 shioaji.log
 research/b199/data/
 # B223 回測資料（同 B200，git show 86f0b8e:research/b199/data/ 可取回）

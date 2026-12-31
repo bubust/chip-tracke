@@ -7,7 +7,7 @@ course_live.py — 講義訊號正式站（PLAN-COURSE 項目 4、7、9、10、1
 - daytrade  明天的當沖多空名單（個股期貨標的 ∪ 成交金額前 100、昨天剛起漲／剛起跌，各前 10）
 - limit     連續跳空漲停 ≥ 2 天的候選（明天盤中盯「爆量打開」）＋今天收盤已經打開的
 - market    大盤出貨日（最近 5 天過熱指數 > 0.5＋加權第一次跌破 d 點）
-盤中 limit_tick() 每分鐘用鉅亨即時報價看候選有沒有「打開」（現價 < 漲停價、量 ≥ 昨量 × 3），打開就 Telegram（同股同日一次）。
+盤中 limit_tick() 每分鐘用鉅亨即時報價看候選有沒有「打開」（現價 < 漲停價、量 ≥ 昨量 × 2；B290 用戶 12/31 從 3 倍改），打開就 Telegram（同股同日一次）。
 研究結果（research/course/results）：這些多數沒有通過驗證，網頁照實標示；推播只是提醒，不是買賣建議。
 """
 from __future__ import annotations
@@ -29,7 +29,8 @@ _LOCK = threading.Lock()
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"}
 
 # 研究挑出的參數（research/course/results；沒通過的也用研究裡樣本最多／講義原意的那組，網頁標示）
-LIMIT_N, LIMIT_M = 2, 3.0          # 連續 ≥ 2 天跳空漲停、打開量 ≥ 昨量 × 3
+LIMIT_N, LIMIT_M = 2, 3.0          # 連續 ≥ 2 天跳空漲停、打開量 ≥ 昨量 × 3（收盤後算的，跟研究一樣）
+LIVE_M = 2.0                       # 盤中通知：量 ≥ 昨量 × 2（用戶 12/31「兩倍好了，盤中要通知」；2 倍沒有回測過，研究只測 3、5 倍）
 MARKET_K, MARKET_HOT = 3, 0.5      # d 點用 k=3 波段低點；過熱指數 > 0.5
 DT_TOP = 10
 
@@ -657,7 +658,7 @@ _LIVE = {"day": None, "opened": {}, "checked": None, "cands": 0}
 
 
 def limit_tick(now: datetime | None = None, quotes_fn=None, push: bool = True) -> list:
-    """盤中每分鐘：候選（昨天收盤為止連續 ≥ 2 天跳空漲停）現價 < 今天漲停價、累計量 ≥ 昨量 × 3 → 打開"""
+    """盤中每分鐘：候選（昨天收盤為止連續 ≥ 2 天跳空漲停）現價 < 今天漲停價、累計量 ≥ 昨量 × 2 → 打開"""
     now = now or datetime.now()
     hm = now.hour * 100 + now.minute
     if now.weekday() >= 5 or not (900 <= hm <= 1335):
@@ -682,8 +683,9 @@ def limit_tick(now: datetime | None = None, quotes_fn=None, push: bool = True) -
         lim_px = x["limit_next"]
         tick = C.tick_size(lim_px)
         yv = x.get("vol") or 0
-        if b["close"] < lim_px - tick * 0.5 and yv > 0 and b["volume"] >= LIMIT_M * yv:
-            ev = {**x, "time": now.strftime("%H:%M"), "price": b["close"], "low": b["low"], "vol_now": b["volume"],
+        if b["close"] < lim_px - tick * 0.5 and yv > 0 and b["volume"] >= LIVE_M * yv:
+            ev = {**x, "time": now.strftime("%H:%M"), "price": b["close"], "low": b["low"], "high": b.get("high"),
+                  "hit": bool(b.get("high") and b["high"] >= lim_px - tick * 0.5), "vol_now": b["volume"],
                   "vol_x": round(b["volume"] / yv, 1), "chg": round(b["close"] / x["close"] - 1, 4)}
             _LIVE["opened"][x["stock_id"]] = ev
             new.append(ev)
@@ -696,10 +698,10 @@ def limit_tick(now: datetime | None = None, quotes_fn=None, push: bool = True) -
             rv = ev.get("revenue") or {}
             yoy = f"月營收年增 {rv['yoy']:+.0f}%（{rv['ym'][4:]}月）" if rv.get("yoy") is not None else "月營收：查無"
             good = rv.get("yoy") is not None and rv["yoy"] >= 20
-            txt = (f"🚪 <b>漲停打開</b>　{ev['time']}\n{ev['stock_id']} {html.escape(ev['name'])}：連 {ev['streak']} 天跳空漲停後爆量打開\n"
+            txt = (f"🚪 <b>漲停打開</b>　{ev['time']}\n{ev['stock_id']} {html.escape(ev['name'])}：連 {ev['streak']} 天跳空漲停後{'爆量打開（今天碰過漲停）' if ev['hit'] else '，今天沒碰到漲停、爆量'}\n"
                    f"現價 {ev['price']}（{ev['chg'] * 100:+.1f}%，漲停 {ev['limit_next']}）、量 {ev['vol_x']} 倍、今天最低 {ev['low']}\n"
                    f"{yoy}{'' if good else '　⚠ 業績前提不成立，先確認有沒有真利多'}\n"
-                   "講義：真利多＋爆量打開＝小金額短線；停損＝打開當天最低。")
+                   f"講義：真利多＋爆量打開＝小金額短線；停損＝打開當天最低。{'' if ev['vol_x'] >= LIMIT_M else '△ 量 2～3 倍沒有回測過'}")
             _send(key, txt)
     return new
 
