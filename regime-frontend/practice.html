@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<script src="/theme.js?v=20261218b208"></script>
+<script src="/auth-shim.js"></script>
+<title>跑圖練習</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="/theme.css?v=20261218b208">
+<!-- B285 用戶 12/31「做一個跑圖練習區給我，我要做跑圖訓練，要給我各種技術分析的工具可以選擇跟指標可以選擇」。規則寫死在 PLAN-B285.md -->
+<style>
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;overflow:hidden;font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}
+button{border:0;border-radius:999px;background:var(--ap-fill2);padding:6px 14px;min-height:40px;cursor:pointer;white-space:nowrap;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.35;cursor:default}
+button.go{background:var(--accent);color:var(--on-accent);font-weight:600}
+button.buy{background:var(--up);color:#fff;font-weight:700}button.sell{background:var(--down);color:#06270f;font-weight:700}
+select,input:not([type=checkbox]){height:40px;border:1px solid var(--border2);border-radius:12px;background:var(--card);padding:0 10px}
+:is(button,select,input,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.seg{display:inline-flex;background:var(--ap-fill2);border-radius:999px;padding:3px}
+.seg button{background:transparent;min-height:36px;padding:4px 12px}.seg button[aria-pressed=true]{background:var(--text);color:var(--bg);font-weight:600}
+.up{color:var(--up)}.dn{color:var(--down)}.dim{color:var(--muted);font-size:15px}
+#app{height:100dvh;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) clamp(330px,25vw,420px);grid-template-areas:"top top" "box side" "bar side"}
+#top{grid-area:top;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:8px 14px}
+#qi{font-size:18px;font-weight:700}#qi small{font-weight:400;color:var(--muted);font-size:15px;margin-left:8px}#top .r{margin-left:auto;display:flex;gap:8px}
+#box{grid-area:box;position:relative;background:var(--chart-bg);overflow:hidden}#ch{position:absolute;inset:0}
+#tip{position:absolute;left:50%;top:44px;transform:translateX(-50%);background:var(--accent);color:var(--on-accent);border-radius:999px;padding:5px 6px 5px 16px;display:flex;gap:10px;align-items:center;font-size:15px;max-width:calc(100% - 20px);z-index:3;pointer-events:none;opacity:.94}
+#tip button{pointer-events:auto;min-height:32px;padding:2px 12px;background:rgba(255,255,255,.22);color:inherit}
+#sel{position:absolute;left:50%;bottom:36px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;background:var(--card);border:1px solid var(--border2);border-radius:16px;padding:6px 8px;z-index:3;max-width:calc(100% - 16px)}
+#sel .c{width:32px;height:32px;min-height:0;padding:0;border-radius:50%;flex:none}#sel .c[aria-pressed=true]{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--text)}#sel input{width:150px}
+#bar{grid-area:bar;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px calc(8px + env(safe-area-inset-bottom))}
+#st{flex:1 1 100%;font-size:19px;font-weight:700;line-height:1.35;min-height:26px}#st small{font-size:15px;font-weight:400;color:var(--muted);margin-left:8px}
+#bar .big{min-height:48px;padding:6px 22px;font-size:17px}#bar>div:not(#st){display:flex;gap:8px}#bar .r2{margin-left:auto}
+#side{grid-area:side;overflow-y:auto;border-left:1px solid var(--border);padding:4px 16px 24px}
+.sec h2{font-size:18px;margin:16px 0 6px;display:flex;align-items:center;gap:8px}.sec h2 button{margin-left:auto;font-size:14px;font-weight:400;min-height:32px;padding:2px 12px}
+.sec h3{font-size:14px;font-weight:400;color:var(--muted);margin:10px 0 5px}.x{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{min-height:38px;padding:4px 12px;border-radius:11px}.chips button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
+.f{display:flex;align-items:center;gap:8px;margin:7px 0;flex-wrap:wrap}.f>span:first-child{width:3.2em;color:var(--muted);flex:none}.f select{flex:1}.f b{font-size:18px}
+.say{background:var(--card);border-radius:12px;padding:9px 12px;margin:9px 0 0;font-size:15px}.say b{font-size:16px}.say .pr{display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:6px;align-items:center}.say input{width:68px;height:36px;text-align:center;padding:0 4px}
+#pop{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:20;padding:12px}
+#pop>div{background:var(--card);border-radius:20px;width:min(640px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:20px 22px 22px}
+#pop h1{font-size:26px;line-height:1.3;margin:0 0 4px;text-wrap:balance}#pop p{margin:4px 0 12px}#pop .f{margin:12px 0}#pop .f>span:first-child{width:4.4em}#pop .end{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}#pop .end .go{min-height:48px;padding:6px 26px;font-size:17px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.tiles>div{background:var(--ap-fill2);border-radius:12px;padding:8px 6px;text-align:center}.tiles span{display:block;color:var(--muted);font-size:14px}.tiles b{font-size:22px;white-space:nowrap}
+table{border-collapse:collapse;width:100%}td,th{padding:8px 4px;text-align:right;border-bottom:1px solid var(--border);font-weight:400}th{color:var(--muted);font-size:14px}td:first-child,th:first-child{text-align:left}td small{display:block;color:var(--muted);font-size:14px}
+details{border-top:1px solid var(--border);margin-top:14px}summary{cursor:pointer;padding:11px 0;min-height:44px}
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:var(--text);color:var(--bg);border-radius:999px;padding:9px 18px;z-index:30;max-width:calc(100% - 24px);text-align:center;pointer-events:none}
+.m{display:none}
+@media(max-width:900px){
+ #app{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);grid-template-areas:"top" "box" "bar"}.m{display:inline-flex;align-items:center}.d{display:none!important}
+ #top{padding:4px 10px;gap:4px 8px}#qi{font-size:16px}#qi small{font-size:14px;margin-left:6px}#top .r{gap:6px}#top .r button{min-height:40px;padding:4px 12px;font-size:15px}#tf{flex:1 1 100%;display:flex;order:3}#tf button{flex:1;padding:4px 0}
+ #side{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--card);border-radius:20px 20px 0 0;border:0;box-shadow:0 -8px 40px rgba(0,0,0,.5);max-height:64dvh;padding:2px 16px calc(20px + env(safe-area-inset-bottom));display:none}
+ #side[data-s]{display:block}#side .sec{display:none}#side[data-s=trade] #s-trade,#side[data-s=draw] #s-draw,#side[data-s=ind] #s-ind{display:block}.x{display:inline-block}.say{background:var(--ap-fill2)}
+ .sec h2 .x{margin-left:8px}.chips button,button{min-height:44px}
+ #bar{padding:5px 10px calc(8px + env(safe-area-inset-bottom));gap:6px}#st{font-size:17px;min-height:23px}#st small{font-size:14px}#bar>div:not(#st){flex:1 1 100%;gap:6px}#bar .t{flex:1 1 auto;padding:4px 0;font-size:15px;justify-content:center}#bar .big{flex:1 1 0;padding:6px 0;min-height:54px}
+ .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}#pop{padding:8px;place-items:end center}#pop>div{padding:18px 16px 18px}#pop h1{font-size:23px}
+}
+</style></head><body>
+<div id="app">
+<div id="top"><div id="qi">跑圖練習</div><div class="seg" id="tf" role="group" aria-label="週期"><button type="button" data-v="5">5分</button><button type="button" data-v="15">15分</button><button type="button" data-v="30">30分</button><button type="button" data-v="60">60分</button><button type="button" data-v="D">日K</button></div>
+<div class="r"><button type="button" id="b-new">換一題</button><button type="button" id="b-rec">成績</button></div></div>
+<div id="box"><div id="ch"></div><div id="tip" hidden><span></span><button type="button">取消</button></div><div id="sel" hidden></div></div>
+<div id="bar"><div id="st" aria-live="polite"></div>
+<div class="r1"><button type="button" class="m t" data-s="draw">畫圖</button><button type="button" class="m t" data-s="ind">指標</button><button type="button" class="m t" data-s="trade">停損停利</button><button type="button" class="t" id="b-play">自動跑</button><button type="button" class="t" id="b-skip">到收盤</button>
+<button type="button" class="d" id="b-spd">慢</button></div>
+<div class="r2"><button type="button" class="big go" id="b-next">下一根</button><button type="button" class="big buy" id="b-buy">做多</button><button type="button" class="big sell" id="b-sell">做空</button><button type="button" class="big" id="b-half" hidden>先平一張</button><button type="button" class="big" id="b-flat" hidden>全部平倉</button></div></div>
+<div id="side">
+<div class="sec" id="s-trade"></div>
+<div class="sec" id="s-draw"></div>
+<div class="sec" id="s-ind"></div>
+</div></div>
+<div id="pop" hidden><div role="dialog" aria-modal="true"></div></div><div id="toast" role="status" hidden></div>
+<script src="/regime/static/vendor/klinecharts/klinecharts.min.js"></script>
+<script src="/regime/static/practice-core.js?v=20261231b285"></script>
+<script src="/regime/static/practice-tools.js?v=20261231b285"></script>
+<script src="/regime/static/practice.js?v=20261231b285"></script>
+</body></html>

@@ -1,0 +1,281 @@
+"""B285 跑圖練習的介面檢查（playwright；網頁檔直接從資料夾讀、API 用假的，不用開伺服器）
+python tests_ui/b285_ui.py [截圖資料夾] [寬度 1440／390]"""
+import asyncio
+import json
+import sys
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from playwright.async_api import async_playwright
+
+ROOT = Path(__file__).parent.parent
+FR = ROOT / "regime-frontend"
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+WIDTHS = [int(sys.argv[2])] if len(sys.argv) > 2 else [1440, 390]
+TYPE = {".html": "text/html", ".js": "application/javascript", ".css": "text/css", ".json": "application/json"}
+bad = []
+
+
+def ck(name, ok, got=""):
+    print("✅" if ok else "❌", name, "" if ok else got)
+    if not ok:
+        bad.append(name)
+
+
+def month(m):
+    p = FR / "watch_bt" / f"{m}.json"
+    if m < "2026-09" or not p.exists():
+        return {}
+    return {d: {"s": e["s"], "v": [[100 + (i * 37) % 300 for i in range(len(s[3]) // 4)] for s in e["s"]]} for d, e in json.loads(p.read_text(encoding="utf-8")).items()}
+
+
+async def page(b, w, saved, state=None):
+    h = 900 if w > 900 else 844
+    cx = await b.new_context(viewport={"width": w, "height": h}, has_touch=w < 900, is_mobile=w < 900, storage_state=state)
+    pg = await cx.new_page()
+    errs = []
+    pg.on("pageerror", lambda e: errs.append(str(e)[:300]))
+    pg.on("console", lambda m: errs.append(m.text[:300]) if m.type in ("error", "warning") else None)
+
+    async def serve(r):
+        u = urlparse(r.request.url)
+        if u.path == "/api/wave/practice":
+            if r.request.method == "POST":
+                saved.insert(0, json.loads(r.request.post_data))
+                return await r.fulfill(json={"ok": True})
+            return await r.fulfill(json={"ok": True, "runs": saved, "vol": sorted({**month("2026-10"), **month("2026-11"), **month("2026-12")})[1:]})
+        if u.path == "/api/wave/practice/bars":
+            return await r.fulfill(json={"ok": True, "days": month(parse_qs(u.query)["m"][0])})
+        p = FR / u.path[len("/regime/static/"):] if u.path.startswith("/regime/static/") else ROOT / u.path.lstrip("/")
+        if p.is_file():
+            return await r.fulfill(body=p.read_bytes(), content_type=TYPE.get(p.suffix, "text/plain") + "; charset=utf-8")
+        await r.fulfill(status=404, body="")
+    await pg.route("**/*", serve)
+    await pg.goto("http://px.test/regime/static/practice.html")
+    await pg.wait_for_function("window.PXAPP && (!document.getElementById('pop').hidden || PXAPP.G)")
+    return cx, pg, errs
+
+
+async def one(b, w):
+    phone, saved = w < 900, []
+    print(f"── {w} ──")
+    cx, pg, errs = await page(b, w, saved)
+    ev = pg.evaluate
+
+    async def shot(n):
+        if OUT:
+            await pg.wait_for_timeout(150)
+            await pg.screenshot(path=str(OUT / f"b285_{w}_{n}.png"))
+
+    async def press(sel):
+        await (pg.tap(sel) if phone else pg.click(sel))
+        await pg.wait_for_timeout(60)
+    seen = "document.getElementById('box').innerText + document.getElementById('qi').innerText"
+    leak = "PXAPP.list.at(-1).close===PXAPP.G.B[PXAPP.G.S.i-1].c && PXAPP.ch.getDataList().length===PXAPP.list.length && PXAPP.ch.getDataList().at(-1).close===PXAPP.list.at(-1).close && PXAPP.ch.getDataList().at(-1).high===PXAPP.list.at(-1).high"
+    await shot("start")
+    # 自己挑日子：2024-08-05（大跌日），真的日期和價位
+    await press("#pop summary")
+    await pg.fill("#n-date", "2024-08-05")
+    await press("#n-pick")
+    await pg.wait_for_function("PXAPP.G && PXAPP.ch && PXAPP.ch.getDataList().length>100")
+    ck("開場：還沒開盤、不能下單", await ev("document.getElementById('b-buy').disabled && document.getElementById('qi').innerText.includes('8/5')"), await ev(seen))
+    await press("#b-next")
+    ck("走一根：08:50，可以下單", "08:50" in await ev("document.getElementById('qi').innerText") and not await ev("document.getElementById('b-buy').disabled"))
+    for tf in ("15", "30", "60", "D", "5"):
+        await press(f"#tf [data-v='{tf}']")
+        await pg.wait_for_timeout(120)
+        ck(f"切到 {tf}：最後一根＝走到的地方，沒有偷看", await ev(leak), await ev("[PXAPP.list.at(-1),PXAPP.ch.getDataList().at(-1),PXAPP.G.S.i]"))
+    for _ in range(5):
+        await press("#b-next")
+    ck("連走 5 根，圖跟時鐘一致", await ev(leak) and "09:15" in await ev("document.getElementById('qi').innerText"), await ev("document.getElementById('qi').innerText"))
+    # 下單
+    if phone:
+        await press("#bar [data-s=trade]")
+        ck("手機：停損停利從下面拉出來", await ev("document.getElementById('side').offsetHeight>200"))
+        await shot("trade")
+    await press("#side [data-w='拉回']")
+    if phone:
+        await press("#side .sec[id=s-trade] .x")
+    await shot("flat")
+    ep = await ev("PXAPP.G.B[PXAPP.G.S.i].o")
+    await press("#b-sell")
+    p = await ev("PXAPP.G.S.pos")
+    ck("做空：下一根開盤成交、兩張、有理由", p and p["ep"] == ep and p["side"] == -1 and p["lots"] == 2 and p["why"] == "拉回", p)
+    ck("圖上有成本、停損、停利三條線", await ev("PXAPP.ch.getOverlays({groupId:'line'}).length") == 3)
+    await shot("pos")
+    # 圖上拖停損
+    if not phone:
+        xy = await ev("(()=>{const r=document.getElementById('ch').getBoundingClientRect(),o=PXAPP.ch.getOverlays({id:'l-sl'})[0],y=PXAPP.ch.convertToPixel({value:o.points[0].value},{paneId:'candle_pane'}).y;return [r.left+300,r.top+y]})()")
+        await pg.mouse.move(*xy)
+        await pg.mouse.down()
+        await pg.mouse.move(xy[0], xy[1] - 12, steps=4)
+        await pg.mouse.up()
+        await pg.wait_for_timeout(120)
+        q = await ev("PXAPP.G.S.pos")
+        ck("停損線可以拖，往後拉有記次數", q["sl"] > p["sl"] and q["loosen"] == 1, [p["sl"], q["sl"], q["loosen"]])
+    for _ in range(60):
+        if await ev("!PXAPP.G.S.pos"):
+            break
+        await press("#b-next")
+    t = await ev("PXAPP.G.S.trades[0]")
+    ck("單子走完有記錄", bool(t) and sum(f["lots"] for f in t["fills"]) == 2, t)
+    await shot("done1")
+    # 畫圖：每個工具都畫得出來
+    names = await ev("PT.TOOLS.flatMap(g=>g[1]).map(t=>[t[0],t[1],t[3]])")
+    box = await ev("(()=>{const r=document.getElementById('ch').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()")
+    vr = await ev("JSON.stringify(PXAPP.ch.getVisibleRange())")
+    n0 = 0
+    for k, name, n in names:
+        if phone:
+            await press("#bar [data-s=draw]")
+        await press(f"#side [data-t={k}]")
+        pts = [(box[0] + box[2] * (.15 + .11 * i), box[1] + 120 + (90 if i % 2 else 20) + 9 * i) for i in range(n)]
+        if k == "brush":
+            await pg.mouse.move(*pts[0])
+            await pg.mouse.down()
+            await pg.mouse.move(pts[0][0] + 60, pts[0][1] + 30, steps=5)
+            await pg.mouse.up()
+        else:
+            for x, y in pts:
+                if phone:
+                    await pg.touchscreen.tap(x, y)
+                    await pg.wait_for_timeout(320)
+                else:
+                    await pg.mouse.move(x - 5, y - 5)
+                    await pg.mouse.click(x, y)
+                    await pg.wait_for_timeout(260)
+        await pg.wait_for_timeout(120)
+        n1 = await ev("PXAPP.draws().length")
+        ok = n1 == n0 + 1 and await ev("document.getElementById('tip').hidden")
+        ck(f"畫「{name}」（{n} 下）", ok, [n0, n1, await ev("document.getElementById('tip').innerText")])
+        if not ok:
+            await pg.keyboard.press("Escape")
+        n0 = await ev("PXAPP.draws().length")
+        if k in ("pxW5", "pxFib", "pxChannel", "pxRR", "pxText"):
+            await shot("draw_" + k)
+        if k not in ("segment", "pxW5"):                          # 留兩個看切週期
+            await press("#sel-x")
+            n0 = await ev("PXAPP.draws().length")
+    ck("手指／滑鼠畫圖時圖沒有被拖走", vr == await ev("JSON.stringify(PXAPP.ch.getVisibleRange())"), [vr, await ev("JSON.stringify(PXAPP.ch.getVisibleRange())")])
+    ck("選到會跳出顏色和刪除，刪得掉", n0 == 2, n0)
+    a = await ev("JSON.stringify(PXAPP.draws().map(d=>d.points))")
+    await press("#tf [data-v='60']")
+    await press("#tf [data-v='5']")
+    ck("切週期再切回來，畫的線沒跑掉", a == await ev("JSON.stringify(PXAPP.draws().map(d=>d.points))"))
+    # 指標：每個都開得起來、算得出數字
+    inds = await ev("Object.values(PT.all).map(x=>[x.k,x.n,!!x.main,!!x.vol])")
+    if phone:
+        await press("#bar [data-s=ind]")
+    await shot("ind")
+    for k, name, main, vol in inds:
+        if vol:
+            ck(f"{name}：沒有量的題目不能選", await ev(f"document.querySelector('[data-k={k}]').disabled"))
+            continue
+        if not await ev(f"PXAPP.cfg.ind.includes('{k}')"):
+            await press(f"#side [data-k={k}]")
+        await pg.wait_for_timeout(40)
+        r = await ev(f"(()=>{{const i=PXAPP.ch.getIndicators({{id:'i_{k}'}})[0];return i&&[i.paneId,i.result.length===PXAPP.list.length,i.result.slice(-60).some(o=>o&&Object.values(o).some(v=>typeof v==='number'))]}})()")
+        ck(f"指標「{name}」", bool(r) and r[1] and r[2] and (r[0] == "candle_pane") == main, [r, await ev("[PXAPP.cfg.ind,document.getElementById('side').dataset.s,document.getElementById('toast').innerText]")])
+        if k in ("ichi", "st", "sar"):
+            await shot("ind_" + k)
+        if k not in ("ma", "macd", "kd"):
+            await press(f"#side [data-k={k}]") if await ev(f"PXAPP.cfg.ind.includes('{k}')") else None
+    ck("下面的格子有上限", await ev("PXAPP.cfg.ind.filter(k=>!PT.all[k].main).length") <= (2 if phone else 4))
+    # 改參數
+    if not await ev("PXAPP.cfg.ind.includes('ma')"):
+        await press("#side [data-k=ma]")
+    else:
+        await press("#side [data-k=ma]")
+        await press("#side [data-k=ma]")
+    await pg.fill("#side .pr input[data-i='0']", "8")
+    await pg.keyboard.press("Tab")
+    await pg.wait_for_timeout(100)
+    ck("均線參數改成 8", await ev("PXAPP.ch.getIndicators({id:'i_ma'})[0].calcParams[0]") == 8)
+    if phone:
+        await press("#side .sec[id=s-ind] .x")
+    # 重新整理：回到同一根、單子和畫的線都在
+    before = await ev("JSON.stringify([PXAPP.G.S.i,PXAPP.G.S.trades.length,PXAPP.draws().map(d=>[d.name,d.points])])")
+    await pg.reload()
+    await pg.wait_for_function("window.PXAPP && PXAPP.G && PXAPP.ch && PXAPP.ch.getDataList().length>100")
+    await pg.wait_for_timeout(200)
+    ck("重新整理接著跑，不會倒帶", before == await ev("JSON.stringify([PXAPP.G.S.i,PXAPP.G.S.trades.length,PXAPP.draws().map(d=>[d.name,d.points])])") and await ev(leak))
+    # 跑完
+    for _ in range(12):
+        if await ev("PXAPP.G.done"):
+            break
+        await press("#b-skip")
+    await pg.wait_for_timeout(200)
+    txt = await ev("document.getElementById('pop').innerText")
+    ck("跑完跳出結果、答案、隨便做", "2024/08/05" in txt and "隨便做" in txt and "做空" in txt, txt[:200])
+    await shot("result")
+    ck("成績送到伺服器", len(saved) == 1 and saved[0]["d0"] == "2024-08-05" and saved[0]["rnd"] == 0 and saved[0]["trades"][0]["base"] is not None, saved[:1])
+    await press("#r-see")
+    await shot("see")
+    # 隨機題：不露日期、不露真價
+    await press("#b-next") if await ev("PXAPP.G.q.rnd") else await press("#b-new")
+    await press("#n-go")
+    await pg.wait_for_function("PXAPP.G && PXAPP.G.q.rnd===1 && !PXAPP.G.done")
+    await pg.wait_for_timeout(200)
+    await press("#b-next")
+    ck("隨機題：起點換算成 38,306、標題只寫第幾天", await ev("PXAPP.G.B[PXAPP.G.Q.start-1].c===38306 && /^第 1 天/.test(document.getElementById('qi').innerText)"), await ev(seen))
+    ck("隨機題：軸和提示的日期都是「第幾天」", await ev("(()=>{const f=PXAPP.ch.getFormatter?PXAPP.ch.getFormatter().formatDate:null,L=PXAPP.list;if(!f)return true;return [0,50,L.length-1].every(i=>['xAxis','crosshair','tooltip'].every(t=>!/\\d{4}|\\d\\//.test(f({timestamp:L[i].timestamp,type:t,template:'YYYY-MM-DD'}))))})()"))
+    await press("#tf [data-v='D']")
+    await shot("daily")
+    ck("隨機題日 K 也沒偷看", await ev(leak))
+    await press("#tf [data-v='15']")
+    await shot("random")
+    # 有成交量的題目
+    await press("#b-new")
+    await press("#n-v")
+    await press("#n-go")
+    await pg.wait_for_function("PXAPP.G && PXAPP.G.q.vol && !PXAPP.G.done")
+    await pg.wait_for_timeout(200)
+    ck("有量的題目：量的指標可以選", await ev("PXAPP.G.hasVol && !document.querySelector('[data-k=vol]').disabled"), await ev("[PXAPP.G.q,PXAPP.G.hasVol]"))
+    for k in ("vol", "vwap", "obv", "mfi"):
+        if phone:
+            await press("#bar [data-s=ind]")
+        await press(f"#side [data-k={k}]")
+        if phone:
+            await press("#side .sec[id=s-ind] .x")
+        r = await ev(f"(()=>{{const i=PXAPP.ch.getIndicators({{id:'i_{k}'}})[0];return !!i&&i.result.some(o=>o&&Object.values(o).some(v=>typeof v==='number'))}})()")
+        ck(f"量的指標「{k}」", r)
+    for _ in range(3):
+        await press("#b-next")
+    await shot("vol")
+    # 自動跑、成績頁
+    i0 = await ev("PXAPP.G.S.i")
+    await press("#b-play")
+    await pg.wait_for_timeout(2700)
+    await press("#b-play")
+    ck("自動跑會走、按停就停", await ev("PXAPP.G.S.i") > i0)
+    saved[:0] = [{"id": f"t{i:07d}", "at": "2027-01-01 10:00", "d0": "2024-05-02", "n": 1, "k": 1.8, "rnd": 1, "seen": 0, "trades": [{"side": 1 if j else -1, "lots": 2, "et": 0, "ep": 38306, "fills": [], "pts": (i % 5) * 60 - 90, "base": -12, "loosen": j, "why": ["突破", "拉回"][j], "tf": 5} for j in (0, 1)]} for i in range(20)]
+    await pg.reload()
+    await pg.wait_for_function("window.PXAPP && PXAPP.G")
+    await press("#b-rec")
+    txt = await ev("document.getElementById('pop').innerText")
+    ck("成績頁：一句結論＋分理由", "隨便做" in txt and "突破" in txt and "40 筆" in txt, txt[:300])
+    await shot("stats")
+    ck("沒有左右捲動", await ev("document.documentElement.scrollWidth<=innerWidth"))
+    small = await ev("[...document.querySelectorAll('#app *')].filter(e=>e.offsetParent&&e.children.length===0&&e.textContent.trim()&&parseFloat(getComputedStyle(e).fontSize)<13).map(e=>e.textContent.slice(0,20))")
+    ck("沒有小於 13px 的字", not small, small[:5])
+    ck("沒有錯誤訊息", not errs, errs[:4])
+    await cx.close()
+
+
+async def main():
+    if OUT:
+        OUT.mkdir(parents=True, exist_ok=True)
+    async with async_playwright() as p:
+        b = await p.chromium.launch()
+        for w in WIDTHS:
+            try:
+                await one(b, w)
+            except Exception as e:     # noqa: BLE001
+                import traceback
+                ck(f"{w} 中途停住：{str(e)[:300]}（第 {[f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename == __file__][-1]} 行）", False)
+        await b.close()
+    print("全部通過" if not bad else f"沒過 {len(bad)} 項：{bad}")
+    sys.exit(bool(bad))
+
+
+asyncio.run(main())

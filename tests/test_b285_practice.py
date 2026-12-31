@@ -1,0 +1,284 @@
+"""B285 跑圖練習：計算核心（regime-frontend/practice-core.js，用 node 跑）跟 futdata.agg_bars、pandas 對答案；成交規則一條一個例子（PLAN-B285.md）"""
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from wave import bigday as BD, futdata as FD
+
+ROOT = Path(__file__).parent.parent
+FR = ROOT / "regime-frontend"
+pytestmark = pytest.mark.skipif(not shutil.which("node"), reason="這台沒有 node")
+
+
+def js(body: str, data=None):
+    src = f"const PX=require({json.dumps(str(FR / 'practice-core.js'))});const D=JSON.parse(require('fs').readFileSync(0,'utf8'));const out=(()=>{{{body}}})();process.stdout.write(JSON.stringify(out));"
+    r = subprocess.run(["node", "-e", src], input=json.dumps(data), capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr[-1500:]
+    return json.loads(r.stdout)
+
+
+@pytest.fixture(scope="module")
+def month():
+    return json.loads((FR / "watch_bt" / "2024-08.json").read_text(encoding="utf-8"))
+
+
+def test_agg_same_as_site_at_every_cut(month):
+    """每一個停下來的地方，合成的 K 棒都跟網站用同一段資料算的一樣，最後一根沒有用到還沒走到的"""
+    cuts = [700, 701, 713, 760, 827, 828, 829, 1000, 1337, 2000]
+    r = js("const B=PX.unpack(D.m);return {b:B.map(x=>[x.t,x.o,x.h,x.l,x.c,x.v]),a:D.cuts.map(n=>[5,15,30,60].map(f=>PX.agg(B,n,f).map(q=>[q.timestamp/1000,q.open,q.high,q.low,q.close])))}", {"m": month, "cuts": cuts})
+    for n, a in zip(cuts, r["a"]):
+        for tf, got in zip((5, 15, 30, 60), a):
+            want = [[b["time"], b["open"], b["high"], b["low"], b["close"]] for b in FD.agg_bars(r["b"][:n], "TX", tf)]
+            assert got == want, (n, tf)
+
+
+def test_night_belongs_to_next_day_and_daily_matches_file(month):
+    rows = json.loads((FR / "practice-daily.json").read_text())
+    r = js("""const B=PX.unpack(D.m),out=[];for(const n of [900,1500,B.length]){const d=PX.daily(D.rows,B,n,1);out.push({now:B[n-1].td,n:d.length,last:d.slice(-9),t:d.map(x=>x.timestamp)})}
+              return {out,nights:B.filter(b=>b.night).slice(0,1).map(b=>[b.t,b.td])}""", {"m": month, "rows": rows})
+    assert r["nights"][0][1] == "2024-08-02"                       # 8/1 晚上算 8/2
+    q = {x[0]: x for x in rows}
+    for o in r["out"]:
+        assert o["last"][-1]["td"] == o["now"] and o["t"] == sorted(set(o["t"]))
+        for b in o["last"][:-1]:
+            assert [b["open"], b["high"], b["low"], b["close"]] == q[b["td"]][1:5]
+    e = r["out"][-1]["last"][-1]
+    assert [e["open"], e["high"], e["low"], e["close"]] == q[e["td"]][1:5]
+
+
+def test_settle_days_same_as_site():
+    days = [x[0] for x in json.loads((FR / "practice-daily.json").read_text())]
+    assert js("return PX.settles(D)", days) == [d for i, d in enumerate(days) if BD.is_settle(d, days[:i])]
+
+
+# ── 成交規則 ──────────────────────────────────────────────────────────────
+def run(bars, side=1, stop=950, tp=None, lots=1, q=None, script="", at=1):
+    """bars：[(開, 高, 低, 收)]，一盤；第 at 根之後下單，跑到底。回 {trades, pos, i}"""
+    n = len(bars)
+    B = [{"t": i * 300, "s": 0, "td": "2024-08-01", "night": False, "o": o, "h": h, "l": lo, "c": c, "v": None, "last": i == n - 1} for i, (o, h, lo, c) in enumerate(bars)]
+    q = {"start": 0, "end": n, "dayOnly": True, "hold": False, "settle": [], **(q or {})}
+    return js(f"""const {{B,q,o}}=D,S=PX.fresh(q);for(let i=0;i<{at};i++)PX.tick(S,B,q);const ok=PX.order(S,B,q,o);const act={{{script}}};
+                 while(!PX.over(S,q)){{if(act[S.i])act[S.i](S,B,q);PX.tick(S,B,q)}}return {{ok,trades:S.trades,pos:S.pos}}""",
+              {"B": B, "q": q, "o": {"side": side, "stop": stop, "tp": tp, "lots": lots, "why": "", "tf": 5}})
+
+
+F = (1000, 1005, 995, 1000)
+cost = lambda ep, lots=1: ep * 0.0002 * lots                       # noqa: E731
+
+
+def one(r):
+    assert r["pos"] is None and len(r["trades"]) == 1
+    t = r["trades"][0]
+    return t, [(f["px"], f["lots"], f["kind"]) for f in t["fills"]]
+
+
+def test_enter_next_open_and_flat_at_close():
+    t, f = one(run([F, (1010, 1020, 1008, 1015), (1015, 1030, 1012, 1025)]))
+    assert t["ep"] == 1010 and f == [(1025, 1, "close")] and t["pts"] == round(15 - cost(1010), 1)
+
+
+def test_same_bar_both_hit_is_stop():
+    t, f = one(run([F, F, (1000, 1200, 900, 1100), F], tp=100))
+    assert f == [(950, 1, "stop")] and t["pts"] == round(-50 - cost(1000), 1)
+
+
+def test_gap_past_stop_uses_open_and_gap_past_target_uses_open():
+    assert one(run([F, F, (930, 940, 920, 935), F]))[1] == [(930, 1, "stop")]
+    assert one(run([F, F, (1130, 1140, 1120, 1135), F], tp=100))[1] == [(1130, 1, "tp")]
+    assert one(run([F, F, (1070, 1080, 1060, 1065), F], side=-1, stop=1050))[1] == [(1070, 1, "stop")]
+
+
+def test_two_lots_first_target_then_cost():
+    t, f = one(run([F, F, (1000, 1110, 998, 1090), (1090, 1095, 990, 1010), F], tp=100, lots=2))
+    assert f == [(1100, 1, "tp"), (1000, 1, "cost")] and t["pts"] == round(100 - cost(1000, 2), 1) and t["risk"] == 100
+    # 到停利那一根收盤已經回到成本以外：第二張同一根在成本出場
+    assert one(run([F, F, (1000, 1110, 990, 995), F, F], tp=100, lots=2))[1] == [(1100, 1, "tp"), (1000, 1, "cost")]
+    # 收盤還在成本之上就留著
+    assert one(run([F, F, (1000, 1110, 990, 1001), (1001, 1050, 1001, 1040)], tp=100, lots=2))[1] == [(1100, 1, "tp"), (1040, 1, "close")]
+
+
+def test_stop_too_near_becomes_20_and_short_side():
+    assert one(run([F, F, F, F], stop=999))[0]["sl0"] == 980
+    t, f = one(run([F, F, (1000, 1021, 990, 1000), F], side=-1, stop=1001))
+    assert t["sl0"] == 1020 and f == [(1020, 1, "stop")]
+
+
+def test_flat_by_hand_next_open_and_half():
+    r = run([F, F, (1030, 1040, 1025, 1035), (1050, 1060, 1045, 1055), (1055, 1056, 999, 1001)], lots=2, script="3:(S,B,q)=>PX.flat(S,B,q,1)")
+    t, f = one(r)
+    assert f == [(1050, 1, "hand"), (1000, 1, "cost")]             # 先平一張有賺：另一張拉到成本
+
+
+def test_move_stop_rules():
+    r = run([F, F, (1030, 1040, 1025, 1035), (1035, 1036, 1005, 1010), F], script="3:(S,B,q)=>{if(PX.moveStop(S,B,1040))throw 1;PX.moveStop(S,B,900);PX.moveStop(S,B,1020)}")
+    t, f = one(r)
+    assert f == [(1020, 1, "trail")] and t["loosen"] == 1          # 不能放在現價另一邊；往後拉有記
+
+
+def test_no_order_across_session_and_no_hold_over_settle(month):
+    r = js("""const B=PX.unpack(D),all=PX.dates(B),st=PX.settles(all);
+      const q=PX.question(B,'2024-08-20',3,true,true,st),S=PX.fresh(q),first=PX.canOrder(S,B,q);PX.toNext(S,B,q);const ok=PX.canOrder(S,B,q);
+      PX.order(S,B,q,{side:1,stop:1,tp:null,lots:1});let g=0;while(!S.trades.length&&g++<2000)PX.advance(S,B,q,5);
+      const q2=PX.question(B,'2024-08-20',3,true,false,st),S2=PX.fresh(q2);PX.toNext(S2,B,q2);PX.toNext(S2,B,q2);const end=B[S2.i-1],no=PX.canOrder(S2,B,q2);PX.advance(S2,B,q2,60);
+      return {st,first,ok,out:S.trades[0].fills[0],end,no,after:[B[S2.i-1].td,B[S2.i-1].t],days:q.days}""", month)
+    assert r["st"] == ["2024-08-21"] and not r["first"] and r["ok"] and r["days"] == ["2024-08-20", "2024-08-21", "2024-08-22"]
+    tm = pd.Timestamp(r["out"]["t"], unit="s") + pd.Timedelta(hours=8)
+    assert (str(tm), r["out"]["kind"]) == ("2024-08-21 13:25:00", "close")          # 抱過夜也在結算日白天收盤平掉（結算日只到 13:30）
+    assert r["end"]["last"] and not r["no"]                       # 收盤了不能下單
+    a = pd.Timestamp(r["after"][1], unit="s") + pd.Timedelta(hours=8)
+    assert r["after"][0] == "2024-08-21" and str(a) == "2024-08-21 09:40:00"        # 只跑白天：晚上整段帶過，再走完一根 60 分
+
+
+def test_step_never_passes_clock_and_event_order_same_for_any_timeframe(month):
+    """一次走一根 60 分或日 K，成交結果跟一根一根 5 分走一樣（停損先到就停下來）"""
+    r = js("""const B=PX.unpack(D),q0=PX.question(B,'2024-08-06',3,false,false,[]);const run=(tf)=>{const S=PX.fresh(q0);PX.tick(S,B,q0);PX.order(S,B,q0,{side:1,stop:PX.lastPx(S,B)-120,tp:200,lots:2});
+      const n=[];let g=0;while(!PX.over(S,q0)&&g++<5000){PX.advance(S,B,q0,tf);const a=tf==='D'?PX.agg(B,S.i,'D'):PX.agg(B,S.i,tf);n.push(a[a.length-1].close===B[S.i-1].c)}return {t:S.trades,ok:n.every(Boolean),steps:n.length}};
+      return [5,15,60,'D'].map(run)""", month)
+    assert all(x["ok"] for x in r) and all(x["t"] == r[0]["t"] for x in r) and r[0]["steps"] > r[1]["steps"] > r[2]["steps"] > r[3]["steps"]
+
+
+def test_random_base_and_stat(month):
+    r = js("""const B=PX.unpack(D),q=PX.question(B,'2024-08-06',3,true,false,[]),t={side:1,ep:21000,sl0:20900,tp0:200,lots:2};
+      const a=PX.randomBase(t,B,q,7),b=PX.randomBase(t,B,q,7),rows=[];for(let i=0;i<40;i++)rows.push({pts:i%2?60:20,base:-10,g:i>>1});
+      return {a,b,s:PX.stat(rows),few:PX.stat(rows.slice(0,10)),bad:PX.stat(rows.map((x,i)=>({...x,pts:i%2?300:-300}))),none:PX.stat([])}""", month)
+    assert r["a"] == r["b"] and isinstance(r["a"], (int, float))
+    assert r["s"]["ok"] == 1 and r["s"]["avg"] == 40 and r["s"]["win"] == 100 and r["few"]["ok"] is None and r["bad"]["ok"] in (0, 1) and r["none"] == {"n": 0}
+
+
+# ── 指標 ──────────────────────────────────────────────────────────────────
+@pytest.fixture(scope="module")
+def ind(month):
+    return js("""const B=PX.agg(PX.unpack(D),1500,15).map((b,i)=>({...b,volume:100+(i*37)%91})),I=PX.ind,c=B.map(x=>x.close);
+      return {b:B,ma:I.sma(c,20),ema:I.ema(c,20),boll:I.boll(B,20,2),macd:I.macd(B,12,26,9),kd:I.kd(B,9,3,3),rsi:I.rsi(B,14),atr:I.atr(B,14),dmi:I.dmi(B,14),cci:I.cci(B,20),wr:I.wr(B,14),bias:I.bias(B,20),
+        mom:I.mom(B,10),roc:I.roc(B,10),psy:I.psy(B,12),ao:I.ao(B,5,34),ch:I.channel(B,20),kel:I.keltner(B,20,2),st:I.supertrend(B,10,3),sar:I.sar(B,0.02,0.2),ichi:I.ichimoku(B,9,26,52),zz:I.zigzag(B,3),
+        prev:I.prevDay(B),or:I.openRange(B,30),vwap:I.vwap(B),obv:I.obv(B),mfi:I.mfi(B,14)}""", month)
+
+
+def eq(got, want, key=None, skip=0, tol=1e-6):
+    g = np.array([np.nan if (x if key is None else x.get(key)) is None else float(x if key is None else x[key]) for x in got])
+    w = np.asarray(want, dtype=float)
+    assert len(g) == len(w)
+    m = ~np.isnan(g[skip:]) & ~np.isnan(w[skip:])
+    assert m.sum() > 200 and np.allclose(g[skip:][m], w[skip:][m], atol=tol), key
+
+
+def test_indicators_match_pandas_and_site(ind):
+    import scanner_course as SC
+    df = pd.DataFrame(ind["b"])
+    c, h, l, v = df["close"], df["high"], df["low"], df["volume"]
+    E = lambda s, n: s.ewm(span=n, adjust=False).mean()           # noqa: E731
+    W = lambda s, n: s.ewm(alpha=1 / n, adjust=False).mean()      # noqa: E731
+    eq(ind["ma"], c.rolling(20).mean())
+    eq(ind["ema"], E(c, 20))
+    m, sd = c.rolling(20).mean(), c.rolling(20).std(ddof=0)
+    eq(ind["boll"], m + 2 * sd, "up")
+    eq(ind["boll"], m - 2 * sd, "dn")
+    dif = E(c, 12) - E(c, 26)
+    eq(ind["macd"], dif, "dif")
+    eq(ind["macd"], dif - E(dif, 9), "osc")                        # 柱＝DIF−DEA，不乘 2
+    k, d, _ = SC.kdj(df)
+    eq(ind["kd"], k, "k")
+    eq(ind["kd"], d, "d")
+    eq(ind["rsi"], SC.rsi(c, 14))
+    pc = c.shift()
+    tr = pd.concat([h - l, (h - pc).abs(), (l - pc).abs()], axis=1).max(axis=1)
+    eq(ind["atr"], W(tr, 14))
+    up, dn = h.diff(), -l.diff()
+    p, q = up.where((up > dn) & (up > 0), 0.0), dn.where((dn > up) & (dn > 0), 0.0)
+    pdi, mdi = 100 * W(p, 14) / W(tr, 14), 100 * W(q, 14) / W(tr, 14)
+    eq(ind["dmi"], pdi, "pdi")
+    eq(ind["dmi"], W((100 * (pdi - mdi).abs() / (pdi + mdi)).fillna(0), 14), "adx")
+    t = (h + l + c) / 3
+    eq(ind["cci"], (t - t.rolling(20).mean()) / (0.015 * t.rolling(20).apply(lambda x: np.abs(x - x.mean()).mean(), raw=True)))
+    eq(ind["wr"], -100 * (h.rolling(14).max() - c) / (h.rolling(14).max() - l.rolling(14).min()))
+    eq(ind["bias"], (c / m - 1) * 100)
+    eq(ind["mom"], c.diff(10))
+    eq(ind["roc"], c.pct_change(10) * 100)
+    eq(ind["psy"], (c.diff() > 0).astype(float).where(c.diff().notna()).rolling(12).mean() * 100)
+    mid = (h + l) / 2
+    eq(ind["ao"], mid.rolling(5).mean() - mid.rolling(34).mean())
+    eq(ind["ch"], h.rolling(20).max(), "up")
+    eq(ind["kel"], E(c, 20) + 2 * W(tr, 20), "up")
+    kj = (h.rolling(26).max() + l.rolling(26).min()) / 2
+    tk = (h.rolling(9).max() + l.rolling(9).min()) / 2
+    eq(ind["ichi"], ((tk + kj) / 2).shift(26), "a")
+    eq(ind["ichi"], ((h.rolling(52).max() + l.rolling(52).min()) / 2).shift(26), "b")
+    s = df["s"]
+    eq(ind["vwap"], (t * v).groupby(s).cumsum() / v.groupby(s).cumsum())
+    eq(ind["obv"], (np.sign(c.diff()).fillna(0) * v).cumsum())
+    f = np.sign(t.diff()) * t * v
+    eq(ind["mfi"], 100 - 100 / (1 + f.clip(lower=0).rolling(14).sum() / (-f.clip(upper=0)).rolling(14).sum()))
+    g = df.groupby("td", sort=False).agg(h=("high", "max"), l=("low", "min"), c=("close", "last")).shift()
+    eq(ind["prev"], df["td"].map(g["h"]), "h")
+    eq(ind["prev"], df["td"].map(g["c"]), "c")
+    first = df["timestamp"] / 1000 < s + 1800
+    eq(ind["or"], s.map(h[first].groupby(s[first]).max()), "h")
+    for x, b in zip(ind["st"][30:], ind["b"][30:]):                # 超級趨勢、SAR：線一定在價格對的那一邊
+        assert (b["close"] >= x["long"]) if "long" in x else (b["close"] <= x["short"])
+    assert all(not (b["low"] < x < b["high"]) or i < 3 for i, (x, b) in enumerate(zip(ind["sar"], ind["b"])) if x is not None)
+
+
+def test_indicators_never_change_past_values(month):
+    """多走一根，前面畫好的值不能變（轉折線的最後一段例外）"""
+    r = js("""const A=PX.agg(PX.unpack(D),1500,15).map((b,i)=>({...b,volume:100+(i*37)%91})),I=PX.ind,F={ema:b=>I.ema(b.map(x=>x.close),20),boll:b=>I.boll(b,20,2),macd:b=>I.macd(b,12,26,9),kd:b=>I.kd(b,9,3,3),rsi:b=>I.rsi(b,14),dmi:b=>I.dmi(b,14),
+      st:b=>I.supertrend(b,10,3),sar:b=>I.sar(b,.02,.2),ichi:b=>I.ichimoku(b,9,26,52),prev:I.prevDay,or:b=>I.openRange(b,30),vwap:I.vwap,mfi:b=>I.mfi(b,14),kel:b=>I.keltner(b,20,2),ch:b=>I.channel(b,20)};
+      return Object.entries(F).map(([k,f])=>[k,[200,301,350].every(n=>JSON.stringify(f(A).slice(0,n))===JSON.stringify(f(A.slice(0,n))))])""", month)
+    assert all(ok for _, ok in r), r
+
+
+# ── 伺服器：成績和有成交量的日子 ──────────────────────────────────────────
+@pytest.fixture
+def srv(tmp_path, monkeypatch):
+    from wave import data as D, practice as PR, watch as WT
+    monkeypatch.setattr(D, "DB_PATH", tmp_path / "wave.db")
+    monkeypatch.setattr(PR, "DB_PATH", tmp_path / "practice.db")
+    monkeypatch.setattr(WT, "_mem", {})
+    D.init_db()
+    return PR
+
+
+def test_save_runs_and_reject_bad(srv):
+    ok = {"id": "abc-123", "at": "2027-01-02 10:00", "d0": "2024-08-05", "n": 3, "k": 1.8, "rnd": 1, "trades": [{"pts": 12.5}], "壞": 1}
+    assert srv.save(ok)["ok"] and srv.save({**ok, "trades": []})["ok"]
+    r = srv.runs()
+    assert len(r) == 1 and r[0]["trades"] == [] and "壞" not in r[0]
+    for bad in ({**ok, "id": "x"}, {**ok, "d0": "8/5"}, {**ok, "n": 9}, {**ok, "trades": "x"}, {**ok, "trades": [{"pts": "a"}]}, {**ok, "trades": [{"pts": 1, "why": "x" * 70000}]}, {**ok, "k": float("nan")}):
+        with pytest.raises(ValueError):
+            srv.save(bad)
+    assert srv.remove("abc-123")["ok"] and not srv.remove("abc-123")["ok"] and srv.runs() == []
+
+
+def test_month_same_format_only_finished_days(srv, month):
+    from datetime import datetime
+    from wave import data as D
+    s = month["2024-08-01"]["s"] + month["2024-08-02"]["s"]
+    rows = js("return PX.unpack({a:{s:D}}).map(b=>[b.t+66614400+86400*30,b.o,b.h,b.l,b.c,5+b.t%7])", s)      # 搬到 2026-10 的日子，附量
+    rows = [r for r in rows]
+    FD.save_bars5("TX", [tuple(r) for r in rows], "T", now_ts=rows[-1][0] + 9e5)
+    now = datetime.fromtimestamp(rows[-1][0] + 9e5, D.TW)
+    days = {}
+    for m in {pd.Timestamp(r[0] + 28800, unit="s").strftime("%Y-%m") for r in rows}:
+        days.update(srv.month(m, now)["days"])
+    k = sorted(days)[0]
+    assert days[k]["s"][0][3] == s[0][3] and len(days[k]["v"][0]) == 60 and all(5 <= v < 12 for v in days[k]["v"][0])
+    early = datetime.fromtimestamp(rows[30][0], D.TW)
+    srv.WT._mem.clear()
+    assert srv.month(k[:7], early)["days"] == {}                   # 盤還沒收完就不給
+
+
+def test_api_needs_login_to_write(monkeypatch, srv):
+    from fastapi.testclient import TestClient
+    import auth
+    import server
+    c = TestClient(server.app)
+    run = {"id": "abc-123", "d0": "2024-08-05", "n": 1, "trades": []}
+    monkeypatch.setattr(auth, "password_configured", lambda: True)
+    assert c.post("/api/wave/practice", json=run).status_code == 401 and c.delete("/api/wave/practice/abc-123").status_code == 401
+    monkeypatch.setattr(auth, "password_configured", lambda: False)
+    assert c.post("/api/wave/practice", json=run).json()["ok"] and c.get("/api/wave/practice").json()["runs"][0]["d0"] == "2024-08-05"
+    assert c.post("/api/wave/practice", json=[1]).status_code == 400 and c.get("/api/wave/practice/bars?m=2026-13").status_code == 400
