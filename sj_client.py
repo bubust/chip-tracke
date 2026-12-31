@@ -8,10 +8,12 @@
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
 import time
+from collections import deque
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -26,6 +28,10 @@ SRC = "永豐"
 
 _ST = {"api": None, "state": "off", "err": None, "login_at": None, "next_try": 0.0, "fails": 0, "thread": None,
        "usage": None, "usage_t": 0.0, "quota_day": None, "last": {}, "subs": set(), "login_sec": None, "login_day": None}
+# B289 流量花在哪（12/29 起中午前就用完，查不出原因）：每次查流量記一行，連同這次開機到現在各用了幾次 → chip_data/sj_usage.jsonl
+USE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chip_data", "sj_usage.jsonl")
+USE_KEEP = 3000                     # 檔案最多留幾行（一天約 70 行）
+_CNT = {"login": 0, "snap": 0, "snap_codes": 0, "tick": 0, "hist": 0}   # 登入、快照次數、快照檔數、收到的逐筆、另外抓成交明細
 RELOGIN_HM = 8 * 60 + 5             # 每天 08:05 以後重新登入一次：商品資料（參考價、漲跌停）是登入時抓的，隔天要換新的
 _LOCK = threading.Lock()
 
@@ -51,6 +57,36 @@ def ts_epoch(ts) -> Optional[float]:
     elif v > 1e11:                  # 毫秒
         v /= 1e3
     return v - 8 * 3600
+
+
+def _use_log(ev: str = "") -> None:
+    """記一行：時間、已用／剩下幾 MB、連線數、累計次數；ev＝login（剛登入，跟前一行相減＝登入花多少）、quota（用完停掉）"""
+    u = _ST["usage"] or {}
+    row = {"t": datetime.now(TW).strftime("%Y%m%d %H:%M:%S"), "ev": ev, "mb": round(u.get("bytes", 0) / 1e6, 1), "left": round(u.get("remaining", 0) / 1e6, 1),
+           "conn": u.get("connections"), "subs": len(_SUB["codes"]), "restart": _STREAM["restarts"], **_CNT}
+    try:
+        with open(USE_FILE, "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        if ev == "login":
+            with open(USE_FILE, encoding="utf-8") as f:
+                rows = f.readlines()
+            if len(rows) > USE_KEEP:
+                with open(USE_FILE + ".tmp", "w", encoding="utf-8") as f:
+                    f.writelines(rows[-USE_KEEP:])
+                os.replace(USE_FILE + ".tmp", USE_FILE)
+    except OSError as e:
+        log.info(f"[sj] 流量紀錄：{e}")
+
+
+def use_rows(days: int = 1) -> list:
+    """最近幾天的流量紀錄（給 /api/sj/status?days=）"""
+    try:
+        with open(USE_FILE, encoding="utf-8") as f:
+            rows = [json.loads(x) for x in f if x.strip()]
+    except (OSError, ValueError):
+        return []
+    have = sorted({r["t"][:8] for r in rows})[-max(1, days):]
+    return [r for r in rows if r["t"][:8] in have]
 
 
 def mark(feed: str, src: str, ok: bool = True, note: str = "") -> None:
@@ -84,6 +120,8 @@ def _login_worker(api_factory=None, old=None) -> None:
             _ST.update(api=api, state="ok", err=None, login_at=datetime.now(TW).strftime("%m/%d %H:%M:%S"), fails=0,
                        login_sec=round(time.time() - t0, 1), subs=set(), login_day=datetime.now(TW).strftime("%Y%m%d"))
             _SUB.update(day=None, codes=set(), cb=False)
+            _CNT["login"] += 1
+            _ST["usage_t"], _ST["use_ev"] = 0.0, "login"              # 馬上查一次流量＝這次登入花多少
         log.info(f"[sj] 永豐登入成功（{time.time() - t0:.1f} 秒）")
     except Exception as e:     # noqa: BLE001
         with _LOCK:
@@ -130,12 +168,14 @@ def _quota_ok(api) -> bool:
             u = api.usage()
             _ST["usage"] = {"bytes": int(u.bytes), "limit": int(u.limit_bytes), "remaining": int(u.remaining_bytes),
                             "connections": int(u.connections), "at": datetime.now(TW).strftime("%H:%M:%S")}
+            _use_log(_ST.pop("use_ev", None) or "")
         except Exception as e:     # noqa: BLE001
             log.info(f"[sj] 查流量：{e}")
     u = _ST["usage"]
     if u and u["remaining"] < LOW_BYTES:
         _ST["quota_day"] = day
         _ST["state"] = "quota"
+        _use_log("quota")
         try:
             _unsub_all(api)                                           # 訂閱也停掉，不然流量還是一直用
         except Exception:     # noqa: BLE001
@@ -230,6 +270,8 @@ def snapshots(codes: list, api=None) -> dict:
             cons.append((c, k))
     for i in range(0, len(cons), 500):
         part = cons[i:i + 500]
+        _CNT["snap"] += 1
+        _CNT["snap_codes"] += len(part)
         try:
             res = api.snapshots([k for _, k in part])
         except Exception as e:     # noqa: BLE001
@@ -256,6 +298,7 @@ def quote(sym: str, api=None) -> Optional[dict]:
 # 永豐每一筆成交都標外盤（1）／內盤（2）。累計時扣掉：開盤集合競價那一筆（09:00 第一筆）、13:25 以後（收盤集合競價、盤後定價 14:30）、
 # 試撮（simtrade，另外記最新試撮價給盤前用）、零股。回呼在永豐自己的執行緒跑 → 只動 _TK（自己的鎖），網站每 6 秒來拿
 BIG_NTD = 3_000_000                 # 大單：單筆 ≥ 300 萬（跟 tape_live 一樣）
+RING = 60                           # 每檔留最後幾筆成交給五檔明細用（B289：不用再跟永豐重抓一次）
 _TK: dict = {}
 _TLOCK = threading.Lock()
 _SUB = {"day": None, "codes": set(), "cb": False}
@@ -264,12 +307,13 @@ _SUB = {"day": None, "codes": set(), "cb": False}
 def _new_tk(day: str) -> dict:
     return {"day": day, "n": 0, "price": None, "t": None, "vol": 0, "tv": 0, "high": None, "low": None, "open": None,
             "out": 0, "in": 0, "bout": 0, "bin": 0, "unk": 0, "auc": 0, "post": 0, "close_px": None,
-            "sim": None, "sim_t": None, "sim_vol": None, "sim_n": 0, "ep": None}
+            "sim": None, "sim_t": None, "sim_vol": None, "sim_n": 0, "ep": None, "ring": deque(maxlen=RING)}
 
 
 def on_tick(*a) -> None:
     """永豐 TickSTKv1 回呼（參數個數各版本不同 → 取最後一個）"""
     t = a[-1] if a else None
+    _CNT["tick"] += 1
     try:
         if getattr(t, "intraday_odd", False):
             return
@@ -291,6 +335,7 @@ def on_tick(*a) -> None:
         s["n"] += 1
         s["price"], s["t"], s["tv"], s["ep"] = px, dt.strftime("%H:%M:%S"), vol, time.time()
         s["vol"] = tot if tot else s["vol"] + vol
+        s["ring"].append({"t": s["t"], "p": px, "v": vol, "s": {1: 1, 2: -1}.get(tt, 0)})
         if hm >= 13 * 60 + 25:                                        # 收盤集合競價、盤後定價：不算外盤／內盤
             s["post"] += vol
             if hm < 14 * 60:
@@ -394,14 +439,25 @@ def stream_dead(note: str = "") -> bool:
     return True
 
 
+def last_ticks(code: str, n: int = RING) -> Optional[list]:
+    """有訂閱的股票：最後 n 筆成交（新的在前）；沒訂閱、剛重開還沒收滿 n 筆 → None（呼叫的地方跟永豐另外抓）"""
+    if code not in _SUB["codes"]:
+        return None
+    with _TLOCK:
+        s = _TK.get(code)
+        if not s or s["day"] != datetime.now(TW).strftime("%Y%m%d") or len(s["ring"]) < min(n, RING):
+            return None
+        return [dict(x) for x in list(s["ring"])[-n:]][::-1]
+
+
 def tick_state(codes: list) -> dict:
     """{代號: 今天累計（外盤、內盤、大單、開盤集合競價、最新試撮價…）} 的複本"""
     day = datetime.now(TW).strftime("%Y%m%d")
     with _TLOCK:
-        return {c: dict(_TK[c]) for c in codes if c in _TK and _TK[c]["day"] == day}
+        return {c: {k: v for k, v in _TK[c].items() if k != "ring"} for c in codes if c in _TK and _TK[c]["day"] == day}
 
 
-def status() -> dict:
+def status(days: int = 0) -> dict:
     """給 /api/sj/status：連線狀態、流量、各功能這次用哪個來源（不含金鑰）"""
     rss = None
     try:
@@ -413,7 +469,7 @@ def status() -> dict:
     return {"enabled": enabled(), "state": _ST["state"], "err": _ST["err"], "login_at": _ST["login_at"], "login_sec": _ST["login_sec"],
             "fails": _ST["fails"], "next_try": datetime.fromtimestamp(nt, TW).strftime("%H:%M:%S") if nt > time.time() else None,
             "usage": _ST["usage"], "subs": len(_ST["subs"]), "feeds": dict(_ST["last"]), "rss_peak_mb": rss,
-            "stream_restarts": _STREAM["restarts"]}
+            "stream_restarts": _STREAM["restarts"], "count": dict(_CNT), **({"use": use_rows(days)} if days else {})}
 
 
 def _reset_for_tests() -> None:
@@ -422,5 +478,7 @@ def _reset_for_tests() -> None:
                    quota_day=None, last={}, subs=set(), login_sec=None, login_day=None)
         _SUB.update(day=None, codes=set(), cb=False)
         _STREAM.update(restart_t=0.0, restarts=0)
+        _CNT.update(dict.fromkeys(_CNT, 0))
+        _ST.pop("use_ev", None)
     with _TLOCK:
         _TK.clear()

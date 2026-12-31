@@ -9,6 +9,13 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import sj_client as SJ  # noqa: E402
 from wave import futdata as FD, data as D  # noqa: E402
 
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _use_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(SJ, "USE_FILE", str(tmp_path / "use.jsonl"))
+
 LOCAL = 8 * 3600
 
 
@@ -238,4 +245,46 @@ def test_stream_dead_relogin_with_cooldown(monkeypatch):
     assert SJ.stream_dead("test") is True and calls == [True]
     assert SJ.stream_dead("again") is False and calls == [True]                                   # 15 分鐘內不會再重登
     assert SJ.status()["stream_restarts"] == 1
+    SJ._reset_for_tests()
+
+
+def test_usage_log_says_where_it_went(monkeypatch):
+    """B289：每次查流量記一行（剛登入的標 login）、附累計次數；用完標 quota"""
+    api = FakeApi({"2330": _snap("2330", 100.0, 1.0, time.time())})
+    _login(monkeypatch, api)
+    SJ.start(lambda: api)
+    for _ in range(50):
+        if SJ._ST["api"]:
+            break
+        time.sleep(.02)
+    assert SJ.get() is api
+    SJ.snapshots(["2330"], api)
+    SJ._ST["usage_t"], api.remaining = 0.0, 10_000_000
+    assert SJ.get() is None
+    rows = SJ.status(1)["use"]
+    assert [r["ev"] for r in rows] == ["login", "", "quota"] and rows[0]["login"] == 1 and rows[-1]["snap_codes"] == 1 and rows[-1]["left"] == 10.0
+    assert "use" not in SJ.status()
+    SJ._reset_for_tests()
+
+
+def test_depth_uses_ticks_we_already_have(monkeypatch):
+    """B289：有訂閱而且收滿 → 五檔明細直接用，不再跟永豐抓；沒訂閱照舊另外抓"""
+    from datetime import datetime
+    import depth_live as DL
+    SJ._reset_for_tests()
+    now = datetime.now(SJ.TW).replace(hour=10, minute=0, second=0, microsecond=0)
+    tk = lambda i: NS(code="2330", datetime=now, close=100 + i, volume=1, tick_type=1 + i % 2, simtrade=False, total_volume=i + 1, intraday_odd=False)   # noqa: E731
+    SJ._SUB["codes"] = {"2330"}
+    for i in range(59):
+        SJ.on_tick(tk(i))
+    assert SJ.last_ticks("2330") is None                                  # 還沒收滿 60 筆
+    SJ.on_tick(tk(59)), SJ.on_tick(tk(60))
+    x = SJ.last_ticks("2330")
+    assert len(x) == 60 and x[0]["p"] == 160 and x[0]["s"] == 1 and x[1]["s"] == -1 and "ring" not in SJ.tick_state(["2330"])["2330"]
+    api = NS(ticks=lambda *a, **k: (_ for _ in ()).throw(AssertionError("不該再抓")))
+    monkeypatch.setattr(SJ, "get", lambda: api)
+    monkeypatch.setattr(SJ, "contract", lambda a, c: object())
+    assert DL.sj_ticks("2330", now.strftime("%Y%m%d")) == x and SJ._CNT["hist"] == 0
+    SJ._SUB["codes"] = set()
+    assert SJ.last_ticks("2330") is None
     SJ._reset_for_tests()

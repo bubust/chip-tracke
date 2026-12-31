@@ -1756,10 +1756,10 @@ def api_watchlist_debug():
     }
 
 @app.get("/api/sj/status")
-def sj_status():
-    """B189 永豐連線狀態：有沒有登入、今天流量、每個功能這次用哪個來源（不含金鑰）"""
+def sj_status(days: int = 0):
+    """B189 永豐連線狀態：有沒有登入、今天流量、每個功能這次用哪個來源（不含金鑰）；days＝附最近幾天的流量紀錄（B289）"""
     import sj_client as _sj
-    return _sj.status()
+    return _sj.status(min(max(days, 0), 14))
 
 
 @app.get("/api/server/time")
