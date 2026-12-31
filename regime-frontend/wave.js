@@ -2324,7 +2324,7 @@
   }
 
   // ── B254 波浪教學（小鴨數浪學堂）、B263 團隊看盤圖：蓋滿整頁的內頁，點了才載入，關掉回到原本的地方 ──
-  const PAGES = { school: ['波浪教學', '/regime/static/wave-school.html?v=20261229b269'], watch: ['看盤圖', '/regime/static/watch.html?v=20261228b267'], practice: ['跑圖練習', '/regime/static/practice.html?v=20261231b285'] };
+  const PAGES = { school: ['波浪教學', '/regime/static/wave-school.html?v=20261229b269'], watch: ['看盤圖', '/regime/static/watch.html?v=20261231b286'], practice: ['跑圖練習', '/regime/static/practice.html?v=20261231b285'] };
   function page(k, open, from) {
     const id = `wv-${k}`, [title, src] = PAGES[k];
     let w = $(id);
