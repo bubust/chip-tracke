@@ -322,7 +322,8 @@ def tick(now: Optional[datetime] = None, live: Optional[list] = None, force: boo
     now = now or D.tw_now()
     init()
     from . import learnteam as TM                                              # B263 團隊的其他選手（規則寫死在 PLAN-B263.md），不影響這兩個
-    if not force and (not (due(now) or TM.due(now)) or len(_rows("SELECT who FROM learn_state")) < len(WHO)):      # 剛上線還沒學過：等開機後那次重工作學完
+    from . import learncoach as CO                                             # B282 教練：聽大家喊單，決定要不要跟（只記錄）
+    if not force and (not (due(now) or TM.due(now) or CO.due()) or len(_rows("SELECT who FROM learn_state")) < len(WHO)):      # 剛上線還沒學過：等開機後那次重工作學完
         return 0
     brains = load(now)
     if live is None:
@@ -342,6 +343,10 @@ def tick(now: Optional[datetime] = None, live: Optional[list] = None, force: boo
                 n += TM.step(now, C, full, brains)
             except Exception as e:     # noqa: BLE001 — 團隊那幾個出錯不能拖累原本兩個
                 log.warning(f"[learn] 團隊盯盤：{e}")
+        try:
+            n += CO.step(now, C, full)
+        except Exception as e:     # noqa: BLE001 — 教練出錯不能拖累其他人
+            log.warning(f"[learn] 教練：{e}")
         file_away(C, now)
     return n
 
@@ -502,6 +507,11 @@ def block(now: Optional[datetime] = None) -> dict:
         v = done[::-1]
         out["who"].append({"key": w, "name": KINDS[w].name, "every": KINDS[w].every, "now": _trade(act, px) if act else None, "log": [_trade(r) for r in done[:12]], "wait": sum(r["r"] is None and r is not act for r in rows), "rec": record(rows),
                            "grade": grade([(r["r"] > 0) - r["cw"] for r in v], [(r["r"] - r["ca"]) * NOW / 1000 for r in v], len(WHO)), "learn": [{"upto": r["upto"], "made": r["made"][:16], "n": r["n"], "top": json.loads(r["top"])} for r in note]})
+    try:
+        from . import learncoach as CO                                         # B282 教練
+        out["coach"] = CO.block(now, px)
+    except Exception as e:     # noqa: BLE001
+        log.warning(f"[learn] 教練：{e}")
     from . import futlog as FL                                                 # 跟現有的六種單排在一起比（只看上線後）
     FL.init()
     fl = _rows("SELECT * FROM futlog_rec WHERE date>=?", (FL.START,))

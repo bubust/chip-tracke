@@ -307,13 +307,22 @@
     if (S.sym === 'TX') asof = `<span class="wv-dim wv-refl">台指期近月${cu ? `；漲跌比 ${esc(qRef ? cu.ref_label.replace('收盤', '結算價') : cu.ref_label)} ${fmt(qRef ? q.ref : cu.ref, 0)}` : '（含夜盤）'}</span> ` + asof;
     if (S.basis) {
       const pts = q && num(S.basis.twii) != null ? Math.round(px - S.basis.twii) : S.basis.pts;
-      asof += ` <span class="wv-badge" style="background:rgba(148,163,184,.12);color:var(--text);border-color:rgba(148,163,184,.3)" title="台指期 − 加權（${esc(S.basis.when || '')}）">${pts >= 0 ? '正價差' : '逆價差'} ${sgn(pts)} 點</span>`;
+      asof += ` <span class="wv-badge" style="background:rgba(148,163,184,.12);color:var(--text);border-color:rgba(148,163,184,.3)" title="台指期 − 加權（${esc(S.basis.when || '')}）">${!String(S.basis.when || '').includes('盤中') ? '比加權收盤' : pts >= 0 ? '正價差' : '逆價差'} ${sgn(pts)} 點</span>`;   // B280 加權收盤以後兩邊時間不同，不是價差
     }
     if (S.asof.stale) asof += ` <span class="wv-badge">⚠ ${esc(S.asof.stale_reason || '資料過期')}</span>`;
-    if ((S.problems || []).length) asof += ` <span class="wv-badge" title="${esc(S.problems.map(p => p.src + ' 連續失敗 ' + p.fails + ' 次').join('、'))}">⚠ ${S.problems.length} 個資料來源有問題</span>`;
+    asof += srcWarn(S.problems || []);
     $('wv-asof').innerHTML = asof;
     $('wv-asof').title = sess ? `價格每 15 秒更新；波浪、價位每 2 分鐘重算（上次 ${String(S.generated || '').slice(11, 19)}）` : '';   // B178 說明收進滑過提示
     tickAgo();
+  }
+  // B280 資料來源警告：寫白話（哪個、影響什麼、有沒有別的頂著），點一下看細節
+  let srcOpen = false;
+  function srcWarn(ps) {
+    if (!ps.length) return '';
+    const bad = ps.filter(p => !p.spare);
+    const line = p => `<div><b>${esc(p.name || p.src)}</b> 連不上，${p.spare ? `先改用${esc(p.spare)}，數字照常更新` : p.hit ? `<b>${esc(p.hit)}</b>可能不是最新的` : '資料可能不是最新的'}。<span class="wv-dim">上次成功 ${esc(p.last_ok ? p.last_ok.slice(5).replace('-', '/') : '沒有紀錄')}</span></div>`;
+    return ` <span class="wv-badge" role="button" tabindex="0" data-src-warn style="cursor:pointer">${bad.length ? '⚠ ' : ''}${ps.length === 1 ? esc(ps[0].name || ps[0].src) : `${ps.length} 個資料來源`}連不上${bad.length ? '' : '，已用備援'} ${srcOpen ? '▴' : '▾'}</span>`
+      + (srcOpen ? `<div class="wv-src">${ps.map(line).join('')}</div>` : '');
   }
   function tickAgo() {
     const el = $('wv-ago');
@@ -616,6 +625,7 @@
       rows = [
         apRow('do', '🎯', '怎麼進出場', `${pv}${pv && a.ok ? '・' : ''}${a.ok ? `持股 ${esc(rg.lo)}～${esc(rg.hi)}%` : ''}`,
           `<div class="wv-lines">${lines.map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join('')}</div>`),
+        wave3Row(),
         forceRow(),
         optRow(),
         apRow('wave', '🌊', '數浪細節', esc(nz && nz.ok && nz.primary ? nz.primary.path : p ? p.title : ''),
@@ -663,6 +673,22 @@
       <div class="wv-sub"><b>B 的位置</b>　${esc(stTxt)}</div>
       ${nkTxt ? `<div class="wv-sub"><b>等幅測距</b>　${esc(nkTxt)}</div>` : ''}
       <div class="wv-dim" style="margin-top:8px">△ ${esc(F.bt)}</div>`);
+  }
+  function wave3Row() {                                                // B283 用戶 12/31「12 不做、純觀察，看力道，強才在 3 進場」：每個週期現在走到哪（△ 測過沒賺，只標位置）
+    const W = S.wave3;
+    if (!W || !(W.rows || []).length) return '';
+    const sg = v => `<b style="color:${colorOf(v)}">${sgn(v)}</b>`;
+    const pt = r => (r.pts || []).map(x => `${x.n} ${fmt(x.p, 0)}<small>（${esc(x.t)}）</small>`).join('、');
+    const one = r => `<div class="w3-r${r.act === '條件符合' ? ' on' : ''}"><div class="w3-h"><b>${esc(r.name)}</b><span>${esc(r.now)}</span><i>${esc(r.act)}</i></div>
+      ${r.act === '條件符合' ? `<div class="w3-p">現價進：停損 ${fmt(r.stop, 0)}（${fmt(r.risk, 0)} 點）、第一張 ${fmt(r.first, 0)}、跟第 1 浪一樣長 ${fmt(r.full, 0)}</div>` : ''}
+      <div class="w3-w">${esc(r.why)}${r.ref && r.act !== '條件符合' && (r.wave === 1 || r.wave === 2) ? `（起點 ${fmt(r.ref, 0)}）` : ''}</div>${(r.pts || []).length ? `<details><summary>看價位</summary><div class="w3-w">${pt(r)}</div></details>` : ''}</div>`;
+    const B = W.rows.filter(r => r.bt), A = W.all;
+    return apRow('w3', '🔢', '各週期第幾浪', W.ok.length ? `${W.ok.map(esc).join('、')} 條件符合 △` : '都先觀察', `<div class="w3-top">△ <b>測過沒賺，先不要照這個下單。</b>第 1、2 浪只看；第 2 浪走完、力道又強，才輪到第 3 浪。</div>
+      ${W.rows.map(one).join('')}
+      <details class="w3-d"><summary>以前做起來怎樣</summary><table class="wv-tbl"><tr><th>週期</th><th>次數</th><th>力道強<br>每次</th><th>力道弱<br>每次</th><th>第 3 浪<br>還剩</th><th>停損</th></tr>
+        ${B.map(r => `<tr><td>${esc(r.name)}</td><td>${r.bt.n}</td><td>${sg(r.bt.pts)}</td><td>${sg(r.bt.weak)}</td><td>${r.bt.left}</td><td>${r.bt.stop}</td></tr>`).join('')}</table>
+        <div class="wv-dim">2020 年 6 月～2023 年，兩張單合計的平均點數，扣掉成本。「還剩」和「停損」是強、弱一起算的中間值。力道弱的也沒證明會賺，不是叫人改做弱的。日 K 只有 29 次，太少，不算。<br>看起來是因為：等第 2 浪確認走完，第 3 浪已經走掉一半多，剩下的比停損還短。</div></details>
+      <details class="w3-d"><summary>怎樣算力道強</summary><div class="wv-dim">兩個都要有：第 1 浪比前一段長 1.1 倍以上、第 2 浪回不到第 1 浪的一半。停損放在第 2 浪終點再過去 10 點。</div></details>`);
   }
   function optRow() {                                                  // B177 → B178 選擇權未平倉一列
     const c0 = ((S.optoi || {}).contracts || [])[0];
@@ -986,6 +1012,7 @@
       apRow('scen', '🧭', '她的看法 vs 引擎', esc([hNow && hNow.title, gNow && '引擎同向'].filter(Boolean)[0] || ''), `<div class="ap-cmp${G ? '' : ' one'}">${herCol}${engCol}</div>
         ${(m.path || []).length ? `<div class="mm ap-map"><div class="mm-title">${esc(m.title || '')}</div><div class="mm-sub">${esc(m.sub || '')}</div>${chart}
           <div class="mm-note">波浪標記皆為候選｜先辨認級數，再等市場裁決（△ 沒有回測）</div></div>` : ''}`),
+      wave3Row(),
       forceRow(),
       optRow(),
       apRow('more', '📖', '完整解說・持股・系統數浪', '', `${(V.when || []).map(x => `<div class="mm-when">${esc(x)}</div>`).join('')}
@@ -1954,9 +1981,9 @@
     const useNest = intra && st.show.nest && nz && nz.ok;
     const nc = useNest ? (st.alt && nz.alternate ? nz.alternate : nz.primary) : null;
     if (nc) {
-      for (const x of nc.marks || []) {
+      for (const x of [...(nc.marks || []), ...(nc.fine || []).map(q => ({ ...q, fine: 1 }))]) {        // fine＝B281 更細一層（併段時被併掉的轉折）
         const t = barAt(bars, x.time);
-        if (t == null) continue;
+        if (t == null || (x.fine && (!pts.length || t < pts[0].time))) continue;            // 線沒畫到的地方不標細的
         marks.push({ time: t, position: x.t === 'H' ? 'aboveBar' : 'belowBar',
                      color: x.top ? C.hi : x.done ? C.faint : (/^[1-5]/.test(x.text) ? C.lbl : C.warn),
                      shape: 'circle', size: 0.1, text: x.text });
@@ -2267,10 +2294,25 @@
         ${L ? `<details data-k="${x.key}-learn"><summary>它學到什麼</summary><div class="bd-p">${how}</div><ul><li>讀過 ${fmt(L.n)} 題，學到 ${md(L.upto)}。</li>${top('白天')}${top('晚上')}${P ? `<li>${fresh.length ? `跟上一次比，新看重：${fresh.join('、')}` : '跟上一次比，看重的東西沒變'}。</li>` : ''}</ul></details>` : ''}
         <details data-k="${x.key}-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">點數已扣成本。</div>` : ''}</details></div></details>`;
     };
+    // B282 教練：聽八種做法＋兩個腦袋喊單，決定要不要跟；兩張單
+    const coach = K => {
+      if (!K) return '';
+      const n = K.now, R = K.rec;
+      const judge = K.grade.s === 'trial' ? `實習中：${K.grade.left ? `至少再 ${K.grade.left} 筆才看得出來有沒有用。` : '筆數夠了，但贏得還不夠明顯。'}` : K.grade.s === 'good' ? '通過：勝率和點數都明顯比隨便做好。' : '成績明顯比隨便做差，先別理它。';
+      const rows = K.log.map(t => `<tr><td>${t.at.slice(0, 5).replace(/^0/, '').replace('/0', '/')} ${dir(t.side)}<br><small>${esc(t.because)}</small></td><td>${fmt(t.e)}<br><small>${esc(t.why || '')}</small></td><td>${col(t.pts)}</td></tr>`).join('');
+      return `<details class="fl-one" data-k="coach"><summary><b>教練 △</b><span${n ? ' class="on"' : ''}>${n ? `${dir(n.side)}中${n.pts != null ? ' ' + col(n.pts) : ''}` : '現在沒有單'}</span></summary><div class="fl-in">
+        ${n ? `<div class="bd-h">${n.at} 從 ${fmt(n.e)} ${dir(n.side)}兩張</div><div class="bd-p">停損 ${fmt(n.stop)}。第一張到 ${fmt(n.first)} 先走，第二張停損拉到成本。最晚 ${n.end} 出。<br>為什麼：${esc(n.because)}。</div>` : ''}
+        <div class="bd-p">八種做法和兩個學習腦袋喊單時，教練看以前誰喊得準，決定要不要跟。<b>考試沒過，只記錄。</b></div>
+        <div class="bd-3"><div><b>${R.n || 0}</b><span>上線後次數</span></div><div><b>${R.n ? pc(R.win) : '—'}</b><span>賺的比例${R.n ? `<br>隨便做 ${pc(R.cw)}` : ''}</span></div><div><b>${R.n ? `<span style="color:${colorOf(R.pts)}">${sgn(R.pts)}</span>` : '—'}</b><span>平均一張點數${R.n ? `<br>隨便做 ${sgn(R.ca)}` : ''}</span></div></div>
+        <div class="bd-p">${judge}</div>
+        <details data-k="coach-old"><summary>以前做起來怎樣</summary><ul>${K.bt.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>
+        <details data-k="coach-ear"><summary>現在比較聽誰的</summary><table class="bd-t">${K.ear.map(x => `<tr><td>${esc(x.name)}</td><td>喊 ${x.n} 次</td><td>跟 ${pc(x.take)}</td></tr>`).join('')}</table><div class="wv-dim">最近一年的喊單，用現在學到的標準會跟幾成。每月重學，讀過 ${fmt(K.n)} 次喊單。</div></details>
+        <details data-k="coach-log"><summary>每一筆${rows ? '' : '（還沒有）'}</summary>${rows ? `<table class="bd-t">${rows}</table><div class="wv-dim">兩張平均一張的點數，已扣成本。</div>` : ''}</details></div></details>`;
+    };
     const live = d.who.filter(x => x.now), nm = x => (WHO[x.key] || [x.name])[0];
     rv.textContent = live.length ? live.map(x => `${nm(x)}${dir(x.now.side)}${x.now.pts != null ? ` ${sgn(x.now.pts)} 點` : '中'}`).join('、') : '盯盤中，現在沒有單';
-    const B = [...d.who.map(x => ({ t: nm(x), me: 1, ...x.rec })), ...d.board.filter(x => OTHER[x.key]).map(x => ({ t: OTHER[x.key], ...x }))].filter(x => x.n).sort((a, b) => b.pts - a.pts);
-    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b>程式自己盯盤、自己對答案、定期重學。${d.next ? `<br>下一次看盤：${when(d.next)}` : ''}</div><button type="button" class="wv-learn" id="wv-watch-in">📈 看盤圖：每個人在哪裡進、哪裡出</button>${d.who.map(one).join('')}
+    const B = [...d.who.map(x => ({ t: nm(x), me: 1, ...x.rec })), ...(d.coach ? [{ t: '教練', me: 1, ...d.coach.rec }] : []), ...d.board.filter(x => OTHER[x.key]).map(x => ({ t: OTHER[x.key], ...x }))].filter(x => x.n).sort((a, b) => b.pts - a.pts);
+    el.innerHTML = `<div class="bd-p">△ <b>只記錄，不是進場單。</b>程式自己盯盤、自己對答案、定期重學。${d.next ? `<br>下一次看盤：${when(d.next)}` : ''}</div><button type="button" class="wv-learn" id="wv-watch-in">📈 看盤圖：每個人在哪裡進、哪裡出</button>${d.who.map(one).join('')}${coach(d.coach)}
       <details data-k="board"><summary>跟其他做法比${B.length ? '' : '（還沒有成績）'}</summary>${B.length ? `<table class="bd-t">${B.map(x => `<tr><td>${x.me ? `<b>${esc(x.t)}</b>` : esc(x.t)}</td><td>${x.n} 次 <small>賺 ${pc(x.win)}</small></td><td>${col(x.pts)}</td></tr>`).join('')}</table><div class="wv-dim">上線後的平均點數，從高排到低。次數少的時候只是運氣。</div>` : ''}</details>
       <details data-k="rule"><summary>怎麼盯、怎麼學</summary><ul>
         <li><b>看盤</b>：白天 08:50～12:35 每 15 分鐘、晚上 15:05～01:35 每半小時看一次，一次看 63 個線索：漲跌多少、離高低點多遠、均線、MACD、三種大小的波段、昨晚美股。</li>
@@ -2347,6 +2389,9 @@
     });
     document.querySelectorAll('[data-wv-tf]').forEach(b => b.onclick = () => setTf(b.dataset.wvTf));
     document.addEventListener('toggle', onRowToggle, true);            // B178 toggle 不冒泡 → 在捕獲階段接
+    const srcTap = e => { if (!(e.target.closest && e.target.closest('[data-src-warn]')) || (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ')) return; e.preventDefault(); srcOpen = !srcOpen; paintPrice(); };
+    $('wv-asof').addEventListener('click', srcTap);
+    $('wv-asof').addEventListener('keydown', srcTap);
     document.addEventListener('click', e => {                          // 「看劇本 →」、頂部膠囊、現在怎麼做 → 打開那一列
       const x = e.target.closest && e.target.closest('[data-goto-tab], [data-open-row]');
       if (x && $('wv-root').contains(x)) { e.preventDefault(); setTab(x.dataset.gotoTab || x.dataset.openRow); }

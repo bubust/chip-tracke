@@ -989,6 +989,11 @@ def _intraday(sym: str, b: dict, price: float, lv_c, live_rows: list, st: dict, 
         out["_tf"]["60m_long"] = _a60_long(sym, a, now_ts)
     except Exception as e:     # noqa: BLE001
         log.warning(f"[wave] 長期 60 分轉折失敗：{e}")
+    if sym == "TX":                                        # B283 用戶 12/31「12 不做，看力道，強才做 3」：每個週期現在走到第幾浪（△ 測過沒賺，只標位置）
+        try:
+            out["_w3"] = _wave3_intra(out["_tf"], rows, now_ts, price)
+        except Exception as e:     # noqa: BLE001
+            log.warning(f"[wave] 各週期第幾浪失敗：{e}")
     out["vol"] = {"60m": _vol_intra(sym, 60, b60, a, price, now_ts), "30m": _vol_intra(sym, 30, b30, a.get("m30") or {}, price, now_ts),
                   "15m": _vol_intra(sym, 15, b15, a.get("m15") or {}, price, now_ts)}
     if a.get("ok"):
@@ -1006,6 +1011,23 @@ def _intraday(sym: str, b: dict, price: float, lv_c, live_rows: list, st: dict, 
     if m15.get("ok"):
         out["m15"].update(wave=I.wave_out(m15), levels=m15["levels"], key=_key_out(m15["cands"], "m15", price, m15["atr"], st),
                           atr=_f(m15["atr"], 0))
+    return out
+
+
+def _wave3_intra(tfs: dict, rows: list, now_ts: float, price: float) -> dict:
+    """B283 5／15／30／60 分現在走到第幾浪（15～60 分沿用已經算好的轉折；5 分用最近 2,000 根收完的，跟研究對過一樣）"""
+    from . import wave3 as W3
+    lab = lambda ts: (lambda i: FD.tw_dt(ts[i]).strftime("%m/%d %H:%M"))      # noqa: E731
+    out = {}
+    q = [r for r in rows if r[0] + 300 <= now_ts and r[4] is not None][-2000:]
+    if len(q) >= 300:
+        h, l, c = (np.array([r[i] for r in q], float) for i in (2, 3, 4))
+        out["5"] = (W3.at(h, l, c, 5, price=price), lab([r[0] for r in q]))
+    for k, tf in (("15", "15m"), ("30", "30m"), ("60", "60m")):
+        a = tfs.get(tf) or {}
+        if a.get("ok"):
+            h, l, _ = a["hlc"]
+            out[k] = (W3.read(h, l, a["piv"], price=price), lab(a["times"]))
     return out
 
 
@@ -1817,7 +1839,7 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         stale_reason = ("盤中即時加權抓不到" if sym == "TWII" else "台指期即時抓不到") + "，顯示最近收盤"
     if sym == "TWII" and now.weekday() < 5 and (now.hour, now.minute) >= (14, 30) and last_date < now.strftime("%Y-%m-%d"):
         stale_reason = f"今天收盤資料還沒進來（最新 {last_date}）"
-    problems = [s for s in D.status() if (s.get("fails") or 0) >= 2]
+    problems = D.problems(now)
     night = _night_info(b, now)
     sess = intra.get("sess") if sym == "TX" else None      # B111：台指期的漲跌比「這一盤該比的收盤」（夜盤比當天日盤收、日盤比前一天日盤收）
     if sess:
@@ -1845,7 +1867,7 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         "night": None if not night else {k: (_f(v * 100, 2) if k == "ret" else v) for k, v in night.items()},
         "open_ref": _open_ref(b, st, night),          # 夜盤 → 加權開盤參考（B76：台指期頁的操作建議也用）
         "composite": _composite(b, st, night),
-        "problems": [{"src": p["src"], "fails": p["fails"], "last_ok": p["last_ok"]} for p in problems],
+        "problems": problems,
         "disclaimer": DISCLAIMER,
     }
     if sym == "TX":
@@ -1872,6 +1894,12 @@ def compute(sym: str = "TWII", live: Optional[dict] = None, live_rows: Optional[
         snap["force"] = _force(dates, o, h, l, c, price, vv_ if vv_ is not None and len(vv_) == len(c) else None)
     except Exception as e:     # noqa: BLE001
         log.warning(f"[wave] 力道分析失敗：{e}")
+    if intra.get("_w3"):                                   # B283 各週期第幾浪：接上日 K，組成一張表
+        try:
+            from . import force as FO, wave3 as W3
+            snap["wave3"] = W3.table({**intra["_w3"], "D": (W3.read(h, l, FO.pivots(h, l, c), price=price), lambda i: str(dates[i])[5:10].replace("-", "/"))}, price)
+        except Exception as e:     # noqa: BLE001
+            log.warning(f"[wave] 各週期第幾浪失敗：{e}")
     snap["scenario"] = _scenario(an, lv, price, fc)
     # B79 她的「日線定位」寫法（母尺、防守區、鐵律底線、威脅版本）
     snap["positioning"] = {tf: NE.positioning(waves.get(dg, {}).get("primary"), waves.get(dg, {}).get("alternate"), price, nm)

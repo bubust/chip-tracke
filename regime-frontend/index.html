@@ -130,6 +130,7 @@
   .wv-dim { color: var(--muted); font-weight: 400; font-size: .88em; }
   .wv-note { font-size: .88rem; color: var(--orange); background: rgba(251,146,60,.08); border: 1px solid rgba(251,146,60,.25); border-radius: 9px; padding: 6px 10px; margin-top: 8px; }
   .wv-badge { font-size: .8rem; padding: 2px 8px; border-radius: 6px; margin-left: 6px; background: rgba(251,146,60,.14); color: var(--orange); border: 1px solid rgba(251,146,60,.35); }
+  .wv-src { margin-top: 6px; padding: 8px 12px; border-radius: 10px; background: rgba(251,146,60,.10); font-size: .86rem; line-height: 1.7; color: var(--text); white-space: normal; }
   .wv-ok { color: var(--red); } .wv-ref { color: var(--muted); }
   #wv-msg { display: none; padding: 14px; color: var(--muted); }
   /* ① 結論卡 */
@@ -149,6 +150,16 @@
   .wv-head .path { font-size: 1.6rem; letter-spacing: .5px; font-variant-numeric: tabular-nums; }
   .wv-sub { font-size: .92rem; color: var(--muted); margin-top: 4px; line-height: 1.6; }
   .wv-sub b { color: var(--text); font-weight: 700; }
+  /* B283 各週期第幾浪 */
+  .w3-top { line-height: 1.6; margin-bottom: 4px; }
+  .w3-r { padding: 10px 0; border-top: 1px solid var(--border); }
+  .w3-h { display: flex; gap: 10px; align-items: baseline; }
+  .w3-h b { flex: 0 0 3.2em; } .w3-h span { flex: 1; font-weight: 600; } .w3-h i { font-style: normal; font-size: .85rem; color: var(--muted); white-space: nowrap; }
+  .w3-r.on .w3-h i { color: var(--accent); font-weight: 700; }
+  .w3-p { margin: 4px 0 0 calc(3.2em + 10px); line-height: 1.6; }
+  .w3-w { margin: 2px 0 0 calc(3.2em + 10px); font-size: .85rem; color: var(--muted); line-height: 1.6; }
+  .w3-r details { margin-left: calc(3.2em + 10px); font-size: .85rem; } .w3-r details .w3-w { margin-left: 0; }
+  .w3-r summary, .w3-d summary { cursor: pointer; color: var(--accent); } .w3-r summary { padding: 6px 0; } .w3-d { border-top: 1px solid var(--border); padding: 10px 0; }
   .wv-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
   .wv-tile { background: var(--card2); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px; }
   .wv-tile .k { font-size: .88rem; color: var(--muted); }
@@ -1441,6 +1452,6 @@ setInterval(() => { if (_regimeVisible() && Date.now() - _lastLoad >= 300000) { 
 // 視窗 resize 時重繪圖表
 window.addEventListener('resize', () => { window.__regimeRedraw(); });
 </script>
-<script src="/regime/static/wave.js?v=20261229b274"></script>
+<script src="/regime/static/wave.js?v=20261231b283"></script>
 </body>
 </html>
