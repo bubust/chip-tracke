@@ -100,22 +100,61 @@ def _month(m: str, now: datetime) -> dict:
     return out
 
 
+def _bar(s: list, v: list) -> list:
+    """一盤 → [開, 高, 低, 收, 量]"""
+    px, f, hi, lo = s[2], s[3], -1e9, 1e9
+    op = px + f[0]
+    for i in range(0, len(f), 4):
+        o = px + f[i]
+        px = o + f[i + 3]
+        hi, lo = max(hi, max(o, px) + f[i + 1]), min(lo, min(o, px) - f[i + 2])
+    return [op, hi, lo, px, sum(v)]
+
+
+def _join(night: Optional[list], day: list) -> list:
+    """前一晚＋白天 → 日 K 的 [開, 高, 低, 收, 量]"""
+    if not night:
+        return day
+    v = None if night[4] is None or day[4] is None else night[4] + day[4]
+    return [night[0], max(night[1], day[1]), min(night[2], day[2]), day[3], v]
+
+
+def _sum(m: str, now: datetime) -> dict:
+    """這個月每天的 [白天, 當天晚上（沒有＝None）]；過完的月份只算一次，這個月和上個月 10 分鐘一次（月底那晚要到隔月才收盤）"""
+    q = _vol.get(m)
+    if q is None:
+        q = WT._keep(("practice-sum", m), 600, lambda: {d: [_bar(e["s"][0], e["v"][0]), _bar(e["s"][1], e["v"][1]) if len(e["s"]) == 2 else None] for d, e in _month(m, now).items()})
+        if (now - timedelta(days=40)).strftime("%Y-%m") >= m:
+            _vol[m] = q
+    return q
+
+
 def index(now: Optional[datetime] = None) -> dict:
-    """成績＋哪些日子有成交量（白天和前一晚都要有）"""
+    """成績＋哪些日子有成交量（白天和前一晚都要有）＋存檔（practice-daily.json）以後的日 K：
+    5 分 K 合得出來就用合的，前一晚或白天不完整的用期交所日 K（fut_daily）補，日 K 才不會斷"""
     now = now or D.tw_now()
-    vol = []
+    vol, daily, last = [], [], WT.bt_last()
     try:
-        m, last, both = FIRST[:7], now.strftime("%Y-%m"), {}
-        while m <= last:
-            q = _vol.get(m)
-            if q is None:                               # 過完的月份只算一次；這個月和上個月 10 分鐘一次（月底那晚要到隔月才收盤）
-                q = WT._keep(("practice-vol", m), 600, lambda: {d: len(e["s"]) == 2 for d, e in _month(m, now).items()})
-                if (now - timedelta(days=40)).strftime("%Y-%m") >= m:
-                    _vol[m] = q
-            both.update(q)
+        m, end, q = FIRST[:7], now.strftime("%Y-%m"), {}
+        while m <= end:
+            q.update(_sum(m, now))
             m = (datetime.strptime(m + "-01", "%Y-%m-%d") + timedelta(days=32)).strftime("%Y-%m")
-        ks = sorted(both)
-        vol = [b for a, b in zip(ks, ks[1:]) if both[a]]
+        fd: dict = {}
+        with D.db() as c:
+            for r in c.execute("SELECT date,sess,o,h,l,c,v FROM fut_daily WHERE date>? ORDER BY date", (last,)):
+                if r["c"]:
+                    fd.setdefault(str(r["date"])[:10], {})[r["sess"]] = [round(r[k]) if r[k] else None for k in "ohlcv"]
+        ks = sorted(q)
+        pre = dict(zip(ks[1:], ks))
+        vol = [d for d in ks[1:] if q[pre[d]][1]]
+        full = set(vol)
+        for d in sorted({x for x in ks if x > last} | {x for x, e in fd.items() if "day" in e}):
+            if d in full:
+                daily.append([d, *_join(q[pre[d]][1], q[d][0])])
+            elif len(fd.get(d, {})) == 2 or (d in fd and d not in q):
+                daily.append([d, *_join(fd[d].get("night"), fd[d]["day"])])
+            else:
+                daily.append([d, *q[d][0]])
     except Exception as e:     # noqa: BLE001
         FD.log.warning(f"[practice] 有成交量的日子讀不到：{e}")
-    return {"ok": True, "runs": runs(), "vol": vol}
+    return {"ok": True, "runs": runs(), "vol": vol, "last": last, "daily": daily}

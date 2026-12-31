@@ -285,3 +285,43 @@ def test_api_needs_login_to_write(monkeypatch, srv):
     monkeypatch.setattr(auth, "password_configured", lambda: False)
     assert c.post("/api/wave/practice", json=run).json()["ok"] and c.get("/api/wave/practice").json()["runs"][0]["d0"] == "2024-08-05"
     assert c.post("/api/wave/practice", json=[1]).status_code == 400 and c.get("/api/wave/practice/bars?m=2026-13").status_code == 400
+
+
+def test_days_after_archive_no_gap(srv, monkeypatch):
+    """存檔最後一天（12-22）以後：那晚補得上、日 K 一天不少、跟 5 分 K 合成的一樣；哪天 5 分 K 缺了用期交所日 K 補"""
+    from datetime import datetime
+    import practice_fake as PF
+    from wave import data as D
+    monkeypatch.setattr(srv, "_vol", {})
+    after = PF.fill()
+    now = datetime(2027, 2, 24, 12, tzinfo=D.TW)
+    x = srv.index(now)
+    assert x["last"] == "2026-12-22" and [r[0] for r in x["daily"]] == after and set(after) <= set(x["vol"])
+    rows = json.loads((FR / "practice-daily.json").read_text()) + x["daily"]
+    # 前端的接法（practice.js loadMonth）：存檔有的盤用存檔，缺的盤用伺服器的
+    days = {}
+    for m in ("2026-11", "2026-12", "2027-01", "2027-02"):
+        api = srv.month(m, now)["days"]
+        old = PF.load(m) if m <= "2026-12" else {}
+        for d, e in {**api, **old}.items():
+            s = list(e["s"])
+            s += [y for y in api.get(d, {"s": []})["s"] if y[0] not in [z[0] for z in s]]
+            days[d] = {"s": s}
+    r = js("""const all=PX.unpack(D.days),out={};
+      for(const [from,d0] of [['2026-12-01','2026-12-23'],['2027-01-20','2027-02-15']]){const B=all.filter(b=>b.td>=from),q=PX.question(B,d0,3,false,false,[]);const x=PX.daily(D.rows,B,q.end,1);
+        out[d0]={start:[B[q.start].t,B[q.start].night],days:x.map(b=>b.td),rows:x.slice(-30).map(b=>[b.td,b.open,b.high,b.low,b.close]),ts:x.every((b,i)=>!i||b.timestamp>x[i-1].timestamp)}}
+      return out""", {"days": days, "rows": rows})
+    q = {a[0]: a[:5] for a in rows}
+    for d0, o in r.items():
+        assert o["days"] == [a[0] for a in rows if a[0] <= o["days"][-1]] and o["ts"], d0
+        assert all(a == q[a[0]] for a in o["rows"]), d0
+    assert r["2026-12-23"]["start"] == [BD._at("2026-12-22", 15), True]
+    # 2027-01-06 的 5 分 K 整天不見：不出那天的題，但日 K 用期交所的補上
+    with D.db() as c:
+        c.execute("DELETE FROM bars5 WHERE ts>=? AND ts<?", (BD._at("2027-01-05", 15), BD._at("2027-01-06", 14)))
+        for s, v in (("night", (1, 5, 1, 2, 7)), ("day", (2, 9, 2, 3, 8))):
+            c.execute("INSERT INTO fut_daily(date,sess,o,h,l,c,v) VALUES('2027-01-06',?,?,?,?,?,?)", (s, *v))
+    srv.WT._mem.clear()
+    monkeypatch.setattr(srv, "_vol", {})
+    x = srv.index(now)
+    assert "2027-01-06" not in x["vol"] and [r[0] for r in x["daily"]] == after and ["2027-01-06", 1, 9, 1, 3, 15] in x["daily"]

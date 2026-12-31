@@ -14,32 +14,34 @@
   const saveCfg = () => put(SET, cfg);
 
   /* ── 資料 ── */
-  let ROWS = [], VOL = [], RUNS = [], G = null, ch = null, feed = null, lastTs = 0, list = [], why = '', tool = null, sel = null, timer = null, busy = false, info = null;
+  let ROWS = [], STATIC = '', VOL = [], RUNS = [], G = null, ch = null, feed = null, OFF = false, lastTs = 0, list = [], why = '', tool = null, sel = null, timer = null, busy = false, info = null;
   const months = {};
   const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); };
-  const lastStatic = () => ROWS[ROWS.length - 1][0];
-  const allDays = () => ROWS.map(r => r[0]).filter(d => d >= '2024-01-02').concat(VOL.filter(d => d > lastStatic()));
+  // STATIC＝存檔的最後一天；之後的日子由伺服器給（日 K 接在 ROWS 後面，能出題的要前一晚和白天都完整＝VOL）
+  const allDays = () => ROWS.map(r => r[0]).filter(d => d >= '2024-01-02' && d <= STATIC).concat(VOL.filter(d => d > STATIC));
   const addMonth = (m, k) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)); return d.toISOString().slice(0, 7); };
   async function loadMonth(m, vol) {
     const key = m + (vol ? 'v' : '');
     if (months[key]) return months[key];
-    const [a, b] = await Promise.all([m <= lastStatic().slice(0, 7) ? get(`${ST}watch_bt/${m}.json`) : {}, vol || m >= lastStatic().slice(0, 7) ? get(`/api/wave/practice/bars?m=${m}`).then(r => r.days || {}).catch(e => { if (vol || m > lastStatic().slice(0, 7)) throw e; return {}; }) : {}]);
+    const [a, b] = await Promise.all([m <= STATIC.slice(0, 7) ? get(`${ST}watch_bt/${m}.json`) : {}, vol || m >= STATIC.slice(0, 7) ? get(`/api/wave/practice/bars?m=${m}`).then(r => r.days || {}).catch(e => { if (vol || m >= STATIC.slice(0, 7)) throw e; return {}; }) : {}]);
     const out = {};
     for (const [d, e] of Object.entries(a)) {
-      const w = b[d], v = w && e.s.map(s => { const i = w.s.findIndex(x => x[0] === s[0]); return i >= 0 && w.v[i].length >= s[3].length / 4 ? w.v[i] : null; });
-      out[d] = { s: e.s, v: v || undefined };
+      const w = b[d], s = [...e.s], v = s.map(y => { const i = w ? w.s.findIndex(x => x[0] === y[0]) : -1; return i >= 0 && w.v[i].length >= y[3].length / 4 ? w.v[i] : null; });
+      if (w) w.s.forEach((x, i) => { if (!s.some(y => y[0] === x[0])) { s.push(x); v.push(w.v[i]); } });      // 存檔最後一天沒有晚上那盤：用伺服器的補
+      out[d] = { s, v };
     }
-    for (const [d, e] of Object.entries(b)) if (!out[d] && d > lastStatic()) out[d] = e;
+    for (const [d, e] of Object.entries(b)) if (!out[d] && d > STATIC) out[d] = e;
     return (months[key] = out);
   }
   // 一題需要的 5 分 K：開始前 15 個交易日（給均線、指標暖身）到最後一天
   async function loadBars(d0, n, vol) {
     const days = allDays(), z = days[days.indexOf(d0) + n - 1];
-    if (!z) throw new Error('days');
+    if (!z) throw new Error(OFF ? 'net' : 'days');
     const ms = [];
     for (let m = addMonth(d0, -1); m <= z.slice(0, 7); m = addMonth(m, 1)) if (m >= '2024-01') ms.push(m);
     const got = Object.assign({}, ...await Promise.all(ms.map(m => loadMonth(m, vol))));
-    let B = PX.unpack(got);
+    const ok = new Set(days);
+    let B = PX.unpack(got).filter(b => b.td <= STATIC || ok.has(b.td));
     const ds = PX.dates(B), from = ds[Math.max(0, ds.indexOf(d0) - 15)];
     B = B.filter(b => b.td >= from && b.td <= z);
     if (vol) { let i = B.length; while (i && B[i - 1].v != null) i--; const d = i ? B[i - 1].td : null; if (B.length - i > 900) B = B.filter(b => !d || b.td > d); }
@@ -349,16 +351,16 @@
     wire('n-n', v => { cfg.n = +v; saveCfg(); }); wire('n-d', v => { cfg.day = v === '1'; saveCfg(); });
     if ($('n-v')) $('n-v').onchange = e => { cfg.vol = e.target.checked; saveCfg(); };
     $('n-h').onchange = e => { cfg.hold = e.target.checked; saveCfg(); };
-    const run = async o => { if (go1) await record(); deal({ n: cfg.n, day: cfg.day, hold: cfg.hold, vol: cfg.vol && VOL.length > 8, ...o }); };
+    const run = async o => { if (G && !G.done) await record(); deal({ n: cfg.n, day: cfg.day, hold: cfg.hold, vol: cfg.vol && VOL.length > 8, ...o }); };
     $('n-go').onclick = () => run({ rnd: 1 });
     $('n-pick').onclick = () => { const v = $('n-date').value; if (!v) return toast('先選日期'); run({ rnd: 0, d0: v }); };
     if ($('n-x')) $('n-x').onclick = closePop;
   }
-  // 結束一題：手上的單平掉、算「隨便做」、存成績
+  // 結束一題：手上的單平掉、算「隨便挑時間」、存成績
   async function record() {
     if (!G || G.done) return;
     PX.finish(G.S, G.B); G.done = true; stopPlay(); cancelTool(); put(KEY, null);
-    if (!G.S.trades.length) return;
+    if (G.S.i <= G.Q.start) return;                       // 一根都沒走＝沒看過；走過就算看過，沒進場也要記
     G.S.trades.forEach((t, i) => { t.base = PX.randomBase(t, G.B, G.Q, G.S.i * 31 + i); });
     const now = new Date(Date.now() + 288e5).toISOString(), q = G.q;
     const run = { id: q.id, at: now.slice(0, 16).replace('T', ' '), d0: q.d0, n: q.n, k: Math.round(G.kk * 1e5) / 1e5, rnd: q.rnd, seen: q.seen, opt: { day: q.day ? 1 : 0, hold: q.hold ? 1 : 0 }, trades: G.S.trades };
@@ -385,7 +387,7 @@
     const T = G.S.trades, w = Math.round(won()), d = G.Q.days, real = Math.round(G.B[G.Q.start - 1].c / G.k), ds = d.length > 1 ? `${d[0].replace(/-/g, '/')}～${md(d[d.length - 1])}` : d[0].replace(/-/g, '/');
     const a = G.B[G.Q.start - 1].c, z = G.B[G.S.i - 1].c;
     pop(`<h1>${had ? `這一題 ${pt(w)} 點` : '這一題沒有進場'}</h1><p>答案：${ds}，當時台指期約 ${N(real)} 點，這段走了 ${pt(z - a)} 點${G.q.rnd ? '（換算成現在的大小）' : ''}。</p>
-      ${had ? `<table><tr><th>你的單</th><th>賺賠</th><th>隨便做</th></tr>${T.map(tRow).join('')}</table><p class="dim">隨便做＝這一題裡同方向、同樣停損停利，隨便挑 40 個時間進場的平均。${T.some(t => t.lots > 1) ? '點數是兩張加起來。' : ''}</p>` : ''}
+      ${had ? `<table><tr><th>你的單</th><th>賺賠</th><th>隨便挑時間</th></tr>${T.map(tRow).join('')}</table><p class="dim">隨便挑時間＝這一題裡同方向、同樣停損停利，隨便挑 40 個時間進場的平均。比的是進場時機，方向看得準不準要看自己的賺賠。${T.some(t => t.lots > 1) ? '點數是兩張加起來。' : ''}</p>` : ''}
       <div class="end"><button type="button" class="go" id="r-new">再一題</button><button type="button" id="r-see">看圖</button><button type="button" id="r-rec">看全部成績</button></div>`);
     $('r-new').onclick = again; $('r-see').onclick = closePop; $('r-rec').onclick = stats;
   }
@@ -393,8 +395,8 @@
   const rowsOf = R => R.flatMap(r => r.trades.map(t => { const k = r.rnd ? 1 : r.k || 1; return { pts: t.pts * k, base: t.base == null ? null : t.base * k, g: r.id, t }; }));
   function stats() {
     const R = RUNS.filter(r => !r.seen && r.rnd), P = RUNS.filter(r => !r.seen && !r.rnd), rows = rowsOf(R), s = PX.stat(rows);
-    const head = !s.n ? '還沒有成績' : s.ok === 1 ? `比隨便做好，平均每筆多 ${N(s.diff)} 點` : s.ok === -1 ? `比隨便做差，平均每筆少 ${N(-s.diff)} 點` : s.ok === 0 ? '做得跟隨便做差不多' : `還看不出來，再做 ${Math.max(1, PX.NEED - s.n)} 筆`;
-    const sub = !s.n ? '跑完一題就會記在這裡。' : s.ok == null ? `滿 ${PX.NEED} 筆、至少 10 題才判斷，太少筆只是運氣。` : `平均每筆 ${sg(s.avg)} 點，隨便做 ${sg(s.base)} 點，誤差大約 ±${N(2 * s.se)} 點。`;
+    const head = !s.n ? '還沒有成績' : s.ok === 1 ? `進場時機比隨便挑好，每筆多 ${N(s.diff)} 點` : s.ok === -1 ? `進場時機比隨便挑差，每筆少 ${N(-s.diff)} 點` : s.ok === 0 ? '進場時機跟隨便挑差不多' : `還看不出來，再做 ${Math.max(1, PX.NEED - s.n)} 筆`;
+    const sub = !s.n ? '跑完一題就會記在這裡。' : s.ok == null ? `滿 ${PX.NEED} 筆、至少 10 題才判斷，太少筆只是運氣。` : `實際平均每筆 ${sg(s.avg)} 點；同方向、隨便挑時間進場是 ${sg(s.base)} 點，誤差大約 ±${N(2 * s.se)} 點。這裡只比時機，方向看得準不準看實際賺賠。`;
     const grp = (t, f) => { const m = {}; rows.forEach(r => { const k = f(r.t); if (k) (m[k] = m[k] || []).push(r); }); const e = Object.entries(m).sort((a, b) => b[1].length - a[1].length); return e.length ? `<table><tr><th>${t}</th><th>筆數</th><th>賺的比例</th><th>平均每筆</th></tr>${e.map(([k, a]) => { const x = PX.stat(a); return `<tr><td>${esc(k)}</td><td>${x.n}</td><td>${x.win}%</td><td>${pt(x.avg)}</td></tr>`; }).join('')}</table>` : ''; };
     const p = PX.stat(rowsOf(P));
     pop(`<h1>${head}</h1><p class="dim">${sub}</p>${s.n ? `<div class="tiles"><div><span>做了</span><b>${s.n} 筆</b></div><div><span>賺的比例</span><b>${s.win}%</b></div><div><span>平均每筆</span><b>${pt(s.avg)}</b></div><div><span>合計</span><b>${pt(s.sum)}</b></div></div>
@@ -426,13 +428,21 @@
   (async () => {
     try {
       const [r, x] = await Promise.all([get(ST + 'practice-daily.json'), get('/api/wave/practice').catch(() => ({ runs: [], vol: [], off: 1 }))]);
-      ROWS = r; VOL = x.vol || []; RUNS = x.runs || [];
+      OFF = !!x.off; STATIC = r[r.length - 1][0]; ROWS = r.concat((x.daily || []).filter(a => a[0] > STATIC)); VOL = x.vol || []; RUNS = x.runs || [];
       const w = ls(WAIT, []); if (w.length) flush(); RUNS = w.filter(a => !RUNS.some(b => b.id === a.id)).reverse().concat(RUNS);
       if (x.off) toast('以前的成績暫時讀不到，可以先練習');
       const keep = ls(KEY, null);
-      if (keep) { try { await open(keep.q, keep); return; } catch (e) { console.warn('[practice] 接不回上次那題', e); put(KEY, null); G = null; } }
+      if (keep) { try { await open(keep.q, keep); return; } catch (e) {
+          console.warn('[practice] 接不回上次那題', e); G = null;
+          if (!['days', 'start', 'question', 'state'].includes(e.message)) {           // 網路問題：單子留著，等一下再接
+            pop('<h1>上次那一題還沒接上</h1><p>資料暫時讀不到，做過的單都還在。</p><div class="end"><button type="button" class="go" id="k-re">再試一次</button><button type="button" id="k-x">放掉那題，重新出題</button></div>');
+            $('k-re').onclick = () => location.reload(); $('k-x').onclick = () => { put(KEY, null); start(); };
+            return;
+          }
+          put(KEY, null);
+        } }
       start();
     } catch (e) { console.warn('[practice]', e); pop('<h1>資料讀不到</h1><p>請檢查網路，再重新整理一次。</p><div class="end"><button type="button" class="go" onclick="location.reload()">重新整理</button></div>'); }
   })();
-  window.PXAPP = { get G() { return G; }, get ch() { return ch; }, get list() { return list; }, cfg, draws, setTf };      // 給介面測試看
+  window.PXAPP = { get G() { return G; }, get ch() { return ch; }, get list() { return list; }, cfg, draws, setTf, fmt };      // 給介面測試看
 })();

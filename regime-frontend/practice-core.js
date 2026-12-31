@@ -70,16 +70,16 @@
   }
   // 日 K：5 分 K 沒涵蓋到的用 rows（[日期, 開, 高, 低, 收, 量]）接在前面。每根的時間＝前一晚開盤，畫線切週期才對得上
   function daily(rows, bars, n, k) {
-    const first = bars[0].td, now = bars[n - 1].td, out = [];
-    let pre = null;
+    const now = bars[n - 1].td, out = [];
+    let from = 0, pre = null;
+    while (from < n && bars[from].td === bars[0].td) from++;                // 第一天前一晚可能沒有，用 rows 的
+    const live = agg(bars, n, 'D', from), has = new Set(live.map(x => x.td));
     for (const [d, o, h, l, c, v] of rows) {
-      if (d > first || d >= now) break;
-      out.push({ timestamp: Date.parse(pre ? pre + 'T15:00:00+08:00' : d + 'T00:00:00+08:00'), open: round(o * k), high: round(h * k), low: round(l * k), close: round(c * k), volume: v, td: d });
+      if (d >= now) break;
+      if (!has.has(d)) out.push({ timestamp: Date.parse(pre ? pre + 'T15:00:00+08:00' : d + 'T00:00:00+08:00'), open: round(o * k), high: round(h * k), low: round(l * k), close: round(c * k), volume: v, td: d });
       pre = d;
     }
-    let from = 0;
-    while (from < n && bars[from].td === first) from++;
-    return out.concat(agg(bars, n, 'D', from));
+    return out.concat(live).sort((a, b) => a.timestamp - b.timestamp);
   }
 
   /* ── 下單與成交 ── */
@@ -183,7 +183,7 @@
   function finish(S, B) { const ev = []; S.ord = null; if (S.pos) exit(S, B[S.i - 1], S.pos.left, lastPx(S, B), 'quit', ev); return ev; }
   const openPts = (S, B) => { const p = S.pos; return p ? p.pts + p.left * (p.side * (lastPx(S, B) - p.ep) - p.ep * COST) : 0; };
 
-  /* ── 隨便做：同一題、同方向、同樣停損停利距離，隨便挑 40 個時間進場、抱到停損停利或收盤 ── */
+  /* ── 隨便挑時間：同一題、同方向、同樣停損停利距離，隨便挑 40 個時間進場、抱到停損停利或收盤 ── */
   function rng(seed) { let a = seed >>> 0; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
   function randomBase(tr, B, q, seed) {
     const ok = [];

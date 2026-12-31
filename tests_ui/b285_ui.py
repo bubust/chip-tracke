@@ -4,11 +4,16 @@ import asyncio
 import json
 import sys
 from pathlib import Path
+import tempfile
+from datetime import datetime
 from urllib.parse import parse_qs, urlparse
 
 from playwright.async_api import async_playwright
 
 ROOT = Path(__file__).parent.parent
+sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
+import practice_fake as PF     # noqa: E402
+from wave import data as D, practice as PR     # noqa: E402
 FR = ROOT / "regime-frontend"
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 WIDTHS = [int(sys.argv[2])] if len(sys.argv) > 2 else [1440, 390]
@@ -22,11 +27,13 @@ def ck(name, ok, got=""):
         bad.append(name)
 
 
-def month(m):
-    p = FR / "watch_bt" / f"{m}.json"
-    if m < "2026-09" or not p.exists():
-        return {}
-    return {d: {"s": e["s"], "v": [[100 + (i * 37) % 300 for i in range(len(s[3]) // 4)] for s in e["s"]]} for d, e in json.loads(p.read_text(encoding="utf-8")).items()}
+# API 走真的程式（暫時的資料庫），日子補到 2027-02，存檔以後的題目才測得到
+NOW = datetime(2027, 2, 24, 12, tzinfo=D.TW)
+TMP = Path(tempfile.mkdtemp())
+D.DB_PATH, PR.DB_PATH = TMP / "wave.db", TMP / "practice.db"
+D.init_db()
+PF.fill()
+net = {"off": False}
 
 
 async def page(b, w, saved, state=None):
@@ -39,13 +46,15 @@ async def page(b, w, saved, state=None):
 
     async def serve(r):
         u = urlparse(r.request.url)
+        if net["off"] and "watch_bt" in u.path:
+            return await r.fulfill(status=500, body="")
         if u.path == "/api/wave/practice":
             if r.request.method == "POST":
                 saved.insert(0, json.loads(r.request.post_data))
                 return await r.fulfill(json={"ok": True})
-            return await r.fulfill(json={"ok": True, "runs": saved, "vol": sorted({**month("2026-10"), **month("2026-11"), **month("2026-12")})[1:]})
+            return await r.fulfill(json={**PR.index(NOW), "runs": saved})
         if u.path == "/api/wave/practice/bars":
-            return await r.fulfill(json={"ok": True, "days": month(parse_qs(u.query)["m"][0])})
+            return await r.fulfill(json=PR.month(parse_qs(u.query)["m"][0], NOW))
         p = FR / u.path[len("/regime/static/"):] if u.path.startswith("/regime/static/") else ROOT / u.path.lstrip("/")
         if p.is_file():
             return await r.fulfill(body=p.read_bytes(), content_type=TYPE.get(p.suffix, "text/plain") + "; charset=utf-8")
@@ -113,6 +122,15 @@ async def one(b, w):
         await pg.wait_for_timeout(120)
         q = await ev("PXAPP.G.S.pos")
         ck("停損線可以拖，往後拉有記次數", q["sl"] > p["sl"] and q["loosen"] == 1, [p["sl"], q["sl"], q["loosen"]])
+    else:
+        cdp = await cx.new_cdp_session(pg)
+        x, y = await ev("(()=>{const r=document.getElementById('ch').getBoundingClientRect(),o=PXAPP.ch.getOverlays({id:'l-sl'})[0];return [r.left+80,r.top+PXAPP.ch.convertToPixel({value:o.points[0].value},{paneId:'candle_pane'}).y]})()")
+        for k, dy in (("touchStart", 0), ("touchMove", -6), ("touchMove", -14), ("touchMove", -20), ("touchEnd", 0)):
+            await cdp.send("Input.dispatchTouchEvent", {"type": k, "touchPoints": [] if k == "touchEnd" else [{"x": x, "y": y + dy}]})
+            await pg.wait_for_timeout(40)
+        await pg.wait_for_timeout(150)
+        q = await ev("PXAPP.G.S.pos")
+        ck("手指拖停損線", q["sl"] > p["sl"], [p["sl"], q["sl"]])
     for _ in range(60):
         if await ev("!PXAPP.G.S.pos"):
             break
@@ -199,6 +217,16 @@ async def one(b, w):
     await pg.wait_for_function("window.PXAPP && PXAPP.G && PXAPP.ch && PXAPP.ch.getDataList().length>100")
     await pg.wait_for_timeout(200)
     ck("重新整理接著跑，不會倒帶", before == await ev("JSON.stringify([PXAPP.G.S.i,PXAPP.G.S.trades.length,PXAPP.draws().map(d=>[d.name,d.points])])") and await ev(leak))
+    # 斷網：做過的單不能不見
+    net["off"] = True
+    await pg.reload()
+    await pg.wait_for_selector("#k-re")
+    ck("資料抓不到：說還沒接上、單子留著", await ev("JSON.parse(localStorage.getItem('px-run')).S.trades.length") == 1 and "都還在" in await ev("document.getElementById('pop').innerText"))
+    net["off"] = False
+    errs[:] = [e for e in errs if "500" not in e and "接不回" not in e]
+    await press("#k-re")
+    await pg.wait_for_function("window.PXAPP && PXAPP.G && PXAPP.ch && PXAPP.ch.getDataList().length>100")
+    ck("網路好了按「再試一次」就接回來", before == await ev("JSON.stringify([PXAPP.G.S.i,PXAPP.G.S.trades.length,PXAPP.draws().map(d=>[d.name,d.points])])"))
     # 跑完
     for _ in range(12):
         if await ev("PXAPP.G.done"):
@@ -206,7 +234,7 @@ async def one(b, w):
         await press("#b-skip")
     await pg.wait_for_timeout(200)
     txt = await ev("document.getElementById('pop').innerText")
-    ck("跑完跳出結果、答案、隨便做", "2024/08/05" in txt and "隨便做" in txt and "做空" in txt, txt[:200])
+    ck("跑完跳出結果、答案、隨便挑時間", "2024/08/05" in txt and "隨便挑時間" in txt and "做空" in txt, txt[:200])
     await shot("result")
     ck("成績送到伺服器", len(saved) == 1 and saved[0]["d0"] == "2024-08-05" and saved[0]["rnd"] == 0 and saved[0]["trades"][0]["base"] is not None, saved[:1])
     await press("#r-see")
@@ -218,7 +246,7 @@ async def one(b, w):
     await pg.wait_for_timeout(200)
     await press("#b-next")
     ck("隨機題：起點換算成 38,306、標題只寫第幾天", await ev("PXAPP.G.B[PXAPP.G.Q.start-1].c===38306 && /^第 1 天/.test(document.getElementById('qi').innerText)"), await ev(seen))
-    ck("隨機題：軸和提示的日期都是「第幾天」", await ev("(()=>{const f=PXAPP.ch.getFormatter?PXAPP.ch.getFormatter().formatDate:null,L=PXAPP.list;if(!f)return true;return [0,50,L.length-1].every(i=>['xAxis','crosshair','tooltip'].every(t=>!/\\d{4}|\\d\\//.test(f({timestamp:L[i].timestamp,type:t,template:'YYYY-MM-DD'}))))})()"))
+    ck("隨機題：軸和提示的日期都是「第幾天」", await ev("(()=>{const f=PXAPP.fmt,L=PXAPP.list;return [0,50,L.length-1].every(i=>['xAxis','crosshair','tooltip'].every(t=>{const x=f({timestamp:L[i].timestamp,type:t,template:'YYYY-MM-DD'});return /第 \\d 天|前 \\d+ 天/.test(x)&&!/\\d{4}|\\d\\//.test(x)}))})()"))
     await press("#tf [data-v='D']")
     await shot("daily")
     ck("隨機題日 K 也沒偷看", await ev(leak))
@@ -242,6 +270,28 @@ async def one(b, w):
     for _ in range(3):
         await press("#b-next")
     await shot("vol")
+    # 走過但沒進場就換題：也要記，之後才不會當成新題
+    k0 = len(saved)
+    d1 = await ev("PXAPP.G.q.d0")
+    # 存檔（12-22）以後的日子：接縫那天和兩個月以後
+    for d0, n in (("2026-12-23", 1), ("2027-02-15", 3)):
+        await press("#b-new")
+        if not await ev("document.querySelector('#pop details').open"):
+            await press("#pop summary")
+        await pg.fill("#n-date", d0)
+        await press("#n-pick")
+        await pg.wait_for_function(f"PXAPP.G && PXAPP.G.q.d0==='{d0}' && !PXAPP.G.done && PXAPP.ch.getDataList().length>100")
+        await press("#b-next")
+        g = await ev("(()=>{const B=PXAPP.G.B;let miss=0;for(let i=1;i<B.length;i++)if(B[i].s!==B[i-1].s&&B[i].night===B[i-1].night)miss++;return {miss,vol:PXAPP.G.hasVol}})()")
+        ck(f"{d0} 的題目：白天晚上一盤接一盤、有量", g["miss"] == 0 and g["vol"], g)
+        await press("#tf [data-v='D']")
+        t = await ev("PXAPP.list.slice(-45).map(b=>b.td)")
+        want = sorted({r[0] for r in json.loads((FR / "practice-daily.json").read_text())} | {r[0] for r in PR.index(NOW)["daily"]})
+        want = want[:want.index(d0) + 1][-45:]
+        ck(f"{d0} 的日 K 一天不少", t == want and await ev(leak), [t[-8:], want[-8:]])
+        await shot("after_" + d0)
+        await press("#tf [data-v='15']")
+    ck("走過沒進場也有記", len(saved) == k0 + 2 and saved[1]["d0"] == d1 and saved[1]["trades"] == [] and saved[0]["d0"] == "2026-12-23", [k0, len(saved), saved[0]["d0"]])
     # 自動跑、成績頁
     i0 = await ev("PXAPP.G.S.i")
     await press("#b-play")
@@ -253,7 +303,7 @@ async def one(b, w):
     await pg.wait_for_function("window.PXAPP && PXAPP.G")
     await press("#b-rec")
     txt = await ev("document.getElementById('pop').innerText")
-    ck("成績頁：一句結論＋分理由", "隨便做" in txt and "突破" in txt and "40 筆" in txt, txt[:300])
+    ck("成績頁：一句結論＋分理由", "進場時機比隨便挑" in txt and "實際平均每筆" in txt and "突破" in txt and "40 筆" in txt, txt[:300])
     await shot("stats")
     ck("沒有左右捲動", await ev("document.documentElement.scrollWidth<=innerWidth"))
     small = await ev("[...document.querySelectorAll('#app *')].filter(e=>e.offsetParent&&e.children.length===0&&e.textContent.trim()&&parseFloat(getComputedStyle(e).fontSize)<13).map(e=>e.textContent.slice(0,20))")
