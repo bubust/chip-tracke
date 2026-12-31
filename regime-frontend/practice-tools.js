@@ -104,7 +104,7 @@
     },
   });
 
-  // B289 自動數浪：一個圖形畫完整組（浪名、還沒走完的那段虛線）＋一條作廢線。資料放在 extendData，不能選、不能刪
+  // B290 自動數浪：一個圖形畫完整組（浪名、還沒走完的那段虛線）＋一條作廢線。資料放在 extendData，不能選、不能刪
   K.registerOverlay({
     name: 'pxWave', totalStep: 2, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
     createPointFigures: ({ overlay, bounding, chart }) => {

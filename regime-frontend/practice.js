@@ -162,7 +162,7 @@
     if (feed) for (const b of L) if (b.timestamp >= old) feed(b);
     waves();
   }
-  /* ── 往回看（B289）：只有圖、時間、浪數退回去，時鐘和單子不動 ── */
+  /* ── 往回看（B290）：只有圖、時間、浪數退回去，時鐘和單子不動 ── */
   const stopAt = j => PX.keyOf(G.B[j], cfg.tf) !== PX.keyOf(G.B[j - 1], cfg.tf) && !(G.Q.dayOnly && G.B[j - 1].night);
   function see(v) { view = v; ch.resetData(); ch.scrollToRealTime(); marks(); waves(); paint(); }
   function back() {
