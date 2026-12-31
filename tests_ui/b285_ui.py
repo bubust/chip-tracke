@@ -33,7 +33,7 @@ TMP = Path(tempfile.mkdtemp())
 D.DB_PATH, PR.DB_PATH = TMP / "wave.db", TMP / "practice.db"
 D.init_db()
 PF.fill()
-net = {"off": False}
+net = {"off": False, "auth": False}
 
 
 async def page(b, w, saved, state=None):
@@ -50,9 +50,17 @@ async def page(b, w, saved, state=None):
             return await r.fulfill(status=500, body="")
         if u.path == "/api/wave/practice":
             if r.request.method == "POST":
-                saved.insert(0, json.loads(r.request.post_data))
-                return await r.fulfill(json={"ok": True})
-            return await r.fulfill(json={**PR.index(NOW), "runs": saved})
+                if net["auth"] and r.request.headers.get("x-auth-token") != "T":
+                    return await r.fulfill(status=401, json={"auth_required": True})
+                try:
+                    x = PR.save(json.loads(r.request.post_data))
+                except ValueError as e:
+                    return await r.fulfill(status=400, json={"detail": str(e)})
+                saved[:] = PR.runs()
+                return await r.fulfill(json=x)
+            return await r.fulfill(json=PR.index(NOW))
+        if u.path == "/api/auth/login":
+            return await r.fulfill(json={"ok": True, "token": "T"})
         if u.path == "/api/wave/practice/bars":
             return await r.fulfill(json=PR.month(parse_qs(u.query)["m"][0], NOW))
         p = FR / u.path[len("/regime/static/"):] if u.path.startswith("/regime/static/") else ROOT / u.path.lstrip("/")
@@ -67,6 +75,8 @@ async def page(b, w, saved, state=None):
 
 async def one(b, w):
     phone, saved = w < 900, []
+    PR.DB_PATH.unlink(missing_ok=True)
+    net.update(off=False, auth=False)
     print(f"── {w} ──")
     cx, pg, errs = await page(b, w, saved)
     ev = pg.evaluate
@@ -274,7 +284,7 @@ async def one(b, w):
     k0 = len(saved)
     d1 = await ev("PXAPP.G.q.d0")
     # 存檔（12-22）以後的日子：接縫那天和兩個月以後
-    for d0, n in (("2026-12-23", 1), ("2027-02-15", 3)):
+    for d0, n in (("2026-12-23", 1), ("2027-02-08", 3)):
         await press("#b-new")
         if not await ev("document.querySelector('#pop details').open"):
             await press("#pop summary")
@@ -292,19 +302,44 @@ async def one(b, w):
         await shot("after_" + d0)
         await press("#tf [data-v='15']")
     ck("走過沒進場也有記", len(saved) == k0 + 2 and saved[1]["d0"] == d1 and saved[1]["trades"] == [] and saved[0]["d0"] == "2026-12-23", [k0, len(saved), saved[0]["d0"]])
+    # 沒登入：碰到結算換月的日子不出題；成績先留著，登入後存上去
+    net["auth"], k0 = True, len(saved)
+    await press("#b-new")
+    if not await ev("document.querySelector('#pop details').open"):
+        await press("#pop summary")
+    await pg.fill("#n-date", "2027-02-15")
+    await press("#n-pick")
+    await pg.wait_for_selector("form input[type=password]")
+    ck("碰到結算換月不出題、有說明", await ev("PXAPP.G.done && PXAPP.G.q.d0==='2027-02-08' && !document.getElementById('pop').hidden") and "結算換月" in await ev("document.body.innerText"))
+    await press("form .cancel")
+    await pg.wait_for_timeout(100)
+    ck("沒登入：成績留在這台、有說明", len(saved) == k0 and await ev("JSON.parse(localStorage.getItem('px-wait')).length") == 1 and "還沒登入" in await ev("document.body.innerText"))
+    await pg.reload()
+    await pg.fill("form input[type=password]", "x")
+    await press("form [type=submit]")
+    await pg.wait_for_function("!localStorage.getItem('px-wait')")
+    ck("登入後自動存上去", len(saved) == k0 + 1 and saved[0]["d0"] == "2027-02-08", [k0, len(saved)])
+    errs[:] = [e for e in errs if "401" not in e]
+    await pg.wait_for_selector("#n-go")
+    await press("#n-go")
+    await pg.wait_for_function("PXAPP.G && !PXAPP.G.done && PXAPP.ch.getDataList().length>100")
     # 自動跑、成績頁
     i0 = await ev("PXAPP.G.S.i")
     await press("#b-play")
     await pg.wait_for_timeout(2700)
     await press("#b-play")
     ck("自動跑會走、按停就停", await ev("PXAPP.G.S.i") > i0)
-    saved[:0] = [{"id": f"t{i:07d}", "at": "2027-01-01 10:00", "d0": "2024-05-02", "n": 1, "k": 1.8, "rnd": 1, "seen": 0, "trades": [{"side": 1 if j else -1, "lots": 2, "et": 0, "ep": 38306, "fills": [], "pts": (i % 5) * 60 - 90, "base": -12, "loosen": j, "why": ["突破", "拉回"][j], "tf": 5} for j in (0, 1)]} for i in range(20)]
+    for x in [{"id": f"t{i:07d}", "at": "2027-01-01 10:00", "d0": "2024-05-02", "n": 1, "k": 1.8, "rnd": 1, "seen": 0, "trades": [{"side": 1 if j else -1, "lots": 2, "et": 0, "ep": 38306, "fills": [], "pts": (i % 5) * 60 - 90, "base": -12, "loosen": j, "why": ["突破", "拉回"][j], "tf": 5} for j in (0, 1)]} for i in range(20)]:
+        PR.save(x)
     await pg.reload()
     await pg.wait_for_function("window.PXAPP && PXAPP.G")
     await press("#b-rec")
     txt = await ev("document.getElementById('pop').innerText")
     ck("成績頁：一句結論＋分理由", "進場時機比隨便挑" in txt and "實際平均每筆" in txt and "突破" in txt and "40 筆" in txt, txt[:300])
     await shot("stats")
+    await ev("document.querySelectorAll('#pop details').forEach(d=>{d.open=true})")
+    txt = await ev("document.getElementById('pop').innerText")
+    ck("每一題的清單：沒進場的寫沒進場", "沒進場" in txt and "NaN" not in txt and "undefined" not in txt and "・0 筆" not in txt, txt[-400:])
     ck("沒有左右捲動", await ev("document.documentElement.scrollWidth<=innerWidth"))
     small = await ev("[...document.querySelectorAll('#app *')].filter(e=>e.offsetParent&&e.children.length===0&&e.textContent.trim()&&parseFloat(getComputedStyle(e).fontSize)<13).map(e=>e.textContent.slice(0,20))")
     ck("沒有小於 13px 的字", not small, small[:5])

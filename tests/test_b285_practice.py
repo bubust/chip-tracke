@@ -284,6 +284,9 @@ def test_api_needs_login_to_write(monkeypatch, srv):
     assert c.post("/api/wave/practice", json=run).status_code == 401 and c.delete("/api/wave/practice/abc-123").status_code == 401
     monkeypatch.setattr(auth, "password_configured", lambda: False)
     assert c.post("/api/wave/practice", json=run).json()["ok"] and c.get("/api/wave/practice").json()["runs"][0]["d0"] == "2024-08-05"
+    # 走過沒進場的題目（網頁送出來的樣子）、存檔以後的日子
+    q = {"id": "mjt0abcd-x1y2z3", "at": "2027-02-10 09:30", "d0": "2026-12-23", "n": 3, "k": 1.0123, "rnd": 1, "seen": 0, "opt": {"day": 0, "hold": 0}, "trades": []}
+    assert c.post("/api/wave/practice", json=q).json()["ok"] and {k: v for k, v in c.get("/api/wave/practice").json()["runs"][0].items()} == q
     assert c.post("/api/wave/practice", json=[1]).status_code == 400 and c.get("/api/wave/practice/bars?m=2026-13").status_code == 400
 
 
@@ -325,3 +328,15 @@ def test_days_after_archive_no_gap(srv, monkeypatch):
     monkeypatch.setattr(srv, "_vol", {})
     x = srv.index(now)
     assert "2027-01-06" not in x["vol"] and [r[0] for r in x["daily"]] == after and ["2027-01-06", 1, 9, 1, 3, 15] in x["daily"]
+
+
+def test_verdict_needs_enough_questions():
+    """滿 30 筆但都在 9 題裡 → 還不判斷；10 題才判斷"""
+    r = js("const f=q=>PX.stat(Array.from({length:40},(_,i)=>({pts:50+i%3,base:0,g:i%q})));return [f(9),f(10),PX.stat([])]")
+    assert (r[0]["n"], r[0]["g"], r[0]["ok"]) == (40, 9, None) and (r[1]["g"], r[1]["ok"]) == (10, 1) and r[2] == {"n": 0}
+
+
+def test_settle_days_after_archive():
+    """存檔以後的結算日算得出來（這幾天不出題）"""
+    d = [x.strftime("%Y-%m-%d") for x in pd.bdate_range("2026-11-02", "2027-03-31") if x.strftime("%m-%d") != "02-17"]
+    assert js("return PX.settles(D)", d) == ["2026-11-18", "2026-12-16", "2027-01-20", "2027-02-18", "2027-03-17"]

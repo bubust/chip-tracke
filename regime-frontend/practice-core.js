@@ -1,7 +1,7 @@
 /* B285 跑圖練習的計算核心（純函式：合成 K 棒、成交、指標、成績）。規則寫死在 PLAN-B285.md；tests/test_b285_practice.py 用 node 跑、對答案 */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(); else root.PX = make(); })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const BASE = 38306, COST = 0.0002, MINSTOP = 20, NEED = 30, RND = 40;
+  const BASE = 38306, COST = 0.0002, MINSTOP = 20, NEED = 30, NEEDQ = 10, RND = 40;
   const { max, min, abs, round, floor, sqrt } = Math;
 
   /* ── 資料 ── */
@@ -215,7 +215,8 @@
       out.base = round(mean(w.map(r => r.base)));
       out.diff = round(m);
       out.se = round(sqrt(Object.values(G).reduce((a, b) => a + b * b, 0)) / w.length);
-      out.ok = n >= NEED && Object.keys(G).length >= 10 ? (m - 2 * out.se > 0 ? 1 : m + 2 * out.se < 0 ? -1 : 0) : null;
+      out.g = Object.keys(G).length;                       // 有進場的題數（沒進場的題目不算）
+      out.ok = n >= NEED && out.g >= NEEDQ ? (m - 2 * out.se > 0 ? 1 : m + 2 * out.se < 0 ? -1 : 0) : null;
     }
     return out;
   }
@@ -334,5 +335,5 @@
   }
   const ind = { sma, ema, atr, boll, macd, kd, rsi, dmi, cci, wr, bias, mom, roc, psy, ao, channel, keltner, supertrend, sar, ichimoku, zigzag, prevDay, openRange, vwap, obv, mfi };
 
-  return { BASE, COST, MINSTOP, NEED, unpack, scale, dates, question, settles, keyOf, agg, daily, fresh, canOrder, order, flat, moveStop, moveTp, tick, advance, toNext, finish, over, openPts, lastPx, randomBase, rng, stat, ind };
+  return { BASE, COST, MINSTOP, NEED, NEEDQ, unpack, scale, dates, question, settles, keyOf, agg, daily, fresh, canOrder, order, flat, moveStop, moveTp, tick, advance, toNext, finish, over, openPts, lastPx, randomBase, rng, stat, ind };
 });

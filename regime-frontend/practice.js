@@ -72,10 +72,12 @@
     if (busy) return; busy = true;
     const days = allDays(), seen = new Set();
     for (const r of RUNS) { const i = days.indexOf(r.d0); if (i >= 0) days.slice(i, i + r.n).forEach(d => seen.add(d)); }
+    // 存檔以後的結算日：伺服器的 5 分 K 前一晚就換到下個月，會跳一段假的價差，不出題（日 K 照畫）
+    const sw = new Set(PX.settles(days).filter(d => d > STATIC)), roll = i => days.slice(i, i + o.n).some(d => sw.has(d));
     let d0 = o.d0, vol = false;
     try {
       if (o.rnd) {
-        const pool = days.filter((d, i) => i >= 22 && i + o.n <= days.length && (!o.vol || (VOL.indexOf(d) >= 6 && VOL.includes(days[i + o.n - 1]))));
+        const pool = days.filter((d, i) => i >= 22 && i + o.n <= days.length && !roll(i) && (!o.vol || (VOL.indexOf(d) >= 6 && VOL.includes(days[i + o.n - 1]))));
         const news = pool.filter(d => { const i = days.indexOf(d); return !days.slice(i, i + o.n).some(x => seen.has(x)); }), p = news.length ? news : pool;
         if (!p.length) { toast(o.vol ? '有成交量的日子還不夠出題' : '沒有題目可以出'); return; }
         d0 = p[Math.floor(Math.random() * p.length)];
@@ -83,6 +85,7 @@
         d0 = days.find((d, i) => d >= o.d0 && i >= 22);
         if (!d0) { toast('這天沒有資料，請換一天'); return; }
         if (days.indexOf(d0) + o.n > days.length) o.n = Math.max(1, days.length - days.indexOf(d0));
+        if (roll(days.indexOf(d0))) { toast('這幾天碰到結算換月，價位接不起來，請換一天'); return; }
       }
       const i = days.indexOf(d0), rng = days.slice(i, i + o.n);
       vol = rng.every(d => VOL.includes(d)) && VOL.indexOf(d0) >= 6;
@@ -351,7 +354,7 @@
     wire('n-n', v => { cfg.n = +v; saveCfg(); }); wire('n-d', v => { cfg.day = v === '1'; saveCfg(); });
     if ($('n-v')) $('n-v').onchange = e => { cfg.vol = e.target.checked; saveCfg(); };
     $('n-h').onchange = e => { cfg.hold = e.target.checked; saveCfg(); };
-    const run = async o => { if (G && !G.done) await record(); deal({ n: cfg.n, day: cfg.day, hold: cfg.hold, vol: cfg.vol && VOL.length > 8, ...o }); };
+    const run = o => { if (G && !G.done) record(); deal({ n: cfg.n, day: cfg.day, hold: cfg.hold, vol: cfg.vol && VOL.length > 8, ...o }); };
     $('n-go').onclick = () => run({ rnd: 1 });
     $('n-pick').onclick = () => { const v = $('n-date').value; if (!v) return toast('先選日期'); run({ rnd: 0, d0: v }); };
     if ($('n-x')) $('n-x').onclick = closePop;
@@ -365,23 +368,26 @@
     const now = new Date(Date.now() + 288e5).toISOString(), q = G.q;
     const run = { id: q.id, at: now.slice(0, 16).replace('T', ' '), d0: q.d0, n: q.n, k: Math.round(G.kk * 1e5) / 1e5, rnd: q.rnd, seen: q.seen, opt: { day: q.day ? 1 : 0, hold: q.hold ? 1 : 0 }, trades: G.S.trades };
     RUNS.unshift(run); put(WAIT, [...ls(WAIT, []), run]);
-    await flush();
+    const x = await flush();
+    if (x) toast(x === 401 ? '還沒登入，成績先放在這台，登入後會存上去' : '還沒存到網站，先放在這台，下次打開會再存一次');
   }
+  // 把還沒存的送出去；回 0＝都存好，不然回錯誤代碼。每次都重讀 WAIT：送的時候可能又跑完一題
   async function flush() {
-    let a = ls(WAIT, []);
-    for (const r of a.slice()) {
-      try { const x = await fetch('/api/wave/practice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) }); if (!x.ok && x.status !== 400) throw new Error(x.status); a = a.filter(y => y.id !== r.id); put(WAIT, a.length ? a : null); } catch (e) { return false; }
+    let bad = 0;
+    for (const r of ls(WAIT, [])) {
+      const s = await fetch('/api/wave/practice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(r) }).then(x => x.status, () => 0);
+      if ((s >= 200 && s < 300) || s === 400 || s === 413) { const a = ls(WAIT, []).filter(y => y.id !== r.id); put(WAIT, a.length ? a : null); }      // 格式不對的留著也存不進去，不要卡住後面的
+      else { bad = s || 1; if (!s || s === 401) break; }
     }
-    return true;
+    return bad;
   }
   const lots = t => t.lots > 1 ? '兩張' : '一張';
   const tRow = t => `<tr><td>${t.side > 0 ? '<span class="up">做多</span>' : '<span class="dn">做空</span>'}${lots(t)}　${hm(t.et)}<small>${t.fills.map(f => `${KIND[f.kind]} ${sg(t.side * (f.px - t.ep))}`).join('、')}${t.why ? `・${esc(t.why)}` : ''}${t.loosen ? `・停損往後拉 ${t.loosen} 次` : ''}</small></td><td><b>${pt(t.pts)}</b></td><td class="dim">${t.base == null ? '' : sg(t.base)}</td></tr>`;
-  async function end() {
-    const had = !!(G.S.trades.length || G.S.pos), saving = record();
+  function end() {
+    const had = !!(G.S.trades.length || G.S.pos);
+    record();
     make(); setTf(cfg.tf, true);
     result(had);
-    await saving;
-    if (ls(WAIT, []).length && had) toast('還沒存到網站，先放在這台，下次打開會再存一次');
   }
   function result(had) {
     const T = G.S.trades, w = Math.round(won()), d = G.Q.days, real = Math.round(G.B[G.Q.start - 1].c / G.k), ds = d.length > 1 ? `${d[0].replace(/-/g, '/')}～${md(d[d.length - 1])}` : d[0].replace(/-/g, '/');
@@ -395,15 +401,15 @@
   const rowsOf = R => R.flatMap(r => r.trades.map(t => { const k = r.rnd ? 1 : r.k || 1; return { pts: t.pts * k, base: t.base == null ? null : t.base * k, g: r.id, t }; }));
   function stats() {
     const R = RUNS.filter(r => !r.seen && r.rnd), P = RUNS.filter(r => !r.seen && !r.rnd), rows = rowsOf(R), s = PX.stat(rows);
-    const head = !s.n ? '還沒有成績' : s.ok === 1 ? `進場時機比隨便挑好，每筆多 ${N(s.diff)} 點` : s.ok === -1 ? `進場時機比隨便挑差，每筆少 ${N(-s.diff)} 點` : s.ok === 0 ? '進場時機跟隨便挑差不多' : `還看不出來，再做 ${Math.max(1, PX.NEED - s.n)} 筆`;
-    const sub = !s.n ? '跑完一題就會記在這裡。' : s.ok == null ? `滿 ${PX.NEED} 筆、至少 10 題才判斷，太少筆只是運氣。` : `實際平均每筆 ${sg(s.avg)} 點；同方向、隨便挑時間進場是 ${sg(s.base)} 點，誤差大約 ±${N(2 * s.se)} 點。這裡只比時機，方向看得準不準看實際賺賠。`;
+    const head = !s.n ? '還沒有成績' : s.ok === 1 ? `進場時機比隨便挑好，每筆多 ${N(s.diff)} 點` : s.ok === -1 ? `進場時機比隨便挑差，每筆少 ${N(-s.diff)} 點` : s.ok === 0 ? '進場時機跟隨便挑差不多' : `還看不出來，再做 ${s.n < PX.NEED ? `${PX.NEED - s.n} 筆` : `${Math.max(1, PX.NEEDQ - (s.g || 0))} 題`}`;
+    const sub = !s.n ? '有進場的題目跑完就會算在這裡。' : s.ok == null ? `滿 ${PX.NEED} 筆、至少 ${PX.NEEDQ} 題才判斷，太少筆只是運氣。` : `實際平均每筆 ${sg(s.avg)} 點；同方向、隨便挑時間進場是 ${sg(s.base)} 點，誤差大約 ±${N(2 * s.se)} 點。這裡只比時機，方向看得準不準看實際賺賠。`;
     const grp = (t, f) => { const m = {}; rows.forEach(r => { const k = f(r.t); if (k) (m[k] = m[k] || []).push(r); }); const e = Object.entries(m).sort((a, b) => b[1].length - a[1].length); return e.length ? `<table><tr><th>${t}</th><th>筆數</th><th>賺的比例</th><th>平均每筆</th></tr>${e.map(([k, a]) => { const x = PX.stat(a); return `<tr><td>${esc(k)}</td><td>${x.n}</td><td>${x.win}%</td><td>${pt(x.avg)}</td></tr>`; }).join('')}</table>` : ''; };
     const p = PX.stat(rowsOf(P));
     pop(`<h1>${head}</h1><p class="dim">${sub}</p>${s.n ? `<div class="tiles"><div><span>做了</span><b>${s.n} 筆</b></div><div><span>賺的比例</span><b>${s.win}%</b></div><div><span>平均每筆</span><b>${pt(s.avg)}</b></div><div><span>合計</span><b>${pt(s.sum)}</b></div></div>
       <p>賺的時候平均 ${s.up == null ? '—' : pt(s.up)} 點，賠的時候平均 ${s.dn == null ? '—' : pt(s.dn)} 點。</p>
       ${grp('進場理由', t => t.why || '沒選')}<details><summary>做多做空、停損有沒有往後拉、看哪個週期</summary>${grp('方向', t => t.side > 0 ? '做多' : '做空')}${grp('停損', t => t.loosen ? '往後拉過' : '沒往後拉')}${grp('看哪個週期下單', t => t.tf === 'D' ? '日 K' : `${t.tf} 分`)}</details>` : ''}
       ${p.n ? `<p class="dim">自己挑日子的另外算：${p.n} 筆，平均每筆 ${sg(p.avg)} 點。</p>` : ''}
-      ${RUNS.length ? `<details><summary>每一題（${RUNS.length}）</summary><table>${RUNS.slice(0, 60).map(r => `<tr><td>${r.d0.replace(/-/g, '/')} 起 ${r.n} 天<small>${r.at.slice(5).replace('-', '/')} 做・${r.trades.length} 筆${r.seen ? '・看過，不算' : r.rnd ? '' : '・自己挑'}</small></td><td>${pt(Math.round(r.trades.reduce((a, t) => a + t.pts, 0)))}</td></tr>`).join('')}</table></details>` : ''}
+      ${RUNS.length ? `<details><summary>每一題（${RUNS.length}）</summary><table>${RUNS.slice(0, 60).map(r => `<tr><td>${r.d0.replace(/-/g, '/')} 起 ${r.n} 天<small>${r.at.slice(5).replace('-', '/')} 做・${r.trades.length ? `${r.trades.length} 筆` : '沒進場'}${r.seen ? '・看過，不算' : r.rnd ? '' : '・自己挑'}</small></td><td>${r.trades.length ? pt(Math.round(r.trades.reduce((a, t) => a + t.pts, 0))) : '—'}</td></tr>`).join('')}</table></details>` : ''}
       <div class="end"><button type="button" class="go" id="c-x">${G ? '回去' : '開始練習'}</button></div>`);
     $('c-x').onclick = () => G ? closePop() : start();
   }
