@@ -613,12 +613,28 @@ details.guide[open]>summary::before{content:'▾ ';}
   .cmp-head { display:flex; align-items:center; gap:10px; padding:4px 14px; font-size:.9rem; color:var(--text); flex-wrap:wrap; background:var(--inset); }
   .cmp-head .rng { font-size:.8rem; color:var(--muted); }
   .cmp-chart { flex:1; min-height:0; position:relative; }
+  /* B284 左邊兩張圖、右邊股票清單（列的樣子跟 K 線圖右邊那份 .cl-r 一樣） */
+  .cmp-main { flex:1; min-height:0; display:flex; }
+  .cmp-left { flex:1; min-width:0; min-height:0; display:flex; flex-direction:column; }
+  #cmp-list { width:clamp(300px, 25vw, 500px); flex-shrink:0; display:flex; flex-direction:column; min-height:0; border-left:1px solid var(--line); font-size:.9rem; font-variant-numeric:tabular-nums; }
+  #cmp-list:empty { display:none; }
+  #cmp-list .cl-b { flex:1; }
+  .cmp-lh { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; padding:8px 10px; }
+  .cmp-lh > b, .cmp-lh select { font:inherit; font-weight:700; color:var(--text); max-width:100%; }
+  .cmp-lh select { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:4px 6px; }
+  .cmp-lh small { color:var(--muted); font-size:.76rem; }
+  .cmp-put { margin-left:auto; display:flex; align-items:center; gap:4px; color:var(--muted); font-size:.8rem; white-space:nowrap; }
+  .cmp-put .btn { padding:3px 10px; font-size:.8rem; }
+  .cmp-put .btn[aria-pressed=true] { background:var(--accent) !important; color:#fff !important; }
+  .cl-n[data-w]::after { content:attr(data-w); margin-left:6px; padding:1px 6px; border-radius:6px; background:var(--accent); color:#fff; font-size:.7rem; font-weight:600; }
   @media (max-width:700px) {
     .cmp-bar { gap:5px; padding:6px 8px; }
     .cmp-bar .cmp-hint, .cmp-bar .cmp-title { display:none; }
     .cmp-bar input { width:84px; }
     .cmp-head { padding:3px 8px; font-size:.82rem; }
+    #cmp-why { order:9; flex:1 0 100%; } #cmp-why:empty { display:none; }
   }
+  @media (max-width:768px) { .cmp-main { flex-direction:column; } #cmp-list { width:auto; border-left:none; border-top:1px solid var(--line); } #cmp-list .cl-b { flex:none; } .cmp-lh { padding:6px 8px 0; flex-wrap:nowrap; } }
   #tab-link .dp-open-btn .t { display:none; }
   #tab-link .dp-open-btn { padding:0 5px !important; font-size:.74rem; margin-left:2px; }
 /* K 線彈窗（B224 用戶 12/23「版面乾淨一點」：畫線、標記、更多收成選單，圖例按了才出現） */
@@ -677,6 +693,9 @@ details.guide[open]>summary::before{content:'▾ ';}
 .cl-r .cl-c, .cl-r .cl-p { text-align:right; }
 @media (min-width: 769px) and (max-height: 820px) { .cl-r { height:27px; } .dq-r { height:24px; } }   /* 筆電：矮一點，明細才看得到夠多筆 */
 body.dp-split #chart-depth, body.dp-split #chart-depth-btn { display:none !important; }
+/* B284 按鈕全部放出來以後，寬度不夠就分兩排：上面股名和關閉、下面按鈕（同時看、窄一點的筆電） */
+@media (min-width: 1025px) { body.dp-split #chart-modal-title { order:1; text-align:left !important; } body.dp-split #chart-close-btn { order:2; } body.dp-split #chart-head-tools { order:3; display:flex; flex-wrap:wrap; gap:6px; flex:1 0 100%; } }
+@media (min-width: 1025px) and (max-width: 1240px) { #chart-modal-title { order:1; text-align:left !important; } #chart-close-btn { order:2; } #chart-head-tools { order:3; display:flex; flex-wrap:wrap; gap:6px; flex:1 0 100%; } }
 .leg-mob-note { display:none; }
 @media (max-width: 768px) { .leg-mob-note { display:inline; } }
 /* K 線彈窗手機／平板版（2026-10-17）：標題一列、按鈕／工具列左右滑、圖例收起；≤768 另外讓圖可以上下捲 */
@@ -1556,6 +1575,11 @@ details.guide .guide-grid { gap: 8px 24px; }
 <!-- ═══════════════════════ 產業輪動 ═══════════════════════ -->
 <div id="tab-sector" class="tab">
   <iframe id="sector-iframe" src="about:blank" data-src="/sector/" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
+</div>
+
+<!-- ═══════════════════════ 跑圖練習（B285）═══════════════════════ -->
+<div id="tab-practice" class="tab">
+  <iframe id="practice-iframe" title="跑圖練習" src="about:blank" data-src="/regime/static/practice.html?v=20261231b285" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
 </div>
 
 <!-- ═══════════════════════ 市場關聯研究 ═══════════════════════ -->
@@ -3350,7 +3374,7 @@ const _NAV = [   // B204 照什麼時候用分組（用戶 12/18）；B208 觀�
   { k: 'live', ic: '🔥', t: '盤中', items: [['tape', '盤中掛單', '掛單'], ['regime', '大盤解析', '大盤'], ['tail', '尾盤追蹤', '尾盤']] },
   { k: 'post', ic: '🌙', t: '盤後', items: [['market', '全市場排行', '排行'], ['link', '股票連動', '連動'], ['treasury', '庫藏股', '庫藏股'], ['mna', '收購併購', '併購'], ['cb', '可轉債', '可轉債']] },
   { k: 'pick', ic: '🔍', t: '選股', items: [['screen', '策略篩選', '篩選'], ['disp', '處置股', '處置'], ['warrant', '權證股期', '權證']] },
-  { k: 'study', ic: '📚', t: '研究', items: [['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論'], ['sector', '產業輪動', '產業'], ['relationship', '市場關聯', '關聯']] },
+  { k: 'study', ic: '📚', t: '研究', items: [['practice', '跑圖練習', '跑圖'], ['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論'], ['sector', '產業輪動', '產業'], ['relationship', '市場關聯', '關聯']] },
   { k: 'lab', ic: '🧪', t: '實驗室', s: '實驗', items: [['lab', '回測沒通過的', '清單']] },
 ];
 let _navCur = 'today';
@@ -3394,6 +3418,7 @@ function switchTab(name) {
   if (name === 'warrant') _lazyFrame('warrant-iframe');
   if (name === 'regime') _lazyFrame('regime-iframe');
   if (name === 'sector') _lazyFrame('sector-iframe');
+  if (name === 'practice') _lazyFrame('practice-iframe');
   if (name === 'relationship') { const rf2 = document.getElementById('relationship-iframe'); if (rf2 && !rf2.dataset.loaded) { rf2.dataset.loaded = '1'; rf2.src = '/relationship/'; } }
   if (name === 'link') { linkOnShow(); }
   if (name === 'disp') { dispOnShow(); }
@@ -8526,7 +8551,7 @@ function _clRender() {
 }
 function _clFill() {
   const b = document.querySelector('#chart-list .cl-b'), on = b && b.querySelector('.cl-r.on'), x0 = on ? on.offsetLeft : 0;
-  document.querySelectorAll('#chart-list .cl-r').forEach(r => {
+  document.querySelectorAll('.cl-b .cl-r').forEach(r => {              // K 線圖右邊、對比右邊兩份清單一起更新
     const id = r.dataset.sid, q = _clQ[id] || {}, p = q.change_pct, [n, c, x] = r.children, col = p > 0 ? 'var(--up)' : p < 0 ? 'var(--down)' : 'var(--text)';
     const nh = `<b>${_esc(id)}</b>${_esc(_chartNames[id] || q.name || '')}`;
     if (r._nh !== nh) { r._nh = nh; n.innerHTML = nh; }      // 沒變就不動，免得按到一半字被換掉、點了沒反應
@@ -9907,7 +9932,7 @@ async function openChart(stockId, savedRange = null) {
 // ── ⇅ 兩檔上下對比（B65）：各自 K 線＋MA5/20/60＋成交量；時間軸用「日期」同步（停牌日不同也不會錯位），十字線依日期對到另一張 ──
 // B239：可以跟加權／櫃買比；沒指定另一檔時，自動帶這檔所屬的大盤（上市→加權、上櫃→櫃買）
 const CMP_IDX = { TWII: { key: 'taiex', name: '加權指數' }, TWOII: { key: 'otc', name: '櫃買指數' } };
-const _cmp = { a: '', b: '', iv: '1d', charts: [], panes: [], syncing: false, auto: '', tok: 0, mkt: {} };
+const _cmp = { a: '', b: '', iv: '1d', charts: [], panes: [], syncing: false, auto: '', tok: 0, mkt: {}, put: 'a', src: '', ids: [], keep: null, next: 0, timer: 0 };
 function _cmpCode(v) {
   v = String(v || '').trim();
   if (/^(加權(指數)?|大盤|上市|twii|taiex|__idx_taiex)$/i.test(v)) return 'TWII';
@@ -9930,6 +9955,47 @@ function _cmpFill() {                                    // 把現在比的兩�
   document.querySelectorAll('.cmp-ix').forEach(x => x.classList.toggle('active', x.dataset.s === _cmp.a || x.dataset.s === _cmp.b));
   const s = CMP_IDX[_cmp.a] ? _cmp.b : _cmp.a, m = _cmp.mkt[s];
   document.getElementById('cmp-why').textContent = _cmp.auto && m ? `${s} 是${m === 'TWOII' ? '上櫃' : '上市'}股票，自動帶${CMP_IDX[m].name}` : '';
+  _cmpMark();
+}
+// ── B284 右邊的股票清單：從哪個清單開的就列哪個，也能換成觀察清單；點一檔就換上圖（或下圖），看的區間不變 ──
+function _cmpSrcs() {
+  const S = document.getElementById('chart-modal').style.display === 'flex' && _chartSource && _frozenChartList.length > 1 ? [['chart', _chartSource, [..._frozenChartList]]] : [];
+  for (const [k, n] of [['long', '長線關注'], ['next', '隔日操作']]) S.push([k, n, _wlData.filter(x => _wlGrpOf(x) === k).map(x => x.stock_id)]);
+  return S.filter(x => x[2].length);
+}
+function _cmpList(k) {
+  const S = _cmpSrcs(), box = document.getElementById('cmp-list'), s = S.find(x => x[0] === k) || S[0];
+  if (!s) { box.innerHTML = ''; _cmp.ids = []; return; }
+  [_cmp.src, , _cmp.ids] = s;
+  box.innerHTML = `<div class="cmp-lh">${S.length > 1 ? `<select aria-label="列哪個清單" onchange="_cmpList(this.value)">${S.map(x => `<option value="${x[0]}"${x === s ? ' selected' : ''}>${_esc(x[1])}</option>`).join('')}</select>` : `<b>${_esc(s[1])}</b>`}<small>${s[2].length} 檔</small>
+    <span class="cmp-put">點了換<button type="button" class="btn sm ghost" data-p="a" onclick="_cmpPut('a')">上圖</button><button type="button" class="btn sm ghost" data-p="b" onclick="_cmpPut('b')">下圖</button></span></div>
+    <div class="cl-b">${s[2].map(id => `<div class="cl-r" role="button" tabindex="0" data-sid="${_esc(id)}" onclick="cmpPick(this.dataset.sid)" onkeydown="if(event.key==='Enter')cmpPick(this.dataset.sid)"><span class="cl-n"></span><span class="cl-c"></span><span class="cl-p"></span></div>`).join('')}</div>`;
+  _cmp.next = 0;
+  _cmpMark(); _clFill(); _cmpQuotes();
+  const on = box.querySelector('.cl-r.on'), b = box.querySelector('.cl-b');
+  if (on) requestAnimationFrame(() => { const r = on.getBoundingClientRect(), v = b.getBoundingClientRect(); b.scrollTop += (r.top + r.bottom - v.top - v.bottom) / 2; b.scrollLeft += (r.left + r.right - v.left - v.right) / 2; });
+}
+function _cmpPutAuto(a, b) { if (!CMP_IDX[a] !== !CMP_IDX[b]) _cmp.put = CMP_IDX[a] ? 'b' : 'a'; }      // 一張是大盤：點清單換的是股票那張
+function _cmpPut(p) { _cmp.put = p; _cmpMark(); }
+function _cmpMark() {
+  document.querySelectorAll('#cmp-list .cmp-put .btn').forEach(x => x.setAttribute('aria-pressed', x.dataset.p === _cmp.put));
+  document.querySelectorAll('#cmp-list .cl-r').forEach(r => {
+    const w = r.dataset.sid === _cmp.a ? '上圖' : r.dataset.sid === _cmp.b ? '下圖' : '';
+    r.classList.toggle('on', !!w);
+    if (w) r.children[0].dataset.w = w; else delete r.children[0].dataset.w;
+  });
+}
+function cmpPick(id) {
+  if (id === _cmp.a || id === _cmp.b) return;
+  try { _cmp.keep = _cmp.charts[0].timeScale().getVisibleRange() || _cmp.keep; } catch (e) { /* 圖還沒畫好：沿用上一次的區間 */ }
+  if (_cmp.put === 'a') _cmpSet(id, _cmp.b); else _cmpSet(_cmp.a, id);
+  _cmpQuotes();
+}
+async function _cmpQuotes() {             // 盤中每 25 秒，其他時間換股才抓、至少隔 1 分鐘
+  if (!_cmp.ids.length || Date.now() < _cmp.next) return;
+  _cmp.next = Date.now() + (_dqLive() ? 24000 : 60000);
+  try { Object.assign(_clQ, await api('GET', `/api/quotes?ids=${_cmp.ids.slice(0, 240).join(',')}`)); } catch (e) { _cmp.next = Date.now() + 15000; return; }
+  _clFill();
 }
 async function _cmpSet(a, b) {
   const tok = ++_cmp.tok, blank = v => !v || (_cmp.auto && v === _cmp.auto);   // 空的，或上次自動帶的大盤 → 跟著股票換
@@ -9946,12 +10012,18 @@ async function _cmpSet(a, b) {
 function openCompare(a, b) {
   document.getElementById('cmp-modal').style.display = 'flex';
   document.body.style.overflow = 'hidden';
-  _cmp.auto = '';
+  _cmp.auto = ''; _cmp.keep = null;
   _cmpClear();
-  _cmpSet(_cmpCode(a), _cmpCode(b));
+  a = _cmpCode(a); b = _cmpCode(b);
+  _cmp.a = a; _cmp.b = b; _cmp.put = 'a'; if (a && b) _cmpPutAuto(a, b);
+  _cmpList(_chartSource ? 'chart' : _wlGrp);
+  clearInterval(_cmp.timer);
+  _cmp.timer = setInterval(() => { if (!document.hidden && _dqLive()) _cmpQuotes(); }, 25000);
+  _cmpSet(a, b);
 }
 function closeCompare() {
   _cmp.tok++;
+  clearInterval(_cmp.timer);
   _cmpClear();
   document.getElementById('cmp-modal').style.display = 'none';
   if (document.getElementById('chart-modal').style.display !== 'flex') document.body.style.overflow = '';
@@ -9962,15 +10034,18 @@ function cmpApply() {
 function cmpIdx(s) {                                     // 手動選加權／櫃買：換掉大盤那格（兩格都是股票就換下面）
   const a = _cmpCode(document.getElementById('cmp-in-a').value), b = _cmpCode(document.getElementById('cmp-in-b').value);
   _cmp.auto = '';
-  if (CMP_IDX[a] && b && !CMP_IDX[b]) _cmpSet(s, b); else if (a !== s) _cmpSet(a, s);
+  const top = CMP_IDX[a] && b && !CMP_IDX[b];
+  _cmpPutAuto(top ? s : a, top ? b : s);
+  if (top) _cmpSet(s, b); else if (a !== s) _cmpSet(a, s);
 }
 function cmpSwap() {
   const a = document.getElementById('cmp-in-a'), b = document.getElementById('cmp-in-b');
   [a.value, b.value] = [b.value, a.value];
+  _cmpPutAuto(_cmpCode(a.value), _cmpCode(b.value));
   cmpApply();
 }
 function cmpInterval(iv) {
-  _cmp.iv = iv;
+  _cmp.iv = iv; _cmp.keep = null;
   document.querySelectorAll('.cmp-iv').forEach(x => x.classList.toggle('active', x.dataset.iv === iv));
   if (_cmp.a && _cmp.b) _cmpRender();
 }
@@ -10032,7 +10107,8 @@ async function _cmpRender() {
     const a = data[0];
     if (a.length) {
       const nb = window.innerWidth < 700 ? 60 : 120;
-      const from = _rt(a[Math.max(0, a.length - nb)]), to = _rt(a[a.length - 1]);
+      const { from, to } = _cmp.keep || { from: _rt(a[Math.max(0, a.length - nb)]), to: _rt(a[a.length - 1]) };   // 從清單換股：看的區間不變，才能一檔一檔比同一段
+      _cmp.keep = null;
       _cmp.charts[0].timeScale().setVisibleRange({ from, to });
       _cmp.charts[1].timeScale().setVisibleRange({ from, to });
     }
@@ -10067,7 +10143,7 @@ function _cmpPane(pid, sid, name, ohlcv) {
     timeScale: { borderColor: 'var(--line)' },
   });
   _cmp.charts.push(ch);
-  const ro = new ResizeObserver(() => { try { ch.applyOptions({ width: el.offsetWidth, height: el.offsetHeight }); } catch (e) {} });
+  const ro = new ResizeObserver(() => requestAnimationFrame(() => { try { if (el.isConnected) ch.applyOptions({ width: el.offsetWidth, height: el.offsetHeight }); } catch (e) {} }));
   ro.observe(el);
   _cmp.ro.push(ro);
   const s = ch.addCandlestickSeries({ upColor: '#ef5350', downColor: '#26a69a', borderUpColor: '#ef5350', borderDownColor: '#26a69a',
@@ -10420,11 +10496,9 @@ async function saveAllStratParams() {
       <button id="chart-dp-btn" class="btn sm ghost" onclick="chartShowDeep()" title="換成這檔的深度分析" style="color:var(--purple);white-space:nowrap">🔬 <span class="dp-only">只看</span>分析</button>
       <button id="chart-split-btn" class="btn sm ghost dp-split-btn" onclick="dpSplitOn()" title="K 線跟分析並排同時看" style="color:var(--yellow);white-space:nowrap">◫ 同時看</button>
       <button id="chart-depth-btn" class="btn sm ghost" onclick="toggleDepth()" title="右邊的股票清單＋五檔掛單＋成交明細：打開／收起" style="white-space:nowrap">📋 五檔明細</button>
-      <details class="ch-menu"><summary class="btn sm ghost">⋯ 更多</summary><div class="ch-pop">
       <button id="chart-bt-btn" class="btn sm ghost" onclick="openBacktest()" style="color:var(--orange);white-space:nowrap">📊 回測</button>
       <button id="chart-cmp-btn" class="btn sm ghost" onclick="openCompare(_chartStockId, '')" title="跟另一檔上下對比（時間軸、十字線同步）" style="color:#f472b6;white-space:nowrap">⇅ 對比</button>
       <button id="chart-link-btn" class="btn sm ghost" onclick="showLinkPeers()" title="這檔的連動股：相關係數、同產業、偏差率、誰先動" style="color:var(--cyan);white-space:nowrap">🔗 連動</button>
-      </div></details>
       </span>
       <button id="chart-close-btn" class="btn sm ghost" onclick="closeChart()">✕<span class="ch-txt"> 關閉</span></button>
     </div>
@@ -10521,8 +10595,10 @@ async function saveAllStratParams() {
       <span style="flex:1"></span>
       <button class="btn sm ghost" onclick="closeCompare()">✕<span class="cmp-hint"> 關閉</span></button>
     </div>
-    <div id="cmp-a" class="cmp-pane"></div>
-    <div id="cmp-b" class="cmp-pane" style="border-bottom:none"></div>
+    <div class="cmp-main">
+      <div class="cmp-left"><div id="cmp-a" class="cmp-pane"></div><div id="cmp-b" class="cmp-pane" style="border-bottom:none"></div></div>
+      <div id="cmp-list"></div>
+    </div>
   </div>
 </div>
 

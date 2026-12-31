@@ -7,6 +7,7 @@ from datetime import date
 
 import gzip
 import json
+import re
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
@@ -123,6 +124,41 @@ def api_watch_day(d: str):
     except ValueError:
         raise HTTPException(status_code=400, detail="日期格式不對")
     return WT.day(d)
+
+
+@router.get("/api/wave/practice")
+def api_practice():
+    """B285 跑圖練習：自己的成績＋哪些日子有成交量"""
+    from . import practice as PR
+    return PR.index()
+
+
+@router.get("/api/wave/practice/bars")
+def api_practice_bars(m: str):
+    """B285 某個月的 5 分 K＋成交量（bars5，2026-09 起；格式跟 watch_bt/ 一樣，多了 v）"""
+    from . import practice as PR
+    if not re.fullmatch(r"20\d\d-(0[1-9]|1[0-2])", m):
+        raise HTTPException(status_code=400, detail="月份格式不對")
+    return PR.month(m)
+
+
+@router.post("/api/wave/practice")
+async def api_practice_save(request: Request):
+    """B285 存一題的成績（要登入，跟其他寫入一樣）"""
+    from . import practice as PR
+    raw = await request.body()
+    if len(raw) > PR.MAX_JSON * 2:
+        raise HTTPException(status_code=413, detail="這一題太大了")
+    try:
+        return PR.save(json.loads(raw))
+    except (ValueError, TypeError, AttributeError) as e:
+        raise HTTPException(status_code=400, detail=str(e) or "格式不對")
+
+
+@router.delete("/api/wave/practice/{rid}")
+def api_practice_delete(rid: str):
+    from . import practice as PR
+    return PR.remove(rid)
 
 
 @router.get("/api/wave/status")
