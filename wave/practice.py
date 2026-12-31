@@ -144,11 +144,11 @@ def index(now: Optional[datetime] = None) -> dict:
             for r in c.execute("SELECT date,sess,o,h,l,c,v FROM fut_daily WHERE date>? ORDER BY date", (last,)):
                 if r["c"]:
                     fd.setdefault(str(r["date"])[:10], {})[r["sess"]] = [round(r[k]) if r[k] else None for k in "ohlcv"]
-        ks = sorted(q)
+        ks = sorted(set(q) | {x for x, e in fd.items() if "day" in e})      # 有開盤的日子：5 分 K 不完整被丟掉的（例如整天鎖死）也要算，隔天才不會接到更早那晚
         pre = dict(zip(ks[1:], ks))
-        vol = [d for d in ks[1:] if q[pre[d]][1]]
+        vol = [d for d in ks[1:] if d in q and pre[d] in q and q[pre[d]][1]]
         full = set(vol)
-        for d in sorted({x for x in ks if x > last} | {x for x, e in fd.items() if "day" in e}):
+        for d in (x for x in ks if x > last):
             if d in full:
                 daily.append([d, *_join(q[pre[d]][1], q[d][0])])
             elif len(fd.get(d, {})) == 2 or (d in fd and d not in q):

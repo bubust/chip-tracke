@@ -391,6 +391,17 @@ def test_days_after_archive_no_gap(srv, monkeypatch):
     monkeypatch.setattr(srv, "_vol", {})
     x = srv.index(now)
     assert "2027-01-06" not in x["vol"] and [r[0] for r in x["daily"]] == after and ["2027-01-06", 1, 9, 1, 3, 15] in x["daily"]
+    # 2027-01-13 只有白天不夠（整天鎖死）：那天和隔天都不出題（隔天不能接到 1/12 那晚），日 K 都用期交所的
+    with D.db() as c:
+        c.execute("DELETE FROM bars5 WHERE ts>=? AND ts<?", (BD._at("2027-01-13", 10), BD._at("2027-01-13", 14)))
+        for d in ("2027-01-13", "2027-01-14"):
+            for s, v in (("night", (1, 5, 1, 2, 7)), ("day", (2, 9, 2, 3, 8))):
+                c.execute("INSERT INTO fut_daily(date,sess,o,h,l,c,v) VALUES(?,?,?,?,?,?,?)", (d, s, *v))
+    srv.WT._mem.clear()
+    monkeypatch.setattr(srv, "_vol", {})
+    x = srv.index(now)
+    assert not {"2027-01-13", "2027-01-14"} & set(x["vol"]) and {"2027-01-12", "2027-01-15"} <= set(x["vol"]) and [r[0] for r in x["daily"]] == after
+    assert [r for r in x["daily"] if r[0] in ("2027-01-13", "2027-01-14")] == [["2027-01-13", 1, 9, 1, 3, 15], ["2027-01-14", 1, 9, 1, 3, 15]]
 
 
 def test_verdict_needs_enough_questions():
