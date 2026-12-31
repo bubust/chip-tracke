@@ -1,4 +1,4 @@
-"""B285 跑圖練習：成績存檔（chip_data/practice.db）＋補上有成交量的 5 分 K（bars5，2026-09 起）。
+"""B285 跑圖練習：成績存檔（chip_data/practice.db）＋給存檔（regime-frontend/practice_bars/，到 2026-12-22 白天）以後的 5 分 K＋成交量（bars5）和日 K。
 題目、成交、成績都在前端算（regime-frontend/practice-core.js），規則寫死在 PLAN-B285.md；這裡只存、只給資料"""
 from __future__ import annotations
 

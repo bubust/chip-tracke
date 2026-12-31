@@ -38,6 +38,9 @@
     if (start < 1 || bars[end - 1].night) return null;
     return { start, end, days, dayOnly: !!dayOnly, hold: !!hold, settle: (settle || []).filter(d => days.includes(d)) };
   }
+  // 可以當第 1 天的日子：前面要有 22 天暖身，跑的那 n 天不能碰到 skip
+  const cut = (days, skip, d0, n) => { const i = days.indexOf(d0); return days.slice(i, i + n).some(d => skip.has(d)); };
+  const pool = (days, skip, n) => days.filter((d, i) => i >= 22 && i + n <= days.length && !cut(days, skip, d, n));
   // 結算日＝第三個星期三，遇休市順延（跟 wave/bigday.py 一樣）
   function settles(days) {
     const out = [], seen = new Set();
@@ -68,18 +71,17 @@
     }
     return out;
   }
-  // 日 K：5 分 K 沒涵蓋到的用 rows（[日期, 開, 高, 低, 收, 量]）接在前面。每根的時間＝前一晚開盤，畫線切週期才對得上
+  // 日 K：以前的日子用 rows（[日期, 開, 高, 低, 收, 量]）。每根的時間＝前一晚開盤，畫線切週期才對得上
   function daily(rows, bars, n, k) {
     const now = bars[n - 1].td, out = [];
-    let from = 0, pre = null;
-    while (from < n && bars[from].td === bars[0].td) from++;                // 第一天前一晚可能沒有，用 rows 的
-    const live = agg(bars, n, 'D', from), has = new Set(live.map(x => x.td));
+    let from = n, pre = null;
+    while (from && bars[from - 1].td === now) from--;                      // 今天這根用走過的 5 分 K 合，以前的用 rows
     for (const [d, o, h, l, c, v] of rows) {
       if (d >= now) break;
-      if (!has.has(d)) out.push({ timestamp: Date.parse(pre ? pre + 'T15:00:00+08:00' : d + 'T00:00:00+08:00'), open: round(o * k), high: round(h * k), low: round(l * k), close: round(c * k), volume: v, td: d });
+      out.push({ timestamp: Date.parse(pre ? pre + 'T15:00:00+08:00' : d + 'T00:00:00+08:00'), open: round(o * k), high: round(h * k), low: round(l * k), close: round(c * k), volume: v, td: d });
       pre = d;
     }
-    return out.concat(live).sort((a, b) => a.timestamp - b.timestamp);
+    return out.concat(agg(bars, n, 'D', from));
   }
 
   /* ── 下單與成交 ── */
@@ -335,5 +337,5 @@
   }
   const ind = { sma, ema, atr, boll, macd, kd, rsi, dmi, cci, wr, bias, mom, roc, psy, ao, channel, keltner, supertrend, sar, ichimoku, zigzag, prevDay, openRange, vwap, obv, mfi };
 
-  return { BASE, COST, MINSTOP, NEED, NEEDQ, unpack, scale, dates, question, settles, keyOf, agg, daily, fresh, canOrder, order, flat, moveStop, moveTp, tick, advance, toNext, finish, over, openPts, lastPx, randomBase, rng, stat, ind };
+  return { BASE, COST, MINSTOP, NEED, NEEDQ, unpack, scale, dates, question, cut, pool, settles, keyOf, agg, daily, fresh, canOrder, order, flat, moveStop, moveTp, tick, advance, toNext, finish, over, openPts, lastPx, randomBase, rng, stat, ind };
 });

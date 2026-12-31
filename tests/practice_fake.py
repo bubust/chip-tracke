@@ -6,7 +6,7 @@ from pathlib import Path
 from wave import futdata as FD
 from wave.bigday import _at
 
-BT = Path(__file__).parent.parent / "regime-frontend" / "watch_bt"
+BT = Path(__file__).parent.parent / "regime-frontend" / "practice_bars"
 
 
 def rows_of(s: list, t0: int, k: float) -> list:

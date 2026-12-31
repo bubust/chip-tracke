@@ -46,7 +46,7 @@ async def page(b, w, saved, state=None):
 
     async def serve(r):
         u = urlparse(r.request.url)
-        if net["off"] and "watch_bt" in u.path:
+        if net["off"] and "practice_bars" in u.path:
             return await r.fulfill(status=500, body="")
         if u.path == "/api/wave/practice":
             if r.request.method == "POST":
@@ -196,9 +196,6 @@ async def one(b, w):
         await press("#bar [data-s=ind]")
     await shot("ind")
     for k, name, main, vol in inds:
-        if vol:
-            ck(f"{name}：沒有量的題目不能選", await ev(f"document.querySelector('[data-k={k}]').disabled"))
-            continue
         if not await ev(f"PXAPP.cfg.ind.includes('{k}')"):
             await press(f"#side [data-k={k}]")
         await pg.wait_for_timeout(40)
@@ -262,13 +259,18 @@ async def one(b, w):
     ck("隨機題日 K 也沒偷看", await ev(leak))
     await press("#tf [data-v='15']")
     await shot("random")
-    # 有成交量的題目
+    # 2020 年的題目：碰到缺半盤的日子（2020-05-21）不出；正常的日子有量
     await press("#b-new")
-    await press("#n-v")
-    await press("#n-go")
-    await pg.wait_for_function("PXAPP.G && PXAPP.G.q.vol && !PXAPP.G.done")
+    if not await ev("document.querySelector('#pop details').open"):
+        await press("#pop summary")
+    await pg.fill("#n-date", "2020-05-20")
+    await press("#n-pick")
+    ck("碰到 K 棒不完整的日子不出題、有說明", "K 棒不完整" in await ev("document.body.innerText") and await ev("!document.getElementById('pop').hidden"))
+    await pg.fill("#n-date", "2020-06-15")
+    await press("#n-pick")
+    await pg.wait_for_function("PXAPP.G && PXAPP.G.q.d0==='2020-06-15' && !PXAPP.G.done")
     await pg.wait_for_timeout(200)
-    ck("有量的題目：量的指標可以選", await ev("PXAPP.G.hasVol && !document.querySelector('[data-k=vol]').disabled"), await ev("[PXAPP.G.q,PXAPP.G.hasVol]"))
+    ck("2020 年的題目：有量、量的指標可以選", await ev("PXAPP.G.hasVol && !document.querySelector('[data-k=vol]').disabled"), await ev("[PXAPP.G.q,PXAPP.G.hasVol]"))
     for k in ("vol", "vwap", "obv", "mfi"):
         if phone:
             await press("#bar [data-s=ind]")

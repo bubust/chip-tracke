@@ -10,47 +10,48 @@
   const hm = t => new Date((t + 28800) * 1e3).toISOString().slice(11, 16), md = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
   const KIND = { stop: '停損', tp: '停利', cost: '回到成本', trail: '移動停損', hand: '自己平', close: '收盤平倉', quit: '提早結束' };
   const WHY = ['突破', '拉回', '第 3 浪', '假突破', '背離', '均線', '型態', '憑感覺'];
-  const cfg = { ind: ['ma', 'macd'], par: {}, lots: 2, stop: 'k3', tp: 200, spd: 0, mag: true, tf: 5, n: 3, day: true, hold: false, vol: false, ...ls(SET, {}) };
+  const cfg = { ind: ['ma', 'macd'], par: {}, lots: 2, stop: 'k3', tp: 200, spd: 0, mag: true, tf: 5, n: 3, day: true, hold: false, ...ls(SET, {}) };
   const saveCfg = () => put(SET, cfg);
 
   /* ── 資料 ── */
   let ROWS = [], STATIC = '', VOL = [], RUNS = [], G = null, ch = null, feed = null, OFF = false, lastTs = 0, list = [], why = '', tool = null, sel = null, timer = null, busy = false, info = null;
   const months = {};
   const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); return r.json(); };
-  // STATIC＝存檔的最後一天；之後的日子由伺服器給（日 K 接在 ROWS 後面，能出題的要前一晚和白天都完整＝VOL）
-  const allDays = () => ROWS.map(r => r[0]).filter(d => d >= '2024-01-02' && d <= STATIC).concat(VOL.filter(d => d > STATIC));
+  // 存檔 practice_bars/（2020-03 起）到 STATIC 為止，之後的日子由伺服器給；ROWS＝每天的日 K
+  // GAP＝5 分 K 不完整或整天鎖住的日子，SKIP＝再加上存檔以後的結算日（伺服器的 5 分 K 前一晚就換到下個月，會跳一段假的價差）：碰到就不出題，日 K 照畫
+  const FIRST = '2020-03-02';
+  let DAYS = [], GAP = new Set(), SKIP = new Set(), IX = {};
+  function setDays() {
+    const v = new Set(VOL);
+    ROWS.forEach((r, i) => { IX[r[0]] = i; });
+    DAYS = ROWS.map(r => r[0]).filter(d => d >= FIRST);
+    GAP = new Set(ROWS.filter(r => r[6] || (r[0] > STATIC && !v.has(r[0]))).map(r => r[0]));
+    SKIP = new Set([...GAP, ...PX.settles(DAYS).filter(d => d > STATIC)]);
+  }
   const addMonth = (m, k) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7) - 1 + k, 1)); return d.toISOString().slice(0, 7); };
-  async function loadMonth(m, vol) {
-    const key = m + (vol ? 'v' : '');
-    if (months[key]) return months[key];
-    const [a, b] = await Promise.all([m <= STATIC.slice(0, 7) ? get(`${ST}watch_bt/${m}.json`) : {}, vol || m >= STATIC.slice(0, 7) ? get(`/api/wave/practice/bars?m=${m}`).then(r => r.days || {}).catch(e => { if (vol || m >= STATIC.slice(0, 7)) throw e; return {}; }) : {}]);
-    const out = {};
-    for (const [d, e] of Object.entries(a)) {
-      const w = b[d], s = [...e.s], v = s.map(y => { const i = w ? w.s.findIndex(x => x[0] === y[0]) : -1; return i >= 0 && w.v[i].length >= y[3].length / 4 ? w.v[i] : null; });
-      if (w) w.s.forEach((x, i) => { if (!s.some(y => y[0] === x[0])) { s.push(x); v.push(w.v[i]); } });      // 存檔最後一天沒有晚上那盤：用伺服器的補
-      out[d] = { s, v };
+  async function loadMonth(m) {
+    if (months[m]) return months[m];
+    const z = STATIC.slice(0, 7), [a, b] = await Promise.all([m <= z ? get(`${ST}practice_bars/${m}.json`) : {}, m >= z ? get(`/api/wave/practice/bars?m=${m}`).then(r => r.days || {}) : {}]);
+    for (const [d, w] of Object.entries(b)) {
+      const e = a[d];
+      if (!e) { if (d > STATIC) a[d] = w; continue; }
+      w.s.forEach((x, i) => { if (!e.s.some(y => y[0] === x[0])) { e.s.push(x); e.v.push(w.v[i]); } });      // 存檔最後一天沒有晚上那盤：用伺服器的補
     }
-    for (const [d, e] of Object.entries(b)) if (!out[d] && d > STATIC) out[d] = e;
-    return (months[key] = out);
+    return (months[m] = a);
   }
   // 一題需要的 5 分 K：開始前 15 個交易日（給均線、指標暖身）到最後一天
-  async function loadBars(d0, n, vol) {
-    const days = allDays(), z = days[days.indexOf(d0) + n - 1];
-    if (!z) throw new Error(OFF ? 'net' : 'days');
+  async function loadBars(d0, n) {
+    const z = DAYS[DAYS.indexOf(d0) + n - 1];
+    if (!DAYS.includes(d0) || !z) throw new Error(OFF ? 'net' : 'days');
     const ms = [];
-    for (let m = addMonth(d0, -1); m <= z.slice(0, 7); m = addMonth(m, 1)) if (m >= '2024-01') ms.push(m);
-    const got = Object.assign({}, ...await Promise.all(ms.map(m => loadMonth(m, vol))));
-    const ok = new Set(days);
-    let B = PX.unpack(got).filter(b => b.td <= STATIC || ok.has(b.td));
-    const ds = PX.dates(B), from = ds[Math.max(0, ds.indexOf(d0) - 15)];
-    B = B.filter(b => b.td >= from && b.td <= z);
-    if (vol) { let i = B.length; while (i && B[i - 1].v != null) i--; const d = i ? B[i - 1].td : null; if (B.length - i > 900) B = B.filter(b => !d || b.td > d); }
-    return { B, st: PX.settles(ds) };
+    for (let m = addMonth(d0, -1); m <= z.slice(0, 7); m = addMonth(m, 1)) if (m >= FIRST.slice(0, 7)) ms.push(m);
+    const B = PX.unpack(Object.assign({}, ...await Promise.all(ms.map(loadMonth)))).filter(b => !GAP.has(b.td)), ds = PX.dates(B), from = ds[Math.max(0, ds.indexOf(d0) - 15)];
+    return { B: B.filter(b => b.td >= from && b.td <= z), st: PX.settles(ds) };
   }
 
   /* ── 出題 ── */
   async function open(q, keep) {
-    const { B: raw, st } = await loadBars(q.d0, q.n, q.vol);
+    const { B: raw, st } = await loadBars(q.d0, q.n);
     let i0 = raw.findIndex(b => b.td === q.d0 && (!q.day || !b.night));
     if (i0 < 1) throw new Error('start');
     const kk = PX.BASE / raw[i0 - 1].c, k = q.rnd ? kk : 1, B = PX.scale(raw, k), Q = PX.question(B, q.d0, q.n, q.day, q.hold, st);
@@ -70,27 +71,24 @@
   const rid = () => Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   async function deal(o) {
     if (busy) return; busy = true;
-    const days = allDays(), seen = new Set();
+    const days = DAYS, seen = new Set();
     for (const r of RUNS) { const i = days.indexOf(r.d0); if (i >= 0) days.slice(i, i + r.n).forEach(d => seen.add(d)); }
-    // 存檔以後的結算日：伺服器的 5 分 K 前一晚就換到下個月，會跳一段假的價差，不出題（日 K 照畫）
-    const sw = new Set(PX.settles(days).filter(d => d > STATIC)), roll = i => days.slice(i, i + o.n).some(d => sw.has(d));
-    let d0 = o.d0, vol = false;
+    let d0 = o.d0;
     try {
       if (o.rnd) {
-        const pool = days.filter((d, i) => i >= 22 && i + o.n <= days.length && !roll(i) && (!o.vol || (VOL.indexOf(d) >= 6 && VOL.includes(days[i + o.n - 1]))));
+        const pool = PX.pool(days, SKIP, o.n);
         const news = pool.filter(d => { const i = days.indexOf(d); return !days.slice(i, i + o.n).some(x => seen.has(x)); }), p = news.length ? news : pool;
-        if (!p.length) { toast(o.vol ? '有成交量的日子還不夠出題' : '沒有題目可以出'); return; }
+        if (!p.length) { toast('沒有題目可以出'); return; }
         d0 = p[Math.floor(Math.random() * p.length)];
       } else {
         d0 = days.find((d, i) => d >= o.d0 && i >= 22);
         if (!d0) { toast('這天沒有資料，請換一天'); return; }
         if (days.indexOf(d0) + o.n > days.length) o.n = Math.max(1, days.length - days.indexOf(d0));
-        if (roll(days.indexOf(d0))) { toast('這幾天碰到結算換月，價位接不起來，請換一天'); return; }
+        if (PX.cut(days, SKIP, d0, o.n)) { toast(PX.cut(days, GAP, d0, o.n) ? '這幾天的 K 棒不完整，或是整天鎖漲跌停，請換一天' : '這幾天碰到結算換月，價位接不起來，請換一天'); return; }
       }
       const i = days.indexOf(d0), rng = days.slice(i, i + o.n);
-      vol = rng.every(d => VOL.includes(d)) && VOL.indexOf(d0) >= 6;
       closePop();
-      await open({ id: rid(), d0, n: o.n, day: o.day, hold: o.hold, rnd: o.rnd ? 1 : 0, vol, seen: rng.some(d => seen.has(d)) ? 1 : 0 });
+      await open({ id: rid(), d0, n: o.n, day: o.day, hold: o.hold, rnd: o.rnd ? 1 : 0, seen: rng.some(d => seen.has(d)) ? 1 : 0 });
       keepRun();
       if (o.rnd === 0 && d0 !== o.d0) toast(`${md(o.d0)} 沒有開盤，從 ${md(d0)} 開始`);
     } catch (e) { console.warn('[practice]', e); toast('這一題的資料讀不到，請再試一次'); start(); } finally { busy = false; }
@@ -103,9 +101,7 @@
   function dayName(td, full, ts) {
     if (!td) return '';
     if (!hide()) { if (ts && cfg.tf !== 'D') td = new Date(ts + 288e5).toISOString().slice(0, 10); return full ? td.replace(/-/g, '/') : md(td); }      // 晚上寫真的日期；隨機題寫第幾個交易日
-    let i = G.days.indexOf(td);
-    if (i < 0) { const r = ROWS.findIndex(x => x[0] === td), z = ROWS.findIndex(x => x[0] === G.days[0]); i = r - z; }
-    i -= G.zero;
+    const i = IX[td] - IX[G.q.d0];
     return i >= 0 ? `第 ${i + 1} 天` : `前 ${-i} 天`;
   }
   function barAt(ts) { let a = 0, b = list.length - 1; if (b < 0 || ts > list[b].timestamp) return null; while (a < b) { const m = (a + b + 1) >> 1; if (list[m].timestamp <= ts) a = m; else b = m - 1; } return list[a]; }
@@ -306,7 +302,7 @@
     $('s-draw').innerHTML = `<h2>畫圖工具${n ? '<button type="button" id="d-all">全部刪掉</button>' : ''}${X}</h2>` + TOOLS.map(([g, a]) => `<h3>${g}</h3>${chips(a.map(t => [t[0], t[1], 0, t[2]]), v => !!tool && tool.k === v, 'data-t')}`).join('') + `<h3><label><input type="checkbox" id="d-mag"${cfg.mag ? ' checked' : ''}> 自動吸到 K 棒的高低點</label></h3>`;
     const x = info && all[info], par = x && (cfg.par[x.k] || x.p), on = x && cfg.ind.includes(x.k);
     const say = x ? `<div class="say"><b>${x.n}</b>　${x.h}${on && x.p.length ? `<div class="pr">${x.p.map((_, i) => `<label>${x.pn[i] || ''} <input type="number" inputmode="decimal" step="any" data-i="${i}" value="${par[i]}" aria-label="${x.n} ${x.pn[i] || '第 ' + (i + 1) + ' 個'}"></label>`).join('')}${cfg.par[x.k] ? '<button type="button" id="i-def">還原</button>' : ''}</div>` : ''}</div>` : '';
-    $('s-ind').innerHTML = `<h2>指標${X}</h2>` + INDS.map(([g, a], i) => `<h3>${g}</h3>${chips(a.map(y => [y.k, y.n, y.vol && !G.hasVol, y.h]), v => cfg.ind.includes(v) && !(all[v].vol && !G.hasVol), 'data-k')}${x && !!x.main === !i ? say : ''}`).join('') + (G.hasVol ? '' : `<div class="dim" style="margin-top:10px">這一題沒有成交量，要用到量的指標先不能選。${VOL.length > 8 ? '換一題時可以勾「要有成交量」。' : ''}</div>`);
+    $('s-ind').innerHTML = `<h2>指標${X}</h2>` + INDS.map(([g, a], i) => `<h3>${g}</h3>${chips(a.map(y => [y.k, y.n, y.vol && !G.hasVol, y.h]), v => cfg.ind.includes(v) && !(all[v].vol && !G.hasVol), 'data-k')}${x && !!x.main === !i ? say : ''}`).join('') + (G.hasVol ? '' : `<div class="dim" style="margin-top:10px">這一題沒有成交量，要用到量的指標先不能選。</div>`);
   }
   $('side').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -341,20 +337,18 @@
   const seg = (id, a, v) => `<div class="seg" id="${id}">${a.map(([x, t]) => `<button type="button" data-v="${x}" aria-pressed="${String(x) === String(v)}">${t}</button>`).join('')}</div>`;
   const wire = (id, f) => { $(id).onclick = e => { const b = e.target.closest('button'); if (!b) return; $(id).querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); f(b.dataset.v); }; };
   function start() {
-    const go1 = G && !G.done && (G.S.trades.length || G.S.pos), days = allDays();
+    const go1 = G && !G.done && (G.S.trades.length || G.S.pos), days = DAYS;
     pop(`<h1>${go1 ? '換一題' : '跑圖練習'}</h1><p class="dim">${go1 ? `手上這題會先結束、算進成績（已經做了 ${G.S.trades.length + (G.S.pos ? 1 : 0)} 筆）。` : '台指期以前的 K 棒一根一根往前走，自己決定做多、做空、平倉。看不到後面，日期跑完才揭曉。'}</p>
       <div class="f"><span>跑幾天</span>${seg('n-n', [[1, '1 天'], [3, '3 天'], [5, '5 天']], cfg.n)}</div>
       <div class="f"><span>時段</span>${seg('n-d', [[1, '只跑白天'], [0, '白天＋晚上']], cfg.day ? 1 : 0)}</div>
-      ${VOL.length > 8 ? `<div class="f"><label><input type="checkbox" id="n-v"${cfg.vol ? ' checked' : ''}> 要有成交量（只有 ${md(VOL[6])} 以後的日子）</label></div>` : ''}
       <div class="end"><button type="button" class="go" id="n-go">隨機出一題</button>${G ? '<button type="button" id="n-x">回去</button>' : ''}</div>
       <details><summary>自己挑日子、抱過夜、成交怎麼算</summary>
       <div class="f"><span>從哪天</span><input type="date" id="n-date" min="${days[22]}" max="${days[days.length - 1]}" value="${days[days.length - 3]}"><button type="button" id="n-pick">跑這天</button></div><p class="dim">自己挑的日子可能記得怎麼走，成績分開算。</p>
       <div class="f"><label><input type="checkbox" id="n-h"${cfg.hold ? ' checked' : ''}> 可以抱過夜（預設每一盤收盤就平倉）</label></div>
       <p class="dim">按下去＝下一根 5 分 K 的開盤價成交。停損停利每根 5 分 K 都檢查，同一根都碰到算停損，跳空跳過停損用開盤價。每張來回扣 0.02%（大約 8 點）。隨機題的價位換算成現在的大小，點數可以直接跟現在比。</p>${phone.matches ? '' : '<p class="dim">鍵盤：→ 或空白鍵＝下一根，Delete＝刪掉選到的線，Esc＝取消。</p>'}</details>`);
     wire('n-n', v => { cfg.n = +v; saveCfg(); }); wire('n-d', v => { cfg.day = v === '1'; saveCfg(); });
-    if ($('n-v')) $('n-v').onchange = e => { cfg.vol = e.target.checked; saveCfg(); };
     $('n-h').onchange = e => { cfg.hold = e.target.checked; saveCfg(); };
-    const run = o => { if (G && !G.done) record(); deal({ n: cfg.n, day: cfg.day, hold: cfg.hold, vol: cfg.vol && VOL.length > 8, ...o }); };
+    const run = o => { if (G && !G.done) record(); deal({ n: cfg.n, day: cfg.day, hold: cfg.hold, ...o }); };
     $('n-go').onclick = () => run({ rnd: 1 });
     $('n-pick').onclick = () => { const v = $('n-date').value; if (!v) return toast('先選日期'); run({ rnd: 0, d0: v }); };
     if ($('n-x')) $('n-x').onclick = closePop;
@@ -397,7 +391,7 @@
       <div class="end"><button type="button" class="go" id="r-new">再一題</button><button type="button" id="r-see">看圖</button><button type="button" id="r-rec">看全部成績</button></div>`);
     $('r-new').onclick = again; $('r-see').onclick = closePop; $('r-rec').onclick = stats;
   }
-  const again = () => G.q.rnd ? deal({ n: cfg.n, day: cfg.day, hold: cfg.hold, vol: cfg.vol && VOL.length > 8, rnd: 1 }) : start();
+  const again = () => G.q.rnd ? deal({ n: cfg.n, day: cfg.day, hold: cfg.hold, rnd: 1 }) : start();
   const rowsOf = R => R.flatMap(r => r.trades.map(t => { const k = r.rnd ? 1 : r.k || 1; return { pts: t.pts * k, base: t.base == null ? null : t.base * k, g: r.id, t }; }));
   function stats() {
     const R = RUNS.filter(r => !r.seen && r.rnd), P = RUNS.filter(r => !r.seen && !r.rnd), rows = rowsOf(R), s = PX.stat(rows);
@@ -434,7 +428,7 @@
   (async () => {
     try {
       const [r, x] = await Promise.all([get(ST + 'practice-daily.json'), get('/api/wave/practice').catch(() => ({ runs: [], vol: [], off: 1 }))]);
-      OFF = !!x.off; STATIC = r[r.length - 1][0]; ROWS = r.concat((x.daily || []).filter(a => a[0] > STATIC)); VOL = x.vol || []; RUNS = x.runs || [];
+      OFF = !!x.off; STATIC = r[r.length - 1][0]; ROWS = r.concat((x.daily || []).filter(a => a[0] > STATIC)); VOL = x.vol || []; RUNS = x.runs || []; setDays();
       const w = ls(WAIT, []); if (w.length) flush(); RUNS = w.filter(a => !RUNS.some(b => b.id === a.id)).reverse().concat(RUNS);
       if (x.off) toast('以前的成績暫時讀不到，可以先練習');
       const keep = ls(KEY, null);

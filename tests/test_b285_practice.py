@@ -24,7 +24,7 @@ def js(body: str, data=None):
 
 @pytest.fixture(scope="module")
 def month():
-    return json.loads((FR / "watch_bt" / "2024-08.json").read_text(encoding="utf-8"))
+    return json.loads((FR / "practice_bars" / "2024-08.json").read_text(encoding="utf-8"))
 
 
 def test_agg_same_as_site_at_every_cut(month):
@@ -54,6 +54,69 @@ def test_night_belongs_to_next_day_and_daily_matches_file(month):
 def test_settle_days_same_as_site():
     days = [x[0] for x in json.loads((FR / "practice-daily.json").read_text())]
     assert js("return PX.settles(D)", days) == [d for i, d in enumerate(days) if BD.is_settle(d, days[:i])]
+
+
+# ── 存檔的資料（research/b285/pack85.py）──────────────────────────────────
+@pytest.fixture(scope="module")
+def files():
+    """(日 K, 每盤 {(日期, 晚上?): (s, v)})"""
+    q = {}
+    for p in sorted((FR / "practice_bars").glob("*.json")):
+        for d, e in json.loads(p.read_text()).items():
+            assert d[:7] == p.stem and [s[0] for s in e["s"]] == sorted(s[0] for s in e["s"]) and len(e["s"]) == len(e["v"])
+            for s, v in zip(e["s"], e["v"]):
+                assert len(s[3]) == 4 * len(v) and s[1] == BD._at(d, *((15, 0) if s[0] else (8, 45)))
+                q[d, s[0]] = (s, v)
+    return json.loads((FR / "practice-daily.json").read_text()), q
+
+
+def test_files_complete_with_volume(files):
+    """2020-03 起每個能出題的日子：前一晚＋白天都有、每盤都有量、日 K 就是這兩盤合起來的；不出題的日子沒有 5 分 K"""
+    from wave import practice as PR, watch as WT
+    rows, q = files
+    days = [r for r in rows if r[0] >= "2020-03-02"]
+    bad = {r[0] for r in days if len(r) > 6}
+    assert rows[0][0] < "2019-02" and days[-1][0] == WT.bt_last() and len(days) > 1650 and len(bad) == 13 and all(None not in r for r in rows)
+    settle = {r[0] for i, r in enumerate(days) if BD.is_settle(r[0], [x[0] for x in days[max(0, i - 25):i]])}
+    for pre, r in zip([None] + days, days):
+        a, n = q.get((r[0], 0)), q.get((pre[0], 1)) if pre else None
+        if r[0] in bad:
+            assert a is None and n is None, r[0]
+            continue
+        a, n = [PR._bar(s, v) for s, v in (a, n)]
+        assert PR._join(n, a) == r[1:], r[0]
+        assert min(len(q[r[0], 0][1]), 55) == 55 and len(q[r[0], 0][1]) <= (57 if r[0] in settle else 60) and len(q[pre[0], 1][1]) >= 150
+        assert sum(x > 0 for x in q[r[0], 0][1]) >= 50 and r[5] > 20000, r[0]
+    assert (days[-1][0], 1) not in q                                # 最後一晚讓伺服器補
+    # 2026-12 結算：12/15 晚上接著 12/15 白天，是同一個月份（看盤圖的存檔這兩盤換成了下個月）
+    assert PR._bar(*q["2026-12-15", 0])[3] == 35967 and PR._bar(*q["2026-12-15", 1])[0] == 36034
+
+
+def test_files_no_fake_wick(files):
+    """2021 年那幾根價差單留下的長影線縮回去了（原本會害停損），縮完的最高最低＝期交所公布的"""
+    from wave import practice as PR
+    q = files[1]
+    assert [PR._bar(*q[k])[i] for k, i in ((("2021-01-12", 0), 1), (("2021-01-27", 0), 2), (("2021-02-01", 0), 1), (("2021-03-31", 1), 1))] == [15605, 15585, 15398, 16543]
+
+
+def test_old_questions_and_pool(files):
+    """2020、2022 年的題目：起點是前一晚、有量、日 K 一天不少；碰到不完整的日子一定不出"""
+    rows, q = files
+    days = {}
+    for (d, n), (s, v) in q.items():
+        if d[:7] in ("2020-05", "2020-06", "2022-02", "2022-03"):
+            e = days.setdefault(d, {"s": [], "v": []})
+            e["s"].append(s), e["v"].append(v)
+    bad = [r[0] for r in rows if len(r) > 6]
+    r = js("""const all=PX.unpack(D.days),o={};for(const d0 of ['2020-06-15','2022-03-07']){const B=all.filter(b=>b.td>=(d0<'2021'?'2020-05-25':'2022-02-14')),q=PX.question(B,d0,3,false,false,[]),x=PX.daily(D.rows,B,q.end,1);
+        o[d0]={night:B[q.start].night,vol:B.every(b=>b.v!=null),x:x.map(b=>[b.td,b.open,b.high,b.low,b.close,b.volume]),ts:x.every((b,i)=>!i||b.timestamp>x[i-1].timestamp)}}
+      const days=D.rows.map(r=>r[0]).filter(d=>d>='2020-03-02'),skip=new Set(D.bad);return {o,pool:[1,3,5].map(n=>PX.pool(days,skip,n)),days,st:PX.settles(days)}""", {"days": days, "rows": rows, "bad": bad})
+    for d0, o in r["o"].items():
+        assert o["night"] and o["vol"] and o["ts"] and o["x"] == [x[:6] for x in rows if x[0] <= o["x"][-1][0]], d0
+    D = r["days"]
+    for n, p in zip((1, 3, 5), r["pool"]):
+        assert len(p) > 1500 and p[0] == "2020-04-01" and not any(set(D[D.index(d):D.index(d) + n]) & set(bad) for d in p)
+    assert r["st"] == [d for i, d in enumerate(D) if BD.is_settle(d, D[:i])]
 
 
 # ── 成交規則 ──────────────────────────────────────────────────────────────
