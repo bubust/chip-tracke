@@ -216,6 +216,9 @@
     table { font-size: .8rem; }
     th { padding: 6px 7px; font-size: .72rem; }
     td { padding: 7px 7px; }
+    /* B287 假跌破／假突破：電腦左右兩欄、手機上下 */
+    .fk-grid { display:grid; gap:12px; align-items:start; grid-template-columns:minmax(0, 1fr) }
+    @media (max-width:700px) { .fk-card td:nth-child(3), .fk-card td:nth-child(4) { white-space:normal; min-width:8.5em; line-height:1.4 } .fk-card td, .fk-card th { padding-left:5px; padding-right:5px } }
     /* 觀察清單：代號、名稱固定在左邊，其餘左右滑 */
     #watchlist-table th:nth-child(1), #watchlist-table td:nth-child(1) { position: sticky; left: 0; z-index: 2; background: var(--card); }
     #watchlist-table th:nth-child(2), #watchlist-table td:nth-child(2) { position: sticky; left: 52px; z-index: 2; background: var(--card); box-shadow: 4px 0 6px -4px #000a; }
@@ -1081,6 +1084,9 @@ details.guide .guide-grid { gap: 8px 24px; }
 
 <!-- ═══════════════════════ 🏠 今天（B240，today-frontend/today.js） ═══════════════════════ -->
 <div id="tab-today" class="tab active"><div id="td-root" class="td-root"><div class="card td-load">載入中…</div></div></div>
+
+<!-- ═══════════════════════ 假跌破／假突破（B287，用戶 12/31「觀察清單裡面開一個分頁，顯示盤中假跌破跟假突破的即時清單」）═══════════════════════ -->
+<div id="tab-fake" class="tab"><div id="fake-root"></div></div>
 
 <!-- ═══════════════════════ 觀察清單 ═══════════════════════ -->
 <div id="tab-watchlist" class="tab">
@@ -3369,7 +3375,7 @@ function _lazyFrame(id) {
 // B179 分組（電腦上面一列、手機底下一排）；每組記住上次看的頁
 const _NAV = [   // B204 照什麼時候用分組（用戶 12/18）；B208 觀察清單在盤前的前面、尾盤追蹤在盤中、產業輪動在研究；B240 最前面加「今天」、只有一頁的組不再多一排按鈕
   { k: 'home', ic: '🏠', t: '今天', items: [['today', '今天', '今天']] },
-  { k: 'watch', ic: '👀', t: '觀察清單', s: '清單', items: [['watchlist', '觀察清單', '清單']] },
+  { k: 'watch', ic: '👀', t: '觀察清單', s: '清單', items: [['watchlist', '觀察清單', '清單'], ['fake', '假跌破／假突破', '真假']] },
   { k: 'pre', ic: '🌅', t: '盤前', items: [['regime', '大盤解析', '大盤'], ['preopen', '盤前試撮', '試撮']] },
   { k: 'live', ic: '🔥', t: '盤中', items: [['tape', '盤中掛單', '掛單'], ['regime', '大盤解析', '大盤'], ['tail', '尾盤追蹤', '尾盤']] },
   { k: 'post', ic: '🌙', t: '盤後', items: [['market', '全市場排行', '排行'], ['link', '股票連動', '連動'], ['treasury', '庫藏股', '庫藏股'], ['mna', '收購併購', '併購'], ['cb', '可轉債', '可轉債']] },
@@ -3428,6 +3434,7 @@ function switchTab(name) {
   if (name === 'mna') { mnaOnShow(); }
   if (name === 'cb') { cbOnShow(); }
   if (name === 'tail') { tailOnShow(); }
+  if (name === 'fake') { fakeLoad(); }
   if (name === 'tape') { tapeLoad(); }
   if (name === 'preopen') { preLoad(); }
   if (name === 'notes') { _notesInit(); }
@@ -6431,7 +6438,7 @@ const STRATEGY_LABELS = {
   S1: 'S1 雙MACD選股（多）', S1_SHORT: 'S1空 雙MACD選股（空）',
   S2: 'S2 W底（碗公底，10>20>60，第一波攻擊後盤整、不破前低，今天突破盤整再攻擊）',
   S5: 'S5 站上均線做多（今天站上 5／10／20／60 日線、量 ≥ 昨日 1.5 倍；盤中會通知）', S10: 'S10 漲停',
-  S_FBD: '🪤 假跌破買進（跌破MA10後快速收復，洗盤完成）',
+  S_FBD: '🪤 假跌破買進（本來在 MA10 上、4 天內跌破又站回，洗盤完成）',
   S_WARRANT_TOP: '📈 認購權證前十大（最近交易日認購成交額最高的標的股）',
   S_THUNDER: '⚡ 平地一聲雷（合併：長期盤整後帶量突破＋底部量滾量站上季線；看「階段」欄的子型）',
   S_STRONG: '💪 強勢股（講義：高低點不重疊，突破最近波段高點；停損＝最近波段低點）',
@@ -8009,28 +8016,47 @@ async function _renderBestNear(nToday) {
   </div>`;
 }
 
-// 🪤 盤中假跌破（PLAN-B72 D；B91 改 13:15＋日線結構）：全市場 S_FBD 用即時價，09:10～13:15 每 5 分鐘 Telegram，13:15 還成立的清單
+// 🪤 假跌破＝跌下去又站回、🪝 假突破＝站上去又掉下來（10 日線，B287）：觀察清單分頁跟選股頁共用；盤中每分鐘更新
+const _fkMd = d => d ? `${String(d).slice(4, 6)}/${String(d).slice(6, 8)}` : '—';
+function _fkWhat(x) {
+  const dn = x.kind !== 'up', ma = `10 日線 ${_esc(x.ma10)}`;
+  return x.days === 0 ? `今天盤中${dn ? '跌破' : '站上'}${x.ext != null ? `（最${dn ? '低' : '高'} ${_esc(x.ext)}）` : ''}又${dn ? '站回' : '掉回'} ${ma}${dn ? '' : ' 下'}`
+    : `${_fkMd(x.broke_date)} ${dn ? '跌破' : '站上'}，今天${dn ? '站回' : '掉回'} ${ma}${dn ? '' : ' 下'}`;
+}
+function _fkBox(side, now, seen, all, mine) {
+  const dn = side === 'down', st = dn ? '日線低不破低、高過高' : '日線高不過高、低破低';
+  const ok = x => x.struct_ok && (!dn || x.full);                     // 有通知的
+  const key = x => (mine.has(x.stock_id) ? 0 : 4) + (ok(x) ? 0 : 2);
+  const rows = [...now].sort((a, b) => key(a) - key(b) || b.price * b.vol - a.price * a.vol);
+  const gone = seen.filter(x => !now.some(h => h.stock_id === x.stock_id));
+  const tr = (x, off) => `<tr${off ? ' style="opacity:.55"' : ''}><td>${_linkStock(x.stock_id, x.name, all, dn ? '盤中假跌破' : '盤中假突破')}${mine.has(x.stock_id) ? ' <span title="在觀察清單裡">👀</span>' : ''}</td>
+    <td class="num">${_esc(x.price)} <span style="color:${x.chg >= 0 ? 'var(--up)' : 'var(--down)'}">${x.chg == null ? '' : (x.chg >= 0 ? '+' : '') + (x.chg * 100).toFixed(1) + '%'}</span></td>
+    <td>${_fkWhat(x)}</td><td>${off ? '現在不成立' : ok(x) ? `<b>✔ ${st}</b>` : `<span class="muted">${x.struct_ok ? 'MACD、均線或量沒過' : '日線沒配合'}</span>`}</td></tr>`;
+  return `<div class="card fk-card"><div class="section-title" style="margin:0">${dn ? '🪤 假跌破' : '🪝 假突破'} <span class="muted" style="font-weight:400;font-size:.85rem">${dn ? '跌下去又站回' : '站上去又掉下來・手上有的小心'}</span> <b>${now.length}</b>${now.length ? ` <span class="muted" style="font-size:.85rem">✔ ${now.filter(ok).length}</span>` : ''}</div>
+    ${rows.length || gone.length ? `<div class="tbl-wrap" style="margin-top:6px"><table style="font-size:.86rem"><thead><tr><th>股票</th><th>現價</th><th>發生什麼事</th><th>條件（✔ 才通知）</th></tr></thead><tbody>${rows.map(x => tr(x)).join('')}${gone.map(x => tr(x, true)).join('')}</tbody></table></div>` : '<div class="muted" style="margin-top:6px">現在沒有</div>'}</div>`;
+}
+async function _fakeHtml(only) {
+  const r = await api('GET', '/api/fbd-live/status');
+  const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
+  const on = r.day === day && r.checked, mine = new Set((_wlData || []).map(x => String(x.stock_id)));
+  const g = k => on ? (r[k] || []) : [], dn = g(only === 'down' ? 'hits' : 'down'), up = g('up');
+  const ids = xs => xs.map(x => ({ id: x.stock_id, name: x.name }));
+  return `<div class="card" style="padding:10px 14px"><b>📡 盤中即時</b>　${on ? `最後更新 ${_esc(r.checked)}・看 ${r.candidates} 檔` : '今天還沒開始（交易日 09:01 起，每分鐘更新）'}${on && r.error ? `　<span style="color:var(--orange)">⚠ ${_esc(r.error)}，先顯示上一次的</span>` : ''}
+      <div class="muted" style="font-size:.8rem;margin-top:3px">都看 10 日線。最近 4 天內（或今天盤中）才跌破、站上的才算；在線下躺很久才站回的不算。Telegram 09:10 起每 5 分鐘一次，13:15 再發還成立的。盤中會變，收盤才算數。</div>
+      <div class="muted" style="font-size:.8rem">△ 10 年回測：假跌破買進跟隨便挑差不多；假突破之後抱 10 天，比同類股票弱約 0.3%，當警訊、不適合拿來放空（扣成本會賠）。</div></div>`
+    + (only === 'down' ? '' : '<div class="fk-grid">') + _fkBox('down', dn, g('seen'), ids(dn), mine) + (only === 'down' ? '' : _fkBox('up', up, g('seen_up'), ids(up), mine) + '</div>');
+}
+let _fakeT = null;
+async function fakeLoad() {
+  clearTimeout(_fakeT);
+  const el = document.getElementById('fake-root');
+  if (_navCur !== 'fake' || !el) return;
+  try { el.innerHTML = await _fakeHtml(); } catch (e) { if (!el.innerHTML) el.innerHTML = '<div class="card">讀不到，20 秒後再試</div>'; }
+  _fakeT = setTimeout(fakeLoad, 20000);
+}
 async function _renderFbdLive() {
   const el = document.getElementById('fbd-live');
-  if (!el) return;
-  let r;
-  try { r = await api('GET', '/api/fbd-live/status'); } catch (e) { el.innerHTML = ''; return; }
-  const now = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
-  const today = r.day === now && r.checked;
-  const hits = today ? (r.hits || []) : [], seen = today ? (r.seen || []) : [];
-  const all = hits.concat(seen.filter(x => !hits.some(h => h.stock_id === x.stock_id))).map(x => ({ id: x.stock_id, name: x.name }));
-  const pct = x => x == null ? '' : `<span style="color:${x >= 0 ? 'var(--up)' : 'var(--down)'}">${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}%</span>`;
-  const md = d => d ? `${String(d).slice(4, 6)}/${String(d).slice(6, 8)}` : '—';
-  const row = (x, tag) => `<tr><td>${_linkStock(x.stock_id, x.name, all, '盤中假跌破')}</td><td class="num">${_esc(x.price)} ${pct(x.chg)}</td><td class="num">MA10 ${_esc(x.ma10)}</td><td>${md(x.broke_date)} 跌破</td><td>${tag}</td></tr>`;
-  const gone = seen.filter(x => !hits.some(h => h.stock_id === x.stock_id));
-  el.innerHTML = `<div class="card" style="border-color:var(--yellow)">
-    <div style="font-weight:800;margin-bottom:4px">📡 盤中假跌破（Telegram）</div>
-    <div class="muted" style="font-size:.8rem">全市場「🪤 假跌破買進」用即時價算：09:10～13:15 每 5 分鐘，新出現而且日線低不破低、高過高的推 Telegram（同一檔一天一次），13:15 再推還成立的清單（含大盤盤面、不計入的另列），同時加進 🎯 尾盤追蹤。盤中量還沒滿，用前 20 日均量代替；收盤確認以 18:00 掃描（下面的表）為準。</div>
-    <div style="font-size:.85rem;margin-top:6px">${today ? `今天最後檢查 <b>${_esc(r.checked)}</b>（${_esc(r.sec ?? '—')} 秒）、候選 ${r.candidates} 檔、現在成立 <b>${hits.length}</b> 檔${r.final_sent ? '　✅ 13:15 清單已發' : ''}` : '今天盤中還沒檢查（交易日 09:10 開始）'}${r.error ? `　<span style="color:var(--orange)">⚠ ${_esc(r.error)}</span>` : ''}</div>
-    ${hits.length || gone.length ? `<div class="tbl-wrap" style="margin-top:6px"><table class="lk-tbl" style="font-size:.82rem"><tbody>
-      ${hits.map(x => row(x, seen.some(s => s.stock_id === x.stock_id) ? '已通知' : '🆕')).join('')}
-      ${gone.map(x => row(x, '<span class="muted">盤中出現過、現在不成立</span>')).join('')}</tbody></table></div>` : ''}
-  </div>`;
+  if (el) try { el.innerHTML = await _fakeHtml('down'); } catch (e) { el.innerHTML = ''; }
 }
 
 // 🔬 研究候選重測（PLAN-B72 E2／E3）：放寬股票池、改用停損 8%／停利 25%；採用規則事先定好
@@ -8987,7 +9013,10 @@ function _rebuildChartMarkers() {
         }
         // i 日突破 MAx，i+1 日跌回 → 假突破
         if (closes[i] > selMA[i] && closes[i + 1] < selMA[i + 1]) {
-          markers.push({ time: _rt(ohlcv[i + 1]), position: 'aboveBar', color: 'var(--green)', shape: 'arrowDown', text: _mt('假突破', '假突'), size: 1 });
+          let k = i;                                                  // B287：4 天內才站上的才是假突破，本來就在線上的只是跌破
+          while (k > 0 && closes[k] > selMA[k]) k--;
+          const fake = i - k <= 4 && !isNaN(selMA[k]);
+          markers.push({ time: _rt(ohlcv[i + 1]), position: 'aboveBar', color: fake ? 'var(--green)' : 'var(--muted)', shape: 'arrowDown', text: fake ? _mt('🪝假突破', '🪝') : _mt(`跌破${maName}`, '跌破'), size: 1 });
         }
       }
     }
@@ -9076,6 +9105,11 @@ function _fbdCheck(d, j, p) {
   const { ohlcv, closes, ma10, ma60, osc } = d;
   const r = ohlcv[j], c = closes[j], b = j - 1, f2 = x => (+x).toFixed(2);
   const fails = [];
+  const w = Math.max(1, +p.break_window || 4);                       // B287：要最近幾天內才跌破（之前收在線上），躺太久才站回的不算
+  let bk = b;
+  while (bk > 0 && closes[bk] < ma10[bk]) bk--;
+  const under = b - bk;
+  if (under > w) fails.push(`在 MA10 下已經 ${under} 天（${w} 天內才跌破的才算假跌破）`);
   const nRef = Math.max(1, +p.vol_ref_days || 20), mr = Math.max(1, +p.macd_ref_days || 3);
   const prevVols = ohlcv.slice(Math.max(0, j - nRef), j).map(x => +x.volume || 0);
   const prevAvg = prevVols.length ? prevVols.reduce((s, v) => s + v, 0) / prevVols.length : 0;
@@ -9089,9 +9123,9 @@ function _fbdCheck(d, j, p) {
   const vols = ohlcv.slice(Math.max(0, j - nRef + 1), j + 1).map(x => +x.volume || 0);
   vols[vols.length - 1] = vol;
   const vol20 = vols.reduce((s, v) => s + v, 0) / vols.length;
-  const bv = +ohlcv[b].volume || 0;
+  const b0 = Math.min(b, bk + 1), bv = +ohlcv[b0].volume || 0;
   if (vol20 > 0 && bv > vol20 * +p.break_vol_ratio) fails.push(`跌破那天爆量（${(bv / vol20).toFixed(1)} 倍均量，上限 ${p.break_vol_ratio} 倍）`);
-  if (!(c > closes[b])) fails.push('收盤沒吃回跌破那天的收盤');
+  if (!(c > closes[b0])) fails.push('收盤沒吃回跌破那天的收盤');
   return { ok: fails.length === 0, fails };
 }
 
@@ -10617,7 +10651,7 @@ async function saveAllStratParams() {
 <script src="/mna/static/mna.js?v=20261218b208"></script>
 <script src="/cb/static/cb.js?v=20261218b208"></script>
 <script src="/deep/static/deep_more.js?v=20261224b238"></script>
-<script src="/tail/static/tail.js?v=20261222b216"></script>
+<script src="/tail/static/tail.js?v=20261231b288"></script>
 <script src="/notes/static/notes.js?v=20261230b277"></script>
 <script src="/today/static/today.js?v=20261225b247"></script>
 <script src="/discuss/static/discuss.js?v=20261218b208"></script>

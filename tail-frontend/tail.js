@@ -29,7 +29,7 @@ function tailOnShow() {
 let _tapeTimer = null, _tapeView = 'near', _tapeLast = null;
 // 用戶 12/3：「我想看 1:2 以上的再顯示」＝內盤:外盤 ≥ 1:2（外盤 ≥ 2/3，做多）或 ≥ 2:1（外盤 ≤ 1/3，做空）；自己加的一律顯示
 // B159 用戶 12/4：「我主要要找外盤比內盤多的，排上面的要是外盤多的」→ 1:2 以上只列外盤多（外盤 ≥ 2/3），外盤比例高的排上面
-const _tape12 = x => x.mine || (x.ok_ratio !== false && x.ratio != null && x.ratio >= 2 / 3);   // B150：分得出內外盤的量不夠＝不算
+const _tape12 = x => x.mine || (x.ok_ratio !== false && x.ratio != null && x.ratio >= 0.65);   // B288 跟通知同一個門檻（原本 2/3）   // B150：分得出內外盤的量不夠＝不算
 const _tapeRank = x => x.ok_ratio !== false && x.ratio != null ? x.ratio : -1;                  // 分不出內外盤的排最後
 // B167 用戶 12/9「讓我可以按照條件排序，條件多達成跟外盤比較高的排在前面」：表頭可以點來排序（再點一次反過來）；
 // 預設＝條件（偏多中幾個）多的在前，一樣多再比外盤比例，再比 MACD（金叉＞準備金叉＞多＞…）
@@ -147,14 +147,14 @@ function _tapeShell() {
     <div class="tp-c tp-plan"><div class="tp-k">④ 怎麼做 <small>△ 只當參考</small></div><div id="tp-plan"></div></div>
   </div>
   <details class="tp-more" id="tp-more"><summary id="tp-more-sum">📋 全部明細</summary>
-    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px">${b('near', '外盤 1:2 以上')}${b('promo', '⬆ 升級的')}${b('mine', '我加的')}${b('all', '全部')}
+    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px">${b('near', '外盤 65% 以上')}${b('promo', '⬆ 升級的')}${b('mine', '我加的')}${b('all', '全部')}
       <span style="margin-left:auto;display:flex;gap:6px;align-items:center">
         <input id="tape-add" placeholder="加代號" style="width:80px;font-size:16px;background:var(--line);color:var(--text);border:1px solid var(--line);border-radius:4px;padding:3px 6px" onkeydown="if(event.key==='Enter')tapeAdd()">
         <button class="btn sm ghost" onclick="tapeAdd()">＋ 盯</button></span></div>
     <div id="tape-msg" class="muted" style="font-size:.78rem"></div><div id="tape-body"></div></details>
   <details class="guide" style="margin-top:8px"><summary>📖 四個條件怎麼算</summary><div class="guide-body"><ul>
     <li><b>尾盤偷吃</b>＝有人整天悄悄在買：主動買的量很多、大單一路買，價格卻被壓在小區間裡，可能尾盤被拉上去。做空反過來。</li>
-    <li><b>① 內盤:外盤＝1:3</b>：今天累計的外盤（成交在賣價＝主動買）佔 ≥ 75%；做空反過來 ≤ 25%（3:1）。</li>
+    <li><b>① 外盤 ≥ 65%</b>：今天累計的外盤（成交在賣價＝主動買）佔 65% 以上；做空反過來 ≤ 25%，只在這頁記錄、不通知。</li>
     <li><b>② 大戶買賣力持續增量</b>：單筆成交 ≥ 300 萬算大單，大單淨買（外盤大單 − 內盤大單）現在 > 15 分鐘前 > 30 分鐘前。</li>
     <li><b>③ 買賣超持續買</b>：最近三個 10 分鐘，每一個都是外盤量 > 內盤量。</li>
     <li><b>④ 價格壓著</b>：最近 30 分鐘最高、最低只差 1.5% 以內，還沒漲停。</li>
@@ -220,14 +220,14 @@ function _tapeHtml(r) {
   const book = x => !(x.bid5 || x.ask5) ? '—' : `<span style="color:var(--red)">${(x.bid5 || 0).toLocaleString()}</span><span style="color:var(--muted)">:</span><span style="color:var(--green)">${(x.ask5 || 0).toLocaleString()}</span>`
     + (x.book_lv === 1 ? '<span title="永豐的快照只有最佳一檔（一分鐘更新），不是五檔加總" style="color:var(--muted);font-size:.75em"> 一檔</span>' : '');   // B189
   const dots = x => { const L = x.n_long >= x.n_short, c = L ? x.long : x.short, col = L ? 'var(--red)' : 'var(--green)';
-    return `<span title="${L ? '多' : '空'}：① 1:3 ${c.c1 ? '✓' : '✗'}　② 大單增 ${c.c2 ? '✓' : '✗'}　③ 持續 ${c.c3 ? '✓' : '✗'}　④ 壓著 ${c.c4 ? '✓' : '✗'}（30 分高低差 ${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}）" style="letter-spacing:1px;color:${col}">${['c1', 'c2', 'c3', 'c4'].map(k => c[k] ? '●' : '<span style="color:var(--line)">●</span>').join('')}</span>`; };
+    return `<span title="${L ? '多' : '空'}：① ${L ? '外盤 65%' : '內盤 75%'} ${c.c1 ? '✓' : '✗'}　② 大單增 ${c.c2 ? '✓' : '✗'}　③ 持續 ${c.c3 ? '✓' : '✗'}　④ 壓著 ${c.c4 ? '✓' : '✗'}（30 分高低差 ${x.rng == null ? '—' : (x.rng * 100).toFixed(1) + '%'}）" style="letter-spacing:1px;color:${col}">${['c1', 'c2', 'c3', 'c4'].map(k => c[k] ? '●' : '<span style="color:var(--line)">●</span>').join('')}</span>`; };
   const sth = (k, lab, cls, tip) => `<th${cls ? ` class="${cls}"` : ''} style="cursor:pointer;white-space:nowrap;${_tapeKey === k ? 'color:var(--accent)' : ''}" title="${_tE(tip || '點一下排序，再點一次反過來')}" onclick="tapeSortBy('${k}')">${lab}${_tapeKey === k ? (_tapeDir < 0 ? ' ▼' : ' ▲') : ''}</th>`;
   const near = all.filter(_tape12).length, c3 = all.filter(x => Math.max(x.n_long || 0, x.n_short || 0) === 3).length;
   const tile = (k, v, m) => `<div class="tp-t"><div class="k">${k}</div><div class="v">${v}</div>${m ? `<div class="m">${m}</div>` : ''}</div>`;
   const head = !today ? '<div class="muted">還沒有錄過任何一盤：交易日 09:00 起每 6 秒錄，收盤後這裡會留著那一盤。</div>'
     : `<div class="tp-big">${live ? `<b style="color:var(--red)">● 盤中</b> ${_tE(r.checked)}` : `📼 最後一盤 ${_tapeMD(r.day)}`}<small>${live ? '每 6 秒更新' : `錄到 ${_tE(r.checked)}${r.closed ? '、價格＝收盤價' : ''}`}</small></div>
       <div class="tp-tiles">${tile('第一層', `${r.n_watch} 檔`, '每 6 秒')}${tile('第二層', r.n_wide ? `${r.n_wide} 檔` : '—', r.n_wide ? '每 1 分鐘' : '')}${tile('升上來', `${r.n_promo || 0} 檔`, '量突然放大')}
-        ${tile('外盤 1:2 以上', `${near} 檔`, '外盤 ≥ 2/3')}${tile('差一點', `${c3} 檔`, '四個條件中 3 個')}${tile('訊號', `${sigs.length} 個`, '')}</div>`
+        ${tile('外盤 65% 以上', `${near} 檔`, '')}${tile('差一點', `${c3} 檔`, '四個條件中 3 個')}${tile('訊號', `${sigs.length} 個`, '')}</div>`
       + _tapePerf(r, live) + (r.error ? `<div style="color:var(--orange);font-size:.82rem">⚠ ${_tE(r.error)}</div>` : '');
   const bySid = {}; all.forEach(x => { bySid[x.sid] = x; });
   const lots = v => v == null ? '—' : Math.round(v).toLocaleString();
@@ -246,7 +246,7 @@ function _tapeHtml(r) {
   const hs = r.hist || {}, hl = hs.long || {}, hsh = hs.short || {};
   const hrow = (t, o) => o && o.n ? `${t} ${o.n} 次、賺錢 ${pc(o.win)}、平均 ${_tP(o.mean * 100)}` : `${t} 還沒有`;
   const prow = (k, cls, t) => `<div class="tp-row"><span class="tp-rk ${cls}">${k}</span><span>${t}</span></div>`;
-  const plan = prow('進場', 'st', '③ 出訊號（外盤 1:3、大單一路買、10 分鐘都是外盤多、30 分鐘壓在 1.5% 內＋MACD 金叉）→ 訊號價附近進')
+  const plan = prow('進場', 'st', '③ 出訊號（外盤 65% 以上、大單一路買、10 分鐘都是外盤多、30 分鐘壓在 1.5% 內＋MACD 金叉）→ 訊號價附近進')
     + prow('出場', 'up', '尾盤偷吃賭的是收盤前被拉：13:25 前出（收盤集合競價前）')
     + prow('停損', 'dn', '群組沒有說、規則還沒定（回測只算訊號價 → 收盤，沒有停損）')
     + prow('不做', 'no', '標「資料不足」的（分得出內外盤的量不到 200 張或 5 成）不判')
