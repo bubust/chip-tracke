@@ -285,6 +285,13 @@
     const w = v.leg > 0 ? '上' : '下';
     return v.p.cur === 'C' ? `第 3 浪或 C 浪，兩種都往${w}` : `${name(v.p).replace('（正在回）', '')}，或往${w}的第 3 浪`;
   };
+  // 作廢價 [[哪個數法（只有一個就空白）, 'below'|'above', 價位]]。兩個名字的作廢價不一樣的時候（例：往下第 2 浪／往上第 3 浪，連哪一邊都相反）兩個都要寫，不然做第 3 浪的人會看反
+  function voids(v) {
+    const q = v.p, one = q.inv == null ? [] : [['', q.side, q.inv]];
+    if (!both(v) || (q.inv != null && abs(q.inv - v.w3.ref) < .01)) return one;
+    const w = /^[1-5]$/.test(q.cur) ? `第 ${q.cur} 浪` : /^[ABC]$/.test(q.cur) ? `${q.cur} 浪` : '整理';
+    return [...one.map(x => [w, x[1], x[2]]), ['第 3 浪', v.leg > 0 ? 'below' : 'above', v.w3.ref]];
+  }
   // 停損放在波浪作廢的地方；那個方向沒有 → null
   function stop(v, side) {
     if (!v) return null;
@@ -296,5 +303,5 @@
   // 下單當時的紀錄：n 第幾浪、d 1＝順著現在這一段、r 2＝第 3 浪條件符合／1＝是第 3 浪但不夠強或晚了／0＝其他
   const tag = (v, side) => v && v.p ? { n: v.p.cur, d: v.leg === side ? 1 : -1, r: third(v) && v.w3.g === side ? (v.act === 'go' ? 2 : 1) : 0 } : undefined;
 
-  return { CFG, TFS, STRONG, SHALLOW, PAD, LO, HI, FIRST, theta, zigzag, stateAt, count, best, rule, act, risk, build, look, name, both, title, stop, tag };
+  return { CFG, TFS, STRONG, SHALLOW, PAD, LO, HI, FIRST, theta, zigzag, stateAt, count, best, rule, act, risk, build, look, name, both, title, voids, stop, tag };
 });

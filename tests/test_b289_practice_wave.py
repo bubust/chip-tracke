@@ -77,9 +77,10 @@ def test_same_as_python_and_no_peeking(m):
       for(const tf of PW.TFS){bars[tf]=W[tf].bars.map(b=>({high:b.high,low:b.low,close:b.close}));
         for(let n=2600;n<=B.length-off;n+=tf===5?607:tf==='D'?419:97){const v=PW.look(W,tf,n),s=v.w3,N=n+off;
           const live=PX.agg(B,N,tf==='D'?'D':tf),full=N===B.length||PX.keyOf(B[N],tf)!==PX.keyOf(B[N-1],tf);
-          R.push({tf:String(tf),n,price:v.price,stop:[PW.stop(v,1),PW.stop(v,-1)],tag:[PW.tag(v,1),PW.tag(v,-1)],leg:v.leg,done:tf==='D'?W.D.bars[v.t].td:live.length-(full?0:1),today:B[N-1].td,full,
+          R.push({tf:String(tf),n,price:v.price,stop:[PW.stop(v,1),PW.stop(v,-1)],tag:[PW.tag(v,1),PW.tag(v,-1)],leg:v.leg,voids:v.p?PW.voids(v):[],title:PW.title(v),done:tf==='D'?W.D.bars[v.t].td:live.length-(full?0:1),today:B[N-1].td,full,
             got:{t:v.t,p:one(v.p),a:one(v.alt),w:s&&{wave:s.wave,g:s.g,force:s.force,broken:s.broken,r1:s.r1??null,r2:s.r2??null,ref:s.ref??null,age:s.age??null,passed:s.passed??null,full:s.full??null},act:v.act}})}}
       return {bars,R}""", {"days": days, "rows": rows})
+    two = {1: 0, 2: 0}
     seen, hlc = {}, {k: _arr(v) for k, v in out["bars"].items()}
     th = {k: I.theta(*v, CFG[k]) for k, v in hlc.items()}
     for k, v in hlc.items():                                      # 門檻也只看以前的：切短再算要一樣
@@ -99,7 +100,11 @@ def test_same_as_python_and_no_peeking(m):
             if ok3:
                 assert abs(stop - (x["price"] - side * W3.risk(x["price"], side, s["ref"]))) <= 1, x
             assert tag == (g["p"] and {"n": g["p"]["cur"], "d": 1 if x["leg"] == side else -1, "r": (2 if g["act"] == "go" else 1) if ok3 else 0}), x
+        if s and s["wave"] == 3 and not s["broken"]:                                              # 寫著第 3 浪，就一定要有第 3 浪自己的作廢價，而且在對的那一邊
+            assert "第 3 浪" in x["title"] and [z for z in x["voids"] if z[1] == ("below" if s["g"] > 0 else "above") and abs(z[2] - s["ref"]) < .01], x
+            two[len(x["voids"])] += 1
         seen[x["tf"]] = seen.get(x["tf"], 0) + 1
+    assert two[1] > 5 and (two[2] or m != "2024-08"), two
     assert set(seen) == {"5", "15", "30", "60", "D"} and sum(seen.values()) > 100, seen
 
 

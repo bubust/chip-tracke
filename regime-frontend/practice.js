@@ -185,7 +185,7 @@
     if (cfg.tf === 'D') list.forEach(b => { key[b.td] = b.timestamp; });
     const z = W.conf.findIndex(p => p.i === q.pts[0].i), pre = W.conf.slice(Math.max(0, z - 4), Math.max(0, z)).map(p => ({ ...p, lab: '', disp: '', old: 1 }));      // 前面幾段畫淡的，才看得到「前一段」多長
     const pts = pre.concat(q.pts).map(p => ({ ts: cfg.tf === 'D' ? key[W.bars[p.i].td] : W.bars[p.i].timestamp, p: p.p, disp: p.lab === '0' ? '起點' : p.disp, top: p.t === 'H', tent: !!p.tent, old: !!p.old })).filter(p => p.ts >= t0);
-    const ext = { pts, ts: list[list.length - 1].timestamp, inv: q.inv, text: W.dead ? `${N(q.inv)} 破了，作廢` : `${q.side === 'below' ? '跌破' : '漲過'} ${N(q.inv)} 作廢` };
+    const ext = { pts, ts: list[list.length - 1].timestamp, inv: q.inv, text: `${PW.voids(W).length > 1 ? PW.voids(W)[0][0] + '：' : ''}${W.dead ? `${N(q.inv)} 破了，作廢` : `${q.side === 'below' ? '跌破' : '漲過'} ${N(q.inv)} 作廢`}` };
     ch.removeOverlay({ id });                            // 不能用 overrideOverlay：它會把新舊陣列混在一起，浪數變少時舊的會留著
     ch.createOverlay({ name: 'pxWave', id, groupId: 'wave', lock: true, zLevel: -1, points: [{ timestamp: ext.ts, value: list[list.length - 1].close }], extendData: ext });
   }
@@ -347,10 +347,10 @@
     const h = `<h2>波浪對照<button type="button" data-wv="1">${cfg.wave ? '關掉' : '打開'}</button>${X}</h2>`, v = W;
     if (!cfg.wave) return `${h}<p class="dim">可以先自己數，數完再打開對。</p>`;
     if (!v || !v.p) return `${h}<p class="dim">這個週期的 K 棒還不夠多，數不出來。</p>`;
-    const q = v.p, dead = x => `${x.side === 'below' ? '跌破' : '漲過'} ${N(x.inv)}`, tg = q.tg.filter(t => t[2] === 'end' && v.leg * (t[1] - v.price) > 0).sort((a, b) => v.leg * (a[1] - b[1])).slice(0, 2);
+    const q = v.p, vs = PW.voids(v), two = vs.length > 1, cross = x => `${x[1] === 'below' ? '跌破' : '漲過'} ${N(x[2])}`, tg = q.tg.filter(t => t[2] === 'end' && v.leg * (t[1] - v.price) > 0).sort((a, b) => v.leg * (a[1] - b[1])).slice(0, 2);
     return `${h}<div class="wv"><b>${PW.title(v)}</b>
-      <p>${v.dead ? `剛剛${dead(q)}，這個數法作廢，等這根收完重數。` : q.inv == null ? '' : `${dead(q)} 就作廢，離現在 ${N(Math.abs(v.price - q.inv))} 點。`}</p>
-      ${tg.length && !v.dead ? `<p>可能走到 ${tg.map(t => `<b>${N(t[1])}</b>`).join('、')}</p>` : ''}${v.alt && !PW.both(v) ? `<p class="dim">也可能是「${PW.name(v.alt)}」</p>` : ''}</div>
+      <p>${two ? vs.map((x, i) => `當${x[0]}：${!i && v.dead ? `已經${cross(x)}，作廢了` : `${cross(x)} 作廢`}`).join('<br>') : v.dead ? `剛剛${cross(vs[0])}，這個數法作廢，等這根收完重數。` : vs.length ? `${cross(vs[0])} 就作廢，離現在 ${N(Math.abs(v.price - q.inv))} 點。` : ''}</p>
+      ${two ? (v.leg * (v.w3.full - v.price) > 0 ? `<p>當第 3 浪可能走到 <b>${N(v.w3.full)}</b></p>` : '') : tg.length && !v.dead ? `<p>可能走到 ${tg.map(t => `<b>${N(t[1])}</b>`).join('、')}</p>` : ''}${v.alt && !PW.both(v) ? `<p class="dim">也可能是「${PW.name(v.alt)}」</p>` : ''}</div>
       <div class="wv"><span class="tag ${v.st}">${ACT(v)}</span>　<span class="dim">你的做法：夠強才做第 3 浪</span><p>${waveRule(v)}</p></div>
       <div class="wr">${PW.TFS.map(tf => { const z = tf === cfg.tf ? v : PW.look(G.W, tf, at()); return `<button type="button" data-wtf="${tf}" aria-pressed="${tf === cfg.tf}"><span>${tf === 'D' ? '日 K' : tf + ' 分'}</span><span>${z ? PW.title(z).replace('，兩種都', '，') : 'K 棒不夠'}</span><span class="${z ? z.st : ''}">${z && z.p ? ACT(z) : ''}</span></button>`; }).join('')}</div>
       <details id="w-more"${wopen ? ' open' : ''}><summary>數浪小抄、準不準</summary><ul><li>第 2 浪不能跌破起點。</li><li>第 3 浪不能是 1、3、5 裡最短的。</li><li>第 4 浪不能碰到第 1 浪的頭。</li><li>第 2 浪常回一半到六成，第 3 浪常走到第 1 浪的 1.6 倍，第 4 浪常回 2～4 成。</li><li>走完 5 浪，接著是 A、B、C 三段修正。</li></ul>
@@ -362,13 +362,13 @@
     if (!G) return;
     const p = G.S.pos, live = !G.done, act = document.activeElement;
     if (act && act.closest && act.closest('.pr') && $('side').contains(act)) return;      // 正在改參數，先不要重畫
-    const s = { 1: stopFor(1).d, '-1': stopFor(-1).d }, kb = !/^\d/.test(cfg.stop);
+    const s = { 1: stopFor(1).d, '-1': stopFor(-1).d }, kb = !/^\d/.test(cfg.stop), lack = cfg.stop === 'wv' ? [[1, '做多'], [-1, '做空']].filter(x => PW.stop(W, x[0]) == null).map(x => x[1]) : [];
     $('s-wave').innerHTML = waveBox();
     $('s-trade').innerHTML = view != null ? `<h2>往回看${X}</h2><p class="dim">按 → 或「回到現在」才能下單、改停損。</p>` : p && live ? `<h2>這一筆${X}</h2><div class="f"><span>停損</span><button type="button" data-mv="-10">−10</button><b>${N(p.sl)}</b><button type="button" data-mv="10">+10</button><button type="button" data-mv="0"${p.side * (PX.lastPx(G.S, G.B) - p.ep) < 1 ? ' disabled' : ''}>拉到成本</button></div>${p.tp != null ? `<div class="f"><span>停利</span><b>${N(p.tp)}</b><span class="dim">到了${p.left > 1 ? '先走一張，另一張停損拉到成本' : '就出場'}</span></div>` : ''}<div class="dim">停損、停利的線也可以直接在圖上拖。</div>`
       : `<h2>下單設定${X}</h2><div class="f"><span>幾張</span><div class="seg" id="t-lots">${[2, 1].map(n => `<button type="button" data-v="${n}" aria-pressed="${cfg.lots === n}">${n} 張</button>`).join('')}</div></div>
       <div class="f"><span>停損</span><select id="t-stop" aria-label="停損">${[['k1', '這根 K 棒的低點（做空看高點）'], ['k3', '最近 3 根的低點（做空看高點）'], ['k5', '最近 5 根的低點（做空看高點）'], ['wv', '波浪作廢的地方'], ['50', '離進場 50 點'], ['100', '離進場 100 點'], ['150', '離進場 150 點']].map(([v, t]) => `<option value="${v}"${cfg.stop === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>
       <div class="f"><span>停利</span><select id="t-tp" aria-label="停利">${[100, 150, 200, 300, 500, 0].map(v => `<option value="${v}"${cfg.tp === v ? ' selected' : ''}>${v ? `${v} 點${cfg.lots > 1 ? '先走一張，另一張守成本' : '出場'}` : '不設，自己平'}</option>`).join('')}</select></div>
-      <div class="dim">現在下單，${kb ? `做多大約賠 ${N(s[1])} 點停損，做空大約 ${N(s[-1])} 點` : `賠 ${cfg.stop} 點停損`}${cfg.lots > 1 ? '（每張）' : ''}</div>
+      <div class="dim">現在下單，${kb ? `做多大約賠 ${N(s[1])} 點停損，做空大約 ${N(s[-1])} 點` : `賠 ${cfg.stop} 點停損`}${cfg.lots > 1 ? '（每張）' : ''}${lack.length ? `。${lack.join('、')}沒有波浪作廢的價位，先用最近 3 根` : ''}</div>
       <h3>為什麼進場（可以不選，成績會分開算）</h3>${chips(WHY.map(w => [w, w]), v => v === why, 'data-w')}`;
     const n = draws().length;
     $('s-draw').innerHTML = `<h2>畫圖工具${n ? '<button type="button" id="d-all">全部刪掉</button>' : ''}${X}</h2>` + TOOLS.map(([g, a]) => `<h3>${g}</h3>${chips(a.map(t => [t[0], t[1], 0, t[2]]), v => !!tool && tool.k === v, 'data-t')}`).join('') + `<h3><label><input type="checkbox" id="d-mag"${cfg.mag ? ' checked' : ''}> 自動吸到 K 棒的高低點</label></h3>`;
@@ -495,6 +495,7 @@
   document.querySelectorAll('#tf button').forEach(b => { b.onclick = () => G && setTf(b.dataset.v === 'D' ? 'D' : +b.dataset.v); });
   document.querySelectorAll('#bar [data-s]').forEach(b => { b.onclick = () => sheet(b.dataset.s); });
   const shut = s => { try { return CSS.supports('selector(:open)') && !s.matches(':open'); } catch (e) { return false; } };
+  let hold = false;
   addEventListener('keydown', e => {
     const k = e.key, t = e.target, arrow = /^Arrow(Up|Down|Left|Right)$/.test(k);
     if (e.ctrlKey || e.metaKey || e.altKey || (e.shiftKey && arrow)) return;
@@ -502,7 +503,11 @@
     if (/INPUT|SELECT|TEXTAREA/.test(t.tagName) && !(arrow && (t.type === 'checkbox' || (t.tagName === 'SELECT' && shut(t))))) return;
     if (!$('pop').hidden) { if (k === 'Escape' && G) closePop(); return; }
     if (arrow || k === ' ') { e.preventDefault(); if (t.blur) t.blur(); }
-    if (k === 'ArrowRight' || k === ' ') next(); else if (k === 'ArrowLeft') back();
+    if (k === 'ArrowRight' || k === ' ') {
+      if (!e.repeat) hold = false;
+      if (hold) return;                                    // 按住 → 從往回看走回來：到「現在」就停，放開再按才走新的
+      const was = view; next(); hold = was != null && view == null;
+    } else if (k === 'ArrowLeft') back();
     else if (arrow) { if (!e.repeat) hot(k === 'ArrowUp' ? 1 : -1); }                       // 按住只算一次，不然平倉後會馬上反手
     else if (k === 'Escape') { cancelTool(); sheet(null); } else if ((k === 'Delete' || k === 'Backspace') && sel) { e.preventDefault(); del(); }
   }, true);
@@ -528,5 +533,5 @@
     } catch (e) { console.warn('[practice]', e); pop('<h1>資料讀不到</h1><p>請檢查網路，再重新整理一次。</p><div class="end"><button type="button" class="go" onclick="location.reload()">重新整理</button></div>'); }
   })();
   if (parent !== window) focus();      // 嵌在戰術中心裡：重新整理後鍵盤直接能用
-  window.PXAPP = { get G() { return G; }, get W() { return W; }, get view() { return view; }, get ch() { return ch; }, get list() { return list; }, cfg, draws, setTf, fmt };      // 給介面測試看
+  window.PXAPP = { get G() { return G; }, get W() { return W; }, get view() { return view; }, get ch() { return ch; }, get list() { return list; }, cfg, draws, addDraw, setTf, fmt };      // 給介面測試看
 })();

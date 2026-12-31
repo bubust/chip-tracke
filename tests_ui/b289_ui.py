@@ -51,6 +51,8 @@ async def one(b, w):
     # ── 往回看 ──
     await key("ArrowRight", "ArrowRight", "ArrowRight")
     ck(tag + "→ 走三根：09:00", "09:00" in await ev("document.getElementById('qi').innerText"), await ev("document.getElementById('qi').innerText"))
+    await ev("(()=>{const L=PXAPP.list,p=[L.at(-30),L.at(-1)].map(b=>({timestamp:b.timestamp,value:b.high}));PXAPP.addDraw({name:'segment',points:p})})()")
+    ck(tag + "先畫一條線到最新那根", await ev("PXAPP.draws().length") == 1)
     snaps, s0 = [await ev(SEE)], await ev(SNAP)
     for _ in range(4):
         await key("ArrowLeft")
@@ -68,7 +70,19 @@ async def one(b, w):
         got = await ev(SEE)
         ck(tag + f"→ 走回來第 {i + 1} 步，跟剛才一模一樣", got == snaps[3 - i], [got[:300], snaps[3 - i][:300]])
     ck(tag + "回到現在，單子和時鐘沒動", s0 == await ev(SNAP) and await ev("PXAPP.view===null"))
-    # ── ↑↓ ──
+    await key("ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft")
+    for _ in range(12):                                             # 按住 → 不放
+        await pg.keyboard.down("ArrowRight")
+    await pg.keyboard.up("ArrowRight")
+    await pg.wait_for_timeout(60)
+    ck(tag + "按住 → 走回來：停在現在，沒有衝過去；畫的線也沒跑掉", s0 == await ev(SNAP) and await ev("PXAPP.view===null"), await ev("[PXAPP.view,PXAPP.G.S.i]"))
+    i0 = await ev("PXAPP.G.S.i")
+    await key("ArrowRight")
+    ck(tag + "放開再按一次 →：才走新的一根", await ev("PXAPP.G.S.i") == i0 + 1)
+    await ev("PXAPP.ch.removeOverlay({groupId:'draw'})")
+    # ── ↑↓ ──（換平靜一點的日子，8/5 那種一進場就停損）
+    await pick(pg, "2024-07-02", ev)
+    await key("ArrowRight", "ArrowRight", "ArrowRight")
     await key("ArrowUp")
     p = await ev("PXAPP.G.S.pos")
     ck(tag + "空手按 ↑＝做多，記下第幾浪", p and p["side"] == 1 and p["w"]["n"] and p["w"]["d"] in (1, -1) and p["w"]["r"] in (0, 1, 2), p)
@@ -97,11 +111,13 @@ async def one(b, w):
         ck(tag + "空單按 ↑＝平倉", await ev("!PXAPP.G.S.pos && PXAPP.G.S.trades.length===2"))
     # ── 選過停損再按方向鍵 ──
     if not phone:
+        n0 = await ev("PXAPP.G.S.trades.length")                  # 進場那根就碰到停損也算有下到單
         await pg.select_option("#t-stop", "wv")
         await pg.focus("#t-stop")
         await key("ArrowUp")
-        ck(tag + "選完停損接著按 ↑：是做多，不是改選單", await ev("PXAPP.cfg.stop") == "wv" and await ev("PXAPP.G.S.pos && PXAPP.G.S.pos.side") == 1, await ev("[PXAPP.cfg.stop,PXAPP.G.S.pos]"))
-        await key("ArrowDown")
+        ck(tag + "選完停損接著按 ↑：是做多，不是改選單", await ev("PXAPP.cfg.stop") == "wv" and await ev("(PXAPP.G.S.pos || PXAPP.G.S.trades.at(-1)).side") == 1 and await ev("PXAPP.G.S.trades.length+(PXAPP.G.S.pos?1:0)") == n0 + 1, await ev("[PXAPP.cfg.stop,PXAPP.G.S]"))
+        if await ev("!!PXAPP.G.S.pos"):
+            await key("ArrowDown")
         await pg.keyboard.press("Shift+ArrowLeft")
         ck(tag + "Shift＋← 留給圖表左右移，不算回看", await ev("PXAPP.view===null"))
     # ── 各週期 ──
