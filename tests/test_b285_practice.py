@@ -253,7 +253,7 @@ def test_save_runs_and_reject_bad(srv):
     assert srv.remove("abc-123")["ok"] and not srv.remove("abc-123")["ok"] and srv.runs() == []
 
 
-def test_month_same_format_only_finished_days(srv, month):
+def test_month_same_format_only_finished_days(srv, month, monkeypatch):
     from datetime import datetime
     from wave import data as D
     s = month["2024-08-01"]["s"] + month["2024-08-02"]["s"]
@@ -269,6 +269,9 @@ def test_month_same_format_only_finished_days(srv, month):
     early = datetime.fromtimestamp(rows[30][0], D.TW)
     srv.WT._mem.clear()
     assert srv.month(k[:7], early)["days"] == {}                   # 盤還沒收完就不給
+    srv.WT._mem.clear()
+    monkeypatch.setattr(srv, "_vol", {})
+    assert srv.index(now)["vol"] == [sorted(days)[1]] and srv.index(datetime(2027, 3, 1, tzinfo=D.TW))["vol"] == [sorted(days)[1]] and "2026-10" in srv._vol      # 前一晚也要有量才算
 
 
 def test_api_needs_login_to_write(monkeypatch, srv):

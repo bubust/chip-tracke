@@ -13,17 +13,19 @@
   const reach = (a, b, W) => { const d = b.x - a.x; if (!d) return { x: a.x, y: b.y > a.y ? 1e5 : -1e5 }; const t = ((d > 0 ? W : 0) - a.x) / d; return t > 1 ? { x: a.x + d * t, y: a.y + (b.y - a.y) * t } : b; };
   const reg = (name, n, fn, o) => K.registerOverlay({ name, totalStep: n + 1, needDefaultPointFigure: true, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false, createPointFigures: p => p.coordinates.length ? [].concat(fn(p.coordinates, p.overlay.points.map(q => q.value), p) || []) : [], ...o });
 
+  const room = () => { const ys = []; return (y, t) => ys.some(z => Math.abs(z - y) < 17) ? [] : (ys.push(y), [t]); };      // 太擠的標籤不寫，免得疊在一起
   reg('pxFib', 2, ([a, b], [p, q], { bounding, overlay }) => {
     if (!b) return [];
-    const x = Math.min(a.x, b.x), out = [ln(a, b, soft(overlay))];
-    for (const r of [0, .236, .382, .5, .618, .786, 1, 1.272, 1.618]) { const y = b.y - (b.y - a.y) * r; out.push(ln({ x, y }, { x: bounding.width, y }, r === 0 || r === 1 ? null : soft(overlay)), tx(x + 4, y - 2, `${r}　${N(q - (q - p) * r)}`)); }
+    const x = Math.min(a.x, b.x), out = [ln(a, b, soft(overlay))], put = room();
+    for (const r of [0, 1, .618, .5, .382, 1.618, 1.272, .786, .236]) { const y = b.y - (b.y - a.y) * r; out.push(ln({ x, y }, { x: bounding.width, y }, r === 0 || r === 1 ? null : soft(overlay)), ...put(y, tx(x + 4, y - 2, `${r}　${N(q - (q - p) * r)}`))); }
     return out;
   });
   reg('pxFibExt', 3, ([a, b, c], [p, q, r], { bounding, overlay }) => {
     const out = b ? [ln(a, b, soft(overlay))] : [];
     if (!c) return out;
     out.push(ln(b, c, soft(overlay)));
-    for (const k of [.618, 1, 1.272, 1.618, 2, 2.618]) { const y = c.y + (b.y - a.y) * k; out.push(ln({ x: c.x, y }, { x: bounding.width, y }), tx(c.x + 4, y - 2, `${k} 倍　${N(r + (q - p) * k)}`)); }
+    const put = room();
+    for (const k of [1, 1.618, .618, 2, 2.618, 1.272]) { const y = c.y + (b.y - a.y) * k; out.push(ln({ x: c.x, y }, { x: bounding.width, y }), ...put(y, tx(c.x + 4, y - 2, `${k} 倍　${N(r + (q - p) * k)}`))); }
     return out;
   });
   reg('pxFibTime', 2, ([a, b], _, { bounding }) => {
@@ -41,12 +43,12 @@
       const r = L[i] / (L[i - 1] || 1), odd = i % 2 === 1;
       let s = names[i - 1];
       if (names.length === 5) {
-        if (i === 2 || i === 4) s += ` 退 ${r.toFixed(2)}`;
-        if (i === 3 || i === 5) s += ` ${(L[i] / (L[1] || 1)).toFixed(2)} 倍`;
-        if (i === 2 && d * (v[2] - v[0]) <= 0) s += '　✗ 破了起點';
-        if (i === 4 && d * (v[4] - v[1]) <= 0) s += '　✗ 碰到第 1 浪';
-        if (i === 5 && L[3] < L[1] && L[3] < L[5]) s += '　✗ 第 3 浪最短';
-      } else if (i === 2) s += ` 退 ${r.toFixed(2)}`; else if (i === 3) s += ` ${(L[3] / (L[1] || 1)).toFixed(2)} 倍`;
+        if (i === 2 || i === 4) s += `（退 ${r.toFixed(2)}）`;
+        if (i === 3 || i === 5) s += `（${(L[i] / (L[1] || 1)).toFixed(2)} 倍）`;
+        if (i === 2 && d * (v[2] - v[0]) <= 0) s += '✗ 破了起點';
+        if (i === 4 && d * (v[4] - v[1]) <= 0) s += '✗ 碰到第 1 浪';
+        if (i === 5 && L[3] < L[1] && L[3] < L[5]) s += '✗ 第 3 浪最短';
+      } else if (i === 2) s += `（退 ${r.toFixed(2)}）`; else if (i === 3) s += `（${(L[3] / (L[1] || 1)).toFixed(2)} 倍）`;
       const top = odd === d > 0;
       out.push(tx(c[i].x, c[i].y + (top ? -8 : 8), s, { align: 'center', baseline: top ? 'bottom' : 'top' }));
     }
@@ -162,6 +164,9 @@
   INDS.forEach(([, a], i) => a.forEach(x => { x.main = !i; all[x.k] = x; }));
   // SAR 的點要知道在價格上面還是下面
   const sarF = all.sar.f; all.sar.f = (b, p) => sarF(b, p).map((o, i) => o.v == null ? o : { v: o.v, up: o.v <= b[i].close });
+  // 換一盤、換一天的第一根不畫，線才不會斜著接過去
+  const cut = (x, k) => { const f = x.f; x.f = (b, p) => f(b, p).map((o, i) => i && b[i][k] !== b[i - 1][k] ? {} : o); };
+  cut(all.vwap, 's'); cut(all.prev, 'td');
   const env = { daily: false };
   for (const x of Object.values(all)) K.registerIndicator({
     name: 'px_' + x.k, shortName: x.n, calcParams: x.p, precision: x.d || 0, series: x.main ? 'price' : 'normal', shouldFormatBigNumber: !!x.vol && !x.main,

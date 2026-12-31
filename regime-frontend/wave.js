@@ -2324,7 +2324,7 @@
   }
 
   // ── B254 波浪教學（小鴨數浪學堂）、B263 團隊看盤圖：蓋滿整頁的內頁，點了才載入，關掉回到原本的地方 ──
-  const PAGES = { school: ['波浪教學', '/regime/static/wave-school.html?v=20261229b269'], watch: ['看盤圖', '/regime/static/watch.html?v=20261228b267'] };
+  const PAGES = { school: ['波浪教學', '/regime/static/wave-school.html?v=20261229b269'], watch: ['看盤圖', '/regime/static/watch.html?v=20261228b267'], practice: ['跑圖練習', '/regime/static/practice.html?v=20261231b285'] };
   function page(k, open, from) {
     const id = `wv-${k}`, [title, src] = PAGES[k];
     let w = $(id);
@@ -2399,6 +2399,8 @@
     document.querySelectorAll('[data-wv-deg]').forEach(b => b.onclick = () => { st.degSel = b.dataset.wvDeg; lsSet('wv_deg2', st.degSel); if (S) render(); });
     $('wv-school-btn').onclick = e => page('school', true, e.currentTarget);
     $('wv-watch-btn').onclick = e => page('watch', true, e.currentTarget);
+    // B285 跑圖練習：在主網站裡就切到「研究 → 跑圖練習」那一頁（同一題才不會開兩份）；單獨開大盤解析才用蓋滿的內頁
+    $('wv-practice-btn').onclick = e => { try { if (parent !== window && parent.switchTab) { parent.switchTab('practice'); return; } } catch (x) { /* 跨網域 */ } page('practice', true, e.currentTarget); };
     $('wv-alt').onclick = () => { st.alt = !st.alt; if (S) { renderHead(); drawChart(); } };
     document.querySelectorAll('[data-wv-show]').forEach(cb => cb.onchange = () => {
       st.show[cb.dataset.wvShow] = cb.checked;

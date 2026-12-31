@@ -95,9 +95,9 @@
   /* ── 圖 ── */
   // 隨機題不寫日期：第 1 天＝開始那天，前 3 天＝開始前第 3 天
   const hide = () => G.q.rnd && !G.done;
-  function dayName(td, full) {
+  function dayName(td, full, ts) {
     if (!td) return '';
-    if (!hide()) return full ? td.replace(/-/g, '/') : md(td);
+    if (!hide()) { if (ts && cfg.tf !== 'D') td = new Date(ts + 288e5).toISOString().slice(0, 10); return full ? td.replace(/-/g, '/') : md(td); }      // 晚上寫真的日期；隨機題寫第幾個交易日
     let i = G.days.indexOf(td);
     if (i < 0) { const r = ROWS.findIndex(x => x[0] === td), z = ROWS.findIndex(x => x[0] === G.days[0]); i = r - z; }
     i -= G.zero;
@@ -108,8 +108,8 @@
     if (!G) return '';
     const b = barAt(timestamp);
     if (cfg.tf === 'D') return b ? dayName(b.td, type !== 'xAxis') : '';
-    if (type === 'xAxis') return /[Hhm]{2}/.test(template) ? hm(timestamp / 1e3) : b ? dayName(b.td) : '';
-    return `${b ? dayName(b.td, true) + ' ' : ''}${hm(timestamp / 1e3)}`;
+    if (type === 'xAxis') return /[Hhm]{2}/.test(template) ? hm(timestamp / 1e3) : b ? dayName(b.td, false, timestamp) : '';
+    return `${b ? dayName(b.td, true, timestamp) + ' ' : ''}${hm(timestamp / 1e3)}`;
   }
   const make = () => {
     list = (cfg.tf === 'D' ? PX.daily(ROWS, G.B, G.S.i, G.k) : PX.agg(G.B, G.S.i, cfg.tf)).map(b => { if (!G.hasVol) delete b.volume; return b; });
@@ -132,7 +132,7 @@
           tooltip: { title: { show: false }, legend: { ...leg, template: ({ prev, current: b }) => {
             if (!b) return [];
             const c = b.close >= b.open ? up : dn, d = prev ? b.close - prev.close : 0, v = (t, x) => ({ title: { text: t, color: tx }, value: { text: N(x), color: c } });
-            return [{ title: { text: cfg.tf === 'D' ? dayName(b.td, true) : `${dayName(b.td)} ${hm(b.timestamp / 1e3)}`, color: tx }, value: { text: '', color: tx } }, v('開 ', b.open), v('高 ', b.high), v('低 ', b.low), v('收 ', b.close), ...(phone.matches ? [] : [{ title: { text: '', color: tx }, value: { text: `${sg(d)}`, color: d >= 0 ? up : dn } }])];
+            return [{ title: { text: cfg.tf === 'D' ? dayName(b.td, true) : `${dayName(b.td, false, b.timestamp)} ${hm(b.timestamp / 1e3)}`, color: tx }, value: { text: '', color: tx } }, v('開 ', b.open), v('高 ', b.high), v('低 ', b.low), v('收 ', b.close), ...(phone.matches ? [] : [{ title: { text: '', color: tx }, value: { text: `${sg(d)}`, color: d >= 0 ? up : dn } }])];
           } } },
         },
         indicator: { lastValueMark: { show: false }, tooltip: { title: { size, family: fam, color: tx, showParams: false }, legend: leg } },
@@ -144,7 +144,7 @@
       subscribeBar: ({ callback }) => { feed = callback; }, unsubscribeBar: () => { feed = null; },
     });
     ch.setBarSpace(phone.matches ? 6 : 8); ch.setOffsetRightDistance(phone.matches ? 46 : 90);
-    new ResizeObserver(() => requestAnimationFrame(() => ch.resize())).observe($('box'));
+    new ResizeObserver(() => requestAnimationFrame(() => { if (!$('box').offsetWidth) stopPlay(); else ch.resize(); })).observe($('box'));
   }
   function setTf(tf, force) {
     if (cfg.tf === tf && !force) return;
@@ -167,7 +167,7 @@
       if (!x || (x.vol && !G.hasVol)) continue;
       const pane = x.main ? 'candle_pane' : 'p_' + k;
       ch.createIndicator({ name: 'px_' + k, id: 'i_' + k, paneId: pane, calcParams: cfg.par[k] || x.p }, true);
-      if (!x.main) ch.setPaneOptions({ id: pane, height: h, minHeight: 50 });
+      if (!x.main) { ch.setPaneOptions({ id: pane, height: h, minHeight: 50 }); ch.overrideYAxis({ paneId: pane, gap: { top: 24, bottom: 6 } }); }
     }
   }
   function toggleInd(k) {
@@ -273,7 +273,7 @@
   function paint() {
     if (!G) return;
     const S = G.S, p = S.pos, b = G.B[S.i - 1], day = Math.max(1, G.days.indexOf(b.td) - G.zero + 1), before = S.i === G.Q.start;
-    $('qi').innerHTML = `${G.done ? (G.q.n > 1 ? `${md(G.Q.days[0])}～${md(G.Q.days[G.q.n - 1])}` : md(G.Q.days[0])) : hide() ? `第 ${day} 天` : md(before ? G.q.d0 : b.td)}${G.done ? '' : ` ${before ? '還沒開盤' : hm(b.t + 300)}`}<small>${G.done ? '看完了' : `共 ${G.q.n} 天`}${G.q.hold && G.Q.settle.includes(b.td) ? '・今天結算' : ''}${G.q.seen ? '・看過的題，不算成績' : ''}</small>`;
+    $('qi').innerHTML = `${G.done ? (G.q.n > 1 ? `${md(G.Q.days[0])}～${md(G.Q.days[G.q.n - 1])}` : md(G.Q.days[0])) : hide() ? `第 ${day} 天` : before ? md(G.q.d0) : md(new Date((b.t + 28800) * 1e3).toISOString().slice(0, 10))}${G.done ? '' : ` ${before ? '還沒開盤' : hm(b.t + 300)}`}<small>${G.done ? '看完了' : `共 ${G.q.n} 天`}${G.q.hold && G.Q.settle.includes(b.td) ? '・今天結算' : ''}${G.q.seen ? '・看過的題，不算成績' : ''}</small>`;
     const o = Math.round(PX.openPts(S, G.B)), w = Math.round(won()), can = !G.done && PX.canOrder(S, G.B, G.Q);
     $('st').innerHTML = p ? `${p.side > 0 ? '做多' : '做空'} ${p.left} 張　${pt(o)} 點${p.lots > 1 ? '<small>合計</small>' : ''}<small>成本 ${N(p.ep)}・停損 ${N(p.sl)}${S.trades.length ? `・前面 ${sg(w)}` : ''}</small>`
       : G.done ? `這一題 ${pt(w)} 點<small>${S.trades.length} 筆</small>` : `空手${S.trades.length ? `　已經 ${pt(w)} 點` : ''}<small>${S.trades.length ? `${S.trades.length} 筆` : ''}${can ? '' : before ? '按「下一根」開始' : '收盤了，按「下一根」走到下一盤'}</small>`;
@@ -345,7 +345,7 @@
       <details><summary>自己挑日子、抱過夜、成交怎麼算</summary>
       <div class="f"><span>從哪天</span><input type="date" id="n-date" min="${days[22]}" max="${days[days.length - 1]}" value="${days[days.length - 3]}"><button type="button" id="n-pick">跑這天</button></div><p class="dim">自己挑的日子可能記得怎麼走，成績分開算。</p>
       <div class="f"><label><input type="checkbox" id="n-h"${cfg.hold ? ' checked' : ''}> 可以抱過夜（預設每一盤收盤就平倉）</label></div>
-      <p class="dim">按下去＝下一根 5 分 K 的開盤價成交。停損停利每根 5 分 K 都檢查，同一根都碰到算停損，跳空跳過停損用開盤價。每張來回扣 0.02%（大約 8 點）。隨機題的價位換算成現在的大小，點數可以直接跟現在比。</p></details>`);
+      <p class="dim">按下去＝下一根 5 分 K 的開盤價成交。停損停利每根 5 分 K 都檢查，同一根都碰到算停損，跳空跳過停損用開盤價。每張來回扣 0.02%（大約 8 點）。隨機題的價位換算成現在的大小，點數可以直接跟現在比。</p>${phone.matches ? '' : '<p class="dim">鍵盤：→ 或空白鍵＝下一根，Delete＝刪掉選到的線，Esc＝取消。</p>'}</details>`);
     wire('n-n', v => { cfg.n = +v; saveCfg(); }); wire('n-d', v => { cfg.day = v === '1'; saveCfg(); });
     if ($('n-v')) $('n-v').onchange = e => { cfg.vol = e.target.checked; saveCfg(); };
     $('n-h').onchange = e => { cfg.hold = e.target.checked; saveCfg(); };
@@ -384,7 +384,7 @@
   function result(had) {
     const T = G.S.trades, w = Math.round(won()), d = G.Q.days, real = Math.round(G.B[G.Q.start - 1].c / G.k), ds = d.length > 1 ? `${d[0].replace(/-/g, '/')}～${md(d[d.length - 1])}` : d[0].replace(/-/g, '/');
     const a = G.B[G.Q.start - 1].c, z = G.B[G.S.i - 1].c;
-    pop(`<h1>${had ? `這一題 ${pt(w)} 點` : '這一題沒有進場'}</h1><p>答案：${ds}，當時大盤約 ${N(real)} 點，這段走了 ${pt(z - a)} 點${G.q.rnd ? '（換算成現在的大小）' : ''}。</p>
+    pop(`<h1>${had ? `這一題 ${pt(w)} 點` : '這一題沒有進場'}</h1><p>答案：${ds}，當時台指期約 ${N(real)} 點，這段走了 ${pt(z - a)} 點${G.q.rnd ? '（換算成現在的大小）' : ''}。</p>
       ${had ? `<table><tr><th>你的單</th><th>賺賠</th><th>隨便做</th></tr>${T.map(tRow).join('')}</table><p class="dim">隨便做＝這一題裡同方向、同樣停損停利，隨便挑 40 個時間進場的平均。${T.some(t => t.lots > 1) ? '點數是兩張加起來。' : ''}</p>` : ''}
       <div class="end"><button type="button" class="go" id="r-new">再一題</button><button type="button" id="r-see">看圖</button><button type="button" id="r-rec">看全部成績</button></div>`);
     $('r-new').onclick = again; $('r-see').onclick = closePop; $('r-rec').onclick = stats;
@@ -409,8 +409,8 @@
   /* ── 接線 ── */
   $('b-next').onclick = () => G && G.done ? again() : next();
   $('b-play').onclick = play; $('b-skip').onclick = () => go(() => PX.toNext(G.S, G.B, G.Q));
-  $('b-spd').textContent = SPD[cfg.spd][0]; $('b-spd').setAttribute('aria-label', '自動跑的速度');
-  $('b-spd').onclick = () => { cfg.spd = (cfg.spd + 1) % 3; saveCfg(); $('b-spd').textContent = SPD[cfg.spd][0]; if (timer) { stopPlay(); play(); } };
+  $('b-spd').textContent = `速度 ${SPD[cfg.spd][0]}`;
+  $('b-spd').onclick = () => { cfg.spd = (cfg.spd + 1) % 3; saveCfg(); $('b-spd').textContent = `速度 ${SPD[cfg.spd][0]}`; if (timer) { stopPlay(); play(); } };
   $('b-buy').onclick = () => buy(1); $('b-sell').onclick = () => buy(-1); $('b-half').onclick = () => out(1); $('b-flat').onclick = () => out(0);
   $('b-new').onclick = start; $('b-rec').onclick = stats; $('tip').querySelector('button').onclick = cancelTool;
   document.querySelectorAll('#tf button').forEach(b => { b.onclick = () => G && setTf(b.dataset.v === 'D' ? 'D' : +b.dataset.v); });
@@ -427,7 +427,7 @@
     try {
       const [r, x] = await Promise.all([get(ST + 'practice-daily.json'), get('/api/wave/practice').catch(() => ({ runs: [], vol: [], off: 1 }))]);
       ROWS = r; VOL = x.vol || []; RUNS = x.runs || [];
-      const w = ls(WAIT, []); RUNS = w.filter(a => !RUNS.some(b => b.id === a.id)).reverse().concat(RUNS);
+      const w = ls(WAIT, []); if (w.length) flush(); RUNS = w.filter(a => !RUNS.some(b => b.id === a.id)).reverse().concat(RUNS);
       if (x.off) toast('以前的成績暫時讀不到，可以先練習');
       const keep = ls(KEY, null);
       if (keep) { try { await open(keep.q, keep); return; } catch (e) { console.warn('[practice] 接不回上次那題', e); put(KEY, null); G = null; } }

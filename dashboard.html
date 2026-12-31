@@ -1577,6 +1577,11 @@ details.guide .guide-grid { gap: 8px 24px; }
   <iframe id="sector-iframe" src="about:blank" data-src="/sector/" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
 </div>
 
+<!-- ═══════════════════════ 跑圖練習（B285）═══════════════════════ -->
+<div id="tab-practice" class="tab">
+  <iframe id="practice-iframe" title="跑圖練習" src="about:blank" data-src="/regime/static/practice.html?v=20261231b285" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
+</div>
+
 <!-- ═══════════════════════ 市場關聯研究 ═══════════════════════ -->
 <div id="tab-relationship" class="tab">
   <iframe id="relationship-iframe" src="" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
@@ -3369,7 +3374,7 @@ const _NAV = [   // B204 照什麼時候用分組（用戶 12/18）；B208 觀�
   { k: 'live', ic: '🔥', t: '盤中', items: [['tape', '盤中掛單', '掛單'], ['regime', '大盤解析', '大盤'], ['tail', '尾盤追蹤', '尾盤']] },
   { k: 'post', ic: '🌙', t: '盤後', items: [['market', '全市場排行', '排行'], ['link', '股票連動', '連動'], ['treasury', '庫藏股', '庫藏股'], ['mna', '收購併購', '併購'], ['cb', '可轉債', '可轉債']] },
   { k: 'pick', ic: '🔍', t: '選股', items: [['screen', '策略篩選', '篩選'], ['disp', '處置股', '處置'], ['warrant', '權證股期', '權證']] },
-  { k: 'study', ic: '📚', t: '研究', items: [['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論'], ['sector', '產業輪動', '產業'], ['relationship', '市場關聯', '關聯']] },
+  { k: 'study', ic: '📚', t: '研究', items: [['practice', '跑圖練習', '跑圖'], ['notes', '上課筆記', '筆記'], ['discuss', '戰略討論區', '討論'], ['sector', '產業輪動', '產業'], ['relationship', '市場關聯', '關聯']] },
   { k: 'lab', ic: '🧪', t: '實驗室', s: '實驗', items: [['lab', '回測沒通過的', '清單']] },
 ];
 let _navCur = 'today';
@@ -3413,6 +3418,7 @@ function switchTab(name) {
   if (name === 'warrant') _lazyFrame('warrant-iframe');
   if (name === 'regime') _lazyFrame('regime-iframe');
   if (name === 'sector') _lazyFrame('sector-iframe');
+  if (name === 'practice') _lazyFrame('practice-iframe');
   if (name === 'relationship') { const rf2 = document.getElementById('relationship-iframe'); if (rf2 && !rf2.dataset.loaded) { rf2.dataset.loaded = '1'; rf2.src = '/relationship/'; } }
   if (name === 'link') { linkOnShow(); }
   if (name === 'disp') { dispOnShow(); }

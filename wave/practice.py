@@ -17,6 +17,7 @@ KEEP, MAX_JSON = 3000, 60_000
 FIRST = "2026-09-01"                                   # bars5 有成交量的開始
 _ID = re.compile(r"^[a-z0-9-]{6,40}$")
 _DAY = re.compile(r"^\d{4}-\d\d-\d\d$")
+_vol: dict = {}
 
 
 @contextmanager
@@ -74,28 +75,29 @@ def _pack(rows: list, t0: int, size: int, night: int) -> Optional[tuple]:
 def month(m: str, now: Optional[datetime] = None) -> dict:
     """某個月已經收完盤的日子（白天＋當天晚上）→ {days: {日期: {s, v}}}；格式跟 watch_bt/ 一樣，多了成交量 v"""
     now = now or D.tw_now()
+    return WT._keep(("practice", m), 600, lambda: {"ok": True, "m": m, "days": _month(m, now)})
 
-    def make():
-        a = datetime.strptime(m + "-01", "%Y-%m-%d")
-        z = (a + timedelta(days=32)).replace(day=1)
-        t0, t1 = _at(a.strftime("%Y-%m-%d"), 8, 45), _at(z.strftime("%Y-%m-%d"), 8, 45)
-        rows = [r for r in FD.load_bars5("TX", t0) if r[0] < t1 and r[4] is not None]
-        out, d = {}, a
-        while d < z:
-            k = d.strftime("%Y-%m-%d")
-            p = []
-            for n, (hm, size, need) in enumerate((((8, 45), 60, 55), ((15, 0), 168, 150))):
-                s0 = _at(k, *hm)
-                if s0 + size * 300 > now.timestamp():
-                    continue
-                q = _pack([r for r in rows if s0 <= r[0] < s0 + size * 300], s0, size, n)
-                if q and len(q[1]) >= need and sum(1 for v in q[1] if v) >= need * 0.9:
-                    p.append(q)
-            if p and not p[0][0][0]:                    # 白天那一盤要完整才收
-                out[k] = {"s": [x[0] for x in p], "v": [x[1] for x in p]}
-            d += timedelta(days=1)
-        return {"ok": True, "m": m, "days": out}
-    return WT._keep(("practice", m), 600, make)
+
+def _month(m: str, now: datetime) -> dict:
+    a = datetime.strptime(m + "-01", "%Y-%m-%d")
+    z = (a + timedelta(days=32)).replace(day=1)
+    t0, t1 = _at(a.strftime("%Y-%m-%d"), 8, 45), _at(z.strftime("%Y-%m-%d"), 8, 45)
+    rows = [r for r in FD.load_bars5("TX", t0) if r[0] < t1 and r[4] is not None]
+    out, d = {}, a
+    while d < z:
+        k = d.strftime("%Y-%m-%d")
+        p = []
+        for n, (hm, size, need) in enumerate((((8, 45), 60, 55), ((15, 0), 168, 150))):
+            s0 = _at(k, *hm)
+            if s0 + size * 300 > now.timestamp():
+                continue
+            q = _pack([r for r in rows if s0 <= r[0] < s0 + size * 300], s0, size, n)
+            if q and len(q[1]) >= need and sum(1 for v in q[1] if v) >= need * 0.9:
+                p.append(q)
+        if p and not p[0][0][0]:                    # 白天那一盤要完整才收
+            out[k] = {"s": [x[0] for x in p], "v": [x[1] for x in p]}
+        d += timedelta(days=1)
+    return out
 
 
 def index(now: Optional[datetime] = None) -> dict:
@@ -103,13 +105,17 @@ def index(now: Optional[datetime] = None) -> dict:
     now = now or D.tw_now()
     vol = []
     try:
-        m, last = FIRST[:7], now.strftime("%Y-%m")
-        ds = {}
+        m, last, both = FIRST[:7], now.strftime("%Y-%m"), {}
         while m <= last:
-            ds.update(month(m, now)["days"])
+            q = _vol.get(m)
+            if q is None:                               # 過完的月份只算一次；這個月和上個月 10 分鐘一次（月底那晚要到隔月才收盤）
+                q = WT._keep(("practice-vol", m), 600, lambda: {d: len(e["s"]) == 2 for d, e in _month(m, now).items()})
+                if (now - timedelta(days=40)).strftime("%Y-%m") >= m:
+                    _vol[m] = q
+            both.update(q)
             m = (datetime.strptime(m + "-01", "%Y-%m-%d") + timedelta(days=32)).strftime("%Y-%m")
-        ks = sorted(ds)
-        vol = [b for a, b in zip(ks, ks[1:]) if len(ds[a]["s"]) == 2]
+        ks = sorted(both)
+        vol = [b for a, b in zip(ks, ks[1:]) if both[a]]
     except Exception as e:     # noqa: BLE001
         FD.log.warning(f"[practice] 有成交量的日子讀不到：{e}")
     return {"ok": True, "runs": runs(), "vol": vol}
