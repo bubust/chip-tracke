@@ -821,7 +821,7 @@ def screen_sfbd(prices: dict, names: dict = None, params: dict = None) -> list:
         # OSC 必須為負（綠柱）且比 N 天前縮短（向 0 靠近）
         if not (osc_now < 0 and osc_now > osc_ref):
             continue
-        # B285 用戶 12/31：要本來在 MA10 上、最近 break_window 天內才跌破（或今天盤中跌破 1%），今天收紅站回；線下躺太久才站回的不算
+        # B287 用戶 12/31：要本來在 MA10 上、最近 break_window 天內才跌破（或今天盤中跌破 1%），今天收紅站回；線下躺太久才站回的不算
         x = FB.detect(*(df[k].to_numpy(float) for k in ("open", "high", "low", "close")), ma10.to_numpy(float), 1, break_window)
         if not x:
             continue

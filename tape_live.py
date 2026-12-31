@@ -1,8 +1,8 @@
 """B146 盤中掛單／成交「尾盤偷吃」（PLAN-B146；用戶 12/3 貼的 LINE 群組看法）——還沒回測，一律 △。
 盯前一個交易日成交金額前 100 名的一般股票，交易日 09:00～13:25 每 6 秒抓證交所 MIS（五檔＋最新成交），組成 1 分 K：
 外盤量（成交價碰到前一次的賣價＝主動買）、內盤量、大單（單筆 ≥ 300 萬）、五檔委買／委賣總量 → chip_data/tape.db。
-每分鐘看四個條件（09:30～13:10）：① 內盤:外盤＝1:3（今天累計外盤 ≥ 75%）② 大單淨買 30 分鐘一路增加 ③ 最近三個 10 分鐘外盤都 > 內盤
-④ 最近 30 分鐘高低差 ≤ 1.5%、還沒漲停 ＋ 1 分 K MACD 金叉／準備金叉 → 尾盤候選（Telegram 同一檔同一方向一天一次）；做空反過來（3:1）。
+每分鐘看四個條件（09:30～13:10）：① 今天累計外盤 ≥ 65%（B288；原本 1:3＝75%）② 大單淨買 30 分鐘一路增加 ③ 最近三個 10 分鐘外盤都 > 內盤
+④ 最近 30 分鐘高低差 ≤ 1.5%、還沒漲停 ＋ 1 分 K MACD 金叉／準備金叉 → 尾盤候選（Telegram 同一檔一天一次）；做空反過來（內盤 ≥ 75%），只記錄、不通知。
 13:31 以後記收盤價，訊號價 → 收盤的漲跌留給之後回測。
 B147 兩層：第 101～600 名每分鐘查一次（分 10 組、每 6 秒輪一組），價格壓著＋量突然放大就升到 6 秒那層（一天最多 30 檔，存 tape_promo）。外盤／內盤是 6 秒快照推的，不是逐筆，會有誤差（網站顯示分類比例）。"""
 import json
@@ -22,7 +22,8 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 TOP_N = 100               # 盯前一天成交金額前幾名
 BATCH = 50
 BIG_NTD = 3_000_000       # 大單：單筆成交金額 ≥ 300 萬
-RATIO = 0.75              # ① 1:3
+RATIO_L = 0.65            # ① 做多：外盤 ≥ 65%（用戶 12/31「我要的通知是外盤65%以上的」，B288；原本 75%）
+RATIO = 0.75              # ① 做空：內盤 ≥ 75%（只記錄、不通知）
 MIN_CLS = 200             # ① 分類過的量至少幾張才判
 MIN_COV = 0.5             # B150：分得出外盤／內盤的量至少佔總量幾成，比例才算數（不到＝網站顯示「資料不足」、① 不判）
 BOX = 0.015               # ④ 30 分鐘高低差 ≤ 1.5%
@@ -206,7 +207,7 @@ def evaluate(bars: list, price: Optional[float], up: Optional[float] = None, dn:
     rng = (max(x["h"] for x in rec) - min(x["l"] for x in rec)) / price if rec else None
     box = span and rng is not None and rng <= BOX
     enough = ratio is not None and cls >= MIN_CLS and tot > 0 and cls / tot >= MIN_COV
-    L = {"c1": enough and ratio >= RATIO, "c2": span and n0 > n15 > n30 and n0 > 0, "c3": all(b > s for b, s in wins),
+    L = {"c1": enough and ratio >= RATIO_L, "c2": span and n0 > n15 > n30 and n0 > 0, "c3": all(b > s for b, s in wins),
          "c4": box and (up is None or price < up)}
     Sh = {"c1": enough and ratio <= 1 - RATIO, "c2": span and n0 < n15 < n30 and n0 < 0, "c3": all(s > b for b, s in wins),
           "c4": box and (dn is None or price > dn)}
@@ -691,6 +692,7 @@ def _evaluate_all(day: str, m: int, now: datetime, send_fn=None, push: bool = Tr
                     _STATE["sigs"][(sid, side)] = {"sid": sid, "name": x["name"], "side": side, "m": m - 1, "price": x["price"], "close": None}
                     new.append((side, x))
     _STATE["res"] = res
+    found = list(new)
     if new:
         c = _db(db_path)
         try:
@@ -700,9 +702,10 @@ def _evaluate_all(day: str, m: int, now: datetime, send_fn=None, push: bool = Tr
             c.commit()
         finally:
             c.close()
-        if push:
-            txt = "\n".join([f"🔥 <b>盤中掛單：尾盤候選</b>　{now:%H:%M}（四個條件＋1 分 K MACD；還沒回測 △）"]
-                            + _lines([x for sd, x in new if sd > 0], 1) + _lines([x for sd, x in new if sd < 0], -1)
+        new = [(sd, x) for sd, x in new if sd > 0]                        # B288 用戶 12/31：偏空的不用通知（上面照樣記錄）
+        if push and new:
+            txt = "\n".join([f"🔥 <b>盤中掛單：尾盤候選</b>　{now:%H:%M}（外盤 65% 以上＋大單買、壓著、MACD 金叉；還沒回測 △）"]
+                            + _lines([x for _, x in new], 1)
                             + ["外盤／內盤是 6 秒快照推的，不是逐筆；細節看網站「🔥 盤中掛單」頁。"])
             ok = (send_fn or _send)(txt)
             if ok:
@@ -712,7 +715,7 @@ def _evaluate_all(day: str, m: int, now: datetime, send_fn=None, push: bool = Tr
                     c.commit()
                 finally:
                     c.close()
-    return new
+    return found
 
 
 def _close(day: str, fetch_fn=None, db_path: Optional[str] = None) -> None:

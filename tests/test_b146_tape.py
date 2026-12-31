@@ -54,7 +54,8 @@ def test_evaluate_conditions():
     assert not T.evaluate(_bars(), 110.0, up=110.0)["long"]["c4"]                      # 漲停了＝不是「壓著」
     assert not T.evaluate(_bars(step=0.1), 104.0)["long"]["c4"]                       # 30 分鐘漲 3%＝不是壓著
     assert not T.evaluate(_bars(n=20), 100.0)["long"]["c2"]                           # 不到 30 分鐘
-    assert not T.evaluate(_bars(buy=29, sell=11), 100.0)["long"]["c1"]                # 72.5% < 75%
+    assert T.evaluate(_bars(buy=26, sell=14), 100.0)["long"]["c1"] and not T.evaluate(_bars(buy=25, sell=15), 100.0)["long"]["c1"]      # B288：65% 過、62.5% 不過
+    assert not T.evaluate(_bars(buy=11, sell=29), 100.0)["short"]["c1"]               # 做空照舊要內盤 75%
     assert T.evaluate([], 100.0) == {"ok": False}
 
 
@@ -328,3 +329,19 @@ def test_b168_opening_auction_not_counted():
     T.add_bar(bars, 540, op, c)
     assert bars[540]["v"] == 0
     assert T.classify(op, T.parse_item(_it(z="100", v=726)))["buy"] == 10              # 開盤以後照常分
+
+
+def test_short_side_is_recorded_but_not_pushed(tmp_path, monkeypatch):
+    """B288 用戶 12/31（貼 🧊 2886 外盤 22%）：這種不用通知"""
+    db, sent = str(tmp_path / "t.db"), []
+    bad = {**T.evaluate(_bars(buy=10, sell=30, bbuy=0, bsell=10), 100.0), "sig_short": True, "sig_long": False, "macd": "pre_dead"}
+    monkeypatch.setattr(T, "evaluate", lambda *a, **k: bad)
+    monkeypatch.setitem(T._STATE, "st", {"2886": {"q": {"price": 42.15}, "bars": {}}})
+    monkeypatch.setitem(T._STATE, "sigs", {})
+    monkeypatch.setitem(T._STATE, "names", {"2886": "兆豐金"})
+    new = T._evaluate_all("20261231", 656, datetime(2026, 12, 31, 10, 56), lambda t: sent.append(t) or True, True, db)
+    assert [s for s, _ in new] == [-1] and not sent and ("2886", -1) in T._STATE["sigs"]
+    good = {**bad, "sig_short": False, "sig_long": True, "ratio": .67, "big_net": 5, "macd": "golden"}
+    monkeypatch.setattr(T, "evaluate", lambda *a, **k: good)
+    T._evaluate_all("20261231", 657, datetime(2026, 12, 31, 10, 57), lambda t: sent.append(t) or True, True, db)
+    assert len(sent) == 1 and "🔥 <b>2886" in sent[0] and "外盤 67%" in sent[0] and "🧊" not in sent[0]

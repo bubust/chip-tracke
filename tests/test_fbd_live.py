@@ -21,7 +21,7 @@ def _hist(depth=4.0, k=8, vol=1000.0, amp=2.0):
     amp=2、depth=4 → 日線低不破低、高過高；amp=1.5、depth=6 → 回檔跌破前低（結構不合格）；amp=0 → 沒有波段點"""
     wig = amp * np.sin(np.arange(100) * 2 * np.pi / 14)
     c = list(np.linspace(50, 100, 100) + wig) + [100 + wig[-1] - depth * (j + 1) / k for j in range(k)]
-    if depth > 0:                                                            # B285：回檔後站回線上 1 天、昨天又跌破 → 今天站回才是假跌破
+    if depth > 0:                                                            # B287：回檔後站回線上 1 天、昨天又跌破 → 今天站回才是假跌破
         c.append(np.mean(c[-9:]) * 1.004)
         c.append(np.mean(c[-9:]) * 0.995)
     dates = pd.bdate_range("2026-04-01", periods=len(c)).strftime("%Y%m%d")
@@ -343,7 +343,7 @@ def test_iter_hist_reads_in_chunks(tmp_path, monkeypatch):
     assert all(len(g) == 5 and g["date"].iloc[-1] == "20261014" for g in got.values())   # 只到昨天
 
 
-# ── B285 用戶 12/31：站上去掉下來＝假突破，不是假跌破 ──
+# ── B287 用戶 12/31：站上去掉下來＝假突破，不是假跌破 ──
 import fake_break as FB  # noqa: E402
 
 LIN = {"date": [f"202612{d:02d}" for d in (1, 2, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 28, 29, 30)],   # 6221 晉泰

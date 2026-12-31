@@ -1,4 +1,4 @@
-"""B285 假跌破新舊定義、假突破：規則見 PLAN-B285.md。python research/b285/run.py → results/b285.json"""
+"""B287 假跌破新舊定義、假突破：規則見 PLAN-B287.md。python research/b287/run.py → results/b287.json"""
 import json, os, sys
 import numpy as np, pandas as pd
 from concurrent.futures import ProcessPoolExecutor
@@ -53,7 +53,7 @@ def main():
             x = X[f"{a}{N}"]; g = M[k] & np.isfinite(x); z = x[g]; raw = d[f"{a}{N}"].values[g]; bs = (W @ np.bincount(mi[g], z, K)) / np.maximum(W @ np.bincount(mi[g], minlength=K), 1)
             R[f"{nm} 抱{N}"] = r = dict(n=int(g.sum()), day=round(M[k].sum() / d.di.nunique(), 1), diff=round(z.mean(), 2), lo=round(np.quantile(bs, .025), 2), hi=round(np.quantile(bs, .975), 2), net=round(raw.mean() - COST, 2), win=round((raw > COST).mean() * 100, 1), yr={y: round(z[yy[g] == y].mean(), 2) for y in sorted(set(yy[g]))})
             print(f"{nm} 抱{N}", json.dumps(r, ensure_ascii=False, default=float))
-    json.dump(R, open(os.path.join(HERE, "results", "b285.json"), "w"), ensure_ascii=False, indent=1, default=float)
+    json.dump(R, open(os.path.join(HERE, "results", "b287.json"), "w"), ensure_ascii=False, indent=1, default=float)
 
 
 if __name__ == "__main__":

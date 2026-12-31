@@ -216,7 +216,7 @@
     table { font-size: .8rem; }
     th { padding: 6px 7px; font-size: .72rem; }
     td { padding: 7px 7px; }
-    /* B285 假跌破／假突破：電腦左右兩欄、手機上下 */
+    /* B287 假跌破／假突破：電腦左右兩欄、手機上下 */
     .fk-grid { display:grid; gap:12px; align-items:start; grid-template-columns:minmax(0, 1fr) }
     @media (max-width:700px) { .fk-card td:nth-child(3), .fk-card td:nth-child(4) { white-space:normal; min-width:8.5em; line-height:1.4 } .fk-card td, .fk-card th { padding-left:5px; padding-right:5px } }
     /* 觀察清單：代號、名稱固定在左邊，其餘左右滑 */
@@ -1066,7 +1066,7 @@ details.guide .guide-grid { gap: 8px 24px; }
 <!-- ═══════════════════════ 🏠 今天（B240，today-frontend/today.js） ═══════════════════════ -->
 <div id="tab-today" class="tab active"><div id="td-root" class="td-root"><div class="card td-load">載入中…</div></div></div>
 
-<!-- ═══════════════════════ 假跌破／假突破（B285，用戶 12/31「觀察清單裡面開一個分頁，顯示盤中假跌破跟假突破的即時清單」）═══════════════════════ -->
+<!-- ═══════════════════════ 假跌破／假突破（B287，用戶 12/31「觀察清單裡面開一個分頁，顯示盤中假跌破跟假突破的即時清單」）═══════════════════════ -->
 <div id="tab-fake" class="tab"><div id="fake-root"></div></div>
 
 <!-- ═══════════════════════ 觀察清單 ═══════════════════════ -->
@@ -7991,7 +7991,7 @@ async function _renderBestNear(nToday) {
   </div>`;
 }
 
-// 🪤 假跌破＝跌下去又站回、🪝 假突破＝站上去又掉下來（10 日線，B285）：觀察清單分頁跟選股頁共用；盤中每分鐘更新
+// 🪤 假跌破＝跌下去又站回、🪝 假突破＝站上去又掉下來（10 日線，B287）：觀察清單分頁跟選股頁共用；盤中每分鐘更新
 const _fkMd = d => d ? `${String(d).slice(4, 6)}/${String(d).slice(6, 8)}` : '—';
 function _fkWhat(x) {
   const dn = x.kind !== 'up', ma = `10 日線 ${_esc(x.ma10)}`;
@@ -8988,7 +8988,7 @@ function _rebuildChartMarkers() {
         }
         // i 日突破 MAx，i+1 日跌回 → 假突破
         if (closes[i] > selMA[i] && closes[i + 1] < selMA[i + 1]) {
-          let k = i;                                                  // B285：4 天內才站上的才是假突破，本來就在線上的只是跌破
+          let k = i;                                                  // B287：4 天內才站上的才是假突破，本來就在線上的只是跌破
           while (k > 0 && closes[k] > selMA[k]) k--;
           const fake = i - k <= 4 && !isNaN(selMA[k]);
           markers.push({ time: _rt(ohlcv[i + 1]), position: 'aboveBar', color: fake ? 'var(--green)' : 'var(--muted)', shape: 'arrowDown', text: fake ? _mt('🪝假突破', '🪝') : _mt(`跌破${maName}`, '跌破'), size: 1 });
@@ -9080,7 +9080,7 @@ function _fbdCheck(d, j, p) {
   const { ohlcv, closes, ma10, ma60, osc } = d;
   const r = ohlcv[j], c = closes[j], b = j - 1, f2 = x => (+x).toFixed(2);
   const fails = [];
-  const w = Math.max(1, +p.break_window || 4);                       // B285：要最近幾天內才跌破（之前收在線上），躺太久才站回的不算
+  const w = Math.max(1, +p.break_window || 4);                       // B287：要最近幾天內才跌破（之前收在線上），躺太久才站回的不算
   let bk = b;
   while (bk > 0 && closes[bk] < ma10[bk]) bk--;
   const under = b - bk;
@@ -10575,7 +10575,7 @@ async function saveAllStratParams() {
 <script src="/mna/static/mna.js?v=20261218b208"></script>
 <script src="/cb/static/cb.js?v=20261218b208"></script>
 <script src="/deep/static/deep_more.js?v=20261224b238"></script>
-<script src="/tail/static/tail.js?v=20261222b216"></script>
+<script src="/tail/static/tail.js?v=20261231b288"></script>
 <script src="/notes/static/notes.js?v=20261230b277"></script>
 <script src="/today/static/today.js?v=20261225b247"></script>
 <script src="/discuss/static/discuss.js?v=20261218b208"></script>
