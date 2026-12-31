@@ -20,8 +20,10 @@ def one(a):
     d1, d2 = np.full(n, -1), np.full(n, -1)
     for t in np.flatnonzero(pool & (((c > m10) & (c > o)) | ((c < m10) & (c < o)))):
         s = 1 if c[t] > m10[t] else -1; k = max(0, t - 8); x = FB.detect(o[k:t + 1], h[k:t + 1], l[k:t + 1], c[k:t + 1], m10[k:t + 1], s)
-        if x: (d1 if s > 0 else d2)[t] = x["days"]
-    f["n1"], f["n2"], f["cut"] = f["old"] & (d1 > 0), bull & (d1 == 0), f["old"] & (d1 < 0)
+        if x:
+            j = k + x["i"]                                          # 新①：量、收盤都看「真的跌破那天」（跟網站一樣）
+            (d1 if s > 0 else d2)[t] = x["days"] if s < 0 or x["days"] == 0 or (v[j] / v20[t] <= 2.5 and c[t] > c[j]) else -2
+    f["n1"], f["n2"], f["cut"] = bull & (d1 > 0), bull & (d1 == 0), f["old"] & (d1 == -1)
     f["ok"] = ok; f["b1"], f["b2"], f["b1s"], f["b2s"] = d2 > 0, d2 == 0, (d2 > 0) & bear, (d2 == 0) & bear
     no, cb = np.r_[o[1:], np.nan], np.cumsum(big)
     for N in NS:

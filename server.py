@@ -1011,7 +1011,7 @@ async def lifespan(app: FastAPI):
                            id="course_limit_tick", replace_existing=True, max_instances=1, coalesce=True)
         _pos_watch.add_job(_course_pre, "cron", day_of_week="mon-fri", hour=8, minute=30,
                            id="course_premarket", replace_existing=True)
-        # 🪤 盤中假跌破（PLAN-B72 D）：全市場 S_FBD 即時價，09:10～13:10 每 5 分鐘、13:10 收盤前清單（時間判斷在 fbd_live.tick）
+        # 🪤 盤中假跌破（PLAN-B72 D）：＋假突破（B285）：全市場即時價，每分鐘更新清單、09:10 起每 5 分鐘通知、13:15 收盤前清單（時間判斷在 fbd_live.tick）
         def _fbd_tick():
             try:
                 import fbd_live as _fl
@@ -1019,7 +1019,7 @@ async def lifespan(app: FastAPI):
             except Exception as _fe:
                 import logging as _lg3
                 _lg3.getLogger(__name__).warning(f"[fbd-live] {_fe}")
-        _pos_watch.add_job(_fbd_tick, "cron", day_of_week="mon-fri", hour="9-13", minute="*/5",
+        _pos_watch.add_job(_fbd_tick, "cron", day_of_week="mon-fri", hour="9-13", minute="*", second="8",
                            id="fbd_live_tick", replace_existing=True, max_instances=1, coalesce=True)
         # 📈 盤中站上均線（B218／B224）：S5 同一份函式，08:55 準備、09:01～13:30 每 20 秒（整分鐘看全部、其他只看快到了的）
         def _s5_tick():

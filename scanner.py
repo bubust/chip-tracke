@@ -6,6 +6,7 @@ import math
 
 import pandas as pd
 
+import fake_break as FB
 
 def _tick_size(price: float) -> float:
     """台股最小升降單位"""
@@ -71,7 +72,7 @@ STRATEGY_PARAMS_SCHEMA = {
     "S_FBD": [
         {"key": "min_price",        "label": "最低股價",             "type": "number", "default": 10,  "min": 1,   "max": 500,  "step": 1},
         {"key": "min_vol_lots",     "label": "最低量（張）",          "type": "number", "default": 300, "min": 0,   "max": 5000, "step": 50},
-        {"key": "break_window",     "label": "跌破MA10回溯天數",      "type": "number", "default": 4,   "min": 1,   "max": 10,   "step": 1},
+        {"key": "break_window",     "label": "幾天內才跌破 MA10（躺更久才站回的不算）",      "type": "number", "default": 4,   "min": 1,   "max": 10,   "step": 1},
         {"key": "break_vol_ratio",  "label": "跌破當天量≤均量×幾倍",  "type": "number", "default": 2.5, "min": 1,   "max": 5,    "step": 0.5},
         {"key": "vol_ref_days",     "label": "均量參考天數",          "type": "number", "default": 20,  "min": 5,   "max": 60,   "step": 5},
         {"key": "macd_ref_days",    "label": "MACD綠柱縮短比較天數",  "type": "number", "default": 3,   "min": 1,   "max": 8,    "step": 1},
@@ -776,7 +777,7 @@ def screen_s10(prices: dict, names: dict = None, params: dict = None) -> list:
 
 
 def screen_sfbd(prices: dict, names: dict = None, params: dict = None) -> list:
-    """S_FBD 假跌破買進：MA10>MA60多頭中，小MACD綠柱縮短時跌破MA10後收復，洗盤完成"""
+    """S_FBD 假跌破買進：MA10>MA60多頭中，小MACD綠柱縮短時，最近幾天才跌破MA10（或今天盤中跌破）又收復，洗盤完成（定義見 fake_break.py）"""
     p = params or {}
     min_price      = p.get("min_price", 10)
     min_vol_lots    = p.get("min_vol_lots", 300)
@@ -820,36 +821,20 @@ def screen_sfbd(prices: dict, names: dict = None, params: dict = None) -> list:
         # OSC 必須為負（綠柱）且比 N 天前縮短（向 0 靠近）
         if not (osc_now < 0 and osc_now > osc_ref):
             continue
-        # 今日收紅且站回 MA10
-        if not (tc > to_ and tc > m10):
+        # B285 用戶 12/31：要本來在 MA10 上、最近 break_window 天內才跌破（或今天盤中跌破 1%），今天收紅站回；線下躺太久才站回的不算
+        x = FB.detect(*(df[k].to_numpy(float) for k in ("open", "high", "low", "close")), ma10.to_numpy(float), 1, break_window)
+        if not x:
             continue
-        # 昨天收盤必須仍在 MA10 以下（確保今天才是站回的第一天）
-        yst_c   = float(closes.iloc[-2])
-        yst_m10 = float(ma10.iloc[-2])
-        if pd.isna(yst_m10) or yst_c >= yst_m10:
-            continue
-        # 近 1~break_window 天有一天收盤跌破 MA10（上面已經要求昨天在 MA10 下面，所以找到的一定是昨天，這一項調了結果不會變）
-        broke_idx = None
-        for i in range(1, break_window + 1):
-            if i + 1 > len(closes):
-                break
-            pm10 = float(ma10.iloc[-(i+1)])
-            if not pd.isna(pm10) and float(closes.iloc[-(i+1)]) < pm10:
-                broke_idx = i
-                break
-        if broke_idx is None:
-            continue
-        # 跌破當天量 ≤ 均量 × break_vol_ratio（非出貨）
-        vol20 = df.iloc[-vol_ref_days:]['volume'].astype(float).mean() if len(df) >= vol_ref_days else 0
-        broke_vol = float(df.iloc[-(broke_idx+1)].get('volume', 0) or 0)
-        if vol20 > 0 and broke_vol > vol20 * break_vol_ratio:
-            continue
-        # 今日收盤吃回跌破那天的收盤
-        if tc <= float(closes.iloc[-(broke_idx+1)]):
-            continue
+        if x["days"]:                                                     # 跌破那天量 ≤ 均量 × break_vol_ratio（非出貨）、今天吃回跌破那天的收盤
+            vol20 = df.iloc[-vol_ref_days:]['volume'].astype(float).mean() if len(df) >= vol_ref_days else 0
+            if vol20 > 0 and float(df.iloc[x["i"]].get('volume', 0) or 0) > vol20 * break_vol_ratio:
+                continue
+            if tc <= float(closes.iloc[x["i"]]):
+                continue
         results.append({"stock_id": sid, "name": _name(sid, names),
                         "close": round(tc, 2), "change_pct": _change_pct(df),
                         "volume": round(vol), "bb_score": calc_bb_score(df),
+                        "broke_date": str(df["date"].iloc[x["i"]]) if "date" in df else None, "broke_days": x["days"],
                         "strategy": "S_FBD"})
     return results
 

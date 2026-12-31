@@ -21,6 +21,9 @@ def _hist(depth=4.0, k=8, vol=1000.0, amp=2.0):
     amp=2、depth=4 → 日線低不破低、高過高；amp=1.5、depth=6 → 回檔跌破前低（結構不合格）；amp=0 → 沒有波段點"""
     wig = amp * np.sin(np.arange(100) * 2 * np.pi / 14)
     c = list(np.linspace(50, 100, 100) + wig) + [100 + wig[-1] - depth * (j + 1) / k for j in range(k)]
+    if depth > 0:                                                            # B285：回檔後站回線上 1 天、昨天又跌破 → 今天站回才是假跌破
+        c.append(np.mean(c[-9:]) * 1.004)
+        c.append(np.mean(c[-9:]) * 0.995)
     dates = pd.bdate_range("2026-04-01", periods=len(c)).strftime("%Y%m%d")
     a = np.array(c)
     return pd.DataFrame({"date": dates, "open": a, "high": a * 1.01, "low": a * 0.99, "close": a, "volume": vol})
@@ -81,9 +84,9 @@ def test_fixture_structures():
 
 def test_candidates_filter():
     hist = {"1111": _hist(), "3333": _hist(vol=100.0), "4444": _hist().head(40)}
-    up = _hist(depth=-5)                                                     # 一路漲：昨天收在 MA10 上 → 不是候選
+    up = _hist(depth=-5)                                                     # 一路漲：昨天收在 MA10 上 → 也要看（可能今天盤中跌破又站回）
     hist["5555"] = up
-    assert list(F.candidates(hist, {})) == ["1111"]
+    assert list(F.candidates(hist, {})) == ["1111", "5555"]
 
 
 def test_tick_pushes_new_once_and_partial_volume(env):
@@ -115,7 +118,7 @@ def test_final_list_at_1315(env):
     q2 = {"1111": _bar(h, 1.0), "2222": _bar(h, 1.06), "4444": _bar(h4, 1.06)}  # 1111 掉回去、2222 新出現、4444 結構不合格
     r = F.tick(datetime(2026, 10, 15, 13, 10), quotes_fn=lambda ids, d: q2, load_hist_fn=env["load"], params={},
                send_fn=env["send"], market_fn=env["mkt"])
-    assert r["final"] is None and len(env["sent"]) == 2 and "盤中假跌破" in env["sent"][1]   # B91：13:10 還不是清單時間
+    assert r["final"] is None and len(env["sent"]) == 2 and "假跌破" in env["sent"][1]   # B91：13:10 還不是清單時間
     r = F.tick(datetime(2026, 10, 15, 13, 15), quotes_fn=lambda ids, d: q2, load_hist_fn=env["load"], params={},
                send_fn=env["send"], market_fn=env["mkt"])
     assert len(env["sent"]) == 3
@@ -338,3 +341,71 @@ def test_iter_hist_reads_in_chunks(tmp_path, monkeypatch):
     got = dict(F._iter_hist(DAY, ["1111", "2222", "3333"], bars=5, chunk=2))
     assert sorted(got) == ["1111", "2222", "3333"]
     assert all(len(g) == 5 and g["date"].iloc[-1] == "20261014" for g in got.values())   # 只到昨天
+
+
+# ── B285 用戶 12/31：站上去掉下來＝假突破，不是假跌破 ──
+import fake_break as FB  # noqa: E402
+
+LIN = {"date": [f"202612{d:02d}" for d in (1, 2, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18, 21, 22, 23, 24, 28, 29, 30)],   # 6221 晉泰
+       "open": [35.85, 39.05, 38.8, 40.55, 39.85, 37.6, 37.65, 37.55, 40, 45.5, 47.7, 50.1, 48.55, 50.6, 47.45, 48.7, 44.5, 45, 41.45, 39.2, 44.5],
+       "high": [36.6, 39.95, 40.45, 43.2, 40.35, 38.85, 39.8, 38.4, 41.45, 45.55, 50.1, 54.5, 51.7, 53.2, 50.6, 49.95, 46.6, 45, 41.85, 42.2, 45.7],
+       "low": [35.25, 36.55, 38.2, 39.35, 36.65, 35.65, 36.95, 36.95, 39.45, 43.2, 47.6, 47.75, 46.85, 46.1, 46.25, 43.9, 43.1, 41.5, 37.6, 39.2, 43],
+       "close": [36.6, 38.8, 39.55, 39.5, 37.6, 37.65, 37.15, 37.7, 41.45, 45.55, 50.1, 49.2, 50.7, 46.5, 47.7, 44.15, 44, 41.7, 38.4, 42.2, 43.85]}
+
+
+def _det(df, side):
+    c = df["close"].to_numpy(float)
+    return FB.detect(*(df[k].to_numpy(float) for k in ("open", "high", "low", "close")), pd.Series(c).rolling(10).mean().to_numpy(), side)
+
+
+def test_6221_is_a_false_breakout_not_a_false_breakdown():
+    d = pd.DataFrame(LIN)
+    assert _det(d, -1) == {"i": 20, "days": 0, "ext": 45.7} and _det(d, 1) is None            # 12/30 盤中站上 45.7、收 43.85 → 假突破
+    up = pd.concat([d, pd.DataFrame([dict(date="20261231", open=43.4, high=45.5, low=43.4, close=44.6)])], ignore_index=True)
+    assert _det(up, 1) is None                                                                # 12/22 就跌破、躺 6 天才站回 → 不是假跌破
+    back = pd.concat([d, pd.DataFrame([dict(date="20261231", open=45.2, high=45.5, low=43.4, close=43.6)])], ignore_index=True)
+    assert _det(back, -1)["days"] == 0                                                        # 今天又站上去掉下來 → 又一次假突破
+
+
+def _path(*tail):
+    c = np.array([100.0] * 20 + list(tail))
+    return pd.DataFrame({"open": np.r_[c[0], c[:-1]], "high": np.maximum(c, np.r_[c[0], c[:-1]]) * 1.001, "low": np.minimum(c, np.r_[c[0], c[:-1]]) * .999, "close": c})
+
+
+def test_detect_window_and_mirror():
+    up = _path(101, 102, 97, 97.5, 103)
+    assert _det(up, 1)["days"] == 2 and _det(up, 1)["i"] == 22
+    assert _det(_path(101, 102, 97, 97, 97, 97, 97, 103), 1) is None                          # 線下 5 天才站回
+    m = 200 - up
+    m = m.rename(columns={"high": "low", "low": "high"})
+    assert _det(m, -1)["days"] == 2 and _det(m, 1) is None
+    assert _det(_path(101, 102, 103, 104, 105, 106, 99), -1) is None                                    # 本來就在線上很久才跌破＝跌破，不是假突破
+
+
+def test_false_breakout_is_pushed_and_listed(env, monkeypatch):
+    h = _path(*([99, 98] * 30))                                                                 # 假突破：昨天在線下、今天盤中站上又掉回
+    h = h.assign(volume=1000.0, date=pd.bdate_range("2026-06-01", periods=len(h)).strftime("%Y%m%d"))
+    import tail_market as TM
+    monkeypatch.setattr(TM, "struct_check", lambda hh, ll: {"ok": False, "bear": True, "reason": ""})
+    bar = {"date": DAY, "open": 99.0, "high": 101.0, "low": 97.0, "close": 97.5, "volume": 900.0}
+    load = lambda day: ({"8888": h}, {"8888": "庚"})                                              # noqa: E731
+    go = lambda *t: F.tick(datetime(2026, 10, 15, *t), quotes_fn=lambda ids, d: {"8888": bar}, load_hist_fn=load, params={}, send_fn=env["send"], market_fn=env["mkt"])   # noqa: E731
+    assert go(9, 3)["new_up"] == [] and [x["stock_id"] for x in F.live_status()["up"]] == ["8888"]          # 09:10 前只更新清單
+    go(9, 12)
+    assert not env["sent"]                                                                    # 不是 5 分鐘的倍數不通知
+    r = go(9, 15)
+    t = env["sent"][0]
+    assert [x["stock_id"] for x in r["new_up"]] == ["8888"] and "🪝 <b>假突破</b>" in t and "8888 庚 97.5" in t and "今天盤中站上（最高 101.0）又掉回 10 日線" in t
+    assert "假跌破" not in t and len(env["sent"]) == 1
+    go(9, 20)
+    assert len(env["sent"]) == 1                                                              # 一天一次
+    go(13, 15)
+    assert "假突破＋日線空頭：13:15 還成立" in env["sent"][1] and "（早上已通知）" in env["sent"][1]
+
+
+def test_quotes_down_keeps_last_list(env):
+    h = env["hist"]["1111"]
+    F.tick(datetime(2026, 10, 15, 9, 30), quotes_fn=lambda ids, d: {"1111": _bar(h, 1.06)}, load_hist_fn=env["load"], params={}, send_fn=env["send"])
+    F.tick(datetime(2026, 10, 15, 9, 31), quotes_fn=lambda ids, d: {}, load_hist_fn=env["load"], params={}, send_fn=env["send"])
+    s = F.live_status()
+    assert [x["stock_id"] for x in s["hits"]] == ["1111"] and s["error"] and s["checked"] == "09:30"
