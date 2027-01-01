@@ -144,7 +144,11 @@
     return list;
   };
   // 手機：開高低收和均線寫在圖的上面兩行，不壓在 K 棒上；手指點圖就換成那一根
+  let lt = null;
   function legend(i) {
+    clearTimeout(lt); legendNow(i); lt = setTimeout(legendNow, 40, i);      // 指標是晚一點才算好，等一下再補一次
+  }
+  function legendNow(i) {
     const el = $('lg');
     if (!phone.matches || !ch || !list.length) return;
     const at = i != null && list[i], b = at || list[i = list.length - 1], c = b.close >= b.open ? 'up' : 'dn', out = [];
@@ -184,7 +188,7 @@
     });
     ch.subscribeAction('onCrosshairChange', d => legend(d && d.dataIndex != null && d.dataIndex >= 0 && d.dataIndex < list.length ? d.dataIndex : null));
     ch.setBarSpace(phone.matches ? 6 : 8); ch.setOffsetRightDistance(phone.matches ? 46 : 90);
-    new ResizeObserver(() => requestAnimationFrame(() => { if (!$('box').offsetWidth) stopPlay(); else ch.resize(); })).observe($('box'));
+    new ResizeObserver(() => requestAnimationFrame(() => { if (!$('box').offsetWidth) return stopPlay(); ch.resize(); if (phone.matches && G) for (const k of cfg.ind) if (all[k] && !all[k].main) ch.setPaneOptions({ id: 'p_' + k, height: subH(), minHeight: 50 }); })).observe($('box'));
   }
   function setTf(tf, force) {
     if (cfg.tf === tf && !force) return;
@@ -229,7 +233,7 @@
   // 指標：主圖疊著放、副圖一個一格
   function indicators() {
     ch.removeIndicator();
-    const h = phone.matches ? 86 : 104;
+    const h = subH();
     for (const k of cfg.ind) {
       const x = all[k];
       if (!x || (x.vol && !G.hasVol)) continue;
@@ -237,8 +241,17 @@
       ch.createIndicator({ name: 'px_' + k, id: 'i_' + k, paneId: pane, calcParams: cfg.par[k] || x.p }, true);
       if (!x.main) { ch.setPaneOptions({ id: pane, height: h, minHeight: 50 }); ch.overrideYAxis({ paneId: pane, gap: { top: phone.matches ? 28 : 24, bottom: 6 } }); }
     }
+    // 停損、停利離現在不遠的時候，圖的上下留到看得見那條線
+    ch.overrideYAxis({ paneId: 'candle_pane', createRange: ({ defaultRange: r }) => {
+      const p = view == null && G && G.S.pos;
+      if (!p || cfg.tf === 'D') return r;
+      let a = r.realFrom, z = r.realTo;
+      for (const [v, most] of [[p.sl, .8], [p.tp, .35]]) if (v != null) { const x = Math.min(a, v), y = Math.max(z, v); if (y - x <= (z - a) * (1 + most)) { a = x; z = y; } }
+      return { from: a, to: z, range: z - a, realFrom: a, realTo: z, realRange: z - a, displayFrom: a, displayTo: z, displayRange: z - a };
+    } });
     legend();
   }
+  const subH = () => !phone.matches ? 104 : $('box').offsetHeight < 300 ? 58 : 86;      // 圖比較矮的時候，下面那格也縮小，留給 K 棒
   function toggleInd(k) {
     const x = all[k], i = cfg.ind.indexOf(k), top = phone.matches ? 2 : 4;
     if (i >= 0) cfg.ind.splice(i, 1);
@@ -252,7 +265,7 @@
 
   /* ── 畫圖 ── */
   const COLORS = [COL.blue, COL.orange, COL.purple, COL.up, COL.dn, COL.mute];
-  const sty = (c, w) => ({ line: { color: c, size: w || 2 }, rect: { style: 'stroke_fill', color: alpha(c, .12), borderColor: c, borderSize: 1 }, polygon: { style: 'fill', color: alpha(c, .10) }, text: { color: c, size: 13, weight: 600, backgroundColor: alpha(V('--chart-bg'), .8), borderColor: 'transparent', paddingLeft: 3, paddingRight: 3, paddingTop: 1, paddingBottom: 1 }, point: { color: c, borderColor: alpha(c, .35), activeColor: c, activeBorderColor: alpha(c, .35), radius: 5, activeRadius: 6, activeBorderSize: 4 } });
+  const sty = (c, w) => ({ line: { color: c, size: w || 2 }, rect: { style: 'stroke_fill', color: alpha(c, .12), borderColor: c, borderSize: 1 }, polygon: { style: 'fill', color: alpha(c, .10) }, text: { color: c, size: 13, weight: 600, family: getComputedStyle(document.body).fontFamily, backgroundColor: alpha(V('--chart-bg'), .8), borderColor: 'transparent', paddingLeft: 3, paddingRight: 3, paddingTop: 1, paddingBottom: 1 }, point: { color: c, borderColor: alpha(c, .35), activeColor: c, activeBorderColor: alpha(c, .35), radius: 5, activeRadius: 6, activeBorderSize: 4 } });
   const draws = () => ch ? ch.getOverlays({ groupId: 'draw' }).filter(o => o.currentStep === -1 || o.points.length).map(o => ({ name: o.name, points: o.points.map(p => ({ timestamp: p.timestamp, value: p.value })), c: (o.styles && o.styles.line && o.styles.line.color) || COLORS[0], ext: o.extendData || null })) : [];
   function addDraw(o) {
     const t = TOOLS.flatMap(g => g[1]).find(x => x[0] === o.name);
@@ -290,6 +303,7 @@
     const p = view == null ? G.S.pos : null, till = view == null ? Infinity : G.B[view - 1].t, ts = t => { const b = barAt(t * 1e3); return b ? b.timestamp : t * 1e3; };
     const T = G.S.trades.concat(G.S.pos || []).filter(t => t.et <= till), spot = (t, px) => { const b = barAt(t * 1e3) || { high: px, low: px }; return { ts: ts(t), px, hi: b.high, lo: b.low }; };
     T.forEach((t, i) => {
+      if (cfg.tf === 'D' && i < T.length - 1) return;      // 日 K 一天一根，只畫最近一筆
       const F = t.fills.filter(f => f.t <= till), now = i === T.length - 1, shut = F.reduce((a, f) => a + f.lots, 0) === t.lots;
       const outs = F.map(f => ({ ...spot(f.t, f.px), win: t.side * (f.px - t.ep) > 0 }));
       if (now && outs.length) { const z = outs[outs.length - 1], f = F[F.length - 1]; z.text = shut ? `${KIND[f.kind]} ${sg(t.pts)}` : `${KIND[f.kind]} ${f.lots} 張`; z.sum = shut ? t.pts : t.side * (f.px - t.ep); }      // 出場寫的是這一筆全部張數合計、扣成本，跟下面的累計加得起來
@@ -375,7 +389,7 @@
     $('qi').innerHTML = `${G.done ? (G.q.n > 1 ? `${md(G.Q.days[0])}～${md(G.Q.days[G.q.n - 1])}` : md(G.Q.days[0])) : hide() ? (old && dn < 1 ? `前 ${1 - dn} 天` : `第 ${day} 天`) : before && !old ? md(G.q.d0) : md(new Date((b.t + 28800) * 1e3).toISOString().slice(0, 10))}${G.done && !old ? '' : ` ${before && !old ? '還沒開盤' : hm(b.t + 300)}`}<small>${old ? '往回看' : G.done ? '看完了' : `共 ${G.q.n} 天`}${G.q.hold && G.Q.settle.includes(b.td) ? '・今天結算' : ''}${G.q.seen ? '・看過的題，不算成績' : ''}</small>`;
     const o = Math.round(PX.openPts(S, G.B)), w = Math.round(won()), can = !G.done && PX.canOrder(S, G.B, G.Q), n = S.trades.length, log = (v, t) => `<button type="button" class="pl" data-log="1" aria-label="看這一題的每一筆">${v}<small>${t}</small></button>`, tot = log(`<b>${pt(w)} 點</b>`, `這一題 ${n} 筆 ›`);
     $('st').innerHTML = old ? '<span class="bd">往回看中</span><span class="mid"><small>圖和浪數都是當時的樣子，回到現在才能下單</small></span>'
-      : p ? `<span class="bd ${p.side > 0 ? 'long' : 'short'}">${p.side > 0 ? '多' : '空'} ${p.left} 張</span><span class="mid">成本 ${N(p.ep)}<small>停損 ${N(p.sl)}${p.tp != null ? `・停利 ${N(p.tp)}` : ''}</small></span>${log(`<b>${pt(o)} 點</b>`, n ? `前面 ${sg(w)} ›` : p.lots > 1 ? `${p.lots} 張合計 ›` : '現在賺賠 ›')}`
+      : p ? `<span class="bd ${p.side > 0 ? 'long' : 'short'}">${p.side > 0 ? '多' : '空'} ${p.left} 張</span><span class="mid">成本 ${N(p.ep)}<small>停損 ${N(p.sl)}${p.tp != null ? `・停利 ${N(p.tp)}` : ''}</small></span>${log(`<b>${pt(o)} 點</b>`, n ? `前面 ${sg(w)} ›` : p.lots > 1 ? '這筆合計 ›' : '現在賺賠 ›')}`
       : G.done ? `<span class="bd">跑完了</span><span class="mid"></span>${tot}`
       : `<span class="bd">空手</span><span class="lot"><span>下</span><span class="seg" role="group" aria-label="一次下幾張">${[1, 2].map(x => `<button type="button" data-lot="${x}" aria-pressed="${cfg.lots === x}">${x} 張</button>`).join('')}</span></span>${n ? tot : ''}`;
     $('ev').textContent = old || G.done ? '' : said || (p ? `現在 ${N(b.c)}，離停損 ${N(p.side * (b.c - p.sl))} 點` : can ? '按下去，下一根 K 棒的開盤價成交' : before ? '按「下一根」開始' : '這一盤收了，按「下一根」走到下一盤');

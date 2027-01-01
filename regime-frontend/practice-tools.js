@@ -8,6 +8,8 @@
 
   const env = { daily: false, phone: false };
 
+  const FAM = '-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif';      // 圖上的字跟網站同一種，不然會變成有襯線的字
+
   /* ── 畫圖工具 ── */
   const ln = (a, b, s) => ({ type: 'line', attrs: { coordinates: [a, b] }, ...(s ? { styles: s } : {}) });
   const tx = (x, y, text, o) => ({ type: 'text', ignoreEvent: true, attrs: { x, y, text, align: 'left', baseline: 'bottom', ...o } });
@@ -92,8 +94,8 @@
   });
   reg('pxText', 1, ([a], _, { overlay }) => ({ ...tx(a.x, a.y - 8, (overlay.extendData && overlay.extendData.text) || '寫字', { align: 'center' }), ignoreEvent: false }));
   // 右邊價格軸上的價位牌；near＝旁邊已經有牌子的價位，太近就不畫，免得疊在一起
-  const tag = (yAxis, v, c, near) => { const y = yAxis.convertToPixel(v); return (near || []).some(z => Math.abs(yAxis.convertToPixel(z) - y) < 18) ? [] : [{ type: 'text', ignoreEvent: true, attrs: { x: 0, y, text: N(v), align: 'left', baseline: 'middle' }, styles: { style: 'fill', color: '#fff', backgroundColor: c, size: 12, weight: 600, paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 3 } }]; };
-  const pillS = (c, size, o) => ({ style: 'fill', color: '#fff', backgroundColor: c, size, weight: 600, paddingLeft: 5, paddingRight: 5, paddingTop: 2, paddingBottom: 2, borderRadius: 5, ...o });
+  const tag = (yAxis, v, c, near) => { const y = yAxis.convertToPixel(v); return (near || []).some(z => Math.abs(yAxis.convertToPixel(z) - y) < 18) ? [] : [{ type: 'text', ignoreEvent: true, attrs: { x: 0, y, text: N(v), align: 'left', baseline: 'middle' }, styles: { style: 'fill', color: '#fff', family: FAM, backgroundColor: c, size: 12, weight: 600, paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 3 } }]; };
+  const pillS = (c, size, o) => ({ style: 'fill', color: '#fff', family: FAM, backgroundColor: c, size, weight: 600, paddingLeft: 5, paddingRight: 5, paddingTop: 2, paddingBottom: 2, borderRadius: 5, ...o });
   // 單子的線（成本、停損、停利）和進出場記號：不是用戶畫的，不能刪
   // B292 字放左邊（x＝第幾格，成本和停損才不會疊）、價位放右邊價格軸，最新的 K 棒不會被蓋住
   K.registerOverlay({
@@ -107,9 +109,11 @@
     createPointFigures: ({ overlay, chart, bounding }) => {
       const e = overlay.extendData || {}, out = [], xy = (ts, v) => chart.convertToPixel({ timestamp: ts, value: v }, { paneId: 'candle_pane' });
       if (!e.in) return out;
+      const wv = chart.getOverlays({ id: 'w-now' })[0], waves = ((wv && wv.extendData && wv.extendData.pts) || []).filter(z => z.disp);
       const a = xy(e.in.ts, e.in.px), dot = (p, c) => out.push({ type: 'circle', ignoreEvent: true, attrs: { x: p.x, y: p.y, r: 4 }, styles: { style: 'stroke_fill', color: c, borderColor: '#fff', borderSize: 1.5 } });
       const say = (p, edge, text, c, up) => {                        // up＝寫在 K 棒上面
-        const y = Math.min(bounding.height - 4, Math.max(20, xy(p.ts, edge).y + (up ? -8 : 8))), w = [...text].reduce((s, z) => s + (z > '⺀' ? 12 : 7), 10);
+        const q = xy(p.ts, edge), far = waves.some(z => z.top === up && Math.abs(xy(z.ts, z.p).x - q.x) < 36) ? (env.phone ? 32 : 46) : 8;      // 那裡已經有浪名：寫到浪名外面
+        const y = up ? Math.max(20, q.y - far) : Math.min(bounding.height - 20, q.y + far), w = [...text].reduce((s, z) => s + (z > '⺀' ? 12 : 7), 10);
         out.push({ type: 'text', ignoreEvent: true, attrs: { x: Math.min(bounding.width - w / 2, Math.max(w / 2, xy(p.ts, edge).x)), y, text, align: 'center', baseline: up ? 'bottom' : 'top' }, styles: pillS(c, 12) });
       };
       for (const f of e.outs) { const b = xy(f.ts, f.px); out.push({ ...ln(a, b, { color: f.win ? COL.up : COL.dn, size: 1.5, style: 'dashed', dashedValue: [3, 3] }), ignoreEvent: true }); dot(b, f.win ? COL.up : COL.dn); }
@@ -127,11 +131,11 @@
     createPointFigures: ({ overlay, bounding, chart }) => {
       const e = overlay.extendData || {}, P = e.pts || [], c = COL.purple, out = [];
       const xy = a => chart.convertToPixel(a.map(p => ({ timestamp: p.ts, value: p.p })), { paneId: 'candle_pane' }), q = P.length ? xy(P) : [];
-      const fs = env.phone ? 11 : 13, pill = (x, y, text, o) => ({ type: 'text', ignoreEvent: true, attrs: { x, y, text, align: 'center', ...o }, styles: { style: 'fill', color: '#fff', backgroundColor: '#7c4dcc', size: fs, weight: 700, paddingLeft: 5, paddingRight: 5, paddingTop: 2, paddingBottom: 2, borderRadius: 9 } });
+      const fs = env.phone ? 11 : 13, pill = (x, y, text, o) => ({ type: 'text', ignoreEvent: true, attrs: { x, y, text, align: 'center', ...o }, styles: { style: 'fill', color: '#fff', family: FAM, backgroundColor: '#7c4dcc', size: fs, weight: 700, paddingLeft: 5, paddingRight: 5, paddingTop: 2, paddingBottom: 2, borderRadius: 9 } });
       for (let i = 1; i < q.length; i++) out.push({ ...ln(q[i - 1], q[i], { color: P[i - 1].old ? alpha(c, .45) : c, size: P[i - 1].old ? 1 : 2, style: P[i].tent ? 'dashed' : 'solid', dashedValue: [6, 4] }), ignoreEvent: true });
       if (e.inv != null) { const y = xy([{ ts: e.ts, p: e.inv }])[0].y; out.push({ ...ln({ x: 0, y }, { x: bounding.width, y }, { color: alpha(c, .8), size: 1, style: 'dashed', dashedValue: [2, 4] }), ignoreEvent: true }, pill(e.x || 6, y, e.text, { align: 'left', baseline: 'middle' })); }
-      const gap = env.phone ? 12 : 20, top = y => Math.min(bounding.height - 4, Math.max(fs + 8, y));      // 太靠邊的浪名往裡面收，不要切一半；捲出左邊的不寫
-      q.forEach((a, i) => { if (P[i].disp && a.x > 10) out.push(pill(a.x, top(a.y + (P[i].top ? -gap : gap)), P[i].disp + (P[i].tent ? '?' : ''), { baseline: P[i].top ? 'bottom' : 'top' })); });
+      const gap = env.phone ? 12 : 20, fit = (y, up) => up ? Math.max(fs + 8, y) : Math.min(bounding.height - fs - 8, y);      // 太靠邊的浪名往裡面收，不要切一半；捲出左邊的不寫
+      q.forEach((a, i) => { if (P[i].disp && a.x > 10) out.push(pill(a.x, fit(a.y + (P[i].top ? -gap : gap), P[i].top), P[i].disp + (P[i].tent ? '?' : ''), { baseline: P[i].top ? 'bottom' : 'top' })); });
       return out;
     },
     createYAxisFigures: ({ overlay, yAxis }) => { const e = overlay.extendData || {}; return e.inv != null && yAxis ? tag(yAxis, e.inv, '#7c4dcc', e.near) : []; },
