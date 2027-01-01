@@ -257,7 +257,7 @@ def test_endpoints_and_page(monkeypatch):
     assert R.api_watch_day("2027-01-07")["s"] == []
     html, js, idx = ((ROOT / "regime-frontend" / f).read_text(encoding="utf-8") for f in ("watch.html", "wave.js", "index.html"))
     assert 'id="rec">△ 只記錄，不是進場單</span>' in html and "用以前的 K 棒重跑，不是當時真的做的" in html
-    assert 'id="wv-watch-btn">看盤圖' in idx and 'id="wv-watch-in"' in js and "watch.html?v=" in js and "wave.js?v=2026" in idx
+    assert 'id="wv-watch-btn">看盤圖' in idx and 'id="wv-watch-in"' in js and "watch.html?v=" in js and "wave.js?v=20" in idx
     ctl = json.loads(TM.CTL.read_text(encoding="utf-8"))
     assert {int(k) for k in ctl["tight"]["1多"]} == set(LC.KN) and {int(k) for k in ctl["tight"]["0空"]} == set(LC.KD)
     for a in (("tight", 0, 4, 1), ("fake", 1, 77, 1)):
