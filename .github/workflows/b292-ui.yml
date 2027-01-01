@@ -45,3 +45,18 @@ jobs:
           name: ${{ matrix.job }}
           path: out
           retention-days: 3
+  # 雲端 session 下載不到 artifact，照 CLAUDE.md 的做法放到分支上；每次一個暫時分支，看完刪掉
+  put:
+    needs: ui
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+      - run: |
+          cd art && git init -q -b shots && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q -m "chore: B292 截圖（暫時）"
+          git push -q "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" shots:claude/b292-shots-${{ github.run_number }}
