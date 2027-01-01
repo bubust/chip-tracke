@@ -7,11 +7,12 @@ from urllib.parse import parse_qs, urlparse
 
 from playwright.async_api import async_playwright
 
+OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else None
+ENG = sys.argv[2] if len(sys.argv) > 2 else "chromium"
+sys.argv[1:] = []                                      # b285_ui 也會讀參數，不要給它
 sys.path.insert(0, str(Path(__file__).parent))
 import b285_ui as U     # noqa: E402  共用：假的 API、讀檔
 
-OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-ENG = sys.argv[2] if len(sys.argv) > 2 else "chromium"
 ck, bad = U.ck, U.bad
 W, H = 402, 713                                        # iPhone 16 Pro 的 Safari，扣掉上面狀態列和下面網址列
 TXT = "document.getElementById('{}').innerText"
