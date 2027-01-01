@@ -1,0 +1,40 @@
+>           rows = conn.execute("""
+                SELECT date, value FROM market_daily
+                WHERE series=? AND value IS NOT NULL
+                ORDER BY date DESC LIMIT ?
+            """, (series, days)).fetchall()
+E           sqlite3.OperationalError: no such table: market_daily
+
+regime/router.py:105: OperationalError
+=============================== warnings summary ===============================
+../../../../../opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/fastapi/testclient.py:1
+  /opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+wave/learncore.py:109: 1 warning
+tests/test_b261_learn.py: 16 warnings
+tests/test_b263_team.py: 12 warnings
+tests/test_b282_coach.py: 8 warnings
+  /home/runner/work/chip-tracke/chip-tracke/wave/learncore.py:109: RuntimeWarning: invalid value encountered in divide
+    F["短波動"], F["短比長波動"] = s1[t] / a, (s1 / s2)[t]
+
+tests/test_b189_sj.py::test_fetch_sj_items
+tests/test_b189_sj.py::test_stream_stale_and_quota_unsub
+tests/test_b189_sj.py::test_stream_stale_and_quota_unsub
+  /home/runner/work/chip-tracke/chip-tracke/sj_client.py:445: DeprecationWarning: shioaji.constant.QuoteVersion is deprecated, use sj.QuoteVersion
+    return sj.constant.QuoteVersion.v1
+
+tests/test_b189_sj.py::test_fetch_sj_items
+tests/test_b189_sj.py::test_stream_stale_and_quota_unsub
+tests/test_b189_sj.py::test_stream_stale_and_quota_unsub
+  /home/runner/work/chip-tracke/chip-tracke/sj_client.py:437: DeprecationWarning: shioaji.constant.QuoteType is deprecated, use sj.QuoteType
+    return sj.constant.QuoteType.Tick
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_b195_layout.py::test_desktop_grid_css_and_version - assert None
+ +  where None = <function search at 0x7f68f03828e0>('wave\\.js\\?v=2026\\d{4}', '<!DOCTYPE html>\n<html lang="zh-TW">\n<head>\n<script src="/theme.js?v=20261218b208"></script>\n<script src="/auth-sh...ow.__regimeRedraw(); });\n</script>\n<script src="/regime/static/wave.js?v=20270101b292"></script>\n</body>\n</html>\n')
+ +    where <function search at 0x7f68f03828e0> = re.search
+FAILED tests/test_b263_team.py::test_endpoints_and_page - assert ('id="wv-watch-btn">看盤圖' in '<!DOCTYPE html>\n<html lang="zh-TW">\n<head>\n<script src="/theme.js?v=20261218b208"></script>\n<script src="/auth-sh...ow.__regimeRedraw(); });\n</script>\n<script src="/regime/static/wave.js?v=20270101b292"></script>\n</body>\n</html>\n' and 'id="wv-watch-in"' in "// 🌊 大盤解析（PLAN-B74；B75：加權／台指期切換、分 K、轉折點、期貨＋籌碼；B76：每個週期自己的解析；B79：多層浪名）\n// B80（10-22 用戶：「版面好混亂，又很多重複的資訊」）：結論卡＋頁內分頁（圖表／...entListener('click', e => { const w = e.target.closest('.hv-who.eng'); if (w) w.classList.toggle('open'); });\n})();\n" and 'watch.html?v=' in "// 🌊 大盤解析（PLAN-B74；B75：加權／台指期切換、分 K、轉折點、期貨＋籌碼；B76：每個週期自己的解析；B79：多層浪名）\n// B80（10-22 用戶：「版面好混亂，又很多重複的資訊」）：結論卡＋頁內分頁（圖表／...entListener('click', e => { const w = e.target.closest('.hv-who.eng'); if (w) w.classList.toggle('open'); });\n})();\n" and 'wave.js?v=2026' in '<!DOCTYPE html>\n<html lang="zh-TW">\n<head>\n<script src="/theme.js?v=20261218b208"></script>\n<script src="/auth-sh...ow.__regimeRedraw(); });\n</script>\n<script src="/regime/static/wave.js?v=20270101b292"></script>\n</body>\n</html>\n')
+FAILED tests/test_b77.py::test_endpoints_healthz_tdcc_regime_multi - sqlite3.OperationalError: no such table: market_daily
+3 failed, 1221 passed, 44 warnings in 132.08s (0:02:12)

@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/home/runner/work/chip-tracke/chip-tracke/tests_ui/b292_ui.py", line 11, in <module>
+    import b285_ui as U     # noqa: E402  共用：假的 API、讀檔
+    ^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/chip-tracke/chip-tracke/tests_ui/b285_ui.py", line 19, in <module>
+    WIDTHS = [int(sys.argv[2])] if len(sys.argv) > 2 else [1440, 390]
+              ^^^^^^^^^^^^^^^^
+ValueError: invalid literal for int() with base 10: 'chromium'
