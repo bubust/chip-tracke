@@ -104,6 +104,20 @@
     },
   });
 
+  // B291 自動數浪：一個圖形畫完整組（浪名、還沒走完的那段虛線）＋一條作廢線。資料放在 extendData，不能選、不能刪
+  K.registerOverlay({
+    name: 'pxWave', totalStep: 2, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
+    createPointFigures: ({ overlay, bounding, chart }) => {
+      const e = overlay.extendData || {}, P = e.pts || [], c = COL.purple, out = [];
+      const xy = a => chart.convertToPixel(a.map(p => ({ timestamp: p.ts, value: p.p })), { paneId: 'candle_pane' }), q = P.length ? xy(P) : [];
+      const pill = (x, y, text, o) => ({ type: 'text', ignoreEvent: true, attrs: { x, y, text, align: 'center', ...o }, styles: { style: 'fill', color: '#fff', backgroundColor: '#7c4dcc', size: 13, weight: 700, paddingLeft: 6, paddingRight: 6, paddingTop: 2, paddingBottom: 2, borderRadius: 9 } });
+      for (let i = 1; i < q.length; i++) out.push({ ...ln(q[i - 1], q[i], { color: P[i - 1].old ? alpha(c, .45) : c, size: P[i - 1].old ? 1 : 2, style: P[i].tent ? 'dashed' : 'solid', dashedValue: [6, 4] }), ignoreEvent: true });
+      if (e.inv != null) { const y = xy([{ ts: e.ts, p: e.inv }])[0].y; out.push({ ...ln({ x: 0, y }, { x: bounding.width, y }, { color: alpha(c, .8), size: 1, style: 'dashed', dashedValue: [2, 4] }), ignoreEvent: true }, pill(bounding.width - 6, y, e.text, { align: 'right', baseline: 'middle' })); }
+      q.forEach((a, i) => { if (P[i].disp) out.push(pill(a.x, a.y + (P[i].top ? -20 : 20), P[i].disp + (P[i].tent ? '?' : ''), { baseline: P[i].top ? 'bottom' : 'top' })); });
+      return out;
+    },
+  });
+
   // k＝套件裡的名字、n＝中文名、h＝一句說明、p＝要點幾下
   const TOOLS = [
     ['線', [['segment', '趨勢線', '點兩下：起點、終點', 2], ['rayLine', '延伸線', '點兩下，往一邊一直畫下去', 2], ['straightLine', '兩邊延伸', '點兩下，兩邊都一直畫', 2], ['horizontalStraightLine', '水平線', '點一下：支撐、壓力', 1], ['verticalStraightLine', '垂直線', '點一下：標一個時間', 1], ['pxArrow', '箭頭', '點兩下', 2]]],

@@ -113,7 +113,7 @@
     ev.push({ type: 'exit', t: b.t, px, lots, kind });
     if (p.left) return;
     S.trades.push({ side: p.side, lots: p.lots, et: p.et, ep: p.ep, sl0: p.sl0, tp0: p.tp0, fills: p.fills, pts: round(p.pts * 10) / 10,
-      risk: abs(p.ep - p.sl0) * p.lots, mfe: p.mfe, mae: p.mae, loosen: p.loosen, why: p.why || '', tf: p.tf || 5 });
+      risk: abs(p.ep - p.sl0) * p.lots, mfe: p.mfe, mae: p.mae, loosen: p.loosen, why: p.why || '', tf: p.tf || 5, w: p.w });
     S.pos = null; S.out = 0;
   }
   const stopKind = p => p.side * (p.sl - p.ep) > 0 ? 'trail' : p.sl === p.ep ? 'cost' : 'stop';
@@ -123,7 +123,7 @@
     if (S.ord && !S.pos) {
       const o = S.ord, d = o.side, ep = b.o, want = o.dist ? ep - d * o.dist : o.stop;
       const sl = d * (ep - want) < MINSTOP ? ep - d * MINSTOP : round(want);
-      S.pos = { side: d, lots: o.lots, left: o.lots, et: b.t, ep, sl, sl0: sl, tp: o.tp ? ep + d * o.tp : null, tp0: o.tp || null, done: false, fills: [], pts: 0, mfe: 0, mae: 0, loosen: 0, why: o.why, tf: o.tf };
+      S.pos = { side: d, lots: o.lots, left: o.lots, et: b.t, ep, sl, sl0: sl, tp: o.tp ? ep + d * o.tp : null, tp0: o.tp || null, done: false, fills: [], pts: 0, mfe: 0, mae: 0, loosen: 0, why: o.why, tf: o.tf, w: o.w };
       S.ord = null;
       ev.push({ type: 'enter', t: b.t, px: ep, lots: o.lots, side: d });
     }
