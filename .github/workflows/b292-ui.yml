@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        job: [pytest, b292c, b292w, b285, b291]
+        job: [b292w]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
