@@ -144,17 +144,17 @@
     return list;
   };
   // 手機：開高低收和均線寫在圖的上面兩行，不壓在 K 棒上；手指點圖就換成那一根
-  let lt = null;
+  let LG = {};      // 指標的數字自己算（圖那邊是晚一點才算好，字會閃）；同一批 K 棒只算一次
+  const calc = (k, x, p) => { const key = k + p; if (LG.list !== list || LG.n !== list.length) LG = { list, n: list.length }; return LG[key] || (LG[key] = x.f(list, p)); };
   function legend(i) {
-    clearTimeout(lt); legendNow(i); lt = setTimeout(legendNow, 40, i);      // 指標是晚一點才算好，等一下再補一次
-  }
-  function legendNow(i) {
     const el = $('lg');
     if (!phone.matches || !ch || !list.length) return;
     const at = i != null && list[i], b = at || list[i = list.length - 1], c = b.close >= b.open ? 'up' : 'dn', out = [];
     for (const k of cfg.ind) {
-      const x = all[k], I = x && x.main && ch.getIndicators({ id: 'i_' + k })[0], r = I && I.result[i];
-      if (r) for (const g of I.figures) if (g.title && g.type !== 'bar' && typeof r[g.key] === 'number') { const s = g.styles ? g.styles({ data: { current: r } }) : {}; out.push(`<span style="color:${s.color || 'inherit'}">${esc(g.title.trim())}<b>${N(r[g.key])}</b></span>`); }
+      const x = all[k], p = x && (cfg.par[k] || x.p);
+      if (!x || !x.main || (x.vol && !G.hasVol) || (x.intra && env.daily)) continue;
+      const r = calc(k, x, p)[i];
+      if (r) for (const g of typeof x.g === 'function' ? x.g(p) : x.g) if (g.title && g.type !== 'bar' && typeof r[g.key] === 'number') { const s = g.styles ? g.styles({ data: { current: r } }) : {}; out.push(`<span style="color:${s.color || 'inherit'}">${esc(g.title.trim())}<b>${N(r[g.key])}</b></span>`); }
     }
     el.innerHTML = `<div>${at && i < list.length - 1 ? `<i>${cfg.tf === 'D' ? dayName(b.td) : hm(b.timestamp / 1e3)}</i>` : ''}${[['開', b.open], ['高', b.high], ['低', b.low], ['收', b.close]].map(([t, v]) => `<span><i>${t}</i><b class="${c}">${N(v)}</b></span>`).join('')}</div><div>${out.join('')}</div>`;
   }
