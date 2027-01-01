@@ -1585,7 +1585,7 @@ details.guide .guide-grid { gap: 8px 24px; }
 
 <!-- ═══════════════════════ 跑圖練習（B285）═══════════════════════ -->
 <div id="tab-practice" class="tab">
-  <iframe id="practice-iframe" title="跑圖練習" src="about:blank" data-src="/regime/static/practice.html?v=20261231b290" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
+  <iframe id="practice-iframe" title="跑圖練習" src="about:blank" data-src="/regime/static/practice.html?v=20261231b291" style="width:100%;height:calc(100vh - 120px);border:none;border-radius:8px;"></iframe>
 </div>
 
 <!-- ═══════════════════════ 市場關聯研究 ═══════════════════════ -->
@@ -3424,7 +3424,7 @@ function switchTab(name) {
   if (name === 'warrant') _lazyFrame('warrant-iframe');
   if (name === 'regime') _lazyFrame('regime-iframe');
   if (name === 'sector') _lazyFrame('sector-iframe');
-  if (name === 'practice') { const f = _lazyFrame('practice-iframe'); setTimeout(() => { try { f.focus(); f.contentWindow.focus(); } catch (e) { /* 還沒載入 */ } }, 0); }      // B290 鍵盤下單：切過來就能按
+  if (name === 'practice') { const f = _lazyFrame('practice-iframe'); setTimeout(() => { try { f.focus(); f.contentWindow.focus(); } catch (e) { /* 還沒載入 */ } }, 0); }      // B291 鍵盤下單：切過來就能按
   if (name === 'relationship') { const rf2 = document.getElementById('relationship-iframe'); if (rf2 && !rf2.dataset.loaded) { rf2.dataset.loaded = '1'; rf2.src = '/relationship/'; } }
   if (name === 'link') { linkOnShow(); }
   if (name === 'disp') { dispOnShow(); }
@@ -7393,7 +7393,7 @@ async function loadCourseCard(force) {
   const lAll = (lim.candidates || []).concat(lim.opened_close || []).map(x => ({ id: x.stock_id, name: x.name }));
   const lBox = `<div class="cs-box${(live.opened || []).length ? ' alert' : ''}"><div class="cs-h">🚪 漲停打開（短線爆擊） <span class="lk-date">${live.checked ? '盤中 ' + live.checked + ' 檢查' : md(lim.date)}</span></div>
     ${(live.opened || []).length ? `<div class="lk-lbl">🔔 今天盤中已打開</div><table class="lk-tbl"><tbody>${live.opened.map(x => `<tr><td>${stock(x.stock_id, x.name, lAll, '漲停打開')}</td><td class="num">${x.time}</td><td class="num" style="${col(x.chg)}">${pct(x.chg)}</td><td class="num">量${x.vol_x}倍</td><td>${rv(x)}</td></tr>`).join('')}</tbody></table>` : ''}
-    <div class="lk-lbl">盯盤候選（連續 ≥ 2 天跳空漲停，明天盤中打開會通知）</div>
+    <div class="lk-lbl">盯盤候選（連續 ≥ 2 天跳空漲停；盤中沒鎖住、量到前一天 2 倍就通知）</div>
     ${(lim.candidates || []).length ? `<table class="lk-tbl"><tbody>${lim.candidates.slice(0, 15).map(x => `<tr><td>${stock(x.stock_id, x.name, lAll, '漲停候選')}</td><td class="num">連 ${x.streak} 天</td><td class="num"><small class="muted">漲停 ${x.limit_next}</small></td><td>${rv(x)}</td></tr>`).join('')}</tbody></table>` : '<div class="lk-empty">沒有</div>'}
     ${(lim.opened_close || []).length ? `<div class="lk-lbl" style="margin-top:6px">${md(lim.date)} 收盤已打開</div><table class="lk-tbl"><tbody>${lim.opened_close.map(x => `<tr><td>${stock(x.stock_id, x.name, lAll, '漲停打開')}</td><td class="num" style="${col(x.chg)}">${pct(x.chg)}</td><td class="num">量${x.vol_x}倍</td><td>${rv(x)}</td></tr>`).join('')}</tbody></table>` : ''}
     <div class="cs-note">講義：真利多（業績好）＋連續跳空漲停後爆量打開＝小金額短線；停損＝打開當天最低（收盤跌破就出，最多 10 天）。月營收年增 ≥ 20% 才算業績前提成立。</div>

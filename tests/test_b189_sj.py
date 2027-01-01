@@ -15,6 +15,7 @@ import pytest  # noqa: E402
 @pytest.fixture(autouse=True)
 def _use_file(tmp_path, monkeypatch):
     monkeypatch.setattr(SJ, "USE_FILE", str(tmp_path / "use.jsonl"))
+    monkeypatch.setattr(SJ, "CON_DIR", str(tmp_path / "con"))
 
 LOCAL = 8 * 3600
 
@@ -288,3 +289,18 @@ def test_depth_uses_ticks_we_already_have(monkeypatch):
     SJ._SUB["codes"] = set()
     assert SJ.last_ticks("2330") is None
     SJ._reset_for_tests()
+
+
+def test_contracts_downloaded_once_a_day(monkeypatch):
+    """B290：下載一次約 62 MB → 同一天再登入讀硬碟；讀不出來或換日才重新下載"""
+    from datetime import datetime
+    api, asked = FakeApi(), []
+    api.fetch_contracts = lambda contract_download=False: asked.append(contract_download)
+    assert SJ._fetch_contracts(api) is False and SJ._fetch_contracts(api) is True and asked == [True, False]
+    monkeypatch.setattr(SJ, "_con_day", lambda now=None: "20990101")
+    assert SJ._fetch_contracts(api) is False and asked[-1] is True
+    api.Contracts.Stocks = FakeCats({})                                   # 讀出來是空的 → 重新下載
+    assert SJ._fetch_contracts(api) is False and asked[-2:] == [False, True]
+    monkeypatch.undo()
+    d = lambda h, m: SJ._con_day(datetime(2026, 12, 31, h, m))            # noqa: E731
+    assert d(8, 4) == "20261230" and d(8, 5) == "20261231"

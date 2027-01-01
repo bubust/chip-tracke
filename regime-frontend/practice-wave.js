@@ -1,5 +1,5 @@
-/* B290 跑圖練習的數浪（純函式）：wave/engine.py 的轉折和數法、wave/wave3.py 的「1、2 浪只看，3 才做」搬到瀏覽器算。
-   改 Python 那邊要一起改這裡；tests/test_b290_practice_wave.py 用 node 跑、逐點對答案。只用收完的 K 棒，規則見 PLAN-B290.md */
+/* B291 跑圖練習的數浪（純函式）：wave/engine.py 的轉折和數法、wave/wave3.py 的「1、2 浪只看，3 才做」搬到瀏覽器算。
+   改 Python 那邊要一起改這裡；tests/test_b291_practice_wave.py 用 node 跑、逐點對答案。只用收完的 K 棒，規則見 PLAN-B291.md */
 (function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make(require('./practice-core.js')); else root.PW = make(root.PX); })(typeof self !== 'undefined' ? self : this, function (PX) {
   'use strict';
   const { max, min, abs, log, round } = Math, r2 = (x, n) => Number(x.toFixed(n == null ? 2 : n));

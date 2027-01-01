@@ -40,4 +40,4 @@
 - 成績存 `chip_data/practice.db`（`wave/practice.py`），畫面設定和跑到一半的題目存在瀏覽器。
 
 ## 這版沒做
-個股、AI 評分。（自動數浪和鍵盤下單後來加了，見 PLAN-B290.md）
+個股、AI 評分。（自動數浪和鍵盤下單後來加了，見 PLAN-B291.md）

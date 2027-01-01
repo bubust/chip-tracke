@@ -1,5 +1,5 @@
-"""B290 跑圖練習的波浪對照：regime-frontend/practice-wave.js（用 node 跑）跟 wave/engine.py、wave/wave3.py 逐點對答案。
-Python 這邊每次只拿「走到那一根」為止的 K 棒重算 → 一樣就代表網頁沒有偷看後面。規則見 PLAN-B290.md"""
+"""B291 跑圖練習的波浪對照：regime-frontend/practice-wave.js（用 node 跑）跟 wave/engine.py、wave/wave3.py 逐點對答案。
+Python 這邊每次只拿「走到那一根」為止的 K 棒重算 → 一樣就代表網頁沒有偷看後面。規則見 PLAN-B291.md"""
 import json
 import shutil
 import subprocess

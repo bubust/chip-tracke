@@ -64,7 +64,21 @@ def test_limit_tick_needs_volume(db):
     conn, sent = db
     L.save("limit", "20261008", {"date": "20261008", "candidates": [_cand(vol=500.0)], "opened_close": []})
     q = {"1234": {"date": "20261009", "open": 110.0, "high": 110.0, "low": 104.0, "close": 106.0, "volume": 400.0}}
-    assert L.limit_tick(datetime(2026, 10, 9, 10, 15), quotes_fn=lambda s, d: q) == []      # 量 < 昨量 × 3
+    assert L.limit_tick(datetime(2026, 10, 9, 10, 15), quotes_fn=lambda s, d: q) == []      # 量不到昨量
+    q["1234"]["volume"] = 999.0
+    assert L.limit_tick(datetime(2026, 10, 9, 10, 16), quotes_fn=lambda s, d: q) == []      # 1.998 倍
+    q["1234"]["volume"] = 1000.0
+    assert len(L.limit_tick(datetime(2026, 10, 9, 10, 17), quotes_fn=lambda s, d: q)) == 1  # B290：2 倍就通知
+    assert "今天碰過漲停" in sent[-1][1] and "沒有回測過" in sent[-1][1]
+
+
+def test_limit_tick_says_when_it_never_hit_the_limit(db):
+    """B290：連兩天漲停、今天根本沒漲停（3014 聯陽 12/31）→ 照樣通知，但要寫清楚"""
+    conn, sent = db
+    L.save("limit", "20261008", {"date": "20261008", "candidates": [_cand()], "opened_close": []})
+    q = {"1234": {"date": "20261009", "open": 101.0, "high": 109.0, "low": 98.0, "close": 105.0, "volume": 400.0}}
+    assert L.limit_tick(datetime(2026, 10, 9, 10, 15), quotes_fn=lambda s, d: q)[0]["hit"] is False
+    assert "今天沒碰到漲停" in sent[0][1] and "沒有回測過" not in sent[0][1]                    # 8 倍量＝研究測過的範圍
 
 
 def _panel(n=200, seed=3):

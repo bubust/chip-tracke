@@ -1,5 +1,5 @@
-"""B290 跑圖練習：鍵盤操作、往回看、波浪對照（playwright；不用開伺服器，網頁檔直接從資料夾讀）
-python tests_ui/b290_ui.py [截圖資料夾] [寬度 1440／390]"""
+"""B291 跑圖練習：鍵盤操作、往回看、波浪對照（playwright；不用開伺服器，網頁檔直接從資料夾讀）
+python tests_ui/b291_ui.py [截圖資料夾] [寬度 1440／390]"""
 import asyncio
 import json
 import re
@@ -37,7 +37,7 @@ async def one(b, w):
     async def shot(n):
         if OUT:
             await pg.wait_for_timeout(200)
-            await pg.screenshot(path=str(OUT / f"b290_{w}_{n}.png"))
+            await pg.screenshot(path=str(OUT / f"b291_{w}_{n}.png"))
 
     async def key(*ks):
         for k in ks:
