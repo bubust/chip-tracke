@@ -1,0 +1,61 @@
+✅ [webkit light] 預設一題 10 天、停損自動 
+✅ [webkit light] 出題後蓋滿整個螢幕，網站的標題和底下那排都不見 
+✅ [webkit light] 圖至少占螢幕一半 
+✅ [webkit light] 還沒開盤：寫按下一根開始 
+❌ [webkit light] 上面兩行：開高低收、四條均線，沒有被切掉 開22,939
+高22,962
+低22,915
+收22,958382,382,382,382
+✅ [webkit light] 空手：寫空手、按鈕寫張數和停損多遠 
+✅ [webkit light] 按 1 張：按鈕跟著變 
+✅ [webkit light] 連點兩下做空：只進場、沒有馬上平掉 
+✅ [webkit light] 部位卡：空 2 張、成本、停損 
+✅ [webkit light] 寫剛剛成交多少 
+✅ [webkit light] 先平 1 張：剩 1 張 
+✅ [webkit light] 連點兩下平倉：沒有反手做空 
+✅ [webkit light] 平倉：寫這筆合計賺賠，圖上跟累計是同一個數字 
+✅ [webkit light] 點賺賠：每一筆的張數、進出價 
+✅ [webkit light] 沒有小於 13px 的字 
+✅ [webkit light] 按鈕沒有擠出去、字沒有被切掉 
+✅ [webkit light] 部位卡一行放得下 
+✅ [webkit light] 自動跑的時候可以換速度 
+✅ [webkit light] 按離開：網站的選單回來 
+✅ [webkit light] 離開以後繼續走圖：不會自己又放大 
+✅ [webkit light] 再按放大 
+❌ [webkit light] 橫著拿：圖在左、下單在右，沒有東西跑出去 [[0, 73, 606, 360], [606, 50, 874, 360]]
+✅ [webkit light] 沒有錯誤 
+✅ [webkit dark] 預設一題 10 天、停損自動 
+✅ [webkit dark] 出題後蓋滿整個螢幕，網站的標題和底下那排都不見 
+✅ [webkit dark] 圖至少占螢幕一半 
+✅ [webkit dark] 還沒開盤：寫按下一根開始 
+❌ [webkit dark] 上面兩行：開高低收、四條均線，沒有被切掉 開22,939
+高22,962
+低22,915
+收22,958382,382,382,382
+✅ [webkit dark] 空手：寫空手、按鈕寫張數和停損多遠 
+✅ [webkit dark] 按 1 張：按鈕跟著變 
+✅ [webkit dark] 連點兩下做空：只進場、沒有馬上平掉 
+✅ [webkit dark] 部位卡：空 2 張、成本、停損 
+✅ [webkit dark] 寫剛剛成交多少 
+✅ [webkit dark] 先平 1 張：剩 1 張 
+✅ [webkit dark] 連點兩下平倉：沒有反手做空 
+✅ [webkit dark] 平倉：寫這筆合計賺賠，圖上跟累計是同一個數字 
+✅ [webkit dark] 點賺賠：每一筆的張數、進出價 
+✅ [webkit dark] 沒有小於 13px 的字 
+✅ [webkit dark] 按鈕沒有擠出去、字沒有被切掉 
+✅ [webkit dark] 部位卡一行放得下 
+✅ [webkit dark] 自動跑的時候可以換速度 
+✅ [webkit dark] 按離開：網站的選單回來 
+✅ [webkit dark] 離開以後繼續走圖：不會自己又放大 
+✅ [webkit dark] 再按放大 
+❌ [webkit dark] 橫著拿：圖在左、下單在右，沒有東西跑出去 [[0, 73, 606, 360], [606, 50, 874, 360]]
+✅ [webkit dark] 沒有錯誤 
+✅ [webkit 大盤解析] 兩層都撐滿，「回大盤解析」那條也蓋掉 
+✅ [webkit 大盤解析] 離開後「回大盤解析」還在 
+✅ [webkit] 舊設定換成 10 天、停損自動 
+✅ [webkit] 一題 20 天 
+✅ [webkit] 自己改回最近 3 根、20 天：重新整理不會被改掉 
+✅ [webkit] 不在網站裡面：沒有放大按鈕 
+✅ [webkit] 20 天跑完存得進去 
+✅ [webkit] 沒有錯誤訊息 
+沒過 4 項：['[webkit light] 上面兩行：開高低收、四條均線，沒有被切掉', '[webkit light] 橫著拿：圖在左、下單在右，沒有東西跑出去', '[webkit dark] 上面兩行：開高低收、四條均線，沒有被切掉', '[webkit dark] 橫著拿：圖在左、下單在右，沒有東西跑出去']

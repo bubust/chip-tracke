@@ -1,0 +1,5 @@
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_b77.py::test_endpoints_healthz_tdcc_regime_multi - sqlite3.OperationalError: no such table: market_daily
+1 failed, 1222 passed, 44 warnings in 96.11s (0:01:36)
