@@ -93,6 +93,7 @@ async def one(b, w):
     leak = "PXAPP.list.at(-1).close===PXAPP.G.B[PXAPP.G.S.i-1].c && PXAPP.ch.getDataList().length===PXAPP.list.length && PXAPP.ch.getDataList().at(-1).close===PXAPP.list.at(-1).close && PXAPP.ch.getDataList().at(-1).high===PXAPP.list.at(-1).high"
     await shot("start")
     # 自己挑日子：2024-08-05（大跌日），真的日期和價位
+    await press("#n-n [data-v='3']")                              # B292 預設改成 10 天，這裡照原本的 3 天測
     await press("#pop summary")
     await pg.fill("#n-date", "2024-08-05")
     await press("#n-pick")

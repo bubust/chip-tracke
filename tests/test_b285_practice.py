@@ -308,9 +308,10 @@ def srv(tmp_path, monkeypatch):
 def test_save_runs_and_reject_bad(srv):
     ok = {"id": "abc-123", "at": "2027-01-02 10:00", "d0": "2024-08-05", "n": 3, "k": 1.8, "rnd": 1, "trades": [{"pts": 12.5}], "壞": 1}
     assert srv.save(ok)["ok"] and srv.save({**ok, "trades": []})["ok"]
+    assert srv.save({**ok, "n": 20})["ok"] and srv.save({**ok, "trades": []})["ok"]      # B292 一題最多 20 天
     r = srv.runs()
     assert len(r) == 1 and r[0]["trades"] == [] and "壞" not in r[0]
-    for bad in ({**ok, "id": "x"}, {**ok, "d0": "8/5"}, {**ok, "n": 9}, {**ok, "trades": "x"}, {**ok, "trades": [{"pts": "a"}]}, {**ok, "trades": [{"pts": 1, "why": "x" * 70000}]}, {**ok, "k": float("nan")}):
+    for bad in ({**ok, "id": "x"}, {**ok, "d0": "8/5"}, {**ok, "n": 21}, {**ok, "n": 0}, {**ok, "n": True}, {**ok, "trades": "x"}, {**ok, "trades": [{"pts": "a"}]}, {**ok, "trades": [{"pts": 1, "why": "x" * 260000}]}, {**ok, "k": float("nan")}):
         with pytest.raises(ValueError):
             srv.save(bad)
     assert srv.remove("abc-123")["ok"] and not srv.remove("abc-123")["ok"] and srv.runs() == []
@@ -414,3 +415,15 @@ def test_settle_days_after_archive():
     """存檔以後的結算日算得出來（這幾天不出題）"""
     d = [x.strftime("%Y-%m-%d") for x in pd.bdate_range("2026-11-02", "2027-03-31") if x.strftime("%m-%d") != "02-17"]
     assert js("return PX.settles(D)", d) == ["2026-11-18", "2026-12-16", "2027-01-20", "2027-02-18", "2027-03-17"]
+
+
+def test_auto_stop_room(month):
+    """B292 停損「自動」：最近 14 根 5 分 K 平均波幅的 2 倍，只用走過的 K 棒，最少 20 點；進場那一根就停損的比「最近 3 根低點」少很多"""
+    r = js("""const B=PX.unpack(D),q={start:10,end:B.length,hold:false,settle:[]};
+      const a=PX.room(B,300),b=PX.room(B.slice(0,300),300),t=PX.ind.atr(PX.agg(B,300,5,220),14).at(-1);
+      let n=0,k=0,z=0;
+      for(let i=100;i<B.length;i+=7){if(B[i].s!==B[i-1].s)continue;const w=B[i-1].c,lo=Math.min(...B.slice(i-3,i).map(x=>x.l))-1;
+        const go=stop=>{const S={i,pos:null,ord:null,out:0,trades:[]};PX.order(S,B,q,{side:1,stop,tp:200,lots:2});PX.tick(S,B,q);return S.pos?0:1};
+        n++;k+=go(lo);z+=go(w-Math.max(w-lo,PX.room(B,i)));}
+      return {a,b,t,n,k,z}""", month)
+    assert r["a"] == r["b"] == max(20, round(2 * r["t"])) and r["n"] > 200 and r["z"] * 2 < r["k"], r

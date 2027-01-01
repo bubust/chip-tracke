@@ -1,0 +1,47 @@
+# B292 暫時用：雲端這邊沒有瀏覽器，借 Actions 跑測試和手機截圖，用完刪掉
+name: b292-ui
+on:
+  push:
+    branches: ['claude/b292-practice-phone']
+permissions:
+  contents: read
+concurrency:
+  group: b292-ui
+  cancel-in-progress: true
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [pytest, b292c, b292w, b285, b291]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -q -r requirements.txt pytest numpy
+      - if: matrix.job != 'pytest'
+        run: |
+          pip install -q playwright
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          playwright install --with-deps ${{ matrix.job == 'b292w' && 'webkit' || 'chromium' }}
+      - name: run
+        run: |
+          mkdir -p out
+          set -o pipefail
+          case ${{ matrix.job }} in
+            pytest) TZ=Asia/Taipei python -m pytest tests -q 2>&1 | tail -40 | tee out/log.txt ;;
+            b292c) python tests_ui/b292_ui.py out chromium 2>&1 | tee out/log.txt ;;
+            b292w) python tests_ui/b292_ui.py out webkit 2>&1 | tee out/log.txt ;;
+            b285) python tests_ui/b285_ui.py out 2>&1 | tee out/log.txt ;;
+            b291) python tests_ui/b291_ui.py out 2>&1 | tee out/log.txt ;;
+          esac
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.job }}
+          path: out
+          retention-days: 3

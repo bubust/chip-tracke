@@ -13,7 +13,7 @@ from . import data as D, futdata as FD, watch as WT
 from .bigday import _at
 
 DB_PATH = D.DB_PATH.parent / "practice.db"
-KEEP, MAX_JSON = 3000, 60_000
+KEEP, MAX_JSON, MAX_DAYS, MAX_TRADES = 3000, 250_000, 20, 600            # B292 一題最多 20 天，單比較多，放寬一點
 FIRST = "2026-09-01"                                   # bars5 有成交量的開始
 _ID = re.compile(r"^[a-z0-9-]{6,40}$")
 _DAY = re.compile(r"^\d{4}-\d\d-\d\d$")
@@ -44,7 +44,7 @@ def runs(limit: int = KEEP) -> list:
 def save(run: dict, now: Optional[datetime] = None) -> dict:
     """存一題；同一個 id 再送一次＝蓋掉（手機沒網路時會重送）。格式不對 → ValueError"""
     rid, d0, n, tr = str(run.get("id") or ""), str(run.get("d0") or ""), run.get("n"), run.get("trades")
-    if not _ID.match(rid) or not _DAY.match(d0) or n not in (1, 2, 3, 4, 5) or not isinstance(tr, list) or len(tr) > 300 or not all(isinstance(t, dict) and isinstance(t.get("pts"), (int, float)) for t in tr):
+    if not _ID.match(rid) or not _DAY.match(d0) or type(n) is not int or not 1 <= n <= MAX_DAYS or not isinstance(tr, list) or len(tr) > MAX_TRADES or not all(isinstance(t, dict) and isinstance(t.get("pts"), (int, float)) for t in tr):
         raise ValueError("這一題的格式不對")
     j = json.dumps({k: run[k] for k in ("k", "rnd", "seen", "opt", "trades") if k in run}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     if len(j) > MAX_JSON:

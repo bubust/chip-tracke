@@ -116,6 +116,8 @@
       risk: abs(p.ep - p.sl0) * p.lots, mfe: p.mfe, mae: p.mae, loosen: p.loosen, why: p.why || '', tf: p.tf || 5, w: p.w });
     S.pos = null; S.out = 0;
   }
+  // 停損「自動」最少要放多遠＝最近 14 根 5 分 K 平均波幅的 2 倍。B292 量過 8 個月：只看最近 3 根低點，26% 的單在進場那一根就被掃掉；這樣放剩 4%
+  function room(B, i) { const a = ind.atr(agg(B, i, 5, max(0, i - 80)), 14); return max(MINSTOP, round(2 * a[a.length - 1])); }
   const stopKind = p => p.side * (p.sl - p.ep) > 0 ? 'trail' : p.sl === p.ep ? 'cost' : 'stop';
   // 走一根 5 分 K，回傳這一根發生的事
   function tick(S, B, q) {
@@ -337,5 +339,5 @@
   }
   const ind = { sma, ema, atr, boll, macd, kd, rsi, dmi, cci, wr, bias, mom, roc, psy, ao, channel, keltner, supertrend, sar, ichimoku, zigzag, prevDay, openRange, vwap, obv, mfi };
 
-  return { BASE, COST, MINSTOP, NEED, NEEDQ, unpack, scale, dates, question, cut, pool, settles, keyOf, agg, daily, fresh, canOrder, order, flat, moveStop, moveTp, tick, advance, toNext, finish, over, openPts, lastPx, randomBase, rng, stat, ind };
+  return { BASE, COST, MINSTOP, NEED, NEEDQ, unpack, scale, dates, question, cut, pool, settles, keyOf, agg, daily, fresh, canOrder, order, flat, room, moveStop, moveTp, tick, advance, toNext, finish, over, openPts, lastPx, randomBase, rng, stat, ind };
 });

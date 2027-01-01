@@ -21,6 +21,7 @@ WAVE = "(()=>{const o=PXAPP.ch.getOverlays({id:'w-now'})[0];return o&&o.extendDa
 
 async def pick(pg, day, ev):
     await pg.evaluate("document.getElementById('b-new').click()")
+    await pg.evaluate("document.querySelector(\"#n-n [data-v='3']\").click()")
     await pg.evaluate("document.querySelector('#pop details').open=true")
     await pg.fill("#n-date", day)
     await pg.evaluate("document.getElementById('n-pick').click()")
